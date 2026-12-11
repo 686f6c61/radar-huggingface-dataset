@@ -2,92 +2,99 @@
 
 ## Resumen
 
-NIL-Parsi-Sare-2B-MLX-8bit es un modelo de lenguaje publicado en Hugging Face por el usuario mzakersh bajo licencia Gemma. Por el nombre se deduce que se trata de una conversión a formato MLX con cuantización de 8 bits de un modelo base de aproximadamente 2.000 millones de parámetros, orientado presumiblemente al idioma persa ("Parsi") y con algún tipo de especialización no documentada ("Sare", "NIL"). La model card publicada no contiene más información que la etiqueta de licencia, por lo que no es posible confirmar la arquitectura, el proceso de entrenamiento ni las capacidades reales del modelo a partir de la información disponible.
+NIL-Parsi-Sare-2B-MLX-8bit es una compilación cuantizada del modelo Genave 2B, un ajuste fino de Gemma 2 2B IT desarrollado por Neural Intelligence Labs (publicado bajo el usuario mzakersh) para la edición y reescritura de texto en persa. Su propósito es convertir prosa administrativa o recargada en persa contemporáneo y legible (فارسی سره), preservando el significado, el tono, los nombres propios, las citas, los números y los identificadores. Puede devolver un pasaje sin cambios si ya cumple con ese registro.
 
-El modelo tiene cero descargas y cero "likes" en el momento de la consulta, y fue creado y actualizado en la misma fecha (2026-12-08), lo que sugiere una publicación reciente y sin validación comunitaria. Su relevancia práctica es, a día de hoy, muy limitada: se trata de un artefacto derivado (una cuantización MLX) de un modelo original cuya identidad y procedencia no se documentan en el repositorio.
+Esta versión concreta emplea cuantización afín de 8 bits con grupos de 64 sobre los pesos del checkpoint completo, reduciendo el archivo de pesos de 5,23 GB a 2,78 GB. Conserva las tensiones de normalización en FP32, el tokenizador y la plantilla de chat del modelo original. Está empaquetada en formato MLX, por lo que su ejecución está orientada a Apple Silicon mediante la librería `mlx-lm`.
 
-La ficha que sigue refleja exclusivamente lo que puede inferirse de los metadatos y del nombre del repositorio. Cualquier dato no confirmado se marca explícitamente como "no disponible".
+El modelo cuenta con 2.614.341.888 parámetros y una ventana de contexto no especificada en la información disponible. Es relevante porque aborda una tarea lingüística muy específica (normalización estilística del persa) con un modelo pequeño que cabe en equipos de consumo y con una evaluación comparativa frente a los pesos completos que documenta la degradación introducida por la cuantización.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer, por el tamaño y el formato de pesos) |
-| Parámetros totales | ~2B (inferido del nombre del repositorio; no confirmado) |
-| Parámetros activos | no disponible (no hay indicios de que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | 8 bits en formato MLX (según el nombre del repositorio) |
-| Idiomas soportados | no disponible (el nombre sugiere persa, sin confirmar) |
-| Licencia | Gemma (según la etiqueta `license:gemma`) |
-| Formato de pesos | MLX (cuantización 8-bit); no se indica si hay safetensors o GGUF |
+| Arquitectura | Transformer decoder-only (Gemma 2, ajuste fino de Gemma 2 2B IT) |
+| Parametros totales | 2.614.341.888 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 8 bits afín con grupos de 64 (pesos); tensores de normalización en FP32 |
+| Idiomas soportados | Persa (fa) |
+| Licencia | Gemma (Gemma Terms of Use) |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El tamaño de ~2B y el sufijo "MLX-8bit" indican que se trata de una conversión cuantizada a 8 bits para el framework MLX de Apple, lo que implica que los pesos están pensados para ejecutarse en hardware Apple Silicon (M1/M2/M3/M4) mediante la librería `mlx-lm`. El modelo original del que deriva esta conversión no se identifica en el repositorio.
+El modelo subyacente es Gemma 2 2B IT, un transformer decoder-only denso de aproximadamente 2.600 millones de parámetros. Sobre esa base, Neural Intelligence Labs realizó un ajuste fino supervisado orientado a la tarea de copyediting en persa, empleando el dataset `mzakersh/Farsi-Sare`. La información disponible no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, si hubo ajuste fino supervisado, RLHF o DPO, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. Todo ello debe considerarse "no disponible".
+La innovación técnica de esta publicación no reside en la arquitectura, sino en el proceso de cuantización: se aplica cuantización afín de 8 bits con tamaño de grupo 64, manteniendo en FP32 las tensiones de normalización, el tokenizador y la plantilla de chat. La model card indica que, para reproducir exactamente la política de evaluación, es necesario convertir la salida de normalización al dtype de activación (comportamiento de Unsloth Zoo, invocable mediante `set_mlx_norm_output_cast_to_input_dtype(True, model)`). El ajuste fino original se realizó sobre Gemma 2 2B IT y la cuantización se aplicó después.
 
 ## Capacidades
 
-- Generación de texto: presumible, dado que se trata de un modelo de lenguaje de ~2B, aunque no está documentado.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; el nombre "Parsi" sugiere orientación al persa, sin confirmación.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Ejecución local en Apple Silicon: sí, por el formato MLX 8-bit.
+- Reescritura y edición de texto en persa: transforma prosa burocrática o recargada en persa contemporáneo y fluido.
+- Preservación de entidades: mantiene nombres propios, identificadores, citas, números, fechas y cantidades monetarias.
+- Preservación de significado y tono: la evaluación reporta 72/80 pasajes con significado preservado.
+- Detección de texto ya adecuado: devuelve sin cambios pasajes que ya cumplen el registro objetivo (28/32 en la evaluación).
+- Generación de texto conversacional: pipeline `text-generation` con plantilla de chat.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Capacidad multilingüe limitada al persa según los metadatos del modelo.
 
 ## Casos de uso
 
-- Experimentación con MLX en Apple Silicon: el modelo puede cargarse con `mlx-lm` para probar inferencia cuantizada a 8 bits en un Mac, como banco de pruebas de pipelines locales.
-- Evaluación de modelos derivados: útil para quien quiera inspeccionar cómo se comporta una cuantización MLX 8-bit de un modelo de ~2B frente a su versión original, siempre que se localice el modelo base.
-- Procesamiento de texto en persa (hipotético): si el nombre refleja realmente un ajuste al idioma persa, podría emplearse en tareas de generación o resumen en ese idioma, previa validación empírica.
-- Prototipado de asistentes locales de bajo consumo: un modelo de ~2B en 8 bits ocupa del orden de 2-3 GB, lo que permite desplegarlo en portátiles sin GPU dedicada.
-- Investigación sobre cuantización: comparar la degradación de calidad entre el modelo original y esta versión de 8 bits en tareas controladas.
-- Educación y demos: servir de ejemplo de conversión a MLX en talleres o materiales docentes sobre despliegue local de LLM.
-
-En todos los casos, el uso en producción requeriría antes una evaluación rigurosa, dado que no hay benchmarks ni documentación de capacidades.
+- Normalización de documentación administrativa: reescribir circulares, avisos y comunicados oficiales en persa hacia un registro contemporáneo y legible, conservando fechas, importes y referencias normativas.
+- Edición editorial de artículos: pulir borradores periodísticos o académicos en persa eliminando construcciones arcaicas o ampulosas sin alterar citas textuales.
+- Localización de interfaz y microcopy: adaptar mensajes de producto, notificaciones y textos de ayuda a un persa natural y directo, manteniendo identificadores técnicos intactos.
+- Preprocesado para pipelines de NLP: normalizar estilísticamente corpus persas antes de tareas posteriores de análisis, indexación o entrenamiento.
+- Asistencia a traductores: como paso de post-edición sobre traducciones al persa que suenan rígidas o calcadas de otra lengua.
+- Revisión de correspondencia corporativa: reescribir correos y comunicaciones internas para hacerlas más claras y directas, preservando nombres de personas y departamentos.
+- Filtrado de texto ya correcto: integrarlo en un pipeline que decida si un pasaje requiere edición o puede publicarse tal cual, gracias a su comportamiento de copia exacta en pasajes ya adecuados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La model card incluye una evaluación comparativa entre los pesos completos y esta versión MLX de 8 bits, con idénticos prompts y decodificación greedy sobre 80 pasajes sintéticos en persa, evaluados a ciegas por revisores.
+
+| Medida | Pesos completos | MLX 8 bits |
+|---|---:|---:|
+| Significado preservado | 73/80 | 72/80 |
+| Cambios de significado con consecuencias | 6/80 | 7/80 |
+| Ediciones útiles que preservan el significado | 17/48 | 18/48 |
+| Pasajes adecuados copiados exactamente | 28/32 | 28/32 |
+| Texto protegido anotado preservado | 62/62 | 62/62 |
+
+Las salidas fueron textualmente idénticas en 74 de los 80 pasajes tras recortar espacios. La única regresión pareada de significado afectó a una comprobación de compatibilidad previa a la instalación. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al tratarse de ~2B parámetros en 8 bits, el peso ronda los 2-3 GB; en memoria unificada de Apple Silicon el consumo total con contexto moderado puede situarse en torno a 3-5 GB.
-- GPU recomendadas: el formato MLX está diseñado para Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra). No es directamente compatible con CUDA sin conversión previa.
-- ¿Cabe en GPU de consumo? Sí, en cualquier Mac con al menos 8 GB de memoria unificada; en el ecosistema NVIDIA requeriría reconvertir los pesos a otro formato (por ejemplo GGUF o safetensors) para usarse con llama.cpp o vLLM.
-- Opciones de despliegue: `mlx-lm` es la vía natural; para otros entornos habría que convertir los pesos.
-- Latencia y throughput: no disponibles.
+- VRAM/unificada estimada: el archivo de pesos ocupa 2,78 GB en 8 bits; en ejecución sobre Apple Silicon conviene reservar entre 4 y 6 GB de memoria unificada para pesos, caché KV y overhead.
+- Plataforma objetivo: Apple Silicon (M1, M2, M3, M4 y superiores) mediante MLX; la model card no reporta compatibilidad con CUDA.
+- GPU de consumo: cabe holgadamente en equipos con 8 GB o más de memoria unificada; no se documenta ejecución en GPUs NVIDIA o AMD.
+- Despliegue: `mlx-lm` (versión de referencia 0.32.2 con MLX 0.32.5). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La evaluación se realizó en un Mac con Apple Silicon; el rendimiento en telefonía y la fiabilidad sobre persa natural no se han medido.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque no se ha identificado el modelo base ni se dispone de benchmarks. A modo orientativo, se compara con alternativas genéricas de ~2B en formato ejecutable local, sin datos de rendimiento:
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NIL-Parsi-Sare-2B-MLX-8bit | ~2B (inferido) | no disponible | Gemma | MLX 8-bit | Hugging Face, 0 descargas |
-| Gemma 2 2B | 2,6B | 8K | Gemma | safetensors, GGUF | Ampliamente disponible |
-| Qwen2.5 1.5B | 1,5B | 32K | Apache 2.0 | safetensors, GGUF, MLX | Ampliamente disponible |
-| Phi-3-mini | 3,8B | 4K | MIT | safetensors, GGUF | Ampliamente disponible |
+| NIL-Parsi-Sare-2B-MLX-8bit | 2,61 B | No disponible | Edición de persa, 8 bits MLX | Gemma | Hugging Face |
+| Genave-2B (pesos completos) | 2,61 B | No disponible | Edición de persa, precisión completa | Gemma | Hugging Face |
+| Gemma 2 2B IT (base) | 2,61 B | No disponible | Asistente general multilingüe | Gemma | Hugging Face |
 
-La comparación de rendimiento con estos modelos no está disponible para el modelo objeto de la ficha.
+La comparación con alternativas especializadas en edición de persa no está disponible en la información proporcionada. Frente a la base Gemma 2 2B IT, este modelo se distingue por el ajuste fino específico y por la cuantización, no por capacidades generales adicionales.
 
 ## Limitaciones y advertencias
 
-- Documentación inexistente: la model card no describe arquitectura, datos de entrenamiento ni evaluación, lo que impide verificar cualquier afirmación sobre el modelo.
-- Procedencia incierta: no se identifica el modelo base del que deriva esta cuantización, lo que dificulta auditar su comportamiento y sus sesgos.
-- Riesgo de alucinación: desconocido, pero en modelos de ~2B es habitualmente elevado; sin evaluación no puede cuantificarse.
-- Sesgos: no disponibles; al no conocerse el dataset de entrenamiento no puede evaluarse el sesgo lingüístico, cultural o de género.
-- Limitaciones de idioma: si el modelo está especializado en persa, su rendimiento en castellano podría ser deficiente; no confirmado.
-- Licencia Gemma: impone restricciones de uso (política de uso aceptable de Google, obligaciones de atribución y cláusulas de uso comercial) que deben revisarse antes de cualquier despliegue en producción.
-- Compatibilidad: el formato MLX limita su uso a hardware Apple; no es directamente desplegable en CUDA sin conversión.
-- Madurez: cero descargas y cero interacciones sugieren ausencia de validación por parte de la comunidad; no se recomienda su uso en producción sin una evaluación propia.
+- Evaluación limitada: solo 80 pasajes sintéticos; no se ha medido el rendimiento sobre persa natural ni en dispositivos móviles.
+- Regresión por cuantización: se observó un cambio de significado con consecuencias adicional respecto a los pesos completos (7/80 frente a 6/80).
+- Riesgo de alucinación y de alteración semántica: aunque el modelo prioriza preservar el significado, un 8,75 % de los pasajes evaluados sufrió cambios de significado relevantes.
+- Idiomas: entrenado y evaluado únicamente en persa; no se garantiza un comportamiento correcto en otros idiomas.
+- Contexto: la longitud de contexto no está documentada, lo que dificulta planificar su uso con documentos largos.
+- Licencia Gemma: el uso comercial está sujeto a los Gemma Terms of Use y a la Prohibited Use Policy; es necesario incluir el aviso de modificación que acompaña a los pesos.
+- Plataforma: dependencia de MLX y Apple Silicon; no hay artefactos para CUDA ni para motores de inferencia habituales en servidores.
+- Reproducibilidad: para igualar la evaluación hay que aplicar la conversión de salida de normalización al dtype de activación (Unsloth Zoo), lo que introduce una dependencia adicional.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mzakersh/NIL-Parsi-Sare-2B-MLX-8bit
-- Documentación de MLX: https://github.com/ml-explore/mlx
-- Librería mlx-lm: https://github.com/ml-explore/mlx-examples/tree/main/llms
-- Términos de licencia Gemma: https://ai.google.dev/gemma/terms
+- Modelo en Hugging Face: https://huggingface.co/mzakersh/NIL-Parsi-Sare-2B-MLX-8bit
+- Modelo base (Genave-2B): https://huggingface.co/mzakersh/Genave-2B
+- Checkpoint completo fijado: https://huggingface.co/mzakersh/Genave-2B/tree/d65adf9cc72e899a28b07842121706e18990a7b5
+- Dataset Farsi-Sare: https://huggingface.co/datasets/mzakersh/Farsi-Sare
+- Gemma Terms of Use: https://gemma.ai/resources/terms/
+- Gemma Prohibited Use Policy: https://gemma.ai/resources/prohibited_use_policy

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "emkey1/Qwen4-35B-A3B-Aether-GGUF",
+  "slug": "emkey1-qwen4-35b-a3b-aether-gguf",
+  "author": "emkey1",
+  "url": "https://huggingface.co/emkey1/Qwen4-35B-A3B-Aether-GGUF",
+  "created_at": "2026-12-11T14:55:25.000Z",
+  "updated_at": "2026-12-11T17:55:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "code",
+    "aether",
+    "moe",
+    "fine-tuned",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:finetune:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 56376690560,
+  "parameters_human": "56.38B",
+  "storage_bytes": 36078191840,
+  "storage_human": "36.1 GB",
+  "context_length": 1048576,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,104 +2,83 @@
 
 ## Resumen
 
-rh-krea2-turbo-int8-convrot-unet es un checkpoint de pesos de tipo UNET para generacion y edicion de imagenes a partir de texto (pipeline image-text-to-image), publicado por el usuario RunningHubAI en Hugging Face en nombre de su autor. Se trata de una version cuantizada a int8, con una variante de cuantizacion que el nombre del fichero denomina "convrot", de un modelo derivado de krea2 (la model card indica "Finetuned from: krea2"). El repositorio contiene un unico fichero safetensors de 12.540 MiB (aproximadamente 13,1 GB de repositorio) llamado `seeKrea2_genesisInt8Convrot.safetensors`.
+rh-krea2-turbo-int8-convrot-unet es un checkpoint de pesos de tipo UNet para edición de imágenes, publicado por RunningHubAI en Hugging Face. No se trata de un modelo de lenguaje, sino de un componente de difusión que se carga en ComfyUI o en la plataforma RunningHub para tareas de image-text-to-image y edición de imágenes. El repositorio contiene un único archivo de pesos de 12.540 MiB (aproximadamente 13,2 GB) en formato safetensors, cuantizado a int8 con una variante que el autor denomina "convrot".
 
-El problema que aborda es el coste de memoria del UNET en la inferencia de modelos de difusion de gran tamano: almacenar los pesos en int8 reduce aproximadamente a la mitad el espacio en disco y la VRAM necesaria frente a fp16/bf16, a cambio de una perdida de calidad que el autor no cuantifica en ningun momento. Su relevancia es practica: el ecosistema ComfyUI ha normalizado el uso de checkpoints UNET cuantizados para ejecutar modelos de imagen de gran tamano en GPU de consumo y en plataformas cloud.
+El modelo se presenta como un fine-tune de "krea2", un modelo base del que no se ofrece información técnica adicional en la model card. La publicación está orientada a la plataforma comercial RunningHub, que actúa como canal de distribución, entrenamiento y ejecución: el autor indica que los pesos se pueden cargar en RunningHub y enlaza a su API y a su interfaz de entrenamiento. No hay documentación sobre arquitectura interna, datos de entrenamiento ni proceso de ajuste.
 
-La documentacion publicada es minima. La model card no incluye numero de parametros, arquitectura interna del modelo base, datos de entrenamiento, idiomas, licencia concreta ni resultados de benchmarks, y la busqueda web realizada no devolvio ningun resultado relevante sobre este modelo (unicamente foros de rol ajenos al proyecto). Cualquier dato no listado aqui debe considerarse no verificado.
+La relevancia de esta ficha es limitada desde el punto de vista de la evaluación técnica: el repositorio no incluye benchmarks, no especifica licencia concreta, no declara idiomas soportados y no proporciona información sobre el pipeline de cuantización más allá del nombre del archivo. Cualquier evaluación rigurosa requiere consultar el proyecto original en RunningHub, que no forma parte de la información disponible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | UNET de difusion para image-text-to-image (etiquetado como UNET en ComfyUI); arquitectura interna del modelo base no documentada |
-| Parametros totales | no disponible (el fichero int8 pesa 12.540 MiB; a 1 byte por parametro implicaria un orden de 12-13 mil millones de parametros, estimacion no confirmada por el autor) |
-| Longitud de contexto | no aplica / no disponible (modelo de difusion, no usa ventana de contexto de tokens) |
-| Tipos de cuantizacion | int8 con variante "convrot" en el fichero publicado; no se documentan otras cuantizaciones |
+| Arquitectura | UNet de difusión (image edit); detalles internos no disponibles |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen) |
+| Tipos de cuantización | int8 (según nombre del modelo y del archivo); "convrot" no documentado |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible; la model card remite a la licencia del proyecto original o upstream |
-| Formato de pesos | safetensors (fichero unico `.safetensors`) |
-| Modelo base | krea2 (segun la model card: "Finetuned from: krea2") |
-| Tamano del repositorio | 13,1 GB |
-| Pipeline declarado | image-text-to-image |
-| Plataformas soportadas | ComfyUI, RunningHub, Hugging Face |
-| Fecha de publicacion | 2026-09-26 |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | safetensors (`seeKrea2_genesisInt8Convrot.safetensors`, 12.540 MiB) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el artefacto como un UNET de edicion de imagen ("Model Type: UNET (image edit)") afinado a partir de krea2 y distribuido unicamente como pesos. No se especifica si la red subyacente es un UNet convolucional clasico o un transformer de difusion (DiT/MMDiT); en ComfyUI el termino "unet" se aplica de forma generica al componente denoiser, por lo que la etiqueta no permite deducir la topologia real. Tampoco se detallan el numero de parametros, el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF, DPO o fine-tuning supervisado adicional.
+La información disponible indica únicamente que se trata de un UNet para edición de imágenes, afinado a partir de un modelo denominado "krea2". No se especifica si la arquitectura subyacente es un UNet clásico de difusión latente, un transformer de difusión (DiT) o un híbrido, ni se detallan el número de bloques, las dimensiones de los canales o el tipo de codificador de texto asociado. El sufijo "int8-convrot" sugiere una cuantización a 8 bits con alguna transformación de rotación aplicada a las convoluciones, pero el autor no publica la receta de cuantización, el error de reconstrucción ni las capas afectadas.
 
-La innovacion declarada implicitamente en el nombre es la cuantizacion a int8 con "convrot", presumiblemente una rotacion de pesos orientada a convoluciones para reducir el error de cuantizacion, pero la model card no describe el metodo, no publica metricas de degradacion frente al modelo sin cuantizar y no aclara si requiere nodos personalizados de ComfyUI o un runtime especifico para de-serializar los pesos. Toda afirmacion sobre el algoritmo de cuantizacion es una inferencia a partir del nombre del fichero y debe tratarse como no verificada.
+Tampoco hay datos sobre el entrenamiento: no se indica el número de imágenes, la composición del dataset, el uso de RLHF/DPO (no aplicable en difusión en sentido estricto) ni técnicas de destilación o turbo (el nombre incluye "turbo", lo que habitualmente implica pocos pasos de muestreo, pero no se confirma). No se documenta si el fine-tune se realizó sobre el modelo completo o mediante LoRA fusionado, ni qué hiperparámetros se emplearon.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image) mediante el pipeline image-text-to-image declarado.
-- Edicion de imagen: la model card etiqueta explicitamente el modelo como "UNET (image edit)".
-- Integracion nativa en flujos de trabajo de ComfyUI (etiqueta `comfyui` en el repositorio).
-- Ejecucion en la plataforma cloud RunningHub y exposicion mediante su API, segun los enlaces de la model card.
-- Ejecucion con pesos en int8, lo que permite cargar el denoiser en equipos con menos VRAM que la version sin cuantizar.
-- Soporte de tool calling / function calling: no aplica (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no aplica.
-- Capacidades multilingues: no disponibles; no se documenta el comportamiento del codificador de texto asociado ni los idiomas de los prompts.
-- Capacidades especiales (modo thinking, vision, audio): no documentadas; unicamente generacion y edicion de imagen.
+- Generación y edición de imágenes a partir de texto (pipeline declarado: image-text-to-image).
+- Integración con ComfyUI como nodo de carga de UNet.
+- Ejecución en la plataforma RunningHub, incluyendo su API.
+- Cuantización int8 orientada a reducir el uso de memoria frente a pesos en fp16.
+- No se documentan capacidades de vídeo, audio, tool calling, agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingües ni de comprensión de texto más allá del prompt de imagen.
 
 ## Casos de uso
 
-- Edicion de imagenes por lotes en estudio: cargar el UNET int8 en ComfyUI y aplicar una misma instruccion de edicion a un catalogo de fotografias, aprovechando que los pesos caben en GPU de 24 GB sin recurrir a comparticion de memoria.
-- Prototipado de pipelines de difusion en equipos de desarrollo: al reducir el denoiser a int8, el modelo permite iterar sobre grafos de ComfyUI en estaciones de trabajo con una sola GPU consumer antes de escalar a produccion.
-- Servicio de generacion de imagenes bajo API: desplegar el checkpoint en RunningHub y consumirlo mediante su API para ofrecer generacion de imagenes a una aplicacion web sin mantener infraestructura propia.
-- Generacion de variaciones de producto para comercio electronico: usar el modo de edicion para recomponer fondos, iluminacion o encuadre sobre fotografias reales de producto, manteniendo el sujeto original.
-- Creacion de material grafico para campanas de marketing: producir imagenes base a partir de prompts de texto y refinarlas con edicion iterativa dentro del mismo grafo de ComfyUI.
-- Investigacion sobre cuantizacion de modelos de difusion: comparar este checkpoint int8 "convrot" con el modelo base sin cuantizar para medir la degradacion de calidad y el ahorro de VRAM y de tiempo de carga, siempre que se disponga de la version original de krea2.
-- Maquetacion de storyboards y bocetos conceptuales: generar rapidamente propuestas visuales a partir de descripciones textuales y editarlas despues de forma local, sin enviar material a servicios de terceros.
+- Edición de imágenes en flujos ComfyUI: el checkpoint se carga como UNet en un grafo de difusión para modificar imágenes existentes a partir de instrucciones textuales, aprovechando la cuantización int8 para reducir la VRAM necesaria.
+- Prototipado rápido en RunningHub: al estar alojado en la plataforma del autor, permite probar el modelo sin descargar los 13,2 GB de pesos, útil para validar prompts antes de un despliegue local.
+- Generación de variaciones de producto: en entornos de comercio electrónico se puede usar para producir versiones editadas de fotografías de catálogo, siempre que la licencia upstream lo permita.
+- Automatización vía API: el modelo se puede invocar desde la API de RunningHub para integrar edición de imágenes en pipelines de contenido, con la ventaja de no gestionar infraestructura GPU propia.
+- Reducción de huella de memoria en GPUs de gama alta de consumo: la cuantización int8 permite cargar el UNet en tarjetas con menos VRAM que la requerida por el checkpoint original en precisión completa, aunque el tamaño de 13,2 GB sigue siendo exigente.
+- Investigación sobre cuantización: sirve como caso de estudio para medir la degradación de calidad de un UNet de edición cuantizado a int8 frente al modelo base, comparando resultados visuales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad (FID, CLIP score, similitud con el prompt), ni comparaciones con el modelo krea2 sin cuantizar, ni mediciones de latencia o throughput. La busqueda web realizada no devolvio ningun resultado tecnico relacionado con este modelo.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para los pesos: el fichero del UNET ocupa 12.540 MiB (unos 12,25 GiB) en disco; cargarlo completo en memoria exige al menos esa cantidad solo para el denoiser, a la que hay que sumar activaciones, el codificador de texto y el VAE, que en ComfyUI se cargan como componentes independientes. Estimacion orientativa, no confirmada por el autor.
-- GPU consumer de 24 GB: RTX 4090, RTX 3090 y RTX 4090 D son las candidatas mas razonables para mantener el UNET en VRAM junto al resto del grafo.
-- GPU consumer de 16 GB: RTX 4080, RTX 4070 Ti Super y similares requeririan offloading a RAM o cuantizacion adicional del resto de componentes; no hay confirmacion del autor.
-- GPU profesionales: A100 (40/80 GB), H100 (80 GB) y L40S (48 GB) permiten margen suficiente para lotes grandes y resoluciones altas.
-- Opciones de despliegue: ComfyUI (soporte declarado mediante la etiqueta `comfyui`), plataforma RunningHub en la nube y su API, y descarga directa de Hugging Face. vLLM, TGI, Ollama y llama.cpp no son aplicables a un checkpoint UNET de difusion.
-- Latencia y throughput: no disponibles. No se publican mediciones de tiempo por imagen ni de imagenes por segundo, y no es posible estimarlos sin conocer el modelo base, la resolucion objetivo y el numero de pasos de muestreo.
+- VRAM estimada: no disponible de forma oficial. El archivo de pesos ocupa 12.540 MiB, por lo que la carga del UNet requiere al menos ese espacio más el overhead del runtime, el codificador de texto y el VAE; en la práctica, se necesita una GPU con 16 GB o más para un flujo ComfyUI completo.
+- GPU recomendadas: no especificadas por el autor. Por tamaño de pesos, encajan RTX 4090 (24 GB), RTX 3090 (24 GB), A100 (40/80 GB) y H100; en GPUs de 16 GB el margen es ajustado.
+- ¿Cabe en GPU de consumo? Sí, en modelos con 24 GB de VRAM como la RTX 4090 o la RTX 3090; en 16 GB (RTX 4080, 4070 Ti Super) requiere verificar el resto de componentes del grafo.
+- Opciones de despliegue: ComfyUI (formato nativo del checkpoint), plataforma RunningHub y su API. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que no aplican a modelos de difusión de imagen.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se ha encontrado informacion publica suficiente para una comparativa fiable. La tabla siguiente recoge unicamente lo que puede afirmarse o marcarse explicitamente como no disponible.
-
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| rh-krea2-turbo-int8-convrot-unet | no disponible | no aplica | safetensors int8 (convrot) | no disponible | Hugging Face, ComfyUI, RunningHub |
-| krea2 (modelo base, sin cuantizar) | no disponible | no aplica | no disponible | no disponible (depende del proyecto upstream) | no verificado en esta busqueda |
-| Otras cuantizaciones comunitarias de krea2 (fp8, int8, GGUF) | no disponible | no aplica | no disponible | no disponible | no se han localizado referencias en la busqueda web |
-
-Como referencia cualitativa, frente al modelo base sin cuantizar cabe esperar un tamano de fichero aproximadamente la mitad (int8 frente a fp16) y una degradacion de calidad no cuantificada por el autor. No hay datos de rendimiento que permitan afirmar si esta degradacion es despreciable o significativa.
+No disponible. La información proporcionada no identifica el modelo base "krea2" con suficiente detalle ni ofrece alternativas comparables con parámetros, contexto o licencia verificables.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: la model card se limita a indicar que se sigue la licencia del proyecto original o upstream. No se puede asumir uso comercial sin verificar la licencia de krea2 y de sus dependencias.
-- Riesgo de degradacion por cuantizacion: la conversion a int8 introduce error numerico; el autor no publica ninguna comparacion de calidad frente al modelo sin cuantizar.
-- Metodo "convrot" no documentado: se desconoce que biblioteca o nodo lo interpreta y si ComfyUI estandar puede cargarlo directamente. Verificar antes de integrarlo en produccion.
-- Procedencia del fine-tuning desconocida: no se detallan datos de entrenamiento, resolucion nativa, numero de pasos recomendado, escala de CFG ni prompts de referencia, lo que dificulta reproducir resultados.
-- Sesgos del modelo base no evaluados: al no documentarse el dataset de krea2 ni el del fine-tuning, no es posible caracterizar sesgos demograficos, estilisticos o culturales.
-- Riesgo de alucinacion visual: como cualquier modelo de difusion, puede generar detalles incoherentes, texto ilegible o elementos que no corresponden al prompt; no se han publicado evaluaciones al respecto.
-- Idiomas no soportados declarados: no se indica que idiomas entiende el codificador de texto asociado; se desconoce el comportamiento con prompts en castellano.
-- Adopcion nula: el repositorio registra 0 descargas y 0 likes en la fecha de consulta, por lo que no existe comunidad que haya validado su funcionamiento.
-- Dependencia de la plataforma: parte de la documentacion y del flujo de uso apunta a RunningHub y a su API, lo que puede implicar dependencia de un servicio externo para reproducir el entorno previsto.
-- Fichero de pesos de terceros: al ser un safetensors de 12,5 GB publicado por un tercero, conviene verificar el hash antes de cargarlo en entornos de produccion.
+- Ausencia total de documentación técnica: no hay arquitectura, número de parámetros, dataset ni proceso de cuantización descritos.
+- Licencia no especificada: la model card remite a la licencia del proyecto original o upstream, lo que impide confirmar si el uso comercial está permitido.
+- Riesgo de degradación por cuantización int8: al no publicarse métricas de calidad, no se puede cuantificar la pérdida frente al modelo en precisión completa.
+- Dependencia de la plataforma: el flujo previsto es RunningHub y ComfyUI; fuera de ese ecosistema la integración no está documentada.
+- Sin datos de sesgos: no se describe la composición del dataset de entrenamiento, por lo que no se pueden evaluar sesgos demográficos o culturales en las imágenes generadas.
+- Riesgo de alucinación visual: como todo modelo generativo de imagen, puede producir contenido incoherente con el prompt o con la imagen de entrada; no hay evaluación publicada al respecto.
+- Repositorio sin descargas ni valoraciones en el momento de la consulta, lo que limita la validación por parte de la comunidad.
+- El nombre del archivo (`seeKrea2_genesisInt8Convrot.safetensors`) no coincide con el nombre del repositorio, lo que puede generar confusión en scripts de carga automatizada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RunningHubAI/rh-krea2-turbo-int8-convrot-unet
-- Proyecto original en RunningHub: https://www.runninghub.cn/model/public/2087061239309627394
-- Pagina del autor: https://www.runninghub.cn/user-center/2012385098774876162
-- RunningHub (internacional): https://www.runninghub.ai
-- RunningHub (China): https://www.runninghub.cn
-- Documentacion de la API (ingles): https://www.runninghub.cn/runninghub-api-doc-en/
-- Documentacion de la API (chino): https://www.runninghub.cn/runninghub-api-doc-cn/
-- Entrenamiento de modelos en RunningHub: https://www.runninghub.ai/page-model
-- Nota sobre la busqueda web: no se localizo ningun paper, blog, repositorio ni demo adicional relacionado con este modelo; los resultados devueltos por la busqueda correspondian a foros no relacionados con IA.
+- Proyecto original en RunningHub: https://www.runninghub.ai/model/public/2087022053785370625
+- Página del autor: https://www.runninghub.ai/user-center/2085048586185814018
+- RunningHub International: https://www.runninghub.ai
+- RunningHub China: https://www.runninghub.cn
+- Documentación de la API (inglés): https://www.runninghub.cn/runninghub-api-doc-en/
+- Documentación de la API (chino): https://www.runninghub.cn/runninghub-api-doc-cn/
+- Entrenamiento en RunningHub: https://www.runninghub.ai/page-model

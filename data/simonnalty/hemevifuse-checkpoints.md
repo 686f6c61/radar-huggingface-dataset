@@ -2,88 +2,81 @@
 
 ## Resumen
 
-HemEviFuse-checkpoints es un archivo de checkpoints experimentales en PyTorch publicado por el usuario Simonnalty en Hugging Face. Según las etiquetas del repositorio, se trata de un modelo basado en redes neuronales de grafos (graph neural network, GNN) orientado a tareas de regresión y clasificación. No es una versión final de un modelo, sino un histórico de experimentos agrupados por fecha y configuración: incluye ejecuciones conjuntas de regresión y clasificación, experimentos de tareas individuales, varias arquitecturas y múltiples folds de validación cruzada, con un tamaño total de repositorio de 71,3 GB.
+HemEviFuse-checkpoints es un repositorio de checkpoints experimentales en PyTorch publicados por el usuario Simonnalty bajo el identificador HemEviFuse. No se trata de un modelo de lenguaje generativo, sino de un archivo de pesos entrenados para tareas de regresion y clasificacion mediante una arquitectura de red neuronal de grafos (graph neural network, GNN). Los checkpoints estan agrupados por fecha de experimento original y configuracion, e incluyen tanto experimentos conjuntos de regresion/clasificacion como tareas individuales, con multiples arquitecturas y particiones de validacion cruzada.
 
-Su relevancia como producto terminado es limitada (0 descargas, 0 likes y sin model card detallada en el momento de redactar esta ficha), pero puede ser útil como material de investigación: permite reproducir o continuar experimentos concretos siempre que se disponga de las definiciones del modelo HemEviFuse y de su configuración, que no se incluyen en el repositorio. El propio autor advierte que los experimentos no son equivalentes entre sí y no deben tratarse automáticamente como versiones finales.
+El repositorio tiene un tamano de 248,5 GB y contiene unicamente los ficheros `.pth` archivados, junto con un fichero `weights_sha256.jsonl` que registra rutas relativas, tamanos y sumas de verificacion SHA256. La model card advierte explicitamente de que se trata de experimentos historicos con funciones de perdida y configuraciones distintas, por lo que no deben tratarse como ejecuciones equivalentes ni como versiones finales de un modelo. Para cargar los pesos se requieren las definiciones de modelo y la configuracion correspondientes de HemEviFuse, que no se incluyen en el repositorio.
 
-## Especificaciones técnicas
+La relevancia de este repositorio es limitada fuera del contexto del proyecto original: no hay pipeline definido, no se declara licencia, no se especifican idiomas y no se publican resultados de benchmarks. Su interes principal es la reproducibilidad de experimentos de GNN en tareas de regresion y clasificacion, siempre que se disponga del codigo y la configuracion del autor.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de grafos (GNN), según etiquetas; variante concreta no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantización | no disponible (checkpoints .pth sin cuantización documentada) |
+| Arquitectura | Red neuronal de grafos (graph neural network, GNN); variantes multiples segun experimento |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica a GNN) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | .pth (PyTorch), con manifiesto de integridad weights_sha256.jsonl |
-| Tarea | Regresión y clasificación (conjunta e individual) |
-| Tamaño del repositorio | 71,3 GB |
-| Librería | PyTorch |
-| Pipeline de Hugging Face | no disponible |
-| Fecha de creación | 30 de octubre de 2026 |
+| Formato de pesos | `.pth` (PyTorch); fichero `weights_sha256.jsonl` con checksums |
+| Tamano del repositorio | 248,5 GB |
+| Libreria | PyTorch |
+| Tareas | Regresion y clasificacion (conjuntas e individuales) |
+| Validacion cruzada | Multiples folds; cada fichero Fold corresponde a un fold |
 
 ## Arquitectura y entrenamiento
 
-Las etiquetas del repositorio identifican el modelo como una red neuronal de grafos, un tipo de arquitectura que procesa datos con estructura de grafo mediante pasos de mensaje entre nodos, aristas y, en su caso, atributos globales. No obstante, la variante concreta (GCN, GAT, GraphSAGE, message passing personalizado, etc.), el número de capas y el tamaño en parámetros no están documentados en la model card. El README indica que el archivo contiene varias arquitecturas y configuraciones distintas, con funciones de pérdida y ajustes diferentes entre experimentos, por lo que cada checkpoint debe tratarse como una ejecución independiente.
+La informacion disponible indica que HemEviFuse emplea una arquitectura de red neuronal de grafos orientada a tareas de regresion y clasificacion. El repositorio agrupa checkpoints de multiples arquitecturas y configuraciones, con funciones de perdida y ajustes distintos entre experimentos. Cada fichero de fold corresponde a una particion de validacion cruzada, lo que sugiere un proceso de evaluacion con k-fold sobre el conjunto de datos original.
 
-Sobre el entrenamiento no hay datos publicados: se desconoce el dataset utilizado, su composición, el número de grafos o ejemplos y las métricas obtenidas. Al no ser un modelo generativo de lenguaje, conceptos como preentrenamiento con tokens, RLHF o DPO no aplican. Cada archivo Fold corresponde a un fold de validación cruzada, lo que sugiere una metodología de evaluación basada en particiones múltiples, aunque los resultados por fold no se han publicado. La carga de los pesos exige las definiciones del modelo HemEviFuse y su configuración, que están fuera del repositorio.
+No se especifican en la model card el numero de parametros, la composicion del dataset de entrenamiento, el numero de tokens o muestras, ni si se aplicaron tecnicas de RLHF, DPO u otras. Tampoco se detallan innovaciones tecnicas como decodificacion especulativa o atencion lineal, que no aplican a este tipo de modelo. La model card senala que los experimentos son historicos y que las diferencias de configuracion impiden tratarlos como ejecuciones equivalentes. No se incluyen los datasets de entrenamiento ni credenciales de cuenta; solo los checkpoints `.pth` archivados.
 
 ## Capacidades
 
-- Regresión sobre datos con estructura de grafo, según las etiquetas del repositorio.
-- Clasificación sobre datos con estructura de grafo.
-- Modelado multitarea: existen experimentos que abordan regresión y clasificación de forma conjunta, además de experimentos por tarea individual.
-- Checkpoints por fold de validación cruzada, útiles para análisis de varianza entre folds y agregación tipo ensemble.
-- Verificación de integridad de los archivos mediante el manifiesto weights_sha256.jsonl, que registra rutas, tamaños y checksums SHA256.
-- No es un modelo generativo: no ofrece generación de texto, razonamiento en lenguaje natural, tool calling, soporte de agentes, capacidades multilingües ni modos de pensamiento extendido; el pipeline en Hugging Face figura como no disponible.
+- Regresion sobre datos representados como grafos, segun la configuracion del experimento correspondiente.
+- Clasificacion sobre datos representados como grafos.
+- Experimentos conjuntos de regresion y clasificacion (multitarea) en determinadas configuraciones.
+- Evaluacion mediante validacion cruzada con multiples folds.
+- Carga de pesos condicionada a las definiciones de modelo y configuracion de HemEviFuse, no incluidas en el repositorio.
+- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, audio, tool calling, agentes ni multilingues.
 
 ## Casos de uso
 
-- Reproducción de experimentos previos: cada directorio conserva el identificador del experimento original y cada archivo Fold corresponde a un fold concreto; con las definiciones del modelo se pueden recargar los pesos y verificar resultados históricos de investigación.
-- Reanudación del entrenamiento: los checkpoints .pth permiten partir de un estado previo para continuar el entrenamiento con más épocas o datos nuevos, evitando repetir el proceso desde cero.
-- Estudios de ablación entre arquitecturas: el archivo incluye varias arquitecturas y funciones de pérdida sobre las mismas tareas, lo que facilita comparar configuraciones de forma controlada.
-- Análisis de estabilidad por validación cruzada: al existir un checkpoint por fold, se puede medir la varianza del rendimiento entre particiones antes de seleccionar una configuración final.
-- Ensembles de modelos de grafo: combinar las predicciones de los modelos de cada fold puede mejorar la robustez frente a un único modelo, aprovechando la diversidad de particiones e inicializaciones.
-- Inicialización para tareas relacionadas: los pesos pueden servir como punto de partida (transferencia) para nuevos experimentos de regresión o clasificación sobre grafos similares, aunque sin garantías al no estar documentado el entrenamiento.
-- Auditoría y trazabilidad en MLOps: el manifiesto de checksums SHA256 permite verificar que los pesos descargados coinciden con los originales, un requisito habitual en flujos reproducibles.
-- Material docente sobre experimentación con GNN: la organización del histórico (fechas, configuraciones, folds) ilustra buenas prácticas de gestión de checkpoints en proyectos reales.
+- Reproduccion de experimentos de GNN: cargar los checkpoints con las definiciones de modelo y configuracion originales de HemEviFuse para replicar los resultados de regresion y clasificacion reportados en su momento.
+- Analisis comparativo de funciones de perdida: al agrupar experimentos con distintas funciones de perdida, permite estudiar el efecto de cada una sobre el rendimiento en validacion cruzada.
+- Estudio de estabilidad entre folds: cada fichero Fold corresponde a una particion, lo que facilita analizar la varianza del rendimiento entre particiones de validacion cruzada.
+- Investigacion sobre arquitecturas GNN alternativas: el repositorio incluye multiples arquitecturas, util para comparar disenos sobre la misma tarea.
+- Auditoria de integridad de pesos: el fichero `weights_sha256.jsonl` permite verificar la integridad de cada checkpoint mediante SHA256 antes de su uso.
+- Base para transferencia a tareas similares: los pesos pueden servir como punto de partida en experimentos de regresion o clasificacion sobre grafos, siempre que la arquitectura coincida.
+- Docencia e investigacion academica: util como material de estudio de flujos de entrenamiento con validacion cruzada en GNN, dado que se archivan checkpoints por experimento y fold.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Tampoco se han publicado métricas por fold, comparativas entre las arquitecturas incluidas ni evaluaciones frente a otros modelos de la misma tarea.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Almacenamiento: se necesitan al menos 72 GB de disco para clonar el repositorio completo (71,3 GB), más espacio adicional si se duplican o descomprimen los archivos.
-- VRAM para inferencia: no disponible. Depende de la arquitectura concreta de cada checkpoint, cuyo tamaño en parámetros no está documentado. Como referencia general, la VRAM necesaria para cargar un checkpoint .pth es aproximadamente proporcional a su número de parámetros y a su precisión numérica; conviene inspeccionar cada archivo con las definiciones del modelo antes de estimar.
-- GPU recomendadas: no disponible. Al tratarse de GNN y no de un LLM, en principio no se requieren aceleradores de datacenter (A100, H100), pero no puede confirmarse qué hardware es necesario para estos checkpoints concretos.
-- Consumer GPU: no disponible como dato verificado. En proyectos de GNN de escala típica es habitual que la inferencia quepa en GPU de consumo, pero el tamaño de estos modelos no está documentado, por lo que debe comprobarse caso por caso.
-- Despliegue: únicamente mediante PyTorch, cargando cada checkpoint con las definiciones del modelo HemEviFuse y su configuración correspondiente. Los stacks de servicio de LLM como vLLM, llama.cpp, Ollama o TGI no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; depende del tamano de cada checkpoint y de la arquitectura concreta, no especificados.
+- GPU recomendadas: no disponible; al tratarse de GNN en PyTorch, se puede usar CUDA si los checkpoints y las definiciones de modelo lo permiten, pero no se documenta.
+- Compatibilidad con GPU de consumo: no disponible; el repositorio ocupa 248,5 GB en total, aunque cada checkpoint individual puede ser de menor tamano.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load`) empleando las definiciones de modelo de HemEviFuse; no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Se trata de un archivo de checkpoints experimentales personales, sin licencia declarada, sin métricas publicadas y sin model card técnica, por lo que no existe una base de datos objetiva para compararlo con modelos GNN publicados de tareas equivalentes. Una comparación rigurosa exigiría conocer la tarea exacta, el dataset y los resultados por fold, datos que el autor no ha incluido.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria con parametros, contexto, rendimiento y licencia documentados.
 
 ## Limitaciones y advertencias
 
-- Naturaleza experimental: el propio autor advierte que los experimentos tienen funciones de pérdida y ajustes distintos, no son equivalentes entre sí y no deben tratarse automáticamente como versiones finales del modelo.
-- Sin licencia declarada: la ausencia de licencia impide determinar los términos de reutilización, redistribución o uso comercial; es necesario contactar con el autor antes de cualquier despliegue.
-- Sin métricas publicadas: no hay benchmarks ni resultados por fold, por lo que la calidad real de los modelos es desconocida.
-- Dependencia externa para la carga: los checkpoints exigen las definiciones del modelo HemEviFuse y su configuración, que no están en el repositorio; sin ellas, los archivos .pth no son utilizables.
-- Sin validación comunitaria: 0 descargas y 0 likes; no hay evidencia de uso ni revisión por terceros.
-- Sesgos: no disponible; al no publicarse el dataset de entrenamiento, no puede evaluarse el sesgo ni la cobertura de los datos.
-- Riesgo de error: al no ser un modelo generativo de lenguaje, el riesgo de alucinación textual no aplica como tal, pero los errores de regresión y clasificación no pueden cuantificarse sin métricas publicadas.
-- Seguridad al cargar pesos: los archivos .pth se cargan con torch.load y emplean serialización pickle, que puede ejecutar código arbitrario; descarga solo de la fuente original y verifica los checksums SHA256 del manifiesto weights_sha256.jsonl antes de cargar nada.
-- Contenido del repositorio: el README confirma que no se incluyen datasets de entrenamiento ni credenciales de cuentas; solo los archivos de checkpoint .pth archivados.
-- Contexto e idioma: no aplicables, dado que no es un modelo de lenguaje.
+- Los checkpoints son experimentos historicos con funciones de perdida y configuraciones distintas; no deben tratarse como ejecuciones equivalentes ni como versiones finales del modelo.
+- No se incluyen las definiciones de modelo ni la configuracion necesarias para cargar los pesos; sin ellas, los checkpoints no son utilizables.
+- No se declara licencia, lo que impide determinar las condiciones de uso comercial o redistribucion.
+- No se especifican idiomas soportados ni pipeline, por lo que no es un modelo de lenguaje y no ofrece capacidades de generacion de texto.
+- No se publican datasets de entrenamiento, lo que limita la evaluacion de sesgos y la reproducibilidad completa.
+- No se han publicado resultados de benchmarks, por lo que no es posible valorar su rendimiento frente a alternativas.
+- El repositorio ocupa 248,5 GB; conviene verificar la integridad de cada fichero con `weights_sha256.jsonl` antes de su uso.
+- Riesgo de alucinacion: no aplica en el sentido habitual de modelos generativos, pero si existe riesgo de extrapolacion incorrecta en tareas de regresion o clasificacion fuera de la distribucion de entrenamiento.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Simonnalty/HemEviFuse-checkpoints
-- Perfil del autor en Hugging Face: https://huggingface.co/Simonnalty
-- Guía de checkpointing de Hugging Face Accelerate (referencia general sobre gestión de checkpoints, no específica de este modelo): https://huggingface.co/docs/accelerate/usage_guides/checkpoint
-
-No se han encontrado papers, blogs oficiales, repositorios de código adicionales ni demos asociados a este modelo en la búsqueda web.

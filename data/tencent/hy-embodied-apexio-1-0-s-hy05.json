@@ -5,7 +5,7 @@
   "author": "tencent",
   "url": "https://huggingface.co/tencent/Hy-Embodied-Apexio-1.0-s-hy05",
   "created_at": "2026-11-27T06:12:57.000Z",
-  "updated_at": "2026-12-03T07:26:41.000Z",
+  "updated_at": "2026-12-10T04:08:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -19,6 +19,7 @@
     "flow-matching",
     "pose100",
     "pre-trained",
+    "arxiv:2612.13810",
     "license:apache-2.0",
     "region:us"
   ],

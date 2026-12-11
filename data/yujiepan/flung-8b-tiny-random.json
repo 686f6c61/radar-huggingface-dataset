@@ -23,8 +23,8 @@
     "base_model:finetune:black-forest-labs/flung-8b",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 1,
+  "downloads_30d": 67,
   "trending_score": 0,
   "parameters": 9975424,
   "parameters_human": "10.0M",

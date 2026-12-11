@@ -2,94 +2,107 @@
 
 ## Resumen
 
-kai-skill-lora es una colección de dos adaptadores LoRA (PEFT) desarrollados por el usuario Songkai sobre el modelo base Qwen/Qwen3-4B-Instruct-2507. No se trata de un modelo completo, sino de pesos incrementales que deben cargarse sobre el modelo base para especializarlo en dos tareas concretas de generación de contenido: la creación de presentaciones (`slide-creator`) y la generación de informes estructurados (`kai-report-creator`). Cada adaptador produce una representación intermedia (IR/BRIEF) que posteriormente un renderizador determinista propio de cada Skill transforma en el artefacto final.
+kai-skill-lora es una colección de dos adaptadores LoRA publicados por el usuario Songkai sobre el modelo base Qwen/Qwen3-4B-Instruct-2507. No es un modelo completo, sino un par de adaptadores PEFT que especializan el modelo base en dos tareas concretas de generación de contenido: la creación de presentaciones (`slide-creator`) y la generación de informes estructurados (`kai-report-creator`). Cada adaptador produce una representación intermedia (IR o BRIEF) que un renderizador determinista posterior convierte en el artefacto final.
 
-El repositorio incluye dos subcarpetas diferenciadas: `content/`, que escribe la representación intermedia para ambas Skills, y `router/`, que clasifica la petición y la dirige a la Skill adecuada, incluyendo la capacidad de rechazar solicitudes fuera de alcance. Ambos adaptadores se entrenaron con QLoRA sobre una GPU RTX 4090, según se deduce de los nombres internos de los checkpoints (`4090-qlora-full-v4fix3` y `4090-router-lora-fix1`).
+El repositorio separa las responsabilidades en dos subcarpetas: `content`, que escribe la IR para ambas habilidades, y `router`, que clasifica la petición y la dirige a la habilidad correcta, incluyendo el rechazo de solicitudes fuera de alcance. Esta separación permite cargar y descargar adaptadores según la fase del pipeline, aunque en la práctica ambos se usan de forma secuencial.
 
-La relevancia de esta publicación es acotada: se trata de un experimento personal con cero descargas y cero likes en el momento de la consulta, orientado a un pipeline muy específico de generación de artefactos. Su interés técnico reside en el patrón de diseño (LoRA de contenido más LoRA de enrutamiento, con renderizador externo determinista) y en la evaluación publicada sobre un conjunto reservado de 60 casos, que documenta tanto los aciertos como los fallos conocidos aceptados en la decisión de release.
+El interés del proyecto es doble. Por un lado, demuestra que un modelo de 4B parámetros con un adaptador LoRA puede igualar en primera pasada a un modelo profesor mucho mayor (GLM-5.3) cuando este último dispone del contrato completo de la habilidad en el contexto. Por otro, cuantifica con detalle el coste y la latencia de ambas aproximaciones, lo que resulta útil para quien evalúe alternativas locales frente a APIs comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3-4B-Instruct-2507 |
-| Parametros totales | No disponible (adaptadores LoRA; el modelo base tiene 4B) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3 |
+| Parametros totales | No disponible (adaptadores LoRA; el base Qwen3-4B-Instruct-2507 tiene ~4B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3-4B-Instruct-2507) |
-| Tipos de cuantizacion | No disponible (adaptadores en safetensors; el entrenamiento se realizó con QLoRA) |
-| Idiomas soportados | Chino (zh) e inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`adapter_model.safetensors` + `adapter_config.json`) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Qwen3-4B-Instruct-2507) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada; la evaluacion se realizo en 4 bits |
+| Idiomas soportados | Chino (zh) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adapter_model.safetensors) + adapter_config.json |
 
 ## Arquitectura y entrenamiento
 
-Los adaptadores se construyen sobre Qwen3-4B-Instruct-2507, un transformer decoder-only de 4.000 millones de parámetros. El ajuste se realizó mediante QLoRA (cuantización del base más adaptadores de bajo rango), según indican los identificadores de checkpoint incluidos en la model card. El repositorio separa dos adaptadores con funciones distintas: el adaptador de contenido, entrenado para emitir la representación intermedia de ambas Skills, y el adaptador de enrutamiento, entrenado para clasificar la petición entrante y derivarla a la Skill correcta o rechazarla si queda fuera de alcance.
+El modelo base es Qwen3-4B-Instruct-2507, un transformer decoder-only de la familia Qwen3. Sobre él se aplican dos adaptadores LoRA independientes entrenados con QLoRA en una RTX 4090 (los nombres internos de los adaptadores, `4090-qlora-full-v4fix3` y `4090-router-lora-fix1`, así lo indican). Los datos de entrenamiento fueron generados por GLM-5.3, que actúa como profesor, usando el endpoint de codificación de BigModel con temperatura 0.3 y esfuerzo de razonamiento bajo. No se especifica el número de tokens de entrenamiento ni la composición exacta del dataset.
 
-El diseño no busca que el modelo genere el artefacto final directamente, sino una IR/BRIEF que un renderizador determinista convierte en la presentación o el informe. Esta separación traslada la corrección sintáctica del formato al renderizador y deja al modelo la tarea semántica de estructurar el contenido. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La evaluación se realizó sobre un conjunto reservado de 60 casos nunca vistos en entrenamiento, con calibres declarados de kai-report-creator v1.28.1 y slide-creator v2.34.2.
+La innovación principal no está en la arquitectura, sino en el contrato de salida: el adaptador `content` aprende a emitir una representación intermedia con formato fijo (IR o BRIEF) que un renderizador determinista convierte después en HTML o en el documento final. El adaptador `router` aprende a clasificar la petición entre las dos habilidades o a rechazarla. El autor documenta que este contrato no emerge de forma espontánea en modelos grandes sin instrucciones explícitas: GLM-5.3 con prompts desnudos obtuvo 0/60 en enrutamiento y 0/52 en IR, mientras que con el contrato completo en contexto alcanzó 60/60 y 45/52. Esto sugiere que la ganancia del ajuste fino consiste en internalizar el formato, no en añadir conocimiento nuevo.
 
 ## Capacidades
 
-- Generación de la representación intermedia (IR/BRIEF) para presentaciones mediante la Skill `slide-creator`.
-- Generación de la representación intermedia para informes estructurados mediante la Skill `kai-report-creator`.
-- Enrutamiento de peticiones a la Skill adecuada, incluyendo rechazo explícito de solicitudes fuera de alcance.
-- Generación de texto en chino e inglés.
-- Producción de contenido estructurado con KPIs, gráficos y bloques de marcado propios del formato de cada Skill.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso genérico, visión, audio ni modo thinking en la información disponible.
+- Generación de la representación intermedia (IR/BRIEF) para presentaciones (`slide-creator`) e informes estructurados (`kai-report-creator`).
+- Enrutamiento de peticiones a la habilidad adecuada, con rechazo explícito de solicitudes fuera de alcance.
+- Generación de gráficos en la IR, con sintaxis validada por un validador externo (se documentan fallos concretos en tipos de gráfico ilegales).
+- Generación de bloques KPI en informes, aunque con fallos documentados cuando el KPI se escribe como prosa sin cifra real.
+- Soporte bilingüe chino-inglés, limitado a los dos idiomas declarados.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión ni audio.
+- No se documenta un modo de razonamiento explícito ni etiquetas think en la información disponible.
 
 ## Casos de uso
 
-- Generación automatizada de presentaciones corporativas: el adaptador `content` recibe un brief textual y emite la IR que el renderizador de `slide-creator` convierte en una deck estructurada, lo que permite estandarizar el formato de presentaciones internas sin intervención manual del diseño.
-- Creación de informes periódicos estructurados: con `kai-report-creator`, el modelo transforma datos y peticiones en un BRIEF con secciones, KPIs y gráficos declarativos, adecuado para informes recurrentes donde la plantilla es fija y solo cambia el contenido.
-- Enrutamiento en un pipeline multi-Skill: el adaptador `router` actúa como primera etapa de un sistema que decide si la petición corresponde a una presentación, a un informe o a ninguna de las dos, evitando que el generador de contenido procese solicitudes fuera de dominio.
-- Prototipado de asistentes de documentación internos: al ser un adaptador de 0,5 GB sobre un base de 4B, puede desplegarse en una estación de trabajo con GPU consumer para experimentar con flujos de generación de artefactos antes de invertir en infraestructura mayor.
-- Investigación sobre separación modelo-renderizador: el patrón de LoRA de contenido más renderizador determinista sirve como caso de estudio reproducible para quienes diseñan pipelines donde la validez sintáctica se delega fuera del modelo.
-- Evaluación de técnicas QLoRA en GPUs consumer: los checkpoints documentan un entrenamiento realizado en una RTX 4090, lo que lo convierte en una referencia práctica para ajustar adaptadores sobre modelos de 4B en hardware de gama alta de consumo.
+- Generación automatizada de presentaciones corporativas: el adaptador `content` recibe un brief textual y emite la IR que el renderizador de `slide-creator` convierte en diapositivas. Es adecuado porque el formato de salida está fijado y validado, lo que reduce la variabilidad frente a pedir HTML directamente a un modelo general.
+- Generación de informes estructurados con secciones y gráficos: el adaptador produce el BRIEF que `kai-report-creator` renderiza. Encaja en pipelines donde el informe debe seguir una plantilla estricta y pasar validadores automáticos antes de publicarse.
+- Clasificación y enrutamiento en un servicio multi-habilidad: el adaptador `router` decide si una petición corresponde a presentaciones, a informes o a ninguna de las dos, lo que permite montar un endpoint único que derive al trabajador correcto.
+- Despliegue local sin dependencia de API: con ~78 s de mediana por caso en una RTX 4090 en 4 bits, el sistema es viable para generación por lotes nocturna o para entornos con requisitos de soberanía del dato, donde no se quiere enviar contenido a un proveedor externo.
+- Prototipado de contratos de formato para nuevas habilidades: el par router+content sirve como plantilla para entrenar adaptadores equivalentes sobre otras tareas con salida estructurada, reutilizando el mismo pipeline de validación.
+- Evaluación comparativa local frente a API: el repositorio incluye la metodología y los números de la comparación con GLM-5.3, lo que permite reproducir el experimento para decidir entre inferencia local y API en función de coste, latencia y cuota.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre conjunto reservado y secreto de 60 casos (gate-3), con los calibres kai-report-creator v1.28.1 y slide-creator v2.34.2:
+Evaluación sobre un conjunto reservado de 60 casos, nunca usado en entrenamiento, con la calibración kai-report-creator v1.28.1 y slide-creator v2.34.2.
 
-| Metrica | Resultado | Umbral |
+| Metrica | Este modelo (Qwen3-4B + LoRA) | GLM-5.3, prompts desnudos | GLM-5.3, Skill completo |
+|---|---|---|---|
+| Enrutamiento | 60/60 | 0/60 | 60/60 |
+| IR primera pasada | 46/52 (88,5%) | 0/52 | 45/52 (86,5%) |
+| IR tras reparación | No medido (una pasada) | No aplica | 52/52 |
+| Slide, nivel estricto | 24/26 | No disponible | 26/26 |
+| Slide, validación ordinaria | 26/26 | No disponible | No disponible |
+| Report, primera pasada | 20/26 | No disponible | 21/26 |
+
+Datos de coste y latencia medidos el 2026-11-01:
+
+| Metrica | Este modelo (RTX 4090, 4 bits, single-stream) | GLM-5.3 (API) |
 |---|---|---|
-| Enrutamiento (routing) | 60/60 | No disponible |
-| Validación IR a primera pasada | 46/52 (88,5%) | ≥45/52 |
-| IR de slide-creator | 26/26 (24/26 con calibre estricto de producción) | No disponible |
-| IR de kai-report-creator | 20/26 | No disponible |
+| Tokens de salida por caso activado | ~1.500 (≈29 enrutamiento + ≈1.500 IR) | ~3.000 |
+| Tiempo mediano por caso activado | 77,7 s (2,1 s enrutamiento + 75,6 s IR) | 15,7 s |
+| Tokens totales del conjunto | No disponible | 157.153 |
+| Coste por llamada | 0 | Coste de API |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor advierte que la cercanía observada entre 45/52 y 46/52 no constituye una afirmación de equivalencia estadística, y que el efecto del bucle de reparación en el modelo LoRA no se ha medido.
 
 ## Requisitos de hardware
 
-- El repositorio de adaptadores ocupa 0,5 GB; el modelo base Qwen3-4B-Instruct-2507 debe descargarse aparte.
-- VRAM estimada para inferencia: aproximadamente 8-9 GB en FP16 para el base de 4B más los adaptadores; alrededor de 3-4 GB con cuantización de 4 bits del base.
-- GPU recomendadas: RTX 4090, RTX 3090, A100 o H100 para FP16; GPUs consumer con 8 GB o más para cuantización de 4 bits.
-- Cabe en GPU consumer: sí, en tarjetas con al menos 8 GB de VRAM en cuantización de 4 bits y 16 GB en FP16.
-- Opciones de despliegue: transformers con PEFT (`PeftModel.from_pretrained` con el subfolder correspondiente), vLLM con soporte de adaptadores LoRA, y llama.cpp/Ollama previa conversión del adaptador a GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: el adaptador pesa ~0,5 GB en el repositorio; el modelo base Qwen3-4B en 4 bits ocupa aproximadamente 2,5-3 GB, por lo que el conjunto cabe holgadamente en GPUs de consumo con 8 GB o más. En fp16 el base requiere unos 8 GB.
+- GPU recomendadas: RTX 4090 (usada en la evaluación), A100, H100 para mayor throughput. Cualquier GPU consumer con 8-12 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070) debería poder ejecutar el modelo en 4 bits.
+- Cabe en GPU consumer: sí, en 4 bits con 8 GB o más.
+- Opciones de despliegue: transformers + peft (documentado en la model card), y previsiblemente vLLM, TGI o llama.cpp tras fusionar los adaptadores, aunque el autor solo menciona la comparación de stacks de inferencia como trabajo futuro (fase 2).
+- Latencia y throughput: mediana de 77,7 s por caso activado en RTX 4090 a 4 bits y single-stream, desglosada en 2,1 s de enrutamiento y 75,6 s de generación de IR. No se documenta throughput agregado ni latencia en otros hardwares.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kai-skill-lora | LoRA sobre base de 4B | No disponible | Adaptadores para slide-creator y kai-report-creator | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3-4B-Instruct-2507 | 4B | No disponible | Modelo base generalista de instrucciones | Apache-2.0 | Hugging Face |
-| Adaptadores LoRA comunitarios para Qwen3 | Variable | Heredado del base | Especializaciones diversas por tarea | Variable | Hugging Face |
+| kai-skill-lora (este) | ~4B (base) + LoRA | No disponible | Adaptador especializado en IR para presentaciones e informes | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-4B-Instruct-2507 | ~4B | No disponible en la informacion proporcionada | Modelo generalista base | Apache 2.0 | Hugging Face |
+| GLM-5.3 | No disponible | No disponible | Modelo profesor, uso vía API | No disponible | API BigModel |
 
-No se dispone de información sobre modelos directamente comparables en la misma categoría de generación de artefactos estructurados mediante IR más renderizador.
+La comparación relevante es frente a GLM-5.3 con el contrato completo: primera pasada casi idéntica (46/52 frente a 45/52), pero GLM-5.3 alcanza 52/52 con una ronda de reparación, mientras que el efecto de reparación en el LoRA no se ha medido. En latencia, la API es unas cinco veces más rápida por caso, pero el modelo local no tiene coste por llamada ni límite de cuota.
 
 ## Limitaciones y advertencias
 
-- Los adaptadores no son un modelo autónomo: requieren cargar Qwen/Qwen3-4B-Instruct-2507 y el renderizador determinista de cada Skill para producir artefactos finales.
-- Fallos conocidos aceptados en la decisión de release (2026-11-01): report-05, report-09 y report-17 presentan fallos persistentes de semántica de KPI (KPI escrito como prosa, sin cifra real), tras dos rondas de datos de reparación dirigidos.
-- report-18 y report-26 generan sintaxis de gráfico ilegal (`type=table`).
-- report-24 emite un bloque de barras sin el marcador obligatorio.
-- slide-01 y slide-09 superan la validación ordinaria pero son rechazados por el gate estricto de pre-escritura de producción; se trata de una limitación del gate de producción, no de un fallo del modelo en el calibre ordinario.
-- Idiomas limitados a chino e inglés; no se documenta soporte de castellano.
-- Riesgo de alucinación inherente a un modelo de 4B en tareas de generación estructurada; la IR generada debe validarse antes de renderizar en entornos de producción.
-- Licencia Apache-2.0, que permite uso comercial, pero el modelo base Qwen3-4B-Instruct-2507 impone sus propias condiciones que deben verificarse por separado.
-- Proyecto con cero descargas y cero likes en el momento de la consulta, sin mantenimiento documentado ni comunidad establecida.
+- El adaptador de informes falla de forma persistente en tres casos de semántica de KPI (report-05, 09, 17): escribe el KPI como prosa sin cifra real, y sobrevivió a dos rondas de datos de reparación dirigidos.
+- Fallos de sintaxis de gráficos: tipo de gráfico ilegal `type=table` en report-18 y report-26, y bloque de barras sin marcador obligatorio en report-24.
+- Dos casos de presentación (slide-01 y slide-09) pasan la validación ordinaria pero son rechazados por la puerta estricta de producción; el autor lo clasifica como problema de la puerta, no del modelo.
+- El contrato de formato no emerge sin instrucciones: sin el prompt de habilidad, el modelo base no produce la IR esperada. Cualquier uso debe acompañarse del contrato y del renderizador correspondientes.
+- Solo se declaran chino e inglés; no hay evidencia de calidad en otros idiomas.
+- Riesgo de alucinación en cifras: el propio diseño intenta mitigarlo dejando el bloque KPI explícitamente vacío cuando no hay datos reales, pero los fallos documentados muestran que la mitigación no es completa.
+- El modelo no ha sido evaluado en el bucle de reparación, por lo que su rendimiento en producción con reintentos es desconocido.
+- Es un adaptador, no un modelo autónomo: requiere cargar el base Qwen3-4B-Instruct-2507 y el renderizador de cada habilidad. La licencia Apache 2.0 del adaptador no exime de cumplir la licencia del base.
+- El repositorio tiene cero descargas y cero likes en el momento de la consulta; no hay validación independiente por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Songkai/kai-skill-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Repositorio PEFT: https://github.com/huggingface/peft
+- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados a este modelo.

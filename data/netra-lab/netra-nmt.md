@@ -2,111 +2,116 @@
 
 ## Resumen
 
-Netra NMT es un modelo de traduccion automatica neuronal especializado en el par de idiomas ingles-khmer (camboyano), desarrollado por Netra-Lab. Se trata de un transformer encoder-decoder de 77 millones de parametros entrenado desde cero sobre aproximadamente 220 millones de tokens de texto paralelo, capaz de traducir en ambas direcciones (EN→KM y KM→EN) con un unico conjunto de pesos. Su interes principal radica en que ofrece una calidad competitiva en ingles→khmer con una huella muy reducida: 77M de parametros frente a los 350M-3B de las alternativas multilingues como NLLB o MADLAD-400.
+Netra NMT es un modelo de traducción automática inglés↔khmer desarrollado por Netra-Lab. Se trata de un transformer encoder-decoder de 77 millones de parámetros entrenado desde cero sobre unos 220 millones de tokens de texto paralelo, capaz de cubrir ambas direcciones (inglés→khmer y khmer→inglés) con un único conjunto de pesos. Su propuesta diferencial es la eficiencia: un modelo dos órdenes de magnitud menor que las alternativas multilingües de NLLB o MADLAD-400, pero con un rendimiento competitivo en la dirección inglés→khmer.
 
-El modelo se distribuye principalmente en formato ONNX con pesos fp16, lo que permite ejecutar inferencia sobre ONNX Runtime en CPU sin necesidad de PyTorch. Segun la model card, en CPU logra 65,6 ms por frase con decodificacion greedy, frente a 550,8 ms de NLLB-350M. Tambien se publican los pesos en safetensors para fine-tuning. Esta pensado para escenarios de despliegue ligero, traduccion de bajo资源 y aplicaciones en las que el coste computacional o la ausencia de GPU son una restriccion real.
+El modelo se distribuye principalmente en formato ONNX Runtime, lo que permite ejecutarlo en CPU sin dependencia de PyTorch, y se acompaña del paquete `netra-nmt` (PyPI), una imagen Docker con aplicación web y API REST, y pesos en safetensors para reentrenamiento. La arquitectura emplea un encoder profundo (12 capas) y un decoder superficial (2 capas), una asimetría deliberada que reduce el coste de decodificación sin sacrificar la representación de la entrada.
 
-La licencia de los pesos es MIT, aunque los terminos del corpus de entrenamiento deben verificarse por separado antes de un uso comercial. El modelo no esta pensado como traductor multilingue general, sino como un especialista bidireccional en un par de idiomas concreto.
+Es relevante ahora porque cubre un par de lenguas con poca cobertura en modelos abiertos y lo hace con un coste de inferencia muy bajo en CPU: según la model card, 39,1 ms por frase en modo greedy y 63,5 ms con beam-5 en un Intel i7-13700KF, frente a los 550,8 ms por frase de NLLB-350M. La licencia MIT facilita su integración comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (12 capas encoder, 2 capas decoder), d_model 512, 8 cabezas, FFN 2048 |
+| Arquitectura | Transformer encoder-decoder (encoder profundo de 12 capas, decoder superficial de 2 capas), d_model 512, 8 cabezas, FFN 2048 |
 | Parametros totales | 77M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Pesos exportados en fp16 (ONNX); no se documentan otras cuantizaciones |
-| Idiomas soportados | Ingles (en) y khmer (km) |
-| Licencia | MIT (pesos); datos de entrenamiento sujetos a sus propios terminos |
-| Formato de pesos | ONNX (encoder.onnx 136 MB, decoder_step.onnx 52 MB) y safetensors (fp16) para fine-tuning |
-| Vocabulario | 32K (SentencePiece unigram compartido) |
-| Posicional | Rotary position embeddings (RoPE) |
-| Normalizacion | RMSNorm (pre-norm) |
-| Activacion FFN | SwiGLU |
-| Embeddings | Tabla unica compartida entre encoder, decoder y cabeza de salida (tied) |
-| KV cache | Si, en el decoder exportado |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | fuentes truncadas a 256 tokens |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (en) y khmer (km) |
+| Licencia | MIT |
+| Formato de pesos | ONNX (encoder.onnx, decoder_step.onnx) y safetensors (fp16 para fine-tuning) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer encoder-decoder con una configuracion asimetrica: 12 capas en el encoder y solo 2 en el decoder (deep encoder, shallow decoder), con d_model de 512, 8 cabezas de atencion y FFN de 2048. Emplea rotary position embeddings, RMSNorm en pre-norm, activacion SwiGLU, una unica tabla de embeddings compartida entre encoder, decoder y la cabeza de salida (tied embeddings) y KV cache en el decoder. La entrada se marca con un token de idioma destino (`<2km>` o `<2en>`), seguido del texto fuente. El preprocesado incluye normalizacion NFC y minusculizacion para el ingles, y segmentacion de palabras con khmercut para el khmer; el paquete de inferencia realiza este preprocesado automaticamente.
+El modelo sigue una arquitectura transformer encoder-decoder con asimetría encoder/decoder: 12 capas en el encoder y solo 2 en el decoder, con d_model de 512, 8 cabezas de atención y FFN de 2048. Incorpora embeddings posicionales rotatorios (RoPE), RMSNorm en configuración pre-norm, activación SwiGLU, una única tabla de embeddings compartida entre encoder, decoder y la cabeza de salida (tied), y caché KV para la decodificación. El vocabulario es de 32.000 tokens con tokenizador SentencePiece. La dirección de traducción se controla mediante un marcador de idioma objetivo (`<2km>` o `<2en>`) antepuesto a la fuente; el inglés se normaliza en NFC y se pasa a minúsculas, y el khmer se segmenta en palabras con khmercut.
 
-El entrenamiento se realizo desde cero (sin pesos preentrenados) sobre aproximadamente 2,4 millones de pares unicos procedentes de cuatro fuentes (datos sinteticos y ParaCrawl), deduplicados y filtrados por longitud, y utilizados en ambas direcciones hasta sumar 4,2 millones de ejemplos (unos 220 millones de tokens). El tokenizador es un SentencePiece unigram de 32K vocabulario compartido por ambos idiomas, entrenado sobre khmer segmentado con khmercut. Se aplico label smoothing y un schedule de learning rate con warm-up y decaimiento coseno; se publica el checkpoint con mejor chrF de validacion. La exportacion genera el encoder y un decoder de un paso con KV cache como grafos ONNX con pesos fp16; segun la model card, la carpeta exportada genera los mismos tokens que el modelo PyTorch sobre el test de ALT tanto en greedy como en beam-5.
+El entrenamiento se realizó desde cero sobre aproximadamente 220 millones de tokens de texto paralelo, combinando los datasets `Netra-Lab/bilingual-en-km`, `Netra-Lab/khmer-english-pairs-raw`, `lyfeyvutha/nllb-en-km-316K`, `KrorngAI/ParaCrawl-English-Khmer-v2` y `SeyhaLite/Translate-English-Khmer-All`. No se detalla en la información disponible si hubo fases de RLHF o DPO. La innovación técnica destacable está en la decodificación: el beam search se detiene en cuanto ningún haz activo puede superar al mejor haz finalizado, lo que según la model card produce exactamente la misma salida que un beam search de longitud completa (1.018 de 1.018 pares idénticos en el conjunto ALT) pero mucho antes; combinado con ONNX Runtime, reduce el tiempo por frase de 701,1 ms a 63,5 ms en beam-5.
 
 ## Capacidades
 
-- Traduccion bidireccional ingles→khmer y khmer→ingles con un unico modelo.
-- Generacion de texto autoregresiva con decodificacion greedy y beam search (beam-5).
-- Preprocesado integrado de entrada: normalizacion NFC y minusculizacion del ingles, segmentacion de palabras khmer con khmercut.
-- Inferencia en CPU mediante ONNX Runtime, sin dependencia de PyTorch.
-- Inferencia en GPU mediante la variante `[gpu]` del paquete.
-- Fine-tuning sobre pares propios a partir de los pesos safetensors.
-- Servicio web y API REST mediante el subcomando `serve` del paquete.
-- No soporta tool calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Traducción bidireccional inglés→khmer y khmer→inglés con un único modelo.
+- Decodificación greedy y beam search con parada temprana exacta.
+- Ejecución en CPU mediante ONNX Runtime, sin PyTorch.
+- Paquete Python (`netra-nmt`) con función `translate()` y CLI (`netra-nmt --text ... --mode beam`).
+- Servidor con aplicación web y API REST (`POST /api/translate`) a través de la imagen Docker, funcionando offline.
+- Pesos fp16 en safetensors para fine-tuning sobre pares propios (`training/finetune.sh`).
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento; es un modelo puramente de traducción.
+- Capacidades multilingües limitadas a los dos idiomas indicados.
 
 ## Casos de uso
 
-- Traduccion de documentacion y contenido web EN↔KM: el modelo traduce frases de forma individual con baja latencia en CPU (65,6 ms por frase greedy), adecuado para procesar articulos o paginas en lote sin infraestructura GPU.
-- Atencion al cliente en camboyano: integrado via API REST (`netra-nmt serve`), permite traducir consultas de usuarios khmer a ingles para su procesamiento por un sistema de gestion y devolver la respuesta traducida al khmer.
-- Traduccion de interfaces y cadenas de aplicaciones: el bajo coste computacional y el formato ONNX permiten incrustar el modelo en entornos con recursos limitados o sin acelerador hardware.
-- Localizacion de contenido editorial: para pares EN→KM, el modelo obtiene el mejor TER de todos los sistemas comparados en la model card (60,47), lo que resulta util en tareas de postedicion donde prima la fidelidad estructural.
-- Procesamiento por lotes en servidores sin GPU: al ejecutarse sobre ONNX Runtime en CPU, permite desplegar traduccion en servidores estandar sin tarjetas graficas dedicadas.
-- Fine-tuning para dominio especifico: los pesos safetensors permiten adaptar el modelo a vocabulario propio (legal, medico, tecnico) con el script `training/finetune.sh` del repositorio.
-- Traduccion de corpus paralelos para investigacion: util para generar o ampliar datos EN-KM en proyectos de linguistica computacional de bajo recursos.
+- Traducción de documentación técnica y manuales de inglés a khmer: el modelo acepta fuentes de hasta 256 tokens y su decoder de 2 capas permite procesar lotes grandes en CPU, adecuado para pipelines de localización por lotes.
+- Localización de interfaces y contenido web: con 39,1 ms por frase en greedy sobre CPU, se puede integrar en un servicio de traducción bajo demanda sin GPU, con la API REST incluida en la imagen Docker.
+- Atención al cliente en khmer: traducción de mensajes entrantes al inglés para agentes que no dominan el idioma y de las respuestas de vuelta al khmer, con latencia de decenas de milisegundos por frase.
+- Traducción de contenido periodístico o de ONG: el modelo obtiene el mejor TER de todos los sistemas comparados en inglés→khmer (60,47), lo que lo hace útil cuando prima la fidelidad sobre la fluidez estilística.
+- Procesamiento de corpus para investigación lingüística: generación de traducciones alineadas a gran escala sobre textos khmer para análisis o aumento de datos, ejecutable en hardware modesto.
+- Despliegue en entornos con recursos limitados o aislados: la imagen Docker funciona offline y el modelo corre en CPU, lo que permite usarlo en equipos sin GPU o en redes desconectadas.
+- Punto de partida para fine-tuning en dominios específicos: los pesos safetensors fp16 y el script de entrenamiento permiten adaptar el modelo a vocabulario jurídico, médico o técnico con pares propios.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el split de test de ALT (`mutiyama/alt`, 1.018 pares), decodificacion greedy, spBLEU con tokenizador FLORES-200 (mayor es mejor):
+Resultados sobre el split de test ALT (`mutiyama/alt`, 1.018 pares), decodificación greedy, spBLEU con tokenizador FLORES-200 (mayor es mejor):
 
-| Modelo | Parametros | EN → KM | KM → EN |
+| Modelo | Parámetros | EN → KM | KM → EN |
 |---|---:|---:|---:|
 | NLLB-350M (EN-KM) | 350M | 18,89 | 0,26 |
 | NLLB-200 distilled 600M | 600M | 9,24 | 31,28 |
-| NLLB-200 distilled 1.3B | 1.3B | 16,62 | 35,15 |
+| NLLB-200 distilled 1.3B | 1,3B | 16,62 | 35,15 |
 | MADLAD-400 | 3B | 16,19 | 36,13 |
 | Google Translate | — | 28,93 | 34,86 |
 | Netra NMT | 77M | 25,83 | 19,47 |
 
-Segun la model card, en EN→KM es el segundo mejor sistema tras Google Translate en spBLEU y el mejor en TER (60,47). En KM→EN queda 15,7 puntos de spBLEU por detras de NLLB-200 1.3B. En velocidad en CPU (EN→KM, mediana de ms por frase sobre 20 frases, Intel i7-13700KF con 16 hilos): 65,6 ms para Netra NMT frente a 550,8 ms para NLLB-350M. La model card menciona tambien mediciones de chrF++, COMET (wmt22-comet-da) y BERTScore F1 (xlm-roberta-base), pero no se incluyen sus valores numericos en la informacion disponible.
+Según la model card, Netra NMT logra el mejor TER de todos los sistemas en inglés→khmer (60,47) y el mejor spBLEU tras Google Translate en esa dirección, mientras que en khmer→inglés queda 15,7 puntos de spBLEU por detrás de NLLB-200 1.3B. La model card incluye además métricas chrF++, COMET (wmt22-comet-da) y BERTScore F1 (xlm-roberta-base) en gráficas, pero sus valores numéricos no se detallan en la información disponible.
+
+Rendimiento de velocidad en inglés→khmer (mediana de ms por frase sobre 20 frases, Intel i7-13700KF de 16 hilos):
+
+| Versión | Greedy ms/frase | Beam-5 ms/frase |
+|---|---:|---:|
+| netra-nmt 0.1.0 (PyTorch, beam completo) | 62,6 | 701,1 |
+| netra-nmt 1.0.0 (ONNX Runtime, parada temprana) | 39,1 | 63,5 |
+
+La model card también compara con NLLB-350M en CPU (65,6 ms frente a 550,8 ms por frase en greedy) y ofrece gráficas de velocidad en CPU y GPU (RTX 3060) sin cifras adicionales en el texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; por el tamano (77M parametros en fp16, encoder ONNX de 136 MB y decoder de 52 MB), la huella es inferior a 1 GB, por lo que cabe en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos ~1 GB de memoria libre; la model card cita mediciones en una RTX 3060.
-- CPU: ejecutable en CPU mediante ONNX Runtime; la model card reporta 65,6 ms por frase greedy en un Intel i7-13700KF con 16 hilos.
-- Cabe en GPU consumer: si, en cualquier GPU consumer moderna (RTX 3060 y superiores, o inferiores).
-- Opciones de despliegue: paquete `netra-nmt` (extras `[cpu]` y `[gpu]`), ONNX Runtime, CLI (`netra-nmt --text ... --mode beam`), servicio web y API REST (`netra-nmt serve`, extra `server`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 65,6 ms por frase en CPU (greedy, EN→KM); no se proporcionan cifras de throughput agregado ni latencia en GPU.
+- Inferencia en CPU: el modelo está diseñado para ejecutarse en CPU con ONNX Runtime; el encoder ocupa 136 MB y el decoder 52 MB, por lo que cabe holgadamente en memoria de sistema convencional.
+- GPU: la model card menciona pruebas en una RTX 3060, de modo que cabe en GPU de consumo; no se detallan requisitos de VRAM.
+- VRAM estimada: no disponible; con 77M de parámetros en fp16 los pesos rondan los 154 MB, pero no se publica una cifra oficial.
+- Despliegue: paquete `netra-nmt` (extra `[cpu]` o `[gpu]`), CLI, servidor con API REST e imagen Docker `ghcr.io/netra-ai-lab/netra-nmt`; también un Space de demostración. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 39,1 ms por frase en greedy y 63,5 ms en beam-5 sobre i7-13700KF; el throughput agregado no se detalla.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | EN→KM (spBLEU) | KM→EN (spBLEU) | Licencia | Formato |
+| Modelo | Parámetros | Idiomas | EN → KM (spBLEU) | KM → EN (spBLEU) | Licencia | Disponibilidad |
 |---|---:|---|---:|---:|---|---|
-| Netra NMT | 77M | en, km | 25,83 | 19,47 | MIT | ONNX, safetensors |
-| NLLB-200 distilled 1.3B | 1.3B | 200 idiomas | 16,62 | 35,15 | CC-BY-NC 4.0 (uso no comercial) | safetensors |
-| MADLAD-400 | 3B | 400+ idiomas | 16,19 | 36,13 | Apache 2.0 / mT5 (segun variante) | safetensors |
-| NLLB-350M (EN-KM) | 350M | multilingue | 18,89 | 0,26 | CC-BY-NC 4.0 | safetensors |
+| Netra NMT | 77M | en, km | 25,83 | 19,47 | MIT | ONNX y safetensors en Hugging Face |
+| NLLB-200 distilled 1.3B | 1,3B | 200 | 16,62 | 35,15 | CC-BY-NC-4.0 (según el modelo original) | Hugging Face |
+| MADLAD-400 | 3B | 400+ | 16,19 | 36,13 | Apache 2.0 (según el modelo original) | Hugging Face |
+| Google Translate | — | cientos | 28,93 | 34,86 | propietaria | API de pago |
 
-Netra NMT destaca por su reducido tamano (77M) y su licencia permisiva (MIT) frente a alternativas multilingues mucho mayores. Su punto debil es la direccion KM→EN, donde NLLB-200 1.3B y MADLAD-400 lo superan ampliamente. En EN→KM, sin embargo, supera a todos los modelos open source comparados en la tabla y se acerca a Google Translate.
+Netra NMT es entre 4 y 40 veces más pequeño que las alternativas abiertas comparadas y gana en inglés→khmer a todas ellas excepto Google Translate, mientras que pierde claramente en khmer→inglés. Su ventaja práctica es el coste de inferencia en CPU y una licencia MIT permisiva; su desventaja, la cobertura limitada a un único par de idiomas.
 
 ## Limitaciones y advertencias
 
-- Solo cubre el par ingles-khmer; no es un modelo multilingue general.
-- Rendimiento notablemente inferior en KM→EN (19,47 spBLEU) frente a modelos multilingues de mayor tamano.
-- La longitud maxima de contexto no esta documentada; el comportamiento con entradas largas es incierto.
-- No se han publicado analisis de sesgos; al entrenarse sobre corpus web (ParaCrawl y datos sinteticos) puede heredar sesgos presentes en esas fuentes.
-- Riesgo de alucinacion y de traducciones incorrectas en dominios especializados o con terminologia poco representada en el corpus.
-- El preprocesado del khmer depende de khmercut; un fallo de segmentacion puede degradar la calidad de la traduccion.
-- Los pesos son MIT, pero los terminos de los datos de entrenamiento deben revisarse antes de un uso comercial; la model card remite a la dataset card para ello.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso comunitario ni validacion externa.
-- El paquete descarga el modelo desde un commit concreto del repositorio, lo que puede afectar a la reproducibilidad si el repositorio cambia.
+- Rendimiento asimétrico: en khmer→inglés queda 15,7 puntos de spBLEU por detrás de NLLB-200 1.3B, por lo que no es recomendable como sistema principal en esa dirección.
+- Cobertura lingüística restringida a inglés y khmer; no traduce desde o hacia otros idiomas.
+- Fuentes truncadas a 256 tokens: los documentos largos deben dividirse en fragmentos antes de traducir.
+- No se documentan evaluaciones de sesgo, toxicidad ni robustez frente a dominios especializados.
+- Riesgo de alucinación y de traducciones fluentes pero infieles, habitual en modelos NMT pequeños entrenados sobre corpus paralelos heterogéneos; se recomienda revisión humana en contextos críticos.
+- El pipeline asume preprocesado concreto (normalización NFC, minúsculas en inglés, segmentación con khmercut); usar los pesos sin el paquete puede degradar la calidad.
+- Aunque la licencia es MIT, los datasets de entrenamiento de terceros pueden tener condiciones propias que conviene revisar antes de un uso comercial.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y la información sobre cuantizaciones y VRAM no está publicada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Netra-Lab/Netra-NMT
-- Repositorio de codigo y receta de entrenamiento: https://github.com/netra-ai-lab/Netra-NMT
-- Dataset de entrenamiento: https://huggingface.co/datasets/Netra-Lab/bilingual-en-km
-- Dataset de evaluacion ALT (NICT, CC BY 4.0): https://huggingface.co/mutiyama/alt
-- Imagen de benchmarks: https://huggingface.co/Netra-Lab/Netra-NMT/resolve/main/assets/metrics_benchmark.png
-- Imagen de velocidad: https://huggingface.co/Netra-Lab/Netra-NMT/resolve/main/assets/speed_benchmark.png
-- Imagen de arquitectura: https://huggingface.co/Netra-Lab/Netra-NMT/resolve/main/assets/model_architecture.png
+- Repositorio GitHub: https://github.com/netra-ai-lab/Netra-NMT
+- Imagen Docker: https://github.com/netra-ai-lab/Netra-NMT/pkgs/container/netra-nmt
+- Paquete PyPI: https://pypi.org/project/netra-nmt/
+- Demo Space: https://huggingface.co/spaces/Darayut/Netra-NMT
+- Conjunto de evaluación ALT: https://huggingface.co/mutiyama/alt
+- Dataset Netra-Lab/bilingual-en-km: https://huggingface.co/datasets/Netra-Lab/bilingual-en-km
+- Dataset Netra-Lab/khmer-english-pairs-raw: https://huggingface.co/datasets/Netra-Lab/khmer-english-pairs-raw
+- Dataset lyfeyvutha/nllb-en-km-316K: https://huggingface.co/datasets/lyfeyvutha/nllb-en-km-316K
+- Dataset KrorngAI/ParaCrawl-English-Khmer-v2: https://huggingface.co/datasets/KrorngAI/ParaCrawl-English-Khmer-v2
+- Dataset SeyhaLite/Translate-English-Khmer-All: https://huggingface.co/datasets/SeyhaLite/Translate-English-Khmer-All

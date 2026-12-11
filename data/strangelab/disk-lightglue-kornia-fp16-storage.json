@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/disk-lightglue-kornia-fp16-storage",
   "created_at": "2026-12-01T03:28:32.000Z",
-  "updated_at": "2026-12-01T03:28:44.000Z",
+  "updated_at": "2026-12-11T05:27:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "keypoint-detection",

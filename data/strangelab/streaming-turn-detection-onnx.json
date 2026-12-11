@@ -5,17 +5,17 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/streaming-turn-detection-onnx",
   "created_at": "2026-12-01T23:20:26.000Z",
-  "updated_at": "2026-12-06T22:32:42.000Z",
+  "updated_at": "2026-12-11T05:27:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "voice-activity-detection",
-  "library": null,
+  "library": "onnxruntime",
   "languages": [
     "en"
   ],
   "tags": [
-    "onnx",
     "onnxruntime",
+    "onnx",
     "audio",
     "streaming",
     "turn-detection",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 79,
+  "downloads_30d": 89,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

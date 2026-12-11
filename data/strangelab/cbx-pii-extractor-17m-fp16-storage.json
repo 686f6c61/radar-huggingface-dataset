@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/cbx-pii-extractor-17m-fp16-storage",
   "created_at": "2026-12-01T02:29:52.000Z",
-  "updated_at": "2026-12-01T02:30:03.000Z",
+  "updated_at": "2026-12-11T05:27:21.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 38,
   "trending_score": 0,
   "parameters": 16806949,
   "parameters_human": "16.8M",

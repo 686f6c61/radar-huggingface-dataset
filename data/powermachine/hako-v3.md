@@ -2,80 +2,81 @@
 
 ## Resumen
 
-HAKO-v3 es un modelo de lenguaje experimental desarrollado por el usuario PowerMachine, publicado en Hugging Face bajo el identificador PowerMachine/HAKO-v3. Según la model card, se trata de la tercera versión de un sistema denominado "Hybrid Attention Kohonen Orchestrator", que combina mecanismos de atención con redes SOM (Self-Organizing Maps) y técnicas de difusión. El autor describe una serie de innovaciones como la penalización por repetición en tres niveles, el uso de un modelo GPT-2 GQA como orquestador y la integración de DINOv2 con difusión para el entrenamiento de la red SOM.
+HAKO-v3 (Hybrid Attention Kohonen Orchestrator, v3) es un modelo publicado por el usuario PowerMachine en Hugging Face, presentado por su autor como una "evolución matemática" de sus versiones anteriores HAKO-v2 y HAKO-v1, que según la model card se incluyen intactas en el repositorio. No se trata de un modelo de lenguaje convencional entrenado con el pipeline habitual de preentrenamiento y ajuste fino, sino de un sistema híbrido que combina un modelo fuente GPT-2 con atención GQA (denominado "gpt2g"), un mecanismo de enrutamiento (RouterGQA) y una red SOM (Self-Organizing Map) con variantes GHSOMV3, además de un componente de difusión DDPM que opera sobre latentes de DINOv2.
 
-El repositorio tiene un tamaño de 0,3 GB, lo que sugiere un modelo compacto, probablemente cuantizado a int4 según se menciona en la descripción. Sin embargo, la información pública es muy limitada: no se especifican parámetros totales, longitud de contexto, idiomas soportados ni licencia. La model card está escrita en portugués de Brasil y describe principalmente el proceso de entrenamiento y las métricas de evaluación, pero no ofrece detalles sobre el rendimiento en tareas estándar ni casos de uso concretos. En el momento de la consulta, el modelo no tiene descargas ni valoraciones, lo que indica que es un proyecto muy reciente y poco difundido.
+La propuesta del autor se articula en torno a tres novedades respecto a la versión anterior: un esquema de penalización por repetición en tres niveles (T-REP3) que actúa en generación, en la selección de la BMU del SOM y en el enrutamiento; el uso del modelo fuente como orquestador que participa en todas las rutas para garantizar el intercambio de información; y una cadena DINOv2, difusión y SOM en la que las muestras denoizadas alimentan el entrenamiento de la red SOM. El repositorio mantiene cuantización int4 mediante helpers publicados como P-DEC.
+
+La relevancia de esta ficha es limitada desde el punto de vista de evaluación práctica: el repositorio no declara licencia, idiomas, pipeline ni resultados de benchmarks estándar, y el tamaño del repo (0,3 GB) es coherente con un conjunto de pesos pequeños y artefactos auxiliares más que con un modelo de gran escala. La información disponible es insuficiente para validar las afirmaciones técnicas del autor de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hybrid Attention Kohonen Orchestrator (atención + SOM + difusión) |
+| Arquitectura | Híbrida: GPT-2 con atención GQA (modelo fuente), enrutador RouterGQA, red SOM/GHSOMV3 y difusión DDPM sobre latentes DINOv2 |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica si es MoE) |
+| Parametros activos | no aplica (no se describe como MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int4 (mencionado en la model card) |
-| Idiomas soportados | no disponible (la model card está en portugués, pero no se confirma soporte multilingüe) |
+| Tipos de cuantizacion | int4 (helpers P-DEC publicados) |
+| Idiomas soportados | no disponible (la model card menciona 20 preguntas de evaluación en PT-BR) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el tamaño del repo sugiere safetensors o similar, pero no se especifica) |
+| Formato de pesos | no disponible (el repo contiene helpers P-DEC y artefactos de entrenamiento; no se especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una arquitectura híbrida que integra atención, redes SOM (Kohonen) y un componente de difusión. El autor menciona tres novedades principales:
+La arquitectura descrita combina varios componentes. El modelo fuente es un GPT-2 con atención de consultas agrupadas (GQA), etiquetado como "gpt2g", que actúa como orquestador y entrena un roteador (RouterGQA) con etiquetas de responsabilidad por QE. Sobre esta base se añade una red SOM con variante GHSOMV3 novelty-weighted, que incorpora una penalidad sin dimensión y decaimiento cosenoidal. El tercer bloque es una DiffusionGame basada en DDPM con un esquema T-CURRICULUM, entrenada sobre latentes de DINOv2, cuyas muestras denoizadas se incorporan al entrenamiento de la SOM mediante una mezcla beta con pseudo-muestras.
 
-1. **Penalización por repetición en tres niveles (T-REP3)**: actúa sobre la generación (control de n-gramas y presencia/frecuencia), sobre la selección de la unidad BMU en la SOM (con una penalidad sin dimensión y decaimiento cosenoidal) y sobre el enrutamiento de rutas repetidas.
-
-2. **Modelo fuente como orquestador**: un GPT-2 GQA (denominado "gpt2g") entrena un router (RouterGQA) con etiquetas de responsabilidad basadas en calidad de estimación (QE). El orquestador está presente en todas las rutas para garantizar el intercambio de información.
-
-3. **DINOv2 -> Diffusion -> SOM**: se utiliza un modelo de difusión (DDPM con T-CURRICULUM) entrenado sobre los latentes de DINOv2, y las muestras denoizadas alimentan el entrenamiento de la red SOM, con mezcla beta y pseudo-muestras.
-
-El entrenamiento parece ser experimental y orientado a la investigación, con métricas de QE, TE, U-matrix, hits y dW por época, así como verificaciones M1-M4. No se proporcionan datos sobre el volumen de datos de entrenamiento ni sobre el uso de técnicas como RLHF o DPO.
+El esquema de penalización por repetición T-REP3 opera en tres niveles: en la generación (CTRL, bloqueo de n-grama y penalizaciones de presencia y frecuencia), en la selección de la BMU del SOM (con ponderación por novedad) y en el enrutamiento (penalización de ruta repetida). La model card menciona métricas QE/TE/U-matrix/hits/dW por época, verificaciones M1-M4, comparación lado a lado V2 frente a V3, 20 preguntas en PT-BR con respuestas crudas y una ablación estilo V2, además de telemetría JSONL en cinco flujos. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto: el modelo está entrenado para producir respuestas, según se deduce de las pruebas descritas (20 preguntas en portugués con respuestas crudas).
-- Razonamiento: no hay evidencia publicada de capacidades avanzadas de razonamiento más allá de la generación básica.
-- Soporte de tool calling / function calling: no se menciona en la documentación.
-- Soporte de agentes y multi-step reasoning: no se menciona.
-- Capacidades multilingües: no se especifican; la model card está en portugués y las pruebas parecen ser en ese idioma.
-- Capacidades especiales: el modelo integra un mecanismo de penalización por repetición y un enrutamiento basado en SOM, lo que podría influir en la diversidad y coherencia de las respuestas, pero no hay métricas objetivas que lo confirmen.
+- Generación de texto mediante el modelo fuente GPT-2 con GQA, condicionada por el orquestador y el enrutador.
+- Enrutamiento adaptativo de consultas mediante RouterGQA con etiquetas de responsabilidad.
+- Agrupación y organización de representaciones mediante red SOM/GHSOMV3 con penalización por novedad.
+- Generación y denoización de latentes visuales mediante difusión DDPM sobre latentes DINOv2.
+- Control de repetición en generación mediante bloqueo de n-grama y penalizaciones de presencia y frecuencia.
+- Evaluación cualitativa en portugués de Brasil (20 preguntas incluidas en la model card).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible más allá de la mención al PT-BR.
+- Modo de razonamiento explícito (etiquetas think), visión o audio: no disponible.
 
 ## Casos de uso
 
-- Investigación académica en arquitecturas híbridas: el modelo puede servir como base para estudiar la combinación de atención, SOM y difusión en generación de texto, dado su diseño experimental.
-- Experimentos de control de repetición: el sistema T-REP3 podría aplicarse en entornos donde se requiere reducir la repetición de n-gramas, como en diálogos largos o generación de código.
-- Pruebas de enrutamiento dinámico: el RouterGQA entrenado con QE podría explorarse en sistemas de mezcla de expertos o enrutamiento condicional.
-- Benchmark de penalización por repetición: útil para comparar estrategias de penalidad en modelos pequeños.
-- Exploración de integración de visión y lenguaje: al usar DINOv2 y difusión, podría adaptarse a tareas que requieran representaciones visuales, aunque no hay evidencia de que el modelo procese imágenes directamente.
-- Educación y prototipado: por su tamaño reducido (0,3 GB), puede ejecutarse en entornos con recursos limitados para fines didácticos o de prototipado rápido.
+- Investigación sobre enrutamiento híbrido: el modelo permite estudiar cómo un enrutador entrenado con etiquetas de responsabilidad distribuye consultas entre componentes, útil para experimentos académicos sobre orquestación de módulos.
+- Experimentación con mapas autoorganizados: la variante GHSOMV3 con ponderación por novedad y decaimiento cosenoidal sirve para probar técnicas de agrupación con penalización por repetición en representaciones.
+- Estudio de control de repetición en generación: el esquema T-REP3 en tres niveles es un banco de pruebas para comparar estrategias de bloqueo de n-grama y penalizaciones de presencia y frecuencia.
+- Prototipado de pipelines multimodales ligeros: la cadena DINOv2, difusión y SOM puede emplearse para explorar la generación de pseudo-muestras que alimenten un agrupador, con un coste de cómputo bajo (repo de 0,3 GB).
+- Reproducción de experimentos publicados: la model card documenta métricas por época, verificaciones M1-M4 y una ablación estilo V2, lo que facilita replicar el protocolo de evaluación del autor en un entorno controlado.
+- Docencia y divulgación: la inclusión de las versiones v1 y v2 intactas junto a la v3 permite ilustrar la evolución de un diseño híbrido entre versiones con artefactos comparables.
+- Evaluación cualitativa en portugués de Brasil: las 20 preguntas con respuestas crudas incluidas permiten inspeccionar el comportamiento del sistema en ese idioma sin necesidad de infraestructura adicional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona métricas internas (QE, TE, U-matrix, hits, dW) y verificaciones M1-M4, pero no se aportan valores numéricos ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona métricas internas (QE, TE, U-matrix, hits, dW por época, verificaciones M1-M4 y una comparación V2 frente a V3), pero no proporciona valores numéricos ni comparaciones con modelos estándar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, pero el tamaño del repositorio (0,3 GB) y la cuantización int4 sugieren que el modelo es pequeño y podría caber en GPUs de consumo con 4-6 GB de VRAM, aunque no hay confirmación oficial.
-- GPU recomendadas: no se especifican; se puede inferir que una RTX 3060 o superior sería suficiente, pero es una suposición.
-- Compatibilidad con consumer GPU: probablemente sí, dado el tamaño, pero sin datos concretos no se puede asegurar.
-- Opciones de despliegue: no se mencionan; se desconoce si es compatible con vLLM, llama.cpp, Ollama, TGI u otros frameworks.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (0,3 GB) sugiere que los pesos y artefactos caben holgadamente en GPUs de consumo, pero no se especifica el número de parámetros ni el consumo real.
+- GPU recomendadas: no disponible. Por el tamaño del repo, cualquier GPU con al menos unos pocos GB de VRAM podría alojar los artefactos, pero no hay confirmación del autor.
+- ¿Cabe en GPU de consumo? Probablemente sí, dado el tamaño del repositorio, aunque no se confirma en la información disponible.
+- Opciones de despliegue: la model card indica la entrada `python3 -m hako_v3.run_v3 --start 0`, lo que apunta a ejecución mediante script Python propio. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables en el ecosistema open source con una arquitectura híbrida de atención + SOM + difusión. El modelo parece único en su enfoque, pero carece de datos de rendimiento para compararlo con alternativas convencionales de tamaño similar (como GPT-2, Phi-2 o TinyLlama).
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (sistemas híbridos con SOM y difusión sobre GPT-2) ni datos de rendimiento que permitan una comparación rigurosa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Documentación muy escasa: la model card es informal y no proporciona especificaciones técnicas estándar (parámetros, contexto, licencia, idiomas).
-- Modelo experimental: no hay evidencia de evaluación rigurosa ni de uso en producción; es probable que contenga errores o comportamientos impredecibles.
-- Sesgos y alucinaciones: no se han evaluado; al ser un modelo pequeño sin entrenamiento supervisado conocido, el riesgo de alucinación es alto.
-- Restricciones de licencia: al no estar especificada, no se puede determinar si es apto para uso comercial.
-- Idioma: la model card está en portugués y las pruebas parecen limitadas a ese idioma; no se garantiza soporte para otros idiomas.
-- Formato de pesos no confirmado: no se indica si los pesos están en safetensors, GGUF u otro formato, lo que dificulta su integración en pipelines existentes.
-- Reproducibilidad: el código de entrenamiento no se ha publicado (solo se menciona un comando de ejecución), por lo que replicar los resultados es complicado.
+- Ausencia de licencia declarada: no se especifican condiciones de uso comercial, redistribución ni modificación, lo que impide un uso en producción sin aclaración previa del autor.
+- Falta de datos verificables: no hay número de parámetros, contexto, idiomas soportados ni benchmarks estándar, por lo que las afirmaciones de la model card no pueden validarse de forma independiente.
+- Terminología no estándar: conceptos como "QE", "TE", "M1-M4" o "P-DEC" no se definen en la información disponible, lo que dificulta la reproducibilidad por terceros.
+- Riesgo de alucinación: al apoyarse en un modelo fuente GPT-2, es esperable un comportamiento generativo limitado y propenso a incoherencias en textos largos, aunque no se documenta explícitamente.
+- Cobertura lingüística incierta: la única evidencia de idioma es la evaluación en PT-BR; no se confirma el rendimiento en castellano ni en otros idiomas.
+- Madurez del proyecto: con cero descargas y cero likes en el momento de la consulta, no existe validación por parte de la comunidad ni informes de uso en producción.
+- Dependencia de componentes auxiliares: el sistema requiere ejecutar el pipeline completo (modelo fuente, enrutador, SOM y difusión), lo que complica su integración en infraestructuras de inferencia convencionales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/PowerMachine/HAKO-v3
-- Repositorio GitHub del autor (no confirmado como oficial): no se ha identificado un enlace directo al código fuente de HAKO-v3 en los resultados de búsqueda.
+- Repositorio en Hugging Face: https://huggingface.co/PowerMachine/HAKO-v3
+- No se han encontrado en la búsqueda web papers, blogs, repositorios adicionales ni demos asociados a este modelo.

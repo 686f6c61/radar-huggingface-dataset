@@ -2,74 +2,102 @@
 
 ## Resumen
 
-Aurora Proelia es un modelo de lenguaje causal de tamaño compacto, desarrollado por North-ML1 como una vista previa pública de su arquitectura propietaria "Aurora". Se basa en un checkpoint original de 207 millones de parámetros sobre el que se ha aplicado un ajuste fino supervisado (SFT) de identidad conservador, con el objetivo de que el modelo responda como "Aurora Proelia" sin alterar significativamente su comportamiento original. El modelo está pensado para investigación, pruebas de identidad y generación de texto ligera en entornos locales.
+Aurora Proelia es un modelo de lenguaje causal compacto desarrollado por North ML, publicado como vista previa pública bajo el identificador `North-ML1/aurora-proelia-preview`. Con 221.278.208 parámetros totales según los pesos en safetensors (la model card indica 206.942.208), está disenado para generación de texto ligera en local, con una ventana de contexto de 2.048 tokens y un tokenizador de 16.000 entradas. Su arquitectura se denomina "Aurora causal language model" y requiere un runtime propio, también llamado Aurora.
 
-Con una ventana de contexto de 2.048 tokens y un tokenizador de 16.000 tokens, Aurora Proelia es un modelo pequeño orientado a tareas sencillas de generación de texto en inglés. Su relevancia radica en ser un ejemplo de arquitectura propia no basada en los diseños estándar publicados, aunque no se ofrecen detalles técnicos sobre su estructura interna. La licencia es restrictiva: no se concede una licencia de código abierto y la redistribución de pesos o derivados está prohibida.
+El modelo parte de un checkpoint previo, Ember Proelia preview, sobre el que se aplicó un ajuste supervisado (SFT) enmascarado a las respuestas para alinear su identidad como "Aurora Proelia", con una mezcla conservadora respecto al modelo padre para limitar la deriva de comportamiento. El propio autor lo describe explícitamente como un experimento fallido, orientado a asistentes locales rápidos que no requieran capacidades avanzadas.
+
+Su relevancia es limitada y fundamentalmente experimental: sirve para probar flujos de inferencia en dispositivos Apple Silicon, CUDA o CPU con bajo consumo de memoria, y como caso de estudio de alineamiento de identidad en modelos pequeños. No debe confundirse con un modelo de propósito general: sus resultados publicados en MMLU (23,5 %) y GSM8K (0,0 %) sitúan su rendimiento en tareas de razonamiento cerca del azar en pruebas de opción múltiple y nulo en aritmética multi-paso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Aurora causal language model (sin detalles publicos sobre su estructura interna) |
-| Parametros totales | 221.278.208 (segun safetensors); la model card indica 206.942.208 |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Aurora causal language model (transformer causal, detalles internos no disponibles) |
+| Parametros totales | 221.278.208 (safetensors); la model card declara 206.942.208 |
+| Parametros activos | no disponible (no es MoE según la informacion disponible) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) |
-| Licencia | other (no open-source, reservada por el propietario) |
+| Tipos de cuantizacion | no disponible (solo se mencionan pesos safetensors sin cuantizar) |
+| Idiomas soportados | inglés (en) |
+| Licencia | other (sin licencia open source; redistribucion y derivados reservados al propietario) |
 | Formato de pesos | safetensors |
+| Tokenizador | 16.000 tokens |
+| Runtime | Runtime nativo Aurora |
+| Tamano del repositorio | 1,3 GB |
+| Fecha de creacion | 2026-08-15 |
+| Ultima actualizacion | 2026-10-17 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se denomina "Aurora causal language model" y no se proporcionan especificaciones sobre si se trata de un transformer, un modelo de mezcla de expertos (MoE) o alguna variante híbrida. Tampoco se detallan los datos de entrenamiento, el número de tokens utilizados ni el proceso de alineación (RLHF, DPO, etc.). Lo único que se menciona es que el checkpoint original de 207M fue sometido a un "pase de ajuste fino supervisado de identidad conservador" (conservative identity SFT pass), cuyo propósito es que el modelo se identifique como Aurora Proelia manteniendo el comportamiento general del modelo base.
+La información disponible describe la arquitectura únicamente como "Aurora causal language model", un transformer causal con tokenizador de 16.000 tokens y contexto de 2.048 tokens. No se detallan el número de capas, la dimensión oculta, el mecanismo de atención ni innovaciones como atención lineal o decodificación especulativa; estos datos figuran como no disponibles.
 
-No hay información adicional sobre innovaciones técnicas, como atención lineal, decodificación especulativa u otras mejoras. El runtime nativo "Aurora" soporta ejecución en CPU, Apple Silicon y CUDA, pero no se especifica su implementación.
+El entrenamiento consistió en un ajuste supervisado (SFT) con máscara sobre las respuestas, aplicado sobre los pesos del checkpoint Ember Proelia preview, con el objetivo declarado de modificar la identidad del modelo y no de mejorar capacidades generales. Se empleó una mezcla conservadora con el modelo padre sin tocar para reducir la deriva de comportamiento. No se documentan volúmenes de tokens, composición del dataset, ni fases de RLHF o DPO. El autor indica que los candidatos locales de reparación mediante SFT regresaron el comportamiento y fueron descartados tras evaluación, por lo que no se publica un checkpoint posterior corregido.
 
 ## Capacidades
 
-- Generacion de texto en ingles: produce respuestas coherentes para entradas de texto cortas o preguntas simples.
-- No dispone de acceso a internet ni herramientas externas; el propio README indica que las aplicaciones deben proporcionar busqueda o recuperacion si se necesita informacion actualizada.
-- No se menciona soporte para tool calling, function calling, agentes o razonamiento multi-paso.
-- No es multilingue: solo entiende y genera en ingles.
-- No incluye capacidades de vision, audio u otras modalidades.
-- El contexto es limitado (2.048 tokens), por lo que no es adecuado para tareas que requieran memoria larga.
+- Generación de texto corto en inglés con baja latencia y bajo consumo de memoria.
+- Respuestas a prompts breves de identidad e introducción (el modelo se identifica como Aurora Proelia).
+- Explicaciones factuales breves y familiares, siempre que el conocimiento esté dentro de su distribución de entrenamiento.
+- Completado local en Apple Silicon, CUDA y CPU mediante el runtime nativo Aurora.
+- No dispone de tool calling ni function calling propio; la aplicación circundante debe aportar búsqueda, recuperación y validación.
+- No soporta navegación web ni agentes multi-paso de forma autónoma.
+- Capacidades multilingües limitadas al inglés.
+- No se documentan modo de razonamiento explícito, visión ni audio.
 
 ## Casos de uso
 
-- Investigacion academica: sirve como modelo de referencia para estudiar el comportamiento de arquitecturas propietarias de pequeno tamano, comparando su salida con modelos abiertos equivalentes.
-- Pruebas de identidad y personalidad: al haber sido ajustado para responder como Aurora Proelia, es util para evaluar la coherencia de la identidad del modelo en conversaciones controladas.
-- Generacion de texto ligera en entornos con recursos limitados: gracias a su tamano reducido, puede ejecutarse en CPU o en GPU de gama baja, lo que lo hace apto para prototipos en dispositivos embebidos o portatiles antiguos.
-- Prototipado rapido de chatbots sencillos: para aplicaciones de demostracion o educativas donde no se requiera alta calidad ni capacidades avanzadas, puede servir como base para un asistente conversacional basico en ingles.
-- Generacion de respuestas cortas y parrafos breves: util para completar plantillas, generar resumenes de una frase o producir contenido textual de longitud limitada.
-- Entrenamiento de modelos mas grandes: el checkpoint original de 207M puede usarse como punto de partida para fine-tuning en tareas especificas, siempre que se respete la licencia (que prohibe la redistribucion de derivados, por lo que su uso estaria restringido a fines internos).
+- Asistente local en dispositivo: integrar el modelo en una aplicación de escritorio o móvil para respuestas cortas de identidad y saludos, aprovechando sus 221 M de parámetros y su contexto de 2.048 tokens para mantener la huella de memoria mínima en Apple Silicon o CPU.
+- Completado de texto en editores: usar el modelo como motor de autocompletado de frases cortas en inglés, con decodificación greedy para maximizar la previsibilidad y latencia baja.
+- Componente de un sistema RAG: colocar el modelo como generador final de respuestas a partir de fragmentos recuperados por la aplicación, dado que no navega ni llama herramientas por sí mismo y el pipeline externo debe aportar la búsqueda y la validación.
+- Pruebas de alineamiento de identidad: emplear el checkpoint como caso de estudio de SFT enmascarado sobre un modelo padre, comparando la deriva de comportamiento con la mezcla conservadora aplicada.
+- Experimentos de inferencia en hardware modesto: validar el runtime Aurora y flujos de despliegue en CUDA, CPU y Apple Silicon con un modelo de 1,3 GB de pesos.
+- Filtrado o clasificación ligera de texto: usar el modelo para tareas de generación muy acotadas donde el contexto de 2.048 tokens sea suficiente y no se requiera precisión aritmética ni razonamiento profundo.
+- Base para fine-tuning controlado: el autor sugiere ajustarlo si no se produce regresión, lo que permite adaptarlo a dominios concretos partiendo de un coste computacional reducido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos sobre MMLU, HumanEval, GSM8K u otras metricas estandar. Tampoco se ofrecen comparaciones con modelos similares.
+| Benchmark | Conjunto de datos | Muestra | Métrica | Resultado |
+|---|---|---:|---|---:|
+| MMLU | `cais/mmlu` `all/test` | 285 preguntas (5 por asignatura, 57 asignaturas) | Precisión next-token a cuatro opciones | 67/285 · 23,5 % |
+| GSM8K | `openai/gsm8k` `main/test` | 20 preguntas | Coincidencia exacta del número final | 0/20 · 0,0 % |
+
+Ambas ejecuciones se realizaron con decodificación determinista y semilla `20260815` sobre el checkpoint público con el runtime nativo Aurora en Apple Silicon. El autor advierte que son muestras transparentes y no evaluaciones oficiales de leaderboard. El resultado en MMLU está cerca del azar en preguntas de cuatro opciones.
 
 ## Requisitos de hardware
 
-- El modelo tiene aproximadamente 221 millones de parametros, con un repositorio de 0,9 GB en safetensors. En FP32, los pesos ocuparian unos 884 MB; en FP16, unos 442 MB, aunque no se especifican formatos de cuantizacion.
-- El runtime nativo Aurora soporta CPU, Apple Silicon y CUDA, por lo que puede ejecutarse en una amplia variedad de equipos.
-- Se estima que cabria en GPUs con al menos 2 GB de VRAM (por ejemplo, GTX 1650, RTX 2060, o integradas de Apple Silicon), pero no hay datos oficiales de consumo de memoria.
-- Para despliegue, solo se proporciona el script de inferencia `infer.py` que carga el checkpoint `model.safetensors`. No se menciona compatibilidad con vLLM, Ollama, llama.cpp u otros servidores de inferencia.
-- La latencia y el throughput no se han publicado; al ser un modelo pequeno, se espera una generacion rapida incluso en CPU, pero sin cifras concretas.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,9 GB solo para pesos (221 M × 4 bytes), más overhead de activaciones y KV cache para 2.048 tokens.
+- En fp16/bf16: alrededor de 0,45 GB para pesos, holgadamente dentro de cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria libre; RTX 3060, RTX 4090, A100 y H100 son sobredimensionadas para este modelo. Funciona en CPU y Apple Silicon.
+- Cabe en GPU consumer: sí, en prácticamente todas las GPU dedicadas modernas e incluso en iGPU con memoria compartida suficiente.
+- Opciones de despliegue: runtime nativo Aurora (documentado en la model card mediante `infer.py`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma numérica; el autor enfatiza baja latencia y bajo uso de memoria como motivación principal.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han publicado comparativas con otros modelos de tamano similar (por ejemplo, GPT-2 small de 124M, o modelos como TinyLlama de 1.1B). La informacion proporcionada no incluye datos de rendimiento ni referencias a modelos comparables.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---:|---:|---|---|---|
+| Aurora Proelia preview | 221 M | 2.048 | other (restrictiva) | Pesos públicos en HF | MMLU 23,5 %, GSM8K 0,0 % en muestras |
+| SmolLM2-135M (Hugging Face) | 135 M | 8.192 | Apache 2.0 | Pesos abiertos | Modelo pequeño de referencia con contexto mayor |
+| Qwen2.5-0.5B | 494 M | 32.768 | Apache 2.0 | Pesos abiertos | Mayor capacidad y contexto, coste algo superior |
+| TinyLlama-1.1B | 1,1 B | 2.048 | Apache 2.0 | Pesos abiertos | Más parámetros y ecosistema de despliegue amplio |
+
+La comparación con alternativas de la misma categoría se basa en datos públicos de esos modelos; no se dispone de evaluaciones homogéneas frente a Aurora Proelia en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: no se concede una licencia de codigo abierto. La redistribucion de los pesos o la publicacion de derivados esta prohibida. Esto limita su uso en proyectos comerciales o colaborativos.
-- Modelo de tamano reducido: con ~207-221M de parametros, su capacidad de razonamiento, coherencia y conocimiento general es limitada en comparacion con modelos de mayor escala.
-- Contexto corto: la ventana de 2.048 tokens restringe la capacidad de manejar conversaciones largas o documentos extensos.
-- Solo ingles: no soporta otros idiomas, lo que limita su aplicacion a entornos angloparlantes.
-- Sin herramientas externas: no navega por internet ni accede a bases de datos; la informacion que genera puede estar desactualizada o ser incorrecta.
-- Riesgo de alucinaciones: como cualquier modelo de lenguaje, puede generar contenido falso o inventado, especialmente en temas especializados o de actualidad.
-- Estado de preview: al ser una vista previa publica, puede contener comportamientos inesperados o respuestas inconsistentes. Se recomienda usar decodificacion greedy para mayor estabilidad.
+- El autor califica el modelo como experimento fallido y no fiable para razonamiento profundo, aritmética multi-paso, escritura creativa abierta ni preguntas técnicas especializadas sin contexto.
+- Riesgo elevado de alucinación en hechos actuales o cambiantes; no navega ni llama herramientas por sí mismo.
+- Rendimiento en MMLU cercano al azar (23,5 %) y GSM8K nulo (0,0 %) en las muestras publicadas.
+- Contexto limitado a 2.048 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Solo soporta inglés; no se documentan otros idiomas.
+- Licencia restrictiva: la visibilidad pública no concede permiso para redistribuir los pesos ni publicar derivados; no se otorga licencia open source y los derechos quedan reservados al propietario. El uso comercial no está autorizado explícitamente.
+- Requiere el runtime nativo Aurora; no se documenta compatibilidad con ecosistemas estándar como llama.cpp o vLLM, lo que limita su integración en producción.
+- No se publica checkpoint de reparación; los candidatos de SFT posteriores regresaron el comportamiento.
+- Sesgos conocidos: no documentados en la información disponible, aunque al entrenarse solo en inglés cabe esperar sesgos del corpus original.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/North-ML1/aurora-proelia-preview
-- No se han encontrado otros enlaces (papers, blogs, demos) en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/North-ML1/aurora-proelia-preview
+- Organización North ML: https://huggingface.co/North-ML1
+- Modelo padre Ember Proelia preview: https://huggingface.co/north-previews/Ember-Proelia-Prevew
+- Dataset MMLU: https://huggingface.co/datasets/cais/mmlu
+- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k

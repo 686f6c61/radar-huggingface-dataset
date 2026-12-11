@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "axom-ai/Axom-AI-Bandhu-3B",
+  "slug": "axom-ai-axom-ai-bandhu-3b",
+  "author": "axom-ai",
+  "url": "https://huggingface.co/axom-ai/Axom-AI-Bandhu-3B",
+  "created_at": "2026-12-11T15:48:19.000Z",
+  "updated_at": "2026-12-11T15:48:19.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "AXOM – AXOM : Capteurs de déplacement",
+      "url": "https://www.axom.fr/",
+      "snippet": "AXOM Spécialiste depuis 1988 des systèmes de visualisation de côtes, AXOM propose également une large gamme de systèmes …"
+    },
+    {
+      "title": "Constructeur maison individuelle à Amboise, Blois & Tours - Axom …",
+      "url": "https://www.axomgroupe.fr/",
+      "snippet": "Axom Groupe au service des particuliers et des professionnels pour la constrcution, la rénovation et l'extension de maison …"
+    },
+    {
+      "title": "AXOM, qui sommes nous? – AXOM",
+      "url": "https://www.axom.fr/axom-qui-sommes-nous/",
+      "snippet": "Créée en 1988, la société AXOM est spécialisée dans les systèmes de mesures de déplacement et de distance. Elle propose une …"
+    },
+    {
+      "title": "Accueil - axom : Organisme de formation professionnelle - L'impact …",
+      "url": "https://axom-formation.com/",
+      "snippet": "Nov 19, 2026 · AXOM EST UN ORGANISME CERTIFIÉ pour plus d'informations contactez-nous ! AXOM Prendre RDV Léa Jourdan"
+    }
+  ]
+}

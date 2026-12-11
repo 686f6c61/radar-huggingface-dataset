@@ -2,50 +2,52 @@
 
 ## Resumen
 
-SimakASR-TurboCTC-41m es un modelo de reconocimiento automático del habla (ASR) en indonesio disenado para transcripcion en streaming, es decir, con latencia acotada y memoria constante sobre audio en vivo. Lo desarrolla el autor independiente framadhita y se presenta como una adaptacion del modelo Granite 5.0 TurboCTC (arXiv:2609.20104) a una configuracion pequena y causal. Su interes radica en que reestructura toda la cadena, desde la extraccion de caracteristicas hasta la decodificacion CTC, para eliminar cualquier dependencia de contexto futuro mas alla del fragmento activo.
+SimakASR-TurboCTC-50m es un modelo de reconocimiento automático del habla (ASR) en indonesio, desarrollado por el usuario framadhita, adaptado de la arquitectura Granite 5.0 TurboCTC (arXiv:2609.20104). Su rasgo diferencial es que está disenado especificamente para transcripcion en tiempo real (streaming), con una arquitectura de conformer híbrida causal por chunks que no requiere mirar hacia el futuro mas alla del chunk activo, lo que permite latencia acotada y memoria constante en flujos de audio en vivo.
 
-El modelo tiene 50.866.304 parametros reales segun los pesos en safetensors y un tamano de repositorio de aproximadamente 0,1 GB, lo que lo situa en la gama de modelos ligeros aptos para CPU, dispositivos de borde y GPU unica. Emite subpalabras en indonesio de forma incremental tras cada fragmento de 640 ms, manteniendo un contexto izquierdo acotado de 10,24 segundos.
+El modelo cuenta con 50.866.304 parametros totales (aproximadamente 50 millones) y un tamano de repositorio de solo 0,2 GB, lo que lo posiciona como una opcion extremadamente ligera para despliegue en CPU, dispositivos edge y GPUs de consumo. Se ha entrenado exclusivamente con voz en indonesio proveniente de GigaSpeech 2 y Mozilla Common Voice, y se distribuye bajo licencia Apache 2.0.
 
-Es relevante ahora porque cubre un nicho poco atendido: ASR en indonesio con arquitectura nativamente causal para produccion en tiempo real, sin necesidad de ventanas offline grandes. No obstante, la informacion publicada es escasa en cuanto a licencia, idiomas declarados, benchmarks y datos de entrenamiento detallados.
+La relevancia actual del modelo radica en su enfoque de causalidad estricta en todas las etapas del pipeline (frontend acustico, convoluciones depthwise y atencion), con un presupuesto de streaming bien definido: chunks de 640 ms de latencia y una ventana de contexto izquierdo de 10,24 segundos. Esto lo hace adecuado para aplicaciones de transcripcion en directo donde los modelos ASR offline convencionales no pueden operar con restricciones de latencia y memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer causal por fragmentos (chunk-wise hybrid causal) con cabecera CTC |
+| Arquitectura | Conformer causal por chunks (chunk-wise hybrid causal), 10 capas, hidden dim 512, 8 cabezas de atencion de 64 dim, FFN expansion 2x (dim interna 1.024) |
 | Parametros totales | 50.866.304 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 15 fragmentos pasados + 1 actual = 128 frames (10,24 s) de contexto izquierdo |
+| Longitud de contexto | Ventana de contexto izquierdo de 128 frames (10,24 s); chunk activo de 8 frames de salida a 12,5 Hz (640 ms) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | indonesio (entrenado exclusivamente con habla en indonesio) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (con custom_code) |
+| Idiomas soportados | Indonesio (id) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Conformer causal de 10 capas con dimension oculta de 512 (8 cabezas de atencion de 64 dimensiones) y expansion FFN de 2x (dimension interna 1.024). La primera y segunda capas aplican subsampling temporal de 2x cada una, pasando de 50 Hz a 12,5 Hz. El modulo convolucional usa Conv1d depthwise causal con kernel 7 y expansion GLU de 2x. La atencion es hibrida por fragmentos: bidireccional dentro de cada fragmento y causal entre fragmentos, con cache KV limitada a 15 fragmentos pasados. Las convoluciones usan padding solo a la izquierda con cache de frontera rodante, y el frontend acustico aplica STFT con padding izquierdo, suelo de rango dinamico acumulativo, CMVN acumulativo y deltas causales. La decodificacion CTC es con estado, recordando solo el ultimo token emitido entre fragmentos.
+El modelo emplea una arquitectura Conformer con 10 capas y un esquema de subsampling temporal de 4x repartido entre las capas 1 y 2 (de 50 Hz a 12,5 Hz). La innovacion principal es la conversion de todo el pipeline a causal estricto para streaming: STFT con padding solo izquierdo, floor dinamico de rango mediante maximo acumulado causal, normalizacion CMVN incremental y deltas causales con ventana de regresion hacia atras. Las convoluciones depthwise de las capas Conformer usan padding solo izquierdo y una cache de frontera rodante que almacena los `kernel_size - 1` frames previos, haciendo que el procesamiento por chunks sea matematicamente equivalente al procesamiento completo de la secuencia.
 
-El entrenamiento se realizo exclusivamente con habla en indonesio procedente de GigaSpeech 2 y Mozilla Common Voice. No se especifican el numero de tokens de audio, la composicion exacta del dataset, ni si hubo etapas de RLHF o DPO (poco habituales en ASR). La innovacion tecnica destacable es la conversion completa de un modelo TurboCTC offline a un pipeline causal con cero lookahead futuro, incluyendo caches por capa de atencion y convolucion.
+La atencion es hibrida: bidireccional dentro de cada chunk (para preservar contexto acustico y fonetico local) y causal entre chunks (las queries del chunk c solo atienden a chunks ≤ c). Se mantiene una KV cache con un limite fijo de chunks pasados (15 chunks + 1 actual = 128 frames), lo que acota el coste de atencion y la memoria en streams largos. Los tamanos de chunk se alinean al subsampling (4x antes de la capa 1, 2x antes de la capa 2) para que todas las capas operen sobre la misma unidad temporal fisica. Se conservan los embeddings posicionales relativos de Shaw. La decodificacion CTC es stateful: solo se conserva el ultimo token emitido entre chunks, permitiendo emision incremental de subpalabras en indonesio con memoria constante.
+
+El entrenamiento se realizo exclusivamente con voz en indonesio de GigaSpeech 2 y Mozilla Common Voice. No se dispone de informacion sobre el numero total de tokens de audio, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables habitualmente en ASR CTC).
 
 ## Capacidades
 
-- Transcripcion de voz en indonesio en modo streaming con latencia de 640 ms por fragmento.
-- Emision incremental de subpalabras tras cada fragmento, con memoria constante.
-- Contexto izquierdo acotado de hasta 10,24 segundos para mantener coherencia entre fragmentos.
-- Inferencia eficiente en CPU, dispositivos de borde y GPU unica gracias a su tamano reducido.
-- Soporte de audio en vivo con caches de estado por capa (KV y convolucion).
-- No se documenta soporte de tool calling, function calling, agentes, vision ni audio mas alla de ASR.
-- Capacidad multilingue limitada al indonesio.
+- Reconocimiento automatico del habla en indonesio con transcripcion incremental por chunks.
+- Streaming en tiempo real con latencia acotada de 640 ms por chunk y sin lookahead futuro.
+- Memoria constante en streams de audio de duracion arbitraria gracias a la KV cache acotada y la cache de convolucion.
+- Decodificacion CTC greedy stateful con emision incremental de subpalabras.
+- Disenado para inferencia eficiente en CPU, dispositivos edge y GPUs de consumo.
+- Soporte de audio en vivo con contexto izquierdo de hasta 10,24 segundos.
+- No se menciona soporte de tool calling, function calling, agentes, vision, audio multimodal ni modo de razonamiento (thinking mode) en la informacion disponible.
 
 ## Casos de uso
 
-- Subtitulado en directo de reuniones y videollamadas en indonesio: el modelo emite texto cada 640 ms con contexto de 10,24 s, adecuado para subtitulos con retardo perceptible bajo.
-- Transcripcion de atencion al cliente telefonica: al operar en streaming con memoria constante, puede procesar llamadas largas sin crecimiento de memoria y generar transcripciones en tiempo real.
-- Asistentes de voz embebidos en dispositivos de borde: sus 50,9 millones de parametros y su diseno causal permiten ejecucion en CPU o SoC de bajo consumo.
-- Indexacion y busqueda de audio en plataformas de podcast o radio: transcripcion incremental de emisiones largas en indonesio para generar indices consultables.
-- Accesibilidad para personas con discapacidad auditiva: generacion de subtitulos en vivo en eventos y clases en indonesio con latencia acotada.
-- Analisis de conformidad y moderacion en centros de llamadas: transcripcion en tiempo real para deteccion de palabras clave y auditoria posterior.
-- Prototipado rapido de pipelines ASR en indonesio: su formato safetensors y su naturaleza causal facilitan integraciones en servicios de streaming propios.
+- Subtitulado en directo de retransmisiones en indonesio: el modelo emite subpalabras cada 640 ms, adecuado para generar subtitulos con retardo minimo en emisiones de video o eventos.
+- Transcripcion de reuniones y llamadas en tiempo real: la ventana de contexto izquierdo de 10,24 s permite mantener coherencia en conversaciones multi-turno sin acumular memoria.
+- Asistentes de voz en dispositivos edge: con 50 M de parametros y 0,2 GB de pesos, puede ejecutarse en CPUs y dispositivos de recursos limitados para comandos de voz en indonesio.
+- Dictado y notas de voz en aplicaciones moviles: la arquitectura causal y el bajo coste computacional permiten transcripcion on-device sin conexion a servidores.
+- Analisis de centros de llamadas en indonesio: procesamiento de streams de audio de larga duracion con memoria constante para transcripcion y posterior analisis.
+- Accesibilidad para personas con discapacidad auditiva en contenido en indonesio: generacion de subtitulos incrementales en tiempo real con latencia predecible.
+- Integracion en pipelines de transcripcion por lotes: el modelo puede operar en modo chunk-wise para procesar grandes volumenes de audio con bajo consumo de memoria.
 
 ## Benchmarks y rendimiento
 
@@ -53,30 +55,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa dado el tamano de 0,1 GB del repositorio; en cuantizacion seria aun menor, aunque no se documentan formatos.
-- GPU recomendadas: cualquier GPU moderna con al menos 2-4 GB de VRAM; A100, H100 o RTX 4090 son sobredimensionadas para este modelo.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo actual e incluso en CPU.
-- Opciones de despliegue: al requerir custom_code, es necesario cargar con `trust_remote_code`; no se documenta soporte explicito en vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: latencia de fragmento declarada de 640 ms (8 frames de salida a 12,5 Hz); no se publican cifras de throughput.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa (50 M de parametros, pesos de 0,2 GB en el repositorio); las necesidades reales dependen de la cuantizacion y del runtime.
+- GPU recomendadas: cualquier GPU moderna, incluidas RTX 4090, A100 o H100, aunque el modelo esta sobredimensionado para ellas; su objetivo principal es CPU y edge.
+- Cabe en GPU de consumo: si, en cualquier GPU de consumo actual e incluso en GPUs integradas.
+- Opciones de despliegue: el modelo requiere `custom_code` (arquitectura propia), por lo que no es compatible directamente con llama.cpp, Ollama o vLLM sin adaptacion. El despliegue habitual seria mediante la libreria `transformers` con `trust_remote_code=True` o el runtime propio del autor.
+- Latencia y throughput estimados: latencia de chunk de 640 ms por diseno; no se dispone de cifras de throughput publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de ASR en indonesio con arquitectura causal ni datos de rendimiento que permitan una comparacion fundamentada.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Streaming nativo |
+|---|---|---|---|---|---|
+| SimakASR-TurboCTC-50m | 50,9 M | 10,24 s de contexto izquierdo | Indonesio | Apache 2.0 | Si (causal por chunks) |
+| Whisper small | 244 M | 30 s | Multilingue | MIT | No (offline) |
+| Whisper tiny | 39 M | 30 s | Multilingue | MIT | No (offline) |
+| Wav2Vec2 base | 95 M | no disponible | Multilingue (fine-tuning) | Apache 2.0 | No (offline) |
+
+La comparativa con Whisper y Wav2Vec2 es orientativa por tamano y categoria (ASR ligero); no se dispone de datos de rendimiento comparativo publicados para SimakASR-TurboCTC-50m. La ventaja diferencial del modelo es el streaming causal nativo con memoria constante, frente al procesamiento offline por ventanas de Whisper.
 
 ## Limitaciones y advertencias
 
-- Solo soporta indonesio; no se declaran otros idiomas.
-- Licencia no disponible: no puede asumirse uso comercial sin verificacion previa con el autor.
-- Sin benchmarks publicados, por lo que el rendimiento real frente a alternativas no esta validado.
-- Riesgo de alucinacion y errores de transcripcion inherente a los modelos CTC, especialmente en audio con ruido o acentos no representados en GigaSpeech 2 y Common Voice.
-- El contexto izquierdo esta limitado a 10,24 s, lo que puede afectar a la coherencia en discursos con dependencias largas.
-- Requiere `custom_code` para cargar el modelo, lo que anade dependencia del codigo del autor y posibles riesgos de seguridad si no se audita.
-- Sin datos sobre sesgos demograficos o dialectales del entrenamiento.
-- Repositorio con 0 descargas y 0 likes: sin validacion por parte de la comunidad.
+- Entrenado exclusivamente en indonesio; no se garantiza un rendimiento adecuado en otros idiomas.
+- No se han publicado resultados de benchmarks, por lo que el rendimiento real en WER/CER es desconocido.
+- La latencia de 640 ms por chunk puede ser insuficiente para aplicaciones que requieran latencia sub-100 ms.
+- El contexto izquierdo esta acotado a 10,24 s; no puede aprovechar contexto mas alla de esa ventana en streams largos.
+- Requiere `custom_code` y `trust_remote_code=True`, lo que implica ejecutar codigo del autor y revisar su seguridad antes de desplegar en produccion.
+- Riesgo de alucinacion y errores en audio con ruido, acentos no representados en GigaSpeech 2 o Common Voice, o dominios muy especificos (medico, legal, tecnico).
+- No se dispone de informacion sobre sesgos demograficos o dialectales del modelo.
+- Licencia Apache 2.0 permite uso comercial, pero al tratarse de un modelo derivado de Granite 5.0 TurboCTC conviene verificar las condiciones de la obra original.
+- El modelo tiene muy pocas descargas (96) y un solo like, lo que sugiere escasa validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/framadhita/simak-asr-50m-turboctc
 - Paper de referencia (Granite 5.0 TurboCTC): https://arxiv.org/abs/2609.20104
+- Dataset de entrenamiento: https://huggingface.co/datasets/framadhita/indo-asr-shar
 - GigaSpeech 2: no disponible en la informacion proporcionada
 - Mozilla Common Voice: no disponible en la informacion proporcionada

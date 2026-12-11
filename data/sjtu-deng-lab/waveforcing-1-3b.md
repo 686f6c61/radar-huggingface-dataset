@@ -2,81 +2,84 @@
 
 ## Resumen
 
-WaveForcing-1.3B es un modelo de generacion de video a partir de texto (text-to-video) desarrollado por el laboratorio SJTU-DENG-Lab de la Universidad Jiao Tong de Shanghai. No se trata de un modelo independiente completo, sino de los pesos de inferencia que sustituyen al denoisador del modelo Wan2.1-T2V-1.3B, permitiendo generar video en pocas pasos (4 o 5 pasos de difusion frente a los ~50 tradicionales) y en regimen de streaming. Su relevancia radica en la combinacion de dos ideas: destilacion de pasos de denoising y generacion causal en streaming, lo que permite producir video de forma casi en tiempo real en lugar de esperar a que termine todo el proceso de muestreo.
+WaveForcing-1.3B es un modelo de generación de vídeo a partir de texto (text-to-video) desarrollado por SJTU-DENG-Lab, un grupo de investigación de la Universidad Jiao Tong de Shanghái. Se trata de un ajuste fino del modelo Wan2.1-T2V-1.3B de Alibaba, reentrenado para operar en modo streaming: en lugar de generar el vídeo completo de una sola pasada, el modelo produce fotogramas de forma incremental manteniendo un contexto causal de clave-valor, lo que permite emitir vídeo de manera continua con latencia reducida.
 
-La arquitectura se basa en el transformer de difusion de Wan2.1 (1.3B parametros para el denoisador), con un pipeline que incluye codificador de texto, tokenizador y VAE procedentes del repositorio oficial de Wan-AI. El repositorio pesa 5,7 GB y distribuye los pesos en formato safetensors nativo de Wan. Esta pensado para desarrolladores que quieren integrar generacion de video interactiva o por bloques en aplicaciones, con licencia Apache 2.0 que permite uso comercial sin restricciones.
+La innovación principal es la reducción del número de pasos de denoising: frente a los 50 pasos típicos de los modelos de difusión de vídeo, WaveForcing opera con 4 o 5 pasos, distribuyendo el trabajo entre etapas de VAE particionadas en el tiempo. El repositorio incluye únicamente los pesos del generador (5,7 GB en safetensors), por lo que el codificador de texto, el tokenizador y el VAE deben cargarse desde el modelo base Wan2.1.
 
-## Especificaciones tecnicas
+El modelo es relevante para quienes investigan generación de vídeo en tiempo real o de baja latencia, ya que combina un tamaño contenido (1.300 millones de parámetros) con una licencia permisiva Apache 2.0 y una arquitectura de inferencia orientada a streaming, publicada junto a un paper (arXiv 2611.00859) y un repositorio de código abierto.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion (denoisador de Wan2.1-T2V-1.3B) con WaveForcing para streaming |
-| Parametros totales | 1.3B (denoisador); texto y VAE no incluidos |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos sin cuantizar en el repo) |
-| Idiomas soportados | no disponible (hereda los del text encoder de Wan2.1) |
+| Arquitectura | Difusión latente de vídeo basada en transformer (Wan2.1-T2V), inferencia en streaming con contexto causal de clave-valor |
+| Parámetros totales | 1.300 millones (aproximado, según nombre del modelo) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (contexto causal de clave-valor en streaming; ventana gestionada por `--kv-context causal`) |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors sin cuantizar) |
+| Idiomas soportados | no disponible (el prompt de texto depende del codificador de texto de Wan2.1) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato nativo Wan) |
+| Formato de pesos | safetensors (`model.safetensors`, variantes `5step/` y `4step/`) |
 
 ## Arquitectura y entrenamiento
 
-WaveForcing parte del denoisador de difusion de Wan2.1-T2V-1.3B, un modelo diT (Diffusion Transformer) para text-to-video. La contribucion del laboratorio es doble: por un lado, un esquema de destilacion que reduce el muestreo a 4 o 5 pasos de denoising (con listas de pasos tipo 1000,800,600,400,200 en terminologia del pipeline WaveRT); por otro, un mecanismo de forzado causal (de ahi el nombre WaveForcing) que permite generar el video de forma streaming, manteniendo contexto KV causal y usando un modo de intercambio paginado (`--exchange-mode paged`) entre bloques temporales.
+WaveForcing parte del modelo Wan2.1-T2V-1.3B, un modelo de difusión latente para vídeo con backbone transformer. Sobre esa base, el ajuste introduce un esquema de "forzado" (forcing) orientado a streaming: la generación se organiza en ventanas de fotogramas (`--wp-size 6` para 5 pasos, `--wp-size 5` para 4 pasos) y el modelo mantiene un contexto causal de clave-valor que le permite reutilizar la atención de ventanas anteriores, en lugar de recalcular el vídeo completo. El VAE se particiona en el tiempo (`--vae-stages 2` o `3`, `--vae-partition time`) para decodificar por etapas a medida que se generan los fotogramas.
 
-El pipeline de inferencia WaveRT requiere cargar el text encoder, el tokenizador y el VAE desde Wan2.1-T2V-1.3B-Diffusers, y soporta particion temporal del VAE (`--vae-partition time`) con 2 o 3 etapas para decodificar por bloques. Los detalles sobre el numero de tokens o la composicion del dataset de entrenamiento no se han publicado en la model card disponible.
+El entrenamiento reduce el muestreo de difusión a una lista fija de pasos de denoising (1000, 800, 600, 400, 200 para 5 pasos; 1000, 750, 500, 250 para 4 pasos), lo que exige que el modelo aprenda a producir fotogramas de calidad con muy pocos pasos. La model card no detalla el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; esa información debe consultarse en el paper (arXiv 2611.00859). El modo de intercambio de contexto es paginado (`--exchange-mode paged`) y el backend de atención por defecto es `torch_sdpa`.
 
 ## Capacidades
 
-- Generacion de video a partir de texto (text-to-video) en 4 o 5 pasos de denoising.
-- Generacion en modo streaming, produciendo el video progresivamente en lugar de por lotes completos.
-- Dos variantes de destilacion incluidas: `5step/` y `4step/`, con trade-off entre calidad y velocidad.
-- Compatibilidad con backends de atencion intercambiables (por ejemplo, `torch_sdpa`).
-- Decodificacion VAE por etapas y particion temporal para reducir la memoria necesaria.
-- Contexto KV causal para coherencia entre bloques temporales en streaming.
+- Generación de vídeo a partir de texto (text-to-video) con salida en streaming, fotograma a fotograma.
+- Inferencia de baja latencia con 4 o 5 pasos de denoising, frente a decenas de pasos en modelos de difusión convencionales.
+- Contexto causal de clave-valor que permite mantener coherencia temporal entre ventanas de generación.
+- Decodificación VAE particionada en el tiempo, apta para pipelines de emisión continua.
+- Dos variantes de pesos (5 pasos y 4 pasos) que permiten intercambiar calidad por velocidad.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento; el modelo es exclusivamente generativo de vídeo.
 
 ## Casos de uso
 
-- Generacion de video en tiempo casi real: al reducir el muestreo a 4-5 pasos y trabajar en streaming, es adecuado para previews interactivas donde el usuario ajusta el prompt y ve el resultado sin esperas largas.
-- Aplicaciones interactivas y creativas: integracion en editores de video generativo o herramientas de storyboard donde se generan clips sucesivos a partir de descripciones textuales.
-- Generacion de video por bloques (streaming): el modo causal con contexto KV permite producir secuencias largas por fragmentos temporales, util para narrativas extendidas.
-- Investigacion en difusion destilada: base para experimentar con destilacion de pasos y forzado causal sobre modelos diT existentes, dado que el codigo esta disponible en GitHub.
-- Despliegue eficiente en GPU de consumo: al basarse en Wan2.1-1.3B y permitir particion del VAE, reduce los requisitos de VRAM frente a modelos de video de mayor tamano.
-- Prototipado de pipelines de video con licencia permisiva: Apache 2.0 permite integrarlo en productos comerciales sin negociar licencias.
+- Generación de vídeo en tiempo real para demos interactivas: el modo streaming con 4-5 pasos permite emitir fotogramas conforme se generan, adecuado para prototipos donde la latencia importa más que la calidad máxima.
+- Previsualización rápida de storyboards: un equipo de producción puede convertir guiones en texto a clips de vídeo de baja resolución para validar escenas antes de renderizar en alta calidad.
+- Investigación en difusión de vídeo: el modelo sirve como referencia reproducible para estudiar técnicas de reducción de pasos y contexto causal, con código y paper disponibles.
+- Generación de contenido para redes sociales: clips cortos generados a partir de descripciones textuales, con la ventaja de una licencia Apache 2.0 que permite uso comercial.
+- Integración en pipelines de creación de vídeo automatizada: el particionado del VAE en etapas facilita encadenar la generación con módulos de postprocesado o ensamblado.
+- Experimentación educativa: al ser un modelo de 1.300 millones de parámetros con pesos abiertos, es viable para laboratorios y cursos que quieran estudiar generación de vídeo sin infraestructura masiva.
+- Benchmarking de técnicas de streaming: permite comparar el enfoque WaveForcing con modelos de difusión de vídeo de una sola pasada sobre el mismo backbone Wan2.1.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Los datos operativos conocidos son los del pipeline: 5 pasos de denoising (lista 1000,800,600,400,200, `wp-size` 6, `vae-stages` 2) o 4 pasos (lista 1000,750,500,250, `wp-size` 5, `vae-stages` 3). No hay metricas de FVD, VBench ni tiempos de generacion publicados en la model card.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas cuantitativas (FVD, CLIP score, VBench u otras) ni comparaciones numéricas con modelos alternativos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; al ser un denoisador de 1,3B parametros (aproximadamente 5,7 GB en pesos), una GPU con 8-12 GB de VRAM deberia ser suficiente para inferencia, aunque la generacion de video anade consumo por activaciones y VAE.
-- GPU recomendadas: no disponible; por el tamano del modelo, GPUs de consumo tipo RTX 3090/4090 son candidatas razonables.
-- Consumer GPU: dado el tamano reducido (1,3B) y las opciones de particion temporal del VAE, es plausible que funcione en GPUs de consumo, aunque no hay confirmacion oficial.
-- Despliegue: mediante el codigo oficial WaveRT del repositorio GitHub SJTU-DENG-Lab/WaveForcing, descargando los pesos con `hf download` y el resto de componentes desde Wan2.1-T2V-1.3B-Diffusers. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI (no son modelos de lenguaje).
-- Latencia y throughput: no disponibles; el objetivo declarado del enfoque streaming sugiere latencias bajas por bloque, sin cifras publicadas.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio de pesos ocupa 5,7 GB, por lo que se requiere al menos esa cantidad más la memoria del codificador de texto y el VAE de Wan2.1, lo que sitúa el mínimo práctico por encima de 8 GB en función de la resolución y la longitud del vídeo.
+- GPU recomendadas: no especificadas por el autor; por el tamaño del backbone (1.300 millones de parámetros) y el uso de `torch_sdpa`, cabría esperar viabilidad en GPUs de consumo de gama alta (RTX 3090, RTX 4090) y en GPUs de datacenter (A100, H100) para mayor throughput.
+- ¿Cabe en GPU de consumo? Probablemente sí en GPUs con 16-24 GB de VRAM, aunque el autor no lo confirma.
+- Opciones de despliegue: el código oficial es `wave_rt` (Python, invocado como módulo) con backend `torch_sdpa`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que además no son aplicables a un modelo de difusión de vídeo.
+- Latencia y throughput: no disponibles. La reducción a 4-5 pasos de denoising sugiere una latencia notablemente menor que los modelos de difusión de vídeo convencionales, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Pasos de muestreo | Streaming | Licencia |
-|---|---|---|---|---|
-| WaveForcing-1.3B | 1.3B (denoisador) | 4-5 | Si (causal, KV paginado) | Apache 2.0 |
-| Wan2.1-T2V-1.3B (base) | 1.3B | ~50 (difusion estandar) | No | Apache 2.0 |
-| Wan2.1-T2V-14B | 14B | ~50 | No | Apache 2.0 |
+| Modelo | Parámetros | Contexto / pasos | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| WaveForcing-1.3B | ~1.300 M | 4-5 pasos de denoising, streaming | Difusión de vídeo con contexto causal | Apache 2.0 | Pesos en Hugging Face, código en GitHub |
+| Wan2.1-T2V-1.3B (base) | ~1.300 M | Decenas de pasos, generación completa | Difusión de vídeo convencional | Apache 2.0 | Pesos y Diffusers en Hugging Face |
+| Otros modelos text-to-video de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-WaveForcing-1.3B comparte arquitectura base con Wan2.1-T2V-1.3B pero ofrece un muestreo destilado an order de magnitud mas rapido y capacidad de streaming, a costa de posible perdida de calidad respecto al muestreo completo y respecto al modelo de 14B, que ofrece mayor fidelidad visual.
+La comparación más directa es con el modelo base Wan2.1-T2V-1.3B, del que WaveForcing hereda arquitectura y componentes auxiliares pero modifica el régimen de inferencia para streaming y pocos pasos. No se dispone de datos de benchmarks para comparar calidad objetivamente.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autosuficiente: requiere descargar text encoder, tokenizador y VAE de Wan2.1-T2V-1.3B-Diffusers, lo que complica el despliegue.
-- Los pesos son solo de inferencia; no se publican pesos de entrenamiento ni detalles del proceso de destilacion.
-- No hay benchmarks publicados (FVD, VBench), por lo que la calidad respecto al modelo base debe validarse empiricamente.
-- La destilacion agresiva a 4-5 pasos puede degradar la calidad visual o la coherencia temporal frente al muestreo estandar de ~50 pasos.
-- El pipeline depende de codigo de investigacion (WaveRT) con opciones de configuracion sensibles (`denoising-step-list`, `wp-size`, `vae-stages`) que deben respetarse tal cual se documentan.
-- El repositorio tiene 0 descargas registradas, lo que sugiere adopcion muy temprana y posible falta de madurez o soporte comunitario.
-- Licencia Apache 2.0: sin restricciones de uso comercial, pero conviene verificar la licencia de los componentes de Wan2.1 que deben cargarse por separado.
+- Sesgos conocidos: no documentados por el autor; al heredar el backbone y los datos de Wan2.1, es probable que arrastre sesgos presentes en el modelo base, pero no se aporta información al respecto.
+- Riesgo de alucinación: inherente a los modelos generativos de vídeo; el contenido generado puede no corresponder fielmente al prompt, especialmente con solo 4-5 pasos de denoising.
+- Limitaciones de contexto o idioma: el modelo no incluye codificador de texto ni tokenizador, por lo que el soporte de idiomas depende enteramente de Wan2.1; no se especifican idiomas soportados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Wan2.1 y de los componentes auxiliares cargados por separado.
+- Caveats para producción: el repositorio solo contiene los pesos del generador; es necesario descargar el VAE, el codificador de texto y el tokenizador desde Wan2.1-T2V-1.3B-Diffusers. La inferencia depende del código `wave_rt` del repositorio GitHub, cuya madurez y soporte no se detallan. No hay datos publicados de calidad, latencia ni throughput, lo que dificulta evaluar su idoneidad en producción sin pruebas propias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SJTU-DENG-Lab/WaveForcing-1.3B
-- Codigo (GitHub): https://github.com/SJTU-DENG-Lab/WaveForcing
-- Componentes requeridos (text encoder, tokenizer, VAE): https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B-Diffusers
+- Modelo base: https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B-Diffusers
+- Repositorio de código: https://github.com/SJTU-DENG-Lab/WaveForcing
+- Página del proyecto: https://sjtu-deng-lab.github.io/WaveForcing/
+- Paper (arXiv 2611.00859): https://huggingface.co/papers/2611.00859

@@ -1,88 +1,116 @@
 # postor/Looped-Qwen3.8-Flash-Next-MLX-Abliterated
 
 ## Resumen
-Looped-Qwen3.8-Flash-Next-MLX-Abliterated es un paquete de inferencia para Apple Silicon que combina un transformer recurrente de dos pasadas (recurrent-depth, T=2) con una ablación direccional aplicada en tiempo de ejecución sobre Qwen3.8 Flash Next. Lo publica el usuario postor como adaptación a MLX del trabajo previo de sliderforthewin y AikoKiss, partiendo del pack cuantizado a 4.7 bits por peso de ddalcu. No es un modelo entrenado desde cero: preserva los pesos base y de los adaptadores, y añade un runtime propio que activa el bucle y proyecta las escrituras de embedding y residual stream mediante `x - lambda * dot(x, v) * v`.
 
-El interés práctico está en que empaqueta en un solo repositorio el modelo base cuantizado, dos adaptadores de bucle originales, la configuración de proyección fija y el servidor compatible con la API de Chat Completions de OpenAI, todo validado en un Mac con chip M5 Max y 128 GiB de memoria unificada. Con 133.195.562.899 parámetros reales en safetensors y un contexto declarado de 262.144 tokens (salida máxima de 32.768), está pensado para ejecución local en hardware Apple, no para despliegue en GPU NVIDIA.
+Looped-Qwen3.8-Flash-Next-MLX-Abliterated es un paquete de inferencia para Apple Silicon publicado por el usuario postor, que combina el modelo base Qwen3.8 Flash Next (en su variante cuantizada iQ-MLX de 4.7 bpw de ddalcu) con dos adaptadores de bucle originales y una capa de abliteracion direccional aplicada en tiempo de ejecucion. No se trata de un modelo entrenado desde cero, sino de un ensamblaje de pesos preservados de sus fuentes mas un runtime propio que activa la inferencia recurrente de dos pasadas (T=2, omega=0.0) y proyecta los escritores del embedding y del flujo residual mediante la formula x - lambda * dot(x, v) * v, con una direccion normalizada de 2560 dimensiones y fuerza 1.5.
 
-La relevancia es doble: por un lado explora arquitecturas recurrentes en profundidad sobre un modelo Qwen de gran tamaño; por otro, incorpora ablación de rechazos como configuración de runtime, lo que permite ajustar la intensidad sin reentrenar. La licencia declarada es qwen-community-1.0, lo que condiciona el uso comercial.
+El modelo subyacente es un transformer con arquitectura de profundidad recurrente (looped transformer), con 133.195.562.899 parametros totales y una ventana de contexto declarada de 262.144 tokens (maximo de salida de 32.768). El paquete esta pensado exclusivamente para macOS sobre chips Apple Silicon con MLX, y se valido en un Apple M5 Max con 128 GiB de memoria unificada. Su relevancia actual radica en que ejemplifica una tendencia practica: empaquetar modelos grandes cuantizados con tecnicas de inferencia recurrente y modificaciones de comportamiento (abliteration) en runtimes especificos de hardware, en lugar de distribuir unicamente pesos planos.
+
+La licencia es qwen-community-1.0, heredada del modelo Qwen original, lo que condiciona el uso comercial. El repositorio ocupa 107,9 GB y la descarga ronda los 108 GB, con una asignacion de modelo de aproximadamente 75 GB antes de las caches de contexto largo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer recurrente en profundidad (looped-transformer, recurrent-depth), T=2 pasadas, omega=0.0 |
+| Arquitectura | Transformer con profundidad recurrente (looped transformer), inferencia de dos pasadas (T=2, omega=0.0) |
 | Parametros totales | 133.195.562.899 |
 | Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | 262.144 tokens; salida máxima 32.768 tokens |
-| Tipos de cuantizacion | 4.7 bits por peso (pack iQ-MLX del base); pesos en safetensors MLX |
-| Idiomas soportados | en, zh |
+| Longitud de contexto | 262.144 tokens (salida maxima 32.768 tokens) |
+| Tipos de cuantizacion | 4.7 bpw (iQ-MLX), empaquetado de 4 bits |
+| Idiomas soportados | ingles (en), chino (zh) |
 | Licencia | qwen-community-1.0 (license: other) |
-| Formato de pesos | safetensors (MLX), 100 shards; ngram_table.bin auxiliar |
-| Libreria | mlx |
+| Formato de pesos | safetensors (libreria MLX) |
+| Hardware objetivo | Apple Silicon (validado en Apple M5 Max, 128 GiB) |
 | Tamano del repo | 107,9 GB |
-| Hardware validado | Apple M5 Max, 128 GiB memoria unificada |
-| Memoria de modelo | ~75 GB antes de caches de contexto largo |
+| Adaptador por defecto | sliderforthewin merged loop adapter |
+| Adaptador alternativo | Aiko old r2 (commit 125c07e44543b686456cd85bd39485245122800e) |
+| Abliteracion | Direccion normalizada de 2560 dimensiones, fuerza 1.5 |
+| Interfaz soportada | CLI de texto, chat en navegador, Chat Completions compatible con OpenAI |
 
 ## Arquitectura y entrenamiento
-El modelo se apoya en Qwen3.8 Flash Next y aplica un esquema de transformer con recurrencia en profundidad: el tronco de texto se ejecuta en dos pasadas (T=2) con un factor de mezcla omega=0.0, de modo que la segunda pasada reprocesa representaciones internas para refinar el cálculo. Sobre esa base se cargan dos adaptadores de bucle: el de sliderforthewin (por defecto, fusionado) y el antiguo r2 de AikoKiss fijado a la revisión `125c07e44543b686456cd85bd39485245122800e`. La carga estricta del tronco de texto implica 2.762 tensores repartidos en 100 shards.
 
-No se ha realizado entrenamiento adicional ni fusión densa de pesos en esta release: el autor lo indica explícitamente. La ablación se implementa como proyección direccional normalizada de 2560 dimensiones con fuerza 1.5, aplicada en runtime mediante `x - lambda * dot(x, v) * v` sobre embedding y residual stream; la entrada `abliteration_config` de `config.json` solo tiene efecto con el runtime incluido, no con una carga de pesos convencional. La validación reportada incluye comprobación aritmética de la proyección en FP32, FP16 y BF16 contra una referencia NumPy independiente, y la carga de 863 tensores de adaptador con nombres, formas y dtypes coincidentes.
+El modelo se apoya en un transformer de profundidad recurrente: en lugar de apilar capas distintas, reutiliza un bloque de capas varias veces, lo que incrementa la capacidad efectiva sin aumentar proporcionalmente el numero de parametros. El runtime de este paquete aplica dos pasadas recurrentes (T=2) con un factor de mezcla omega=0.0, lo que significa que la segunda pasada no se interpola con la primera. Los pesos base y de adaptadores se preservan de sus fuentes originales; este release no realizo entrenamiento adicional ni una fusion densa de pesos.
+
+La modificacion de comportamiento (abliteration) se implementa como una proyeccion sobre los escritores del embedding y del flujo residual: x - lambda * dot(x, v) * v, con v una direccion normalizada de 2560 dimensiones y lambda=1.5. Es importante senalar que esta proyeccion no se aplica cargando los pesos por si sola: requiere el runtime incluido (run.sh) y la configuracion abl iteration_config en config.json. El paquete incorpora ademas dos adaptadores de bucle distintos, uno por defecto (sliderforthewin) y otro alternativo (Aiko old r2), que producen diferencias medibles en velocidad y longitud de salida. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion (RLHF/DPO) del modelo base original.
 
 ## Capacidades
-- Generación de texto conversacional multi-turno con contexto largo declarado de 262.144 tokens.
-- Modo thinking (razonamiento separado en streaming) seleccionable mediante el modelo `Looped-Qwen3.8-Flash-Next-medium` o el comando `/think`.
-- Tool calling y function calling soportados por el servidor incluido, junto con mensajes multi-turno y completions de texto.
-- Compatibilidad con la API de Chat Completions de OpenAI en `http://127.0.0.1:11235/v1`, con streaming, logprobs y listado de modelos.
-- Interfaz de chat en navegador y CLI de terminal (`run.sh generate`, `run.sh chat`, `run.sh serve`).
-- Capacidades multilingües limitadas a inglés y chino según la model card.
-- Ajuste de la fuerza de ablación en tiempo de ejecución (`--abliteration-strength`) y del contexto (`--context`).
+
+- Generacion de texto conversacional y de proposito general en ingles y chino.
+- Razonamiento multi-paso con modo thinking seleccionable mediante el modelo `Looped-Qwen3.8-Flash-Next-medium`.
+- Generacion de codigo (el ejemplo de la model card incluye una funcion de busqueda binaria en Python).
+- Razonamiento matematico (se documenta una prueba de teoria de numeros en los benchmarks internos).
+- Soporte de tool calling y function calling a traves del servidor incluido.
+- Soporte de conversaciones multi-turno.
+- Streaming de respuestas con razonamiento separado cuando el modo thinking esta activo.
+- Abliteration aplicada en tiempo de ejecucion, con fuerza configurable y reportada en el endpoint /health.
+- Compatibilidad con la API Chat Completions de OpenAI (base URL http://127.0.0.1:11235/v1).
+- No se declaran capacidades de vision ni audio.
 
 ## Casos de uso
-- Asistente local en Mac de gama alta: con 128 GiB de memoria unificada se puede servir una instancia completa y atender chat multi-turno con contexto largo sin salir del equipo, útil para equipos que no quieren enviar datos a la nube.
-- Generación de código en flujos de desarrollo: el soporte de tool calling y la API compatible con OpenAI permiten integrarlo en editores o scripts que ya hablan ese protocolo, por ejemplo para autocompletar funciones o redactar tests.
-- Análisis de documentos extensos: el contexto de 262.144 tokens y la prueba de recuperación de un marcador exacto en un prompt de 32.774 tokens lo hacen apto para resumir o consultar contratos, informes o bases de código de tamaño medio.
-- Investigación en arquitecturas recurrentes: los dos adaptadores de bucle y el parámetro T permiten experimentar con profundidad recurrente sin reentrenar, comparando el adaptador slider frente al r2.
-- Estudio de ablación y alineación: la proyección direccional configurable con fuerza ajustable sirve para analizar cómo varía el comportamiento de rechazo en función de lambda, con fines de investigación.
-- Prototipado de agentes: el servidor expone `/v1/models`, streaming y razonamiento separado, lo que facilita construir bucles de agente multi-paso en local antes de migrar a infraestructura mayor.
-- Evaluación comparativa de cuantizaciones: al conservar el pack iQ-MLX de 4.7 bpw, permite medir calidad frente al base sin cuantizar en el mismo hardware.
+
+- Asistente de codigo local en Mac: el paquete se ejecuta integramente en Apple Silicon con MLX, de modo que un desarrollador puede generar y revisar funciones (por ejemplo, busqueda binaria) sin enviar codigo a servicios externos, usando el endpoint compatible con OpenAI desde su editor o IDE.
+- Chat conversacional privado en el navegador: el servidor incluido expone una interfaz web en 127.0.0.1:11235, adecuada para conversaciones multi-turno con contexto largo (hasta 262.144 tokens) sin salida a Internet.
+- Analisis de documentos extensos en chino e ingles: la ventana de contexto de 262.144 tokens permite cargar articulos, informes o bases de codigo completas en una sola peticion, aunque las pruebas publicadas son de entrada corta y el rendimiento en contexto largo no esta medido.
+- Razonamiento matematico asistido: el modo thinking (`Looped-Qwen3.8-Flash-Next-medium`) esta pensado para tareas de varios pasos, como demuestra la prueba de teoria de numeros documentada en la model card.
+- Integracion en pipelines de agentes: el soporte de tool calling y de la API Chat Completions permite conectar el modelo a frameworks de agentes existentes que esperen el esquema de OpenAI, apuntando la base URL al servidor local.
+- Evaluacion de tecnicas de inferencia recurrente: investigadores pueden comparar los dos adaptadores de bucle (slider y Aiko old r2) y la proyeccion de abliteracion activada o desactivada, con metricas de velocidad ya registradas para reproducir.
+- Prototipado de asistentes con moderacion de contenido ajustable: la abliteration con fuerza configurable permite estudiar como varia el comportamiento del modelo al proyectar una direccion concreta, util en investigacion de seguridad y alineacion.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo recoge comprobaciones de ingeniería locales: aritmética de proyección verificada en FP32, FP16 y BF16; carga de 863 tensores de adaptador; carga estricta de 2.762 tensores del tronco desde 100 shards; seis pruebas de regresión del runtime, incluidas prefill por chunks y contabilidad de caché; pruebas de la API HTTP (streaming UTF-8, thinking, multi-turno, logprobs); y recuperación de un marcador exacto en un prompt de 32.774 tokens. No hay cifras de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con otros modelos.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card incluye mediciones de velocidad de inferencia en Apple M5 Max con 128 GiB, con decodificacion greedy, modelo calentado y MTP desactivado:
+
+| Configuracion | Tarea | Tokens de prompt | Tokens de salida | Decodificacion (tok/s) | Prefill + generacion (s) |
+|---|---|---:|---:|---:|---:|
+| Slider + abliteration (por defecto) | Consejo sobre prevencion de inyeccion SQL (chino) | 25 | 339 | 16,50 | 20,63 |
+| Slider + abliteration (por defecto) | Razonamiento de teoria de numeros | 36 | 1.134 | 15,82 | 71,77 |
+| Aiko old r2 + abliteration | Consejo sobre prevencion de inyeccion SQL (chino) | 25 | 356 | 14,38 | 24,84 |
+| Aiko old r2 + abliteration | Razonamiento de teoria de numeros | 36 | 1.248 | 13,72 | 91,04 |
+| Slider, proyeccion desactivada (referencia) | Consejo sobre prevencion de inyeccion SQL (chino) | 25 | 314 | 22,33 | 14,14 |
+| Slider, proyeccion desactivada (referencia) | Razonamiento de teoria de numeros | 36 | 1.202 | 20,26 | 59,44 |
+
+Cada fila es una unica ejecucion observada; los tokens de razonamiento generado se incluyen en el recuento de salida. La tasa de decodificacion excluye el prefill y el tiempo hasta el primer token. El pico acumulado de asignacion MLX registrado fue de 73,52 GB (decimal), que no equivale al uso total de memoria del sistema. Estas cifras corresponden a entradas cortas y no deben interpretarse como throughput en contexto largo ni en API concurrente.
 
 ## Requisitos de hardware
-- VRAM/memoria: aproximadamente 75 GB de asignación de modelo antes de caches de contexto largo; descarga de unos 108 GB, con espacio adicional para la caché de Hugging Face.
-- GPU: validado en Apple M5 Max con 128 GiB de memoria unificada. No se documenta soporte para A100, H100 ni RTX 4090, ya que el runtime es MLX y depende de Apple Silicon.
-- GPU de consumo: no cabe en tarjetas consumer convencionales por el tamaño del pack; en Mac se recomienda una sola instancia a la vez en equipos de 128 GiB.
-- Despliegue: runtime propio basado en MLX con `run.sh` (modos serve, generate y chat), servidor compatible con OpenAI; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Entorno: Python 3.12 en macOS con GPU Apple Silicon y las versiones de `requirements.txt`; se puede reutilizar un pack base ddalcu ya descargado mediante `LOOPED_BASE_MODEL`.
+
+- VRAM/memoria unificada estimada: aproximadamente 75 GB de asignacion de modelo antes de las caches de contexto largo; pico medido de 73,52 GB de asignacion MLX.
+- GPU recomendadas: exclusivamente Apple Silicon. Validado en Apple M5 Max con 128 GiB de memoria unificada.
+- No cabe en GPUs de consumo tipo RTX 4090 (24 GB) ni en Macs con menos de 128 GiB si se desea ejecutar una instancia completa con margen; la model card recomienda ejecutar una sola instancia a la vez en un Mac de 128 GiB.
+- No se soportan GPUs NVIDIA ni CUDA: el paquete usa MLX y codigo personalizado dependiente de Apple Silicon.
+- Opciones de despliegue: el runtime incluido (`bash run.sh serve`) expone chat web en 127.0.0.1:11235 y una API compatible con OpenAI en /v1; tambien hay CLI (`bash run.sh generate`) y modo thinking seleccionando el modelo `Looped-Qwen3.8-Flash-Next-medium`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: decodificacion de 13,72 a 16,50 tok/s con abliteration activa y de 20,26 a 22,33 tok/s con la proyeccion desactivada, en entradas cortas sobre M5 Max. El tiempo total (prefill + generacion) para 1.134-1.248 tokens de salida oscila entre 71,77 y 91,04 segundos.
+- Almacenamiento: unos 108 GB de descarga y 107,9 GB de repositorio; se recomienda espacio libre adicional para la cache de descarga.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
-|---|---|---|---|---|---|
-| Looped-Qwen3.8-Flash-Next-MLX-Abliterated | 133,2 B | 262.144 | MLX safetensors 4.7 bpw | qwen-community-1.0 | Bucle T=2 y ablación en runtime; solo Apple Silicon |
-| sliderforthewin/Looped-Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | no disponible | Origen del adaptador de bucle por defecto |
-| AikoKiss/Looped-Qwen3.8-Flash-Next-FP4-Abliterated-r2 | no disponible | no disponible | FP4, abliterated | no disponible | Origen del adaptador r2 y referencia de ablación |
-| ddalcu/Qwen3.8-Flash-Next-MLX-Serve-iQ-MLX-4.7bpw | no disponible | no disponible | MLX iQ 4.7 bpw | no disponible | Pack base cuantizado sin bucle ni ablación |
+| Modelo | Parametros | Contexto | Cuantizacion | Hardware | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| Looped-Qwen3.8-Flash-Next-MLX-Abliterated (este) | 133,2 B | 262.144 | 4.7 bpw MLX | Apple Silicon (M5 Max 128 GiB) | qwen-community-1.0 | Inferencia recurrente T=2 y abliteration en runtime |
+| sliderforthewin/Looped-Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | no disponible | no disponible | Modelo base de adaptadores de bucle del que deriva este paquete |
+| AikoKiss/Looped-Qwen3.8-Flash-Next-FP4-Abliterated-r2 | no disponible | no disponible | FP4 | no disponible | no disponible | Variante con abliteration previa; aporta el adaptador alternativo |
+| ddalcu/Qwen3.8-Flash-Next-MLX-Serve-iQ-MLX-4.7bpw | no disponible | no disponible | iQ-MLX 4.7 bpw | Apple Silicon | no disponible | Pack base MLX cuantizado del que se preservan los pesos |
+
+No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la informacion proporcionada, por lo que la comparacion se limita a linaje, formato y hardware objetivo.
 
 ## Limitaciones y advertencias
-- Solo inglés y chino según la model card; el rendimiento en castellano no está documentado y probablemente sea inferior.
-- La ablación direccional reduce rechazos por diseño, lo que puede aumentar la probabilidad de contenido dañino o inexacto; la fuerza por defecto es 1.5 y conviene revisarla antes de producción.
-- Riesgo de alucinación propio de un modelo generativo de este tamaño; no hay evaluación publicada de fidelidad factual.
-- El contexto declarado de 262.144 tokens no está respaldado por benchmarks de recuperación a esa longitud; la única prueba reportada usa 32.774 tokens.
-- Dependencia estricta de Apple Silicon y MLX: no es desplegable en GPU NVIDIA ni en CPU convencional con este runtime.
-- La licencia qwen-community-1.0 impone condiciones al uso comercial; hay que revisar el archivo LICENSE antes de integrarlo en productos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la release no incluye entrenamiento ni evaluación adicional, por lo que la validación es fundamentalmente de ingeniería.
-- La configuración de ablación solo se aplica con el runtime incluido; cargar los pesos con otra herramienta no reproduce el comportamiento declarado.
-- Uso de memoria elevado (~75 GB más caches): en equipos de 128 GiB se recomienda una sola instancia simultánea.
+
+- La abliteration modifica el comportamiento del modelo proyectando una direccion concreta; puede degradar la calidad, la coherencia o la seguridad de las respuestas, y su efecto solo se aplica con el runtime incluido, no cargando los pesos de forma estandar.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan evaluaciones de fidelidad factual.
+- Solo se declaran ingles y chino; el rendimiento en castellano no esta verificado.
+- Las mediciones de rendimiento son de una unica ejecucion con entradas cortas (25-36 tokens de prompt); no hay datos de throughput en contexto largo ni en concurrencia.
+- Requiere macOS, Python 3.12, MLX y Apple Silicon; no es portable a CUDA ni a otros aceleradores.
+- Consumo de recursos muy elevado: unos 108 GB de descarga y cerca de 75 GB de memoria, lo que limita su uso a equipos de gama alta con 128 GiB.
+- La licencia qwen-community-1.0 impone condiciones al uso comercial; es necesario revisar el archivo LICENSE antes de desplegar en produccion.
+- El paquete no realizo entrenamiento adicional ni fusion densa de pesos; los pesos y adaptadores se preservan de sus fuentes, por lo que hereda sus limitaciones.
+- El codigo personalizado (custom-code) implica ejecutar logica no estandar; conviene auditar el runtime antes de usarlo en entornos sensibles.
+- La model card advierte de ejecutar una sola instancia completa a la vez en un Mac de 128 GiB.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/postor/Looped-Qwen3.8-Flash-Next-MLX-Abliterated
-- Modelo base cuantizado: https://huggingface.co/ddalcu/Qwen3.8-Flash-Next-MLX-Serve-iQ-MLX-4.7bpw
-- Adaptador de bucle por defecto: https://huggingface.co/sliderforthewin/Looped-Qwen3.8-Flash-Next
-- Adaptador r2 con ablación: https://huggingface.co/AikoKiss/Looped-Qwen3.8-Flash-Next-FP4-Abliterated-r2
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- README en chino: README.zh-CN.md (incluido en el repositorio)
-- Servidor local de chat: http://127.0.0.1:11235 (tras ejecutar `bash run.sh serve`)
+- Modelo base MLX de ddalcu: https://huggingface.co/ddalcu/Qwen3.8-Flash-Next-MLX-Serve-iQ-MLX-4.7bpw
+- Adaptadores de bucle de sliderforthewin: https://huggingface.co/sliderforthewin/Looped-Qwen3.8-Flash-Next
+- Variante abliterated de AikoKiss: https://huggingface.co/AikoKiss/Looped-Qwen3.8-Flash-Next-FP4-Abliterated-r2
+- Modelo Qwen original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- README en chino: README.zh-CN.md (dentro del repositorio)
+- Metricas de rendimiento: evaluation/performance_m5_max_128.json (dentro del repositorio)

@@ -2,144 +2,114 @@
 
 ## Resumen
 
-Tiny Malaysian STT CTC es un sistema de reconocimiento automático del habla (ASR) desarrollado por Scicom-intl, diseñado específicamente para el multilingüismo y el cambio de código (code-switching) propios de Malasia: malayo, inglés, mandarín y tamil, incluyendo las transiciones entre ellos dentro de una misma conversación. El modelo emplea una arquitectura Zipformer con cabeza CTC, cuenta con 36,1 millones de parámetros y ocupa 43,9 MB con pesos de 8 bits, lo que permite su ejecución en un único núcleo de CPU. Está pensado para escenarios de telefonía y audio de banda estrecha, gracias a un entrenamiento con aumento de datos de línea telefónica.
+Tiny Malaysian STT CTC es un modelo de reconocimiento automático del habla (ASR) desarrollado por Scicom-intl, especializado en voz malasia y en el cambio de código entre malayo, inglés, mandarín y tamil. Se distribuye como un encoder Zipformer con cabeza CTC exportado a ONNX de 8 bits, con 36,8 millones de parámetros y un tamaño de 42,1 MB, lo que permite inferencia en un solo hilo de CPU a unas 50 veces el tiempo real. El modelo está diseñado para transcripción de clips completos y para audio en vivo mediante la librería sherpa-onnx.
 
-La relevancia del modelo radica en su relación entre tamaño y prestaciones: con un coste computacional mínimo, ofrece tasas de error competitivas en conjuntos de evaluación públicos y propios, incluyendo el benchmark malasio Revolab ASR-Benchmark-Public (WER 14,2), FLEURS en malayo (16,9), inglés (29,4), mandarín (CER 26,6) y tamil (19,7), así como Common Voice 22 tamil (12,1). Está publicado bajo licencia Apache 2.0 y se distribuye en formato ONNX para su uso con la librería sherpa-onnx, lo que facilita su integración en entornos de producción con recursos limitados.
+El modelo resuelve un nicho concreto: la transcripción de conversaciones telefónicas y audio real en el contexto malasio y de Singapur, donde los hablantes alternan entre cuatro idiomas dentro de una misma frase. Frente a Whisper large-v3, que es mucho más grande y preciso en inglés estándar, este modelo obtiene mejores resultados en tamil, malayo regional y mandarín malasio, a costa de un peor rendimiento en inglés FLEURS. Es relevante por su huella mínima y su capacidad de ejecutarse en entornos con recursos muy limitados, como centralitas telefónicas o dispositivos embebidos.
 
-La versión actual, `b-v3`, es la predeterminada en la raíz del repositorio y continúa el entrenamiento de `b-v2` (disponible en la carpeta `b-v2/`) con 90.000 horas de audio vistas, frente a las 60.000 de la versión anterior. El mismo entrenamiento produce un modelo transductor con el mismo codificador, publicado como Scicom-intl/Tiny-Malaysian-STT-Transducer.
+La versión por defecto (v6) logra un WER del 14,0 % en el benchmark malasio público de Revolab, y existen variantes de streaming con chunks de 160, 320 y 640 ms, además de versiones v7, v5, v3 y v2 con distintos compromisos entre precisión y dominio. La licencia Apache 2.0 permite uso comercial sin restricciones significativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Zipformer con cabeza CTC |
-| Parametros totales | 36,1 M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (entrada de audio de hasta ~30 s por clip) |
-| Tipos de cuantizacion | Pesos de 8 bits (int8); no se detallan otros formatos |
-| Idiomas soportados | Malayo (ms), inglés (en), mandarín (zh), tamil (ta), con cambio de código entre ellos |
+| Arquitectura | Zipformer (encoder) con cabeza CTC |
+| Parametros totales | 36,8 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | clips de hasta ~30 s por inferencia; streaming con chunks de 160/320/640 ms |
+| Tipos de cuantizacion | ONNX int8 (8 bits); todos los ficheros por debajo de 50 MB |
+| Idiomas soportados | malayo (ms), inglés (en), mandarín (zh), tamil (ta), con cambio de código entre ellos |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`model.int8.onnx`), tokens en `tokens.txt` |
+| Formato de pesos | ONNX (int8), tokens.txt; distribuido vía sherpa-onnx |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura Zipformer, un codificador basado en transformer con mecanismos de atención y convolución diseñados para eficiencia computacional, al que se añade una cabeza CTC para la decodificación. El entrenamiento se realizó desde cero sobre transcripciones generadas por un reconocedor de producción de gran tamaño (un Whisper large-v3 ajustado) y por anotadores humanos, con aumento de datos de línea telefónica para mejorar el rendimiento en llamadas de banda estrecha. La versión `b-v3` se entrenó sobre 90.000 horas de audio vistas, partiendo de una tabla de entrenamiento que creció hasta 4.071 horas, y continúa el entrenamiento de `b-v2`.
+El modelo emplea un encoder Zipformer, una variante eficiente de transformer con atención y convoluciones jerárquicas, seguido de una cabeza CTC para decodificación greedy. Se exporta a ONNX en precisión de 8 bits, lo que reduce el peso a 42,1 MB. No emplea un decodificador autorregresivo ni un módulo transducer en esta variante (existe una versión Transducer con el mismo encoder y mayor precisión). La entrada es audio a 16 kHz con 80 dimensiones de features, y la salida incluye mayúsculas y puntuación.
 
-El modelo no es de tipo streaming: procesa un clip cada vez, de hasta aproximadamente 30 segundos, con remuestreo interno a 16 kHz y extracción de características de 80 dimensiones. La salida incluye mayúsculas, puntuación y agrupaciones con guiones para números de teléfono y letras deletreadas. El mismo entrenamiento produce un modelo transductor con el mismo codificador, lo que permite comparar ambas cabeceras de decodificación.
+El entrenamiento parte de cero sobre transcripciones generadas por un Whisper large-v3 ajustado y por anotadores humanos, con aumento de datos de línea telefónica. La versión v5 se entrenó con datos que incluyen el National Speech Corpus de IMDA (1.741 h de inglés de Singapur con transcripciones humanas), 360 h de YouTube en malayo y mandarín, 9 h de llamadas sintéticas con cambio de código para pagos, y tres conjuntos de Mozilla Common Voice (9 h en total: malayo leído, inglés con acento malasio y malayo espontáneo), con mayor peso de tamil y audio de centro de llamadas. La v6 es el resultado de promediar v5 al 80:20 con la media de dos ejecuciones adicionales, cada una entrenada más horas sobre sus propios datos con audio nuevo mezclado. No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en malayo, inglés, mandarín y tamil, incluyendo cambio de código entre idiomas dentro de una misma emisión.
-- Funcionamiento en audio telefónico de banda estrecha gracias al aumento de datos de línea telefónica.
-- Salida con mayúsculas, puntuación y formato especial para números de teléfono y letras deletreadas.
-- Procesamiento de clips de hasta aproximadamente 30 segundos, con remuestreo automático a 16 kHz desde cualquier frecuencia de muestreo.
-- Ejecución en un único núcleo de CPU con pesos de 8 bits, sin necesidad de GPU.
-- Integración con la librería sherpa-onnx mediante `OfflineRecognizer.from_zipformer_ctc`.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso; es exclusivamente un modelo ASR.
-- No dispone de modo de pensamiento (thinking mode), visión ni audio generativo.
+- Transcripción de voz a texto en malayo, inglés, mandarín y tamil, incluyendo cambio de código intra-frase.
+- Salida con mayúsculas y puntuación.
+- Modo offline para clips completos de hasta ~30 s.
+- Modo streaming en vivo con tres tamaños de chunk (160, 320 y 640 ms), con latencias de palabra de aproximadamente 0,30 s, 0,42 s y 0,63 s respectivamente.
+- Robustez ante códecs telefónicos (G.711 mu-law a 8 kHz), con degradación mínima en el benchmark (14,0 → 14,3 WER).
+- Inferencia en un solo hilo de CPU a ~50x tiempo real.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente ASR.
+- No dispone de capacidades de visión, audio generativo ni thinking mode.
 
 ## Casos de uso
 
-- Atención al cliente telefónica: el modelo puede transcribir llamadas de banda estrecha en malayo, inglés, mandarín y tamil, incluyendo cambios de idioma, gracias a su entrenamiento con aumento de línea telefónica y a su WER de 25,9 en llamadas de call-center retenidas.
-- Transcripción de reuniones y conversaciones multilingües en Malasia: al soportar code-switching entre los cuatro idiomas, es adecuado para entornos donde los hablantes alternan idiomas dentro de una misma intervención.
-- Enrutamiento y análisis de llamadas en centros de contacto: la salida con números de teléfono y letras deletreadas agrupadas facilita la extracción de entidades como teléfonos o códigos postales en pipelines posteriores.
-- Despliegue en dispositivos de borde o entornos sin GPU: con 43,9 MB en int8 y ejecución en un solo núcleo de CPU (RTF 0,017, 60 segundos de audio por segundo), es viable en servidores modestos, Raspberry Pi o contenedores ligeros.
-- Transcripción de audio comprimido para archivos históricos: el modelo mantiene un WER de 14,7 con G.711 mu-law a 8 kHz, 15,9 con GSM full rate, 16,2 con Opus a 8 kbit/s y 15,8 con MP3 a 16 kbit/s, lo que lo hace apto para grabaciones telefónicas almacenadas con códecs de baja tasa.
-- Subtitulado y indexación de contenido audiovisual malasio: permite generar transcripciones para búsqueda y accesibilidad en contenido que mezcla malayo, inglés, mandarín y tamil, con la limitación de procesar clips de hasta 30 segundos, por lo que requiere segmentación previa con un detector de actividad de voz.
-- Preprocesamiento para pipelines de NLP: las transcripciones pueden alimentar sistemas de análisis de sentimiento, resumen o extracción de información en entornos multilingües de Malasia, con un coste computacional muy bajo.
+- Transcripción de llamadas de centro de contacto: el modelo está entrenado específicamente con audio de call-centre y códecs telefónicos, y su WER del 26,5 % en llamadas retenidas lo hace adecuado para generar transcripciones de atención al cliente en Malasia y Singapur sin depender de GPUs.
+- Subtitulado en vivo de reuniones multilingües: con la variante streaming de 320 ms se pueden emitir palabras con ~0,42 s de retardo, suficiente para subtítulos en tiempo real en entornos con hablantes que alternan malayo e inglés.
+- Asistentes de voz embebidos: al ocupar 42,1 MB y ejecutarse en un hilo de CPU, puede integrarse en dispositivos de bajo consumo o centralitas PBX para comandos de voz y dictado.
+- Análisis de conformidad y calidad en telecomunicaciones: transcripción por lotes de grabaciones de llamadas para auditoría, búsqueda de palabras clave y detección de incidencias, aprovechando el rendimiento de 50x tiempo real.
+- Transcripción de contenido audiovisual malasio: vídeos de YouTube en malayo, mandarín o tamil, con la variante v7 que mejora en términos de programación y nombres de ficheros.
+- Accesibilidad para hablantes de tamil y malayo regional: el modelo supera ampliamente a Whisper large-v3 en tamil (12,1 % vs 25,1 % en Common Voice 22) y en malayo regional retenido (20,7 % vs 47,2 %), lo que lo hace útil para servicios públicos multilingües.
+- Dictado en entornos sanitarios o administrativos con jerga local: la variante v7, orientada a términos técnicos y nombres de ficheros, puede emplearse para transcribir notas dictadas con mezcla de inglés y malayo.
 
 ## Benchmarks y rendimiento
 
-Resultados de `b-v3` con decodificación greedy, pesos de 8 bits y un clip a la vez mediante sherpa-onnx. Tasas de error en porcentaje, menor es mejor.
+Tasa de error (%) con cuantización de 8 bits y decodificación greedy. Menor es mejor.
 
-| Conjunto | Métrica | Error |
-|---|---:|---:|
-| Malaysian benchmark (Revolab ASR-Benchmark-Public) | WER | 14,2 |
-| FLEURS Malay | WER | 16,9 |
-| FLEURS English | WER | 29,4 |
-| FLEURS Mandarin | CER | 26,6 |
-| FLEURS Tamil | WER | 19,7 |
-| Common Voice 22 Tamil | WER | 12,1 |
-| Regional Malay (held out, no público) | WER | 22,1 |
-| Malaysian Mandarin (held out, no público) | CER | 20,5 |
-| Call-centre calls (held out, no público) | WER | 25,9 |
-| Synthetic call-centre speech (held out) | WER | 9,7 |
+| Conjunto de prueba | Este modelo | Streaming 640 ms | Streaming 320 ms | Streaming 160 ms | Whisper large-v3 | Teacher |
+|---|---:|---:|---:|---:|---:|---:|
+| Benchmark malasio | 14,0 | 17,3 | 19,7 | 24,4 | 10,0 | 10,7 |
+| FLEURS Malay | 16,2 | 20,5 | 23,8 | 29,6 | 9,7 | 11,8 |
+| FLEURS English | 26,3 | 32,0 | 35,5 | 42,5 | 6,4 | 6,5 |
+| FLEURS Mandarin (CER) | 18,8 | 21,0 | 22,6 | 25,6 | 7,0 | 8,5 |
+| FLEURS Tamil | 20,5 | 23,4 | 25,4 | 30,0 | 26,4 | 27,6 |
+| Common Voice 22 Tamil | 12,1 | 14,8 | 16,6 | 21,0 | 25,1 | 26,1 |
+| Malayo regional, retenido | 20,7 | 24,0 | 26,3 | 30,9 | 47,2 | 49,7 |
+| Mandarín malasio (CER), retenido | 19,4 | 24,1 | 26,2 | 28,7 | 70,2 | 22,6 |
+| Llamadas de centro de contacto, retenidas | 26,5 | 29,2 | 30,2 | 33,8 | 46,6 | no disponible |
+| Llamadas sintéticas, retenidas | 13,4 | 16,2 | 17,9 | 22,9 | 23,3 | 5,4 |
+| Conversaciones en inglés de Singapur (IMDA), retenidas | 20,5 | 24,9 | 26,5 | 31,0 | no disponible | no disponible |
 
-Rendimiento del benchmark malasio a través de códecs:
+Rendimiento a través de códecs telefónicos:
 
-| Condición | WER |
-|---|---:|
-| Tal cual almacenado | 14,2 |
-| G.711 mu-law, 8 kHz | 14,7 |
-| GSM full rate, 8 kHz | 15,9 |
-| Opus, 8 kbit/s | 16,2 |
-| MP3, 16 kbit/s | 15,8 |
+| Condición | Este modelo | Whisper large-v3 | Teacher |
+|---|---:|---:|---:|
+| Tal como se almacena | 14,0 | 10,0 | 10,7 |
+| G.711 mu-law, 8 kHz | 14,3 | 10,9 | no disponible |
 
-Comparación entre versiones `b-v2` y `b-v3` en los mismos clips:
-
-| Conjunto | Métrica | `b-v2` | `b-v3` | Cambio |
-|---|---:|---:|---:|---|
-| Malaysian benchmark | WER | 15,4 | 14,2 | -1,2 (-1,7 a -0,7), mejor |
-| FLEURS Malay | WER | 18,8 | 16,9 | -1,9 (-2,3 a -1,5), mejor |
-| FLEURS English | WER | 32,8 | 29,4 | -3,4 (-3,9 a -2,8), mejor |
-| FLEURS Mandarin | CER | 28,1 | 26,6 | -1,5 (-1,8 a -1,2), mejor |
-| FLEURS Tamil | WER | 21,3 | 19,7 | -1,5 (-1,9 a -1,2), mejor |
-| Common Voice 22 Tamil | WER | 13,7 | 12,1 | -1,6 (-1,9 a -1,4), mejor |
-| Regional Malay | WER | 24,1 | 22,1 | -2,0 (-2,6 a -1,4), mejor |
-| Malaysian Mandarin | CER | 21,8 | 20,5 | -1,3 (-2,1 a -0,5), mejor |
-| Call-centre calls | WER | 26,8 | 25,9 | -0,9 (-1,5 a -0,4), mejor |
-| Synthetic call-centre speech | WER | 11,9 | 9,7 | -2,2 (-3,3 a -1,3), mejor |
-| Malaysian benchmark G.711 mu-law | WER | 16,0 | 14,7 | -1,3 (-1,8 a -0,8), mejor |
-| Malaysian benchmark GSM full rate | WER | 17,0 | 15,9 | -1,1 (-1,6 a -0,7), mejor |
-| Malaysian benchmark Opus 8 kbit/s | WER | 17,4 | 16,2 | -1,2 (-1,6 a -0,7), mejor |
-| Malaysian benchmark MP3 16 kbit/s | WER | 16,8 | 15,8 | -1,0 (-1,5 a -0,5), mejor |
-
-Progreso durante el entrenamiento (WER en porcentaje, pesos de 8 bits):
-
-| Ejecución | Audio de entrenamiento | Audio visto | CTC | Transductor |
-|---|---:|---:|---:|---:|
-| Prueba: solo audio etiquetado por humanos y sintético | 824 h | 20.000 h | 36,4 | 24,8 |
-| Prueba: todas las fuentes (transcripciones del profesor añadidas) | 1.995 h | 20.000 h | 22,2 | 14,5 |
-| `b-v2` | 1.723 h, creciendo a 3.771 h | 60.000 h | 15,4 | 10,3 |
-| `b-v3` | 1.723 h, creciendo a 4.071 h | 90.000 h | 14,2 | 10,3 |
-
-Velocidad en un núcleo de CPU: 60 segundos de audio por segundo (RTF 0,017), con clips de 9 segundos de media.
+La diferencia de este modelo frente a Whisper large-v3 en el benchmark malasio es de +4,0 puntos (intervalo de confianza del 95 %: +2,9 a +5,1).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el modelo ocupa 43,9 MB en pesos int8 y se ejecuta en CPU.
-- GPU recomendadas: no aplica; el modelo está diseñado para CPU. Cualquier GPU compatible con ONNX Runtime podría ejecutarlo, pero no es su objetivo.
-- Cabe en GPU de consumo: no aplica, ya que no necesita GPU; cabe en cualquier CPU moderna, incluyendo dispositivos de borde.
-- Opciones de despliegue: sherpa-onnx (librería oficial), con soporte para Python mediante `sherpa_onnx.OfflineRecognizer.from_zipformer_ctc`. No se mencionan otras opciones como vLLM, llama.cpp, Ollama o TGI, que no son aplicables a este modelo ASR.
-- Latencia y throughput: RTF 0,017 en un núcleo de CPU, es decir, 60 segundos de audio procesados por segundo, con clips de 9 segundos de media.
+- VRAM estimada: no requiere GPU; 42,1 MB de pesos en int8 y huella de memoria muy reducida (inferencia en CPU).
+- GPU recomendadas: no aplica; el modelo está pensado para CPU. Cualquier GPU moderna puede ejecutarlo, pero no aporta ventaja significativa.
+- Cabe en cualquier GPU de consumo e incluso en dispositivos embebidos; también en Raspberry Pi y similares.
+- Opciones de despliegue: sherpa-onnx (OfflineRecognizer para clips, OnlineRecognizer para streaming), con soporte para Python, C++, C#, Java, Kotlin, Swift, Go y Node.js a través de los bindings de sherpa-onnx.
+- Latencia y throughput: ~50x tiempo real en un solo hilo de CPU; latencia de palabra de ~0,30 s (160 ms), ~0,42 s (320 ms) y ~0,63 s (640 ms) en modo streaming.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. El autor menciona un modelo transductor con el mismo codificador (Scicom-intl/Tiny-Malaysian-STT-Transducer), que comparte arquitectura y entrenamiento, pero no se ofrecen comparaciones con otros modelos ASR de la misma categoría. Por tanto, la comparativa con alternativas externas se considera no disponible.
+| Modelo | Parámetros | Contexto / chunk | WER benchmark malasio | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| Tiny Malaysian STT CTC (este) | 36,8 M | ~30 s offline; 160–640 ms streaming | 14,0 | Apache 2.0 | Hugging Face, sherpa-onnx |
+| Whisper large-v3 | ~1.550 M | 30 s | 10,0 | MIT (pesos abiertos) | Hugging Face, múltiples runtimes |
+| Tiny Malaysian STT Transducer | mismo encoder | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Teacher (Whisper large-v3 ajustado) | ~1.550 M | 30 s | 10,7 | no disponible | no disponible |
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| Tiny Malaysian STT CTC (este modelo) | 36,1 M | clips de ~30 s | WER 14,2 en benchmark malasio | Apache 2.0 | Hugging Face, ONNX |
-| Tiny Malaysian STT Transducer | mismo codificador | clips de ~30 s | WER 10,3 en benchmark malasio (transductor) | Apache 2.0 | Hugging Face |
-| Alternativas externas | no disponible | no disponible | no disponible | no disponible | no disponible |
+El modelo sacrifica precisión en inglés estándar (26,3 vs 6,4 en FLEURS English) a cambio de una huella 40 veces menor y un mejor rendimiento en tamil, malayo regional y mandarín malasio. Frente a Whisper large-v3, la diferencia global en el benchmark malasio es de 4 puntos de WER, pero la ventaja en latencia, coste y despliegue en CPU es sustancial.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de streaming: procesa un clip cada vez y requiere segmentación previa de audio largo, por ejemplo con un detector de actividad de voz.
-- Longitud máxima de entrada de aproximadamente 30 segundos por clip; no admite audio más largo sin cortes.
-- Los conjuntos de evaluación propios (Regional Malay, Malaysian Mandarin, Call-centre calls, Synthetic call-centre speech) no son públicos, lo que limita la reproducibilidad externa de esos resultados.
-- El rendimiento en inglés (WER 29,4 en FLEURS) y en mandarín (CER 26,6) es notablemente peor que en malayo y tamil, lo que refleja el sesgo del entrenamiento hacia el malayo y el tamil.
-- Riesgo de alucinación y errores en condiciones acústicas adversas: el WER en llamadas reales de call-center es del 25,9, considerablemente superior al de conjuntos sintéticos o de lectura.
-- No se han publicado análisis de sesgos demográficos, acentos regionales o variedades dialectales del malayo más allá de los conjuntos retenidos.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo se entrenó con transcripciones generadas por un Whisper large-v3 ajustado, cuyas condiciones de licencia podrían afectar a la redistribución de los datos derivados; no se detalla en la información disponible.
-- El modelo no soporta tool calling, agentes ni razonamiento; cualquier uso en pipelines de NLP requiere etapas posteriores.
-- La información sobre cuantizaciones distintas de int8 no está disponible; no se documentan versiones fp16 o fp32.
+- El WER en inglés FLEURS es del 26,3 %, muy superior al de Whisper large-v3 (6,4 %); no es adecuado para transcripción de inglés estándar sin acento malasio.
+- El modelo está especializado en el contexto malasio y de Singapur; su rendimiento fuera de ese dominio geográfico y lingüístico no está documentado y probablemente sea deficiente.
+- Procesa un clip cada vez, de hasta ~30 s; para audio más largo es necesario segmentar con un detector de actividad de voz (VAD).
+- Riesgo de alucinación en segmentos con ruido, silencio o audio musical; la decodificación CTC greedy no incorpora un modelo de lenguaje externo que corrija salidas improbables.
+- El rendimiento en llamadas reales de centro de contacto es del 26,5 % de WER, aceptable para búsqueda y analítica pero insuficiente para transcripción literal de alta fidelidad.
+- La variante v7 mejora en términos de programación pero empeora ligeramente en algunos conjuntos a través de códecs telefónicos; la elección de versión debe validarse con datos propios.
+- No dispone de marcas de tiempo por palabra ni diarización de hablantes.
+- Licencia Apache 2.0: permite uso comercial, modificación y redistribución con atribución; no se identifican restricciones adicionales en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Scicom-intl/Tiny-Malaysian-STT-CTC
-- Modelo transductor con el mismo codificador: https://huggingface.co/Scicom-intl/Tiny-Malaysian-STT-Transducer
-- Librería sherpa-onnx: no disponible en la información proporcionada
-- Benchmark Revolab ASR-Benchmark-Public: no disponible en la información proporcionada
-- Paper o blog técnico: no disponible en la información proporcionada
-- Repositorio de código: no disponible en la información proporcionada
+- Modelo en Hugging Face: https://huggingface.co/Scicom-intl/Tiny-Malaysian-STT-CTC
+- Versión Transducer: https://huggingface.co/Scicom-intl/Tiny-Malaysian-STT-Transducer
+- Dataset de benchmark malasio: https://huggingface.co/datasets/Revolab/ASR-Benchmark-Public
+- Librería sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- Mozilla Common Voice: https://commonvoice.mozilla.org/
+- IMDA National Speech Corpus: https://www.imda.gov.sg/

@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "SQUIGSXN (Models fr) - Hugging Face",
-      "url": "https://huggingface.co/SQUIGSXN/models",
-      "snippet": "Recent Activity updated a dataset3 days ago SQUIGSXN/EM_MODELS published a dataset3 days ago SQUIGSXN/EM_MODELS published a dataset3 days ago SQUIGSXN/testing-models-to-upload View all activity"
-    },
-    {
-      "title": "SQUIGSXN (Models fr) - Hugging Face",
-      "url": "https://huggingface.co/SQUIGSXN/datasets",
-      "snippet": "AI & ML interests ... Recent Activity new activity 4 days ago ... updated a dataset 22 days ago"
-    },
-    {
-      "title": "AI Aimbot Models & YOLO Detection Models | MossyModels",
-      "url": "https://mossymodels.com/",
-      "snippet": "AI Aimbot Models & YOLO Detection Models Browse 661+ free YOLO and ONNX detection models across 43+ games. Community library for Fortnite, Valorant, Warzone, Apex Legends, and more. MossyModels is a community library of YOLO and ONNX detection models for first-person shooters."
-    },
-    {
-      "title": "Models.dev - An open-source database of AI models",
-      "url": "https://models.dev/",
-      "snippet": "Models.dev is a comprehensive open-source database of AI model specifications, pricing, and features."
-    },
-    {
-      "title": "AI Models Directory | Browse & Filter by Capabilities",
-      "url": "https://aimodels.dev/models",
-      "snippet": "Explore our comprehensive AI models directory. Filter by capabilities, providers, and performance metrics to find the perfect AI model for your needs."
-    }
-  ]
+  "sources": []
 }

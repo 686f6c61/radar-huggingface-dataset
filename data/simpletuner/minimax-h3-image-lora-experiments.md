@@ -2,86 +2,86 @@
 
 ## Resumen
 
-`SimpleTuner/minimax-h3-image-LoRA-experiments` no es un modelo generativo en sí, sino un repositorio de experimentación publicado por el equipo de SimpleTuner en torno a adaptadores LoRA para el modelo base `MiniMaxAI/MiniMax-H3-Image`. El contenido consiste en un diario de entrenamiento ("LoRA Experiment Journal") que documenta recetas, manifiestos de ejecución y capítulos con protocolos de entrenamiento, mediciones y notas de progreso, más que pesos finales listos para usar.
+MiniMax H3 Image: a LoRA experiment journal es un repositorio de experimentos publicado por SimpleTuner que documenta el entrenamiento de adaptadores LoRA sobre el modelo base MiniMaxAI/MiniMax-H3-Image. No se trata de un modelo generativo independiente, sino de un diario tecnico de recetas, manifiestos de ejecucion y resultados parciales de entrenamiento. El repositorio ocupa 0,1 GB e incluye recetas de configuracion, un manifiesto de ejecuciones y enlaces a puntos de control que se publican unicamente tras su verificacion.
 
-El objetivo declarado es comparar el entrenamiento de LoRA a distintas resoluciones (2048px, 4096px y una mezcla de ambas) sobre un conjunto de imágenes de referencia ("Domokun"), frente a un entrenamiento paralelo de un "asistente de datos amplios" ejecutado en cuatro H100 durante 30.000 actualizaciones del optimizador. El repositorio se presenta explícitamente como trabajo en curso: las recetas preparadas no son resultados completos y las mediciones se añaden solo tras verificación.
+El objetivo declarado es comparar el entrenamiento no asistido sobre un concepto concreto (Domokun) a tres resoluciones —2048 px, 4096 px y una mezcla de ambas— frente a un asistente de entrenamiento entrenado con datos amplios durante 30.000 actualizaciones de optimizador en cuatro GPU H100. La relevancia actual radica en que documenta practicas reproducibles de ajuste fino con SimpleTuner sobre un modelo de difusion de imagen de gran resolucion, un area donde escasean los registros publicos de hiperparametros y compromisos entre resolucion y coste computacional.
 
-Su relevancia es metodológica: sirve como referencia reproducible para quienes entrenan LoRA de difusión con SimpleTuner sobre el modelo MiniMax H3 Image y quieren entender costes de cómputo, resolución y estrategias de datos. El tamaño del repositorio es de 0,0 GB, lo que confirma que no contiene pesos de modelo, solo documentación y ficheros de configuración.
+La ficha describe el repositorio y su modelo base segun la informacion disponible en Hugging Face. Dado que la model card es un diario de experimentos en curso, numerosos datos tecnicos del modelo base (parametros, contexto, benchmarks) no se detallan en la informacion proporcionada y se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de LoRA sobre el modelo de difusión MiniMax-H3-Image; la arquitectura del base no se detalla en la información disponible) |
+| Arquitectura | no disponible (modelo base de difusion de imagen MiniMax-H3-Image; el repositorio contiene adaptadores LoRA) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-h3-image-community-license-agreement (etiquetada como "other") |
-| Formato de pesos | no disponible (el repositorio no contiene pesos; tamaño 0,0 GB) |
+| Licencia | minimax-h3-image-community-license-agreement (etiqueta "other") |
+| Formato de pesos | no disponible (repositorio con recetas, manifiesto y enlaces a checkpoints; libreria diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio documenta un protocolo de entrenamiento de adaptadores LoRA sobre el modelo base de difusión `MiniMaxAI/MiniMax-H3-Image`, usando la librería `diffusers` y la herramienta SimpleTuner. La campaña inicial descrita comprende cuatro ejecuciones: tres entrenamientos independientes sobre imágenes "Domokun" a 2048px, 4096px y una mezcla de 2048px + 4096px, cada uno con 1 GPU H100 y un objetivo de 10.000 actualizaciones del optimizador; y un cuarto entrenamiento de un "asistente de datos amplios" con 4 GPU H100 y 30.000 actualizaciones.
+El repositorio no define una arquitectura propia: contiene adaptadores LoRA (Low-Rank Adaptation) pensados para el modelo de difusion de imagen MiniMaxAI/MiniMax-H3-Image, cargables mediante la libreria diffusers. La model card estructura el trabajo en seis capitulos que cubren el protocolo de entrenamiento, los tres controles de resolucion sobre Domokun, un asistente de entrenamiento con datos reales, estetica fotografica asistida, notas de progreso y tiempo de ejecucion, y controles de seguimiento de base a destilado.
 
-El material se organiza en capítulos que cubren el protocolo de entrenamiento, los tres controles de resolución sobre Domokun, el asistente entrenado solo con datos reales, estética fotográfica asistida, notas de progreso y tiempos de ejecución, y controles de seguimiento del asistente (de base a destilado). No se detallan en la información disponible el número de tokens o imágenes del dataset, la composición exacta de los datos, ni si se emplearon técnicas como RLHF o DPO (no aplicables de forma estándar a un modelo de difusión de imagen). Tampoco se especifican innovaciones técnicas de inferencia.
+La campana inicial documenta cuatro ejecuciones: Domokun a 2048 px (10.000 actualizaciones, 1 H100), Domokun a 4096 px (10.000 actualizaciones, 1 H100), Domokun mixto 2048 + 4096 px (10.000 actualizaciones, 1 H100) y un asistente de datos amplios (30.000 actualizaciones, 4 H100). El autor advierte explicitamente que las recetas preparadas no son resultados completos y que las mediciones y enlaces a checkpoints se anaden solo tras su verificacion. No se detallan en la informacion proporcionada el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO, dado que se trata de un modelo de difusion y no de un modelo de lenguaje.
 
 ## Capacidades
 
-- Entrenamiento de adaptadores LoRA para el modelo de difusión de imagen MiniMax-H3-Image mediante SimpleTuner.
-- Experimentación controlada con resolución de entrenamiento (2048px frente a 4096px frente a mezcla).
-- Documentación reproducible de recetas y manifiestos de ejecución (`recipes`, `manifest.json`).
-- Registro de progreso y estado de ejecuciones mediante ficheros JSON en `evidence/progress/`.
-- Comparación metodológica entre entrenamiento sobre datos acotados (Domokun) y un asistente de datos amplios.
-- Seguimiento de la transición de un modelo base a una variante destilada (capítulo 06).
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni multilingüismo, al no tratarse de un modelo de lenguaje.
+- Ajuste fino de un modelo de difusion de imagen mediante LoRA con la libreria SimpleTuner, segun las recetas publicadas en el repositorio.
+- Entrenamiento a multiples resoluciones: 2048 px, 4096 px y mezcla de ambas, con registros de progreso por ejecucion.
+- Entrenamiento asistido por un modelo auxiliar entrenado con datos amplios (asistente de entrenamiento) para guiar el proceso sobre el concepto objetivo.
+- Reproducibilidad: el repositorio incluye recetas, un manifiesto de ejecucion y un esquema de capitulos comparable al del diario FLUX.3 Klein.
+- Seguimiento de progreso y tiempo de ejecucion mediante ficheros JSON de estado por ejecucion.
+- No se documentan en la informacion disponible capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes, vision ni audio, por tratarse de un repositorio de adaptadores para generacion de imagen.
 
 ## Casos de uso
 
-- Reproducción de experimentos LoRA: un investigador puede seguir las recetas y el manifiesto para replicar los entrenamientos a 2048px y 4096px y comparar resultados con sus propios datos.
-- Planificación de presupuesto de cómputo: las notas de progreso y tiempos de ejecución permiten estimar el coste en GPU-hora de entrenar LoRA sobre MiniMax-H3-Image con 1 o 4 H100.
-- Estudio del efecto de la resolución en LoRA: los tres controles sobre Domokun permiten analizar cómo afecta entrenar a 2048px, 4096px o una mezcla a la calidad del adaptador resultante.
-- Construcción de asistentes de datos amplios: el capítulo del asistente entrenado solo con datos reales sirve de guía para quien quiera entrenar un LoRA generalista en lugar de uno de estilo o sujeto concreto.
-- Ajuste estético fotográfico: el capítulo de estética fotográfica con asistente documenta cómo orientar un LoRA hacia un acabado fotográfico concreto.
-- Evaluación de destilación: el capítulo de controles de seguimiento de base a destilado ofrece un marco para comparar un adaptador entrenado sobre el modelo base frente a uno sobre una variante destilada.
-- Integración en pipelines de SimpleTuner: los ficheros de configuración sirven como plantilla para automatizar entrenamientos LoRA en infraestructura propia.
+- Reproduccion de experimentos de LoRA sobre MiniMax-H3-Image: un equipo puede partir de las recetas y el manifiesto para replicar las ejecuciones de Domokun a 2048 px y 4096 px en una sola H100, comparando curvas de entrenamiento con las publicadas.
+- Ajuste de un concepto o estilo concreto en un modelo de difusion de imagen: las recetas de Domokun sirven como plantilla para entrenar LoRA sobre un personaje u objeto propio a alta resolucion.
+- Evaluacion del compromiso resolucion-coste: el diario compara 2048 px, 4096 px y la mezcla, lo que permite estimar el coste en GPU y el tiempo de entrenamiento antes de comprometer recursos.
+- Entrenamiento asistido con datos amplios: la ejecucion de 30.000 actualizaciones en 4 H100 documenta como usar un asistente para guiar el ajuste fino sobre datos reales.
+- Investigacion sobre estetica fotografica: el capitulo 04 cubre el uso del asistente para estetica fotografica, aplicable a la generacion de imagenes con un estilo fotografico controlado.
+- Planificacion de infraestructura: las notas de progreso y tiempo de ejecucion permiten dimensionar clusters de H100 para campanas de ajuste fino de difusion.
+- Referencia metodologica: el formato de diario con capitulos, recetas y manifiesto sirve como plantilla para publicar experimentos reproducibles en otros modelos de difusion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio indica explícitamente que las mediciones y los enlaces a checkpoints se añaden solo tras verificación, y que las recetas preparadas no constituyen resultados completos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las mediciones y enlaces a checkpoints se anaden solo tras su verificacion, y que las recetas preparadas no son resultados completos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio no contiene pesos ni especifica requisitos del modelo base).
-- GPU empleadas en los entrenamientos documentados: 1 H100 por ejecución en los tres controles Domokun y 4 H100 para el asistente de datos amplios.
-- Compatibilidad con GPU de consumo: no disponible en la información proporcionada.
-- Opciones de despliegue: el repositorio usa `diffusers` y SimpleTuner para entrenamiento; no se documentan opciones de inferencia (vLLM, llama.cpp, Ollama, TGI no aplican a un modelo de difusión de imagen).
-- Latencia y throughput: no disponibles; solo se referencian notas de progreso y tiempos de ejecución en `evidence/progress/`, sin cifras publicadas en la información disponible.
+- Entrenamiento de referencia: 1 GPU H100 por ejecucion de Domokun (10.000 actualizaciones) y 4 GPU H100 para el asistente de datos amplios (30.000 actualizaciones).
+- VRAM estimada para inferencia: no disponible.
+- GPU recomendadas: H100 segun la campana documentada; no se indican alternativas.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el repositorio usa la libreria diffusers; no se detallan otras opciones como vLLM, llama.cpp u Ollama (no aplicables a un modelo de difusion de imagen).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Modelo base | Tipo de contenido | Hardware documentado | Licencia | Pesos incluidos |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SimpleTuner/minimax-h3-image-LoRA-experiments | MiniMaxAI/MiniMax-H3-Image | Diario de experimentos LoRA | 1 y 4 H100 | minimax-h3-image-community-license-agreement | No (0,0 GB) |
-| SimpleTuner/flux-3-klein-image-LoRA-experiments | FLUX.3 Klein | Diario de experimentos LoRA (referencia de formato) | no disponible | no disponible | no disponible |
-| MiniMaxAI/MiniMax-H3-Image | — (modelo base) | Modelo de difusión de imagen | no disponible | minimax-h3-image-community-license-agreement | no disponible en la información |
+| SimpleTuner/minimax-h3-image-LoRA-experiments | Repositorio de LoRA y diario de experimentos sobre MiniMax-H3-Image | no disponible | no disponible | minimax-h3-image-community-license-agreement | Hugging Face |
+| SimpleTuner/flux-3-klein-image-LoRA-experiments | Repositorio de LoRA y diario de experimentos sobre FLUX.3 Klein, citado como referencia de formato | no disponible | no disponible | no disponible | Hugging Face |
+| MiniMaxAI/MiniMax-H3-Image | Modelo base de difusion de imagen | no disponible | no disponible | minimax-h3-image-community-license-agreement | Hugging Face |
 
-La comparativa se limita a los repositorios citados en la información disponible; no se dispone de datos de rendimiento para comparar calidad de los adaptadores.
+La comparacion se limita a los repositorios citados en la informacion proporcionada; no se dispone de datos de rendimiento para establecer comparaciones cuantitativas.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos de modelo (tamaño 0,0 GB); no es utilizable directamente para inferencia.
-- Es un trabajo en curso: las recetas preparadas no son resultados completos y las mediciones se añaden solo tras verificación.
-- No se documentan sesgos, tasas de alucinación ni limitaciones idiomáticas del modelo base en la información disponible.
-- La licencia es la `minimax-h3-image-community-license-agreement`, etiquetada como "other"; es necesario revisar sus términos en el enlace oficial antes de cualquier uso comercial, ya que puede imponer restricciones adicionales.
-- El uso de los adaptadores queda sujeto a la licencia del modelo base MiniMax-H3-Image.
-- Los resultados de los experimentos no deben extrapolarse sin verificación, dado el estado incompleto del diario.
-- No se especifican requisitos de hardware para inferencia ni compatibilidad con GPU de consumo.
+- El repositorio es un diario de experimentos en curso: las recetas preparadas no son resultados completos y las mediciones se anaden solo tras verificacion.
+- No es un modelo autonomo: requiere el modelo base MiniMaxAI/MiniMax-H3-Image y la libreria diffusers para su uso.
+- Los adaptadores LoRA heredan la licencia del modelo base (minimax-h3-image-community-license-agreement), que debe revisarse antes de cualquier uso comercial.
+- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma en la informacion disponible.
+- El repositorio tiene 0 descargas, por lo que no hay evidencia de validacion por parte de la comunidad.
+- El coste computacional documentado (H100, hasta 4 GPU para el asistente) es elevado y puede no ser accesible para equipos pequenos.
+- No se proporcionan checkpoints verificados en el momento de la consulta; los enlaces se publican tras la verificacion.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/SimpleTuner/minimax-h3-image-LoRA-experiments
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image
 - Licencia del modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/main/LICENSE
-- Repositorio de referencia (FLUX.3 Klein journal): https://huggingface.co/SimpleTuner/flux-3-klein-image-LoRA-experiments
+- Diario de referencia FLUX.3 Klein: https://huggingface.co/SimpleTuner/flux-3-klein-image-LoRA-experiments

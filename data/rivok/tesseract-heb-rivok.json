@@ -46,16 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "tessdata/heb.traineddata at main · tesseract-ocr/tessdata",
-      "url": "https://github.com/tesseract-ocr/tessdata/blob/main/heb.traineddata",
-      "snippet": "Trained models with fast variant of the \"best\" LSTM models + legacy models - tessdata/heb.traineddata at main · tesseract-ocr/tessdata"
-    },
-    {
-      "title": "Rivok (RivokLabs) - Hugging Face",
-      "url": "https://huggingface.co/Rivok/models",
-      "snippet": "Rivok's models1 Sort: Recently updated Rivok/paddleocr-hebrew Image-to-Text •Updated Aug 29• 1"
-    }
-  ]
+  "sources": []
 }

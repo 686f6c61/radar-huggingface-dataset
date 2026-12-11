@@ -2,90 +2,90 @@
 
 ## Resumen
 
-`llm-zoo-gpt2-small-b015-n100` es un artefacto de investigación publicado por el usuario ScottBiggs2 en Hugging Face. No es un modelo de lenguaje de propósito general, sino un conjunto (un "zoo") de 100 modelos GPT-2 completos, cada uno de 124.439.808 parámetros, que comparten un tronco inicial común y divergen únicamente en la mezcla de datos de preentrenamiento utilizada. El objetivo declarado es estudiar la estructura del espacio de pesos de una población de modelos que parten de la misma inicialización y solo difieren en el corpus con el que se entrenaron.
+`llm-zoo-gpt2-small-b015-n100` es un artefacto de investigación publicado por ScottBiggs2 (con la colaboración de Bedionita Soro, Saumya Gupta, Bruno Andreis y Sung Ju Hwang) que forma parte de un "zoo" de 100 modelos GPT-2 small. Todos los miembros comparten un tronco común y se ramifican entrenando cada uno sobre una mezcla distinta de cinco dominios de datos (web, código, matemáticas, libros y multilingüe). El objetivo no es ofrecer un modelo de propósito general, sino estudiar la estructura del espacio de pesos en una población de modelos que difieren únicamente en su distribución de entrenamiento.
 
-Cada miembro se entrena sobre una mezcla distinta de cinco dominios (web, código, matemáticas, libros y multilingüe) definida como un punto del 5-simplex. El zoo incluye 20 anclas con mezclas repetidas y 80 singletons con mezclas únicas. La arquitectura es la GPT-2 small estándar (12 capas, 768 de dimensión oculta, 12 cabezas), con vocabulario BPE de 50257 tokens y `lm_head` atado a los embeddings de entrada.
+Cada miembro tiene 124.439.808 parámetros con la arquitectura estándar de GPT-2 small (12 capas, dimensión oculta 768, 12 cabezas de atención) y un vocabulario BPE de 50.257 tokens. El modelo se entrena desde cero con un presupuesto fijo de 20 tokens por parámetro y sin ajuste por instrucciones ni alineamiento de seguridad. El checkpoint concreto `b015-n100` corresponde a una rama con fracción beta de 0,15 y a una población de 100 miembros.
 
-Es relevante ahora porque ofrece un banco de pruebas controlado para investigación en espacio de pesos, merging de modelos, análisis de linaje y estudios de especialización por dominio. El autor advierte explícitamente de que la calidad de texto es débil: son modelos entrenados desde cero con un presupuesto de tokens fijo sobre corpus públicos pequeños, sin ajuste por instrucciones ni alineamiento de seguridad. La licencia de los pesos es Apache-2.0.
+El interés técnico reside en que el repositorio acompaña al paper "A Night at the LLM Zoo: Data Conditioned Flow Matching for Generating Pretrained LLM Weights" (arXiv:2611.07103), que propone generar pesos de modelos preentrenados condicionados por la mezcla de datos. Por tanto, este modelo debe tratarse como material de estudio sobre dinámica de pesos y no como un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo GPT-2 (12 capas, 768 hidden, 12 cabezas) |
-| Parametros totales | 124.439.808 por miembro (100 miembros) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (GPT-2 small estándar, típicamente 1024 tokens) |
-| Tipos de cuantizacion | no disponible (pesos publicados en float32) |
-| Idiomas soportados | no disponible; el corpus multilingüe usa `fineweb-2` en `fra_Latn` (francés) |
+| Arquitectura | Transformer decoder-only (GPT-2 small), 12 capas, hidden size 768, 12 cabezas |
+| Parametros totales | 124.439.808 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 1024 tokens (contexto estandar de GPT-2; no se indica otro en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en float32; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible (el corpus multilingüe usa fineweb-2 en `fra_Latn`, pero no se declara soporte idiomático formal) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (`model.safetensors` + `config.json` por miembro) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only idéntico a GPT-2 small: 12 capas, dimensión oculta 768, 12 cabezas de atención y vocabulario BPE de 50257 tokens con `lm_head` atado a los embeddings de entrada. El dropout es 0.0, igual que en entrenamiento. Los pesos se publican en float32 y, según el autor, se convirtieron desde los vectores planos originales sin modificación, verificándose la conversión bit a bit para cada miembro.
+La arquitectura es un transformer decoder-only idéntico a GPT-2 small: 12 capas, dimensión oculta 768, 12 cabezas de atención, dropout 0,0 y `lm_head` atado a la embedding de entrada, con vocabulario BPE de 50.257 tokens. El entrenamiento parte de un tronco compartido entrenado durante 16.140 pasos de optimizador con semilla 1234; después, cada miembro se ramifica y entrena una fracción beta = 0,15 del presupuesto restante (0,15 × 18.988 pasos) sobre su propia mezcla de datos. El presupuesto global es de 20 tokens por parámetro.
 
-El entrenamiento se organiza en dos fases. Primero se entrena un tronco compartido (`trunk/`) durante 16140 pasos de optimizador con semilla 1234. Después, cada miembro ramifica desde ese tronco y entrena una fracción beta = 0,15 del presupuesto adicional (0,15 × 18988 pasos) sobre su propia mezcla de datos. El presupuesto total equivale a 20 tokens por parámetro. Las mezclas se construyen sobre cinco corpus públicos: `HuggingFaceFW/fineweb-edu` (sample-10BT) para web, `codeparrot/codeparrot-clean` para código, `open-web-math/open-web-math` para matemáticas, `manu/project_gutenberg` (split `en`) para libros y `HuggingFaceFW/fineweb-2` (fra_Latn) para multilingüe. El repositorio incluye `members.json` con los pesos de mezcla `pi` de cada miembro, su tipo (ancla o singleton), `mixture_id` y `branch`, además de un directorio `provenance/` con metadatos y el manifiesto SHA-256 de los pesos originales. No se reporta RLHF, DPO ni ninguna innovación de decodificación.
+Los datos provienen de cinco corpus públicos: `HuggingFaceFW/fineweb-edu` (split `train`, muestra sample-10BT) para web, `codeparrot/codeparrot-clean` para código, `open-web-math/open-web-math` para matemáticas, `manu/project_gutenberg` (split `en`) para libros y `HuggingFaceFW/fineweb-2` (split `train`, `fra_Latn`) para multilingüe. Cada miembro tiene asociados sus pesos de mezcla `pi` sobre esos cinco dominios en `members.json`. No se menciona RLHF, DPO ni ajuste por instrucciones. Los pesos se convierten desde los vectores planos originales a float32 de forma verificada bit-exacta para cada miembro.
 
 ## Capacidades
 
-- Generación de texto autoregresiva básica, limitada por el presupuesto de entrenamiento y el tamaño del modelo.
-- Especialización controlada por dominio según la mezcla `pi` de cada miembro (web, código, matemáticas, libros, multilingüe).
-- Estudio comparativo de espacio de pesos: los 100 miembros comparten inicialización, lo que permite aislar el efecto de los datos.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al francés presente en `fineweb-2` (`fra_Latn`); no hay evaluación publicada.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Generación de texto autoregresiva básica, limitada por el tamaño del modelo y el presupuesto de entrenamiento.
+- Modelado de lenguaje condicionado por dominio: cada miembro refleja la mezcla de datos con la que fue entrenado, lo que permite estudiar efectos de composición de datos.
+- No dispone de tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agente.
+- No tiene modo thinking ni capacidades de visión o audio.
+- Capacidades multilingües limitadas y no documentadas formalmente; solo hay evidencia indirecta por la presencia de fineweb-2 en francés en el corpus.
+- Sirve como punto de partida para experimentos de interpolación y análisis de espacio de pesos.
 
 ## Casos de uso
 
-- Investigación en merging de modelos: al compartir tronco e inicialización, los 100 miembros permiten medir cómo varía la interpolación de pesos entre modelos con mezclas de datos conocidas y controladas.
-- Análisis de linaje y espacio de pesos: `members.json` y `provenance/` facilitan estudiar distancias en el espacio de parámetros en función de la distancia entre mezclas `pi` en el 5-simplex.
-- Estudios de especialización por dominio: comparar `member_000` a `member_099` en perplejidad sobre web, código o matemáticas aísla el efecto de la composición del corpus sin confundirlo con cambios de arquitectura.
-- Reproducibilidad de experimentos: el manifiesto SHA-256 y la conversión bit a bit verificada permiten replicar análisis sobre los mismos pesos exactos.
-- Docencia y divulgación: el zoo sirve como ejemplo didáctico de entrenamiento multi-fase (tronco más ramas) y de diseño de experimentos factoriales sobre datos.
-- Benchmarking de técnicas de compresión o pruning: un conjunto de 100 modelos pequeños con estructura conocida es útil para validar métodos que dependen de la geometría de los pesos.
-- No es adecuado para atención al cliente, generación de código en producción ni ninguna aplicación final de usuario, según la propia model card.
+- Investigación sobre espacio de pesos: comparar los 100 miembros para estudiar cómo la mezcla de datos desplaza los pesos en un mismo tronco compartido.
+- Reproducción de experimentos del paper: usar los checkpoints y `members.json` para validar los resultados de flow matching condicionado por datos.
+- Estudio de composición de datasets: analizar la relación entre los pesos `pi` de cada miembro y su comportamiento en dominios concretos (código, matemáticas, etc.).
+- Benchmark de métodos de merging: emplear los miembros como población controlada para evaluar técnicas de interpolación o model soup.
+- Docencia e ilustración de dinámica de entrenamiento: mostrar cómo un mismo tronco da lugar a modelos con distribuciones distintas sin cambiar la arquitectura.
+- Generación de texto de baja exigencia en entornos de prueba: usar el modelo como baseline débil en pipelines de evaluación o tests de integración con transformers.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni perplejidades por dominio, y advierte de que la calidad de texto es débil por el presupuesto de entrenamiento limitado.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB por miembro en float32 (124,4 M de parámetros × 4 bytes); en float16 unos 0,25 GB. El repositorio completo ocupa 50,3 GB.
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM basta para un miembro individual; para cargar varios miembros en paralelo se recomienda RTX 4090 (24 GB), A100 (40/80 GB) o H100 (80 GB).
-- Cabe en GPU consumer: sí, un miembro individual cabe holgadamente en GTX 1650, RTX 3060 o superiores.
-- Opciones de despliegue: `transformers` con `GPT2LMHeadModel` y `subfolder="members/member_XXX"`; también es compatible con llama.cpp, Ollama y TGI previa conversión a los formatos correspondientes (no documentada por el autor).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en float32: aproximadamente 500 MB para los pesos (124,4 M de parámetros × 4 bytes), más memoria para activaciones y KV cache.
+- Cabe holgadamente en cualquier GPU consumer (GTX 1060 6 GB, RTX 3060, RTX 4090) e incluso en CPU.
+- GPU recomendadas: no se requiere hardware de datacenter; una RTX 4090 o A100 no aportan ventaja significativa por el tamaño del modelo.
+- Opciones de despliegue: `transformers` con `GPT2LMHeadModel` (carga por subcarpeta `members/member_XXX`), y potencialmente llama.cpp/Ollama/vLLM si se convierte a GGUF, aunque no se documenta esa conversión.
+- Latencia y throughput: no disponibles en la información proporcionada; por tamaño, la inferencia sería de baja latencia en GPU moderna, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ScottBiggs2/llm-zoo-gpt2-small-b015-n100 | 124,4 M por miembro (100 miembros) | no disponible | Artefacto de investigación (zoo de pesos) | Apache-2.0 | Hugging Face |
-| GPT-2 small (OpenAI) | 124 M | 1024 | Modelo de propósito general | MIT | Hugging Face, descarga directa |
-| Pythia-160M (EleutherAI) | 160 M | 2048 | Investigación con checkpoints intermedios | Apache-2.0 | Hugging Face |
-| SmolLM-135M (Hugging Face) | 135 M | 2048 | Modelo pequeño de propósito general | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Proposito |
+|---|---|---|---|---|
+| `ScottBiggs2/llm-zoo-gpt2-small-b015-n100` | 124,4 M | 1024 | Apache-2.0 | Artefacto de investigación (zoo de pesos) |
+| GPT-2 small (OpenAI) | 124 M | 1024 | MIT | Modelo de propósito general preentrenado |
+| GPT-2 medium (OpenAI) | 355 M | 1024 | MIT | Modelo de propósito general preentrenado |
+| DistilGPT-2 | 82 M | 1024 | Apache-2.0 | Modelo destilado para generación ligera |
 
-La diferencia clave frente a estas alternativas es que el zoo no busca calidad de generación, sino ofrecer una población de modelos con inicialización compartida y mezclas de datos conocidas, algo que ninguno de los comparables proporciona.
+La comparación con GPT-2 small es la más directa por arquitectura y número de parámetros, pero la diferencia clave es el propósito: el zoo está pensado para estudiar el espacio de pesos, no para uso general. No se dispone de datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
 
-- Calidad de texto débil reconocida por el autor: entrenamiento desde cero con presupuesto fijo (20 tokens por parámetro) sobre corpus públicos pequeños.
-- Sin ajuste por instrucciones ni alineamiento de seguridad: no debe usarse en aplicaciones de cara al usuario sin salvaguardas adicionales.
-- Riesgo de alucinación elevado por el tamaño reducido y la ausencia de tuning.
-- Sesgos heredados de los corpus de preentrenamiento (`fineweb-edu`, `codeparrot-clean`, `open-web-math`, `project_gutenberg`, `fineweb-2`), no evaluados ni mitigados.
-- Idiomas: solo se documenta presencia de inglés y francés en los corpus; no hay evaluación multilingüe.
-- Longitud de contexto no documentada en la model card; se asume la de GPT-2 small, pero no está confirmada.
-- Restricciones de licencia: los pesos son Apache-2.0, pero los datasets subyacentes mantienen sus propias licencias y condiciones, que deben revisarse antes de reutilizar los datos.
-- El tamaño del repositorio (50,3 GB) complica su descarga y almacenamiento; conviene usar `subfolder` para descargar solo los miembros necesarios.
-- No es un modelo de producción: es un artefacto de investigación sin garantías de rendimiento ni soporte.
+- Calidad de texto débil: entrenado desde cero con presupuesto fijo y corpus pequeños, según advierte la propia model card.
+- Sin ajuste por instrucciones ni alineamiento de seguridad; no debe usarse en aplicaciones de cara al usuario sin supervisión.
+- Riesgo elevado de alucinación y de generar contenido incoherente o sesgado.
+- Contexto limitado a 1024 tokens, insuficiente para tareas de contexto largo.
+- Idiomas soportados no documentados; el multilingüismo se limita a la presencia de francés en el corpus.
+- Los datos de entrenamiento conservan sus propias licencias y términos; deben revisarse las dataset cards antes de reutilizarlos.
+- Aunque los pesos son Apache-2.0, el uso comercial no está pensado ni validado para este artefacto.
+- No apto para producción: es material de investigación y así debe tratarse.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ScottBiggs2/llm-zoo-gpt2-small-b015-n100
-- Preprint: pendiente de publicación según la model card ("link coming soon")
+- Paper: https://arxiv.org/abs/2611.07103
+- Código: https://github.com/ScottBiggs2/A-Night-at-the-LLM-Zoo
+- Colección GPT-2 Zoo: https://huggingface.co/collections/ScottBiggs2/gpt-2-zoo-6add2361acc7c9c710b8dbb6
 - Dataset web: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 - Dataset código: https://huggingface.co/datasets/codeparrot/codeparrot-clean
 - Dataset matemáticas: https://huggingface.co/datasets/open-web-math/open-web-math

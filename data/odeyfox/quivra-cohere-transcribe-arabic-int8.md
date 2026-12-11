@@ -2,89 +2,100 @@
 
 ## Resumen
 
-quivra-cohere-transcribe-arabic-int8 es una conversion a ONNX con cuantizacion int8 de CohereLabs/cohere-transcribe-arabic-07-2026, un modelo de reconocimiento automatico del habla (ASR) especializado en arabe y en situaciones de code-switching arabe-ingles. La conversion la firma Odeyfox (Fox Labs) y esta empaquetada para sherpa-onnx, el runtime de inferencia de k2-fsa orientado a despliegues ligeros en produccion y en dispositivos. El modelo base lo desarrolla CohereLabs y se distribuye bajo licencia Apache 2.0.
+Quivra 1.1 es un modelo de reconocimiento automatico del habla (ASR) especializado en arabe con cambios de codigo arabe-ingles, distribuido como conversion ONNX int8 para el runtime sherpa-onnx. Lo publica Odeyfox (Fox Labs) como parte de la aplicacion de dictado Quivra, y deriva del modelo base CohereLabs/cohere-transcribe-arabic-07-2026 de Cohere, sobre el que se aplica un ajuste fino con LoRA. El objetivo es transcribir habla arabe dialectal (levantino, emirati y egipcio) en la que se intercalan palabras en ingles, un escenario habitual en entornos profesionales del Golfo y Levante que los modelos genericos tienden a normalizar mal.
 
-El objetivo de esta version es ofrecer un artefacto listo para desplegar con sherpa-onnx, con el mismo diseno de ficheros y la misma interfaz que la conversion oficial de sherpa-onnx del modelo base de 14 idiomas. El repositorio ocupa 2,8 GB e incluye tres piezas: un encoder Conformer en int8 que emite las claves y valores de cross-attention para el decoder, un decoder int8 con cache KV de self-attention y el vocabulario en `tokens.txt`, identico al del modelo base.
+La version 1.1 (13 de noviembre de 2026) parte de Quivra 1.0 y anade un segundo ciclo de LoRA sobre el encoder y el decoder (rango 16, 4 epocas) con aproximadamente 5 horas del split de entrenamiento de Mixat (arabe emirati-ingles), 5,5 horas del split de entrenamiento de ArzEn (arabe egipcio-ingles), grabaciones del hablante original y 170 clips de silencio y ruido con transcripcion vacia. El resultado es una mejora medible en WER normalizado sobre las grabaciones del propietario (26,5 % a 18,3 %) y sobre el test de Mixat (19,8 % a 14,8 %), con un aumento notable de la tasa de palabras inglesas conservadas en alfabeto latino.
 
-Su relevancia practica esta en el nicho: ASR para arabe con mezcla de ingles, cuantizado a int8 y ejecutable en el runtime sherpa-onnx. Esto permite integrar transcripcion en aplicaciones de dictado (el caso declarado es la app Quivra) sin depender de GPUs ni de infraestructura pesada. La informacion publicada no detalla parametros, contexto ni datos de entrenamiento del modelo base, por lo que varios apartados de esta ficha quedan como no disponibles.
+La relevancia actual del modelo es practica: ofrece una ruta de despliegue ligera y sin dependencias de Python para ASR bilingue arabe-ingles en sherpa-onnx, con pesos int8 de 8,9 GB en el repositorio y una interfaz identica a la conversion oficial de sherpa-onnx del modelo base de 14 idiomas. No es un modelo de proposito general ni compite en benchmarks publicos de ASR multilingue; es una pieza de ingenieria orientada a produccion en una app concreta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder Conformer + decoder con cross-attention y cache KV de self-attention (tipo de modelo "Cohere Transcribe" en sherpa-onnx) |
+| Arquitectura | Conformer (encoder) + decoder autorregresivo con atencion cruzada y cache KV de autoatencion |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 dinamico de ONNX Runtime (pesos de MatMul); el modelo base admite otras cuantizaciones no documentadas aqui |
-| Idiomas soportados | arabe (ar) e ingles (en), con soporte de code-switching arabe-ingles |
+| Tipos de cuantizacion | int8 dinamico de ONNX Runtime (pesos de MatMul) |
+| Idiomas soportados | ar (arabe, con dialectos levantino, emirati y egipcio), en (palabras intercaladas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX int8 (`encoder.int8.onnx`, `encoder.int8.onnx.data`, `decoder.int8.onnx`) + `tokens.txt` |
-| Tamano del repositorio | 2,8 GB |
-| Runtime / libreria | sherpa-onnx |
-| Modelo base | CohereLabs/cohere-transcribe-arabic-07-2026 |
-| Tarea | automatic-speech-recognition (ASR) |
+| Formato de pesos | ONNX (encoder.int8.onnx + encoder.int8.onnx.data, decoder.int8.onnx, tokens.txt) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el esquema encoder-decoder de los modelos de transcripcion tipo Conformer: el encoder procesa la señal acustica y genera las representaciones que el decoder consume mediante cross-attention, mientras el decoder mantiene una cache KV de self-attention para la generacion autorregresiva de tokens. En esta conversion, el encoder emite explicitamente las claves y valores de cross-attention que necesita el decoder, y ambos componentes se han cuantizado a int8 con la cuantizacion dinamica de ONNX Runtime aplicada a los pesos de las operaciones MatMul. La conversion altera el formato numerico de los pesos, no la arquitectura ni el comportamiento del modelo.
+El modelo sigue la arquitectura Cohere Transcribe: un encoder Conformer que produce las claves y valores de atencion cruzada para un decoder autorregresivo con cache KV de autoatencion. La conversion a ONNX preserva el mismo esquema de ficheros y la misma interfaz que la conversion oficial de sherpa-onnx del modelo base de 14 idiomas, lo que permite sustituir un modelo por otro sin cambiar el codigo de integracion. La cuantizacion es int8 dinamica sobre los pesos de las multiplicaciones matriciales, aplicada tras el ajuste fino y la fusion de los adaptadores LoRA.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del corpus, el uso de RLHF o DPO, ni innovaciones tecnicas del modelo base mas alla de su especializacion en arabe y code-switching. El autor indica que el vocabulario es identico al del modelo base y que la interfaz y el diseno de ficheros replican la conversion oficial de sherpa-onnx del modelo de 14 idiomas, lo que facilita sustituir un artefacto por otro en un pipeline existente.
+El entrenamiento se estructura en dos fases. Quivra 1.0 aplica LoRA solo al decoder (rango 16) sobre unos 32 minutos de habla levantina con cambio de codigo arabe-ingles leida por un unico hablante, mas datos de replay en ingles y arabe estandar moderno (MSA). Quivra 1.1 amplia el ajuste a encoder y decoder (rango 16, 4 epocas) con aproximadamente 10,5 horas de datos bilingues de Mixat y ArzEn, grabaciones del mismo hablante y 170 clips de silencio o ruido con transcripcion vacia para reducir alucinaciones en ausencia de habla. La model card no documenta el numero de tokens de entrenamiento del modelo base ni la composicion completa de su dataset; solo indica que el vocabulario de tokens es identico al del modelo base.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en arabe, con soporte de palabras en ingles intercaladas (code-switching arabe-ingles).
-- Reconocimiento en ingles dentro de un contexto predominantemente arabe.
-- Seleccion explicita de idioma: el autor recomienda indicar `ar` al modelo para obtener el mejor comportamiento.
-- Ejecucion en el runtime sherpa-onnx, con despliegue en CPU y en dispositivos de recursos limitados gracias a la cuantizacion int8.
-- Interfaz compatible con la conversion oficial de sherpa-onnx del modelo base multilingue de 14 idiomas.
-- No se documentan capacidades de tool calling, agentes, vision, audio mas alla de ASR, thinking mode ni razonamiento multi-paso; se trata de un modelo puramente de reconocimiento del habla.
+- Transcripcion de voz a texto en arabe dialectal (levantino, emirati, egipcio) con inserciones de palabras en ingles.
+- Conservacion de palabras inglesas en alfabeto latino: 94 % en el test de Mixat y 84 % en la validacion de ArzEn tras la version 1.1 (frente a 62 % y 40 % en 1.0).
+- Supresion de texto inventado en silencio o ruido: 0 de 18 clips con alucinacion en 1.1 frente a 5 en 1.0.
+- Manejo de cambios de codigo intra-frase (code-switching) sin normalizar forzosamente los prestamos al arabe.
+- Inferencia via sherpa-onnx con el tipo de modelo Cohere Transcribe, sin dependencia de PyTorch en tiempo de ejecucion.
+- No soporta tool calling, function calling, agentes, vision ni audio mas alla de la propia transcripcion; es un modelo puramente ASR.
+- Capacidad multilingue limitada a arabe e ingles; no cubre los 14 idiomas del modelo base.
 
 ## Casos de uso
 
-- Aplicaciones de dictado por voz en arabe: el modelo esta pensado para la app Quivra, de modo que puede transcribir dictado continuo en movil o escritorio con un runtime ligero como sherpa-onnx y pesos int8 que reducen el consumo de memoria.
-- Subtitulado y transcripcion de reuniones con hablantes arabes que intercalan terminos tecnicos en ingles: el soporte de code-switching evita tener que cambiar de modelo a mitad de la transcripcion.
-- Asistentes de voz y comandos hablados en productos para el mundo arabe: la inferencia en CPU con ONNX permite integrar ASR en aplicaciones de escritorio o embebidas sin GPU.
-- Transcripcion de contenido audiovisual (podcasts, videos, clases) en arabe para generar subtitulos o indices de busqueda, con un postprocesado que normalice las palabras inglesas escritas en caracteres arabes.
-- Digitalizacion de notas de voz y entrevistas en entornos con recursos limitados: el tamano de 2,8 GB y la cuantizacion int8 permiten desplegarlo en servidores modestos o en el borde.
-- Prototipado rapido de pipelines ASR en sherpa-onnx: al compartir interfaz con la conversion oficial del modelo base de 14 idiomas, sirve para comparar el rendimiento especializado en arabe frente al modelo multilingue sin cambiar de integracion.
-- Sistemas de atencion al cliente por voz en arabe: la transcripcion en tiempo real con un runtime optimizado facilita alimentar analisis de intencion o registros de conversacion.
+- Dictado profesional bilingue: la aplicacion Quivra usa el modelo para transcribir notas de voz de usuarios que hablan arabe dialectal con terminos tecnicos en ingles; el ajuste sobre un unico hablante y su ampliacion a Mixat y ArzEn lo hacen adecuado para este perfil concreto.
+- Actas de reuniones en el Golfo y Levante: con 10,5 horas de datos emiraties y egipcios, el modelo transcribe conversaciones donde se alternan frases en arabe y terminos de negocio en ingles, manteniendo estos ultimos en alfabeto latino para su posterior busqueda.
+- Subtitulado de contenido audiovisual dialectal: integrado en un pipeline sherpa-onnx, permite generar subtitulos de videos con habla emirati o egipcia sin depender de servicios en la nube.
+- Atencion al cliente en centros de contacto: el modelo puede transcribir llamadas grabadas de agentes y clientes que mezclan arabe e ingles, con la ventaja de que la cuantizacion int8 reduce el coste de inferencia en CPU.
+- Investigacion en sociolinguistica y code-switching: los corpus Mixat y ArzEn son referencias academicas, y este ajuste permite reproducir experimentos de transcripcion sobre ellos con un runtime ligero.
+- Despliegue en dispositivos sin GPU: al ser ONNX int8 y funcionar en sherpa-onnx, encaja en aplicaciones de escritorio y moviles donde no hay acelerador dedicado, con el mismo rendimiento que la version 1.0 segun la model card.
+- Preprocesado de audio para pipelines de NLP: transcripcion previa a tareas de resumen o extraccion de entidades en entornos bilingues arabe-ingles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los unicos datos publicados son evaluaciones internas del autor sobre conjuntos propios y splits de Mixat y ArzEn, con WER normalizado y salida del modelo unicamente. No hay resultados en benchmarks estandar como MMLU, HumanEval o GSM8K, que no aplican a un modelo ASR.
+
+| Conjunto de evaluacion | Quivra 1.0 | Quivra 1.1 |
+|---|---|---|
+| Grabaciones del propietario (WER normalizado) | 26,5 % | 18,3 % |
+| Mixat test, 200 clips (WER normalizado) | 19,8 % | 14,8 % |
+| ArzEn validation (WER normalizado) | 6,2 % | 6,4 % |
+| Palabras inglesas en alfabeto latino, Mixat | 62 % | 94 % |
+| Palabras inglesas en alfabeto latino, ArzEn | 40 % | 84 % |
+| Clips de silencio/ruido con texto inventado | 5 de 18 | 0 de 18 |
+
+La model card indica que la velocidad de inferencia se mantiene igual entre 1.0 y 1.1. No se publican cifras de latencia absoluta ni de throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; al ser un modelo ONNX int8 ejecutable en CPU, no requiere GPU para funcionar. El repositorio ocupa 2,8 GB, por lo que se necesita al menos ese espacio en disco y una cantidad de RAM del orden de varios GB para cargar encoder y decoder.
-- GPU recomendadas: no disponibles; el autor no publica requisitos de GPU. El runtime sherpa-onnx esta orientado a CPU y a despliegues ligeros.
-- Compatibilidad con GPU de consumo: no documentada. Al no requerir GPU, el modelo puede ejecutarse en equipos sin tarjeta grafica; no hay datos sobre aceleracion en RTX 4090 u otras GPU de consumo.
-- Opciones de despliegue: sherpa-onnx (runtime nativo para el que esta empaquetado). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un modelo ASR de este tipo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 8,9 GB, pero el modelo se ejecuta en CPU mediante sherpa-onnx y la cuantizacion int8 reduce la huella frente a los pesos en punto flotante.
+- GPU recomendadas: no disponibles; el runtime objetivo es CPU. Cualquier GPU compatible con ONNX Runtime serviria, pero no se documentan configuraciones.
+- Cabe en GPU de consumo: previsiblemente si, dado el formato int8 y el runtime sherpa-onnx, aunque no se especifican requisitos minimos de memoria.
+- Opciones de despliegue: sherpa-onnx (unica via documentada), con los ficheros encoder.int8.onnx, encoder.int8.onnx.data, decoder.int8.onnx y tokens.txt.
+- Latencia y throughput: la model card solo afirma que la velocidad es la misma que en 1.0; no se aportan valores numericos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| quivra-cohere-transcribe-arabic-int8 | no disponible | no disponible | ar, en | Apache 2.0 | ONNX int8 (sherpa-onnx) | Conversion especializada en arabe del modelo Cohere Transcribe |
-| CohereLabs/cohere-transcribe-arabic-07-2026 | no disponible | no disponible | ar, en | Apache 2.0 | no disponible | Modelo base original; esta conversion deriva de el |
-| Conversion oficial de sherpa-onnx del modelo base de 14 idiomas | no disponible | no disponible | 14 idiomas | no disponible | ONNX (sherpa-onnx) | Misma interfaz y diseno de ficheros; cobertura mas amplia de idiomas, sin especializacion declarada en arabe |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| Quivra 1.1 (este modelo) | no disponible | no disponible | ar, en | Apache 2.0 | ONNX int8 para sherpa-onnx |
+| CohereLabs/cohere-transcribe-arabic-07-2026 (base) | no disponible | no disponible | ar, en | Apache 2.0 | pesos originales (no ONNX) |
+| Conversion oficial sherpa-onnx del base de 14 idiomas | no disponible | no disponible | 14 idiomas | Apache 2.0 | ONNX int8 para sherpa-onnx |
+| Whisper large-v3 | 1.550 M | 30 s de audio | multilingue | MIT | safetensors, GGUF, ONNX |
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparados, por lo que la comparacion se limita a licencia, idiomas, formato y relacion de derivacion.
+La comparacion con Whisper es orientativa: Whisper es un modelo generico multilingue sin ajuste especifico a dialectos arabes ni a code-switching, mientras que Quivra 1.1 esta especializado en arabe dialectal con inserciones de ingles. No se dispone de una evaluacion comun que permita comparar WER entre ambos.
 
 ## Limitaciones y advertencias
 
-- El autor advierte que las palabras en ingles pronunciadas dentro de arabe suelen transcribirse con caracteres arabes; se recomienda un paso de postprocesado para normalizarlas.
-- Es necesario indicar el idioma (`ar`) al modelo para obtener el comportamiento esperado; no se documenta deteccion automatica de idioma.
-- La cuantizacion int8 dinamica puede introducir una perdida de precision frente al modelo base en float; no se publican metricas que cuantifiquen esa degradacion.
-- No hay informacion publicada sobre sesgos, tasas de alucinacion o errores en acentos y dialectos arabes concretos.
-- La cobertura linguistica se limita a arabe e ingles; no sirve para otros idiomas.
-- El repositorio no tiene descargas ni likes y fue creado y actualizado el mismo dia, por lo que no hay evidencia publica de validacion por terceros.
-- Licencia Apache 2.0: permite uso comercial con atribucion y conservacion del aviso de licencia; el autor pide mantener los terminos originales de Cohere.
-- Para produccion conviene validar el modelo con un conjunto propio de audio arabe real, dado que no existen benchmarks publicados.
+- El ajuste de Quivra 1.0 se realizo sobre la voz de un unico hablante; la model card advierte que otras voces pueden obtener mejoras menores. La version 1.1 amplia los datos, pero sigue sin evaluacion sobre hablantes no vistos.
+- En la validacion de ArzEn el WER empeoro ligeramente (6,2 % a 6,4 %) entre 1.0 y 1.1, lo que indica que las mejoras no son uniformes entre dialectos.
+- Las palabras inglesas dentro de arabe pueden escribirse en alfabeto arabe; la model card recomienda un paso de posprocesado para corregirlo.
+- El modelo solo cubre arabe e ingles; no hereda los 14 idiomas del base de sherpa-onnx.
+- Riesgo de alucinacion reducido pero no eliminado: la version 1.1 elimino las invenciones en los 18 clips de silencio/ruido evaluados, pero no hay garantia en dominios acusticos distintos.
+- Los datos de entrenamiento de Mixat (CC BY-NC-SA 4.0) y ArzEn (liberado para investigacion) imponen sus propios terminos al uso de este ajuste, aunque el modelo se distribuya como Apache 2.0; es necesario revisar la compatibilidad para uso comercial.
+- No se documentan sesgos demograficos, de genero ni de dialecto mas alla de la cobertura dialectal citada.
+- El repositorio contiene los ficheros sueltos de Quivra 1.0 y el archivo comprimido de 1.1; hay que verificar que se descarga la version correcta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Odeyfox/quivra-cohere-transcribe-arabic-int8
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-arabic-07-2026
-- sherpa-onnx (repositorio): https://github.com/k2-fsa/sherpa-onnx
+- Repositorio sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- Corpus Mixat (Al Ali et al., MBZUAI): no disponible en la informacion proporcionada
+- Corpus ArzEn (Hamed et al.): no disponible en la informacion proporcionada

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "amd/Qwen3.6-35B-A3B_rai_1.9.0_m_1.0.3_npu",
+  "slug": "amd-qwen3-6-35b-a3b_rai_1-9-0_m_1-0-3_npu",
+  "author": "amd",
+  "url": "https://huggingface.co/amd/Qwen3.6-35B-A3B_rai_1.9.0_m_1.0.3_npu",
+  "created_at": "2026-12-11T18:55:52.000Z",
+  "updated_at": "2026-12-11T18:58:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "qwen3_5_moe",
+    "amd",
+    "ryzenai",
+    "m_1.0.3_npu",
+    "text-generation",
+    "conversational",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 22097395749,
+  "storage_human": "22.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": true,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "flowmind-app/ai4bharat-indicconformer-ur-onnx",
+  "slug": "flowmind-app-ai4bharat-indicconformer-ur-onnx",
+  "author": "flowmind-app",
+  "url": "https://huggingface.co/flowmind-app/ai4bharat-indicconformer-ur-onnx",
+  "created_at": "2026-12-11T17:28:03.000Z",
+  "updated_at": "2026-12-11T17:28:24.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "nemo-conformer-ctc",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 619744207,
+  "storage_human": "620 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "AI4Bharat Models",
+      "url": "http://go/v1/Aao5vVfSiQb5axwzGAEx8HS99YNi4c2JQssd6MK4gQghPeKiib8vBubtg-oXWLyClJ6qBVaYqcpNcSqev3rgA3Sbd-ro1K9Q90d1SuA95YlwIgF5VA4P4H9bsqNPZDF-odb_-6ZhnGg3uOLp2M0h6UNyps5Iaek_4aXTbO3Mzae5PoGtprTZDi7rj4nUW3EK",
+      "snippet": "IndicConformer is a conformer based ASR model containing only 30M parameters, to support real-time ASR systems for Indian languages."
+    }
+  ]
+}

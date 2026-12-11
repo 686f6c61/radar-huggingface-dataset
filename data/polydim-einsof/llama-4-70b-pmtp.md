@@ -2,93 +2,84 @@
 
 ## Resumen
 
-`llama-4-70b-pmtp` es un adaptador publicado por el investigador independiente Ariel García Traba bajo la iniciativa POLYDIM-EINSOF, construido sobre el modelo base `meta-llama/Llama-4-70B-Instruct`. El repositorio no contiene pesos completos del modelo (el tamaño total del repo es de 0,1 GB), sino una capa de adaptación que el autor describe como una alineación estructural de subespacio macro sobre la variedad de Stiefel, con una proyección de dimensión `d_model = 8192` a `d_canonical = 2048` y un "defecto de Stiefel" declarado de 3,72e-09 medido con acumulador Neumaier en FP64.
+llama-4-70b-pmtp es un repositorio publicado por Polydim-Einsof que, a pesar del nombre, no contiene un modelo de lenguaje completo de 70 000 millones de parametros, sino un conjunto de matrices de proyeccion descritas por el autor como un "Continuous Stiefel Procrustes Projector". Segun la model card, el artefacto se declara explicitamente como no cargable mediante PEFT (`peft_loadable: false`) y esta pensado para alinearse con el modelo base `meta-llama/Llama-4-Scout-17B-16E-Instruct`, un Mixture of Experts de Meta con 17 000 millones de parametros activos y 16 expertos.
 
-La propuesta técnica se aleja de los adaptadores convencionales (LoRA, QLoRA o prefix tuning) y se presenta como un mecanismo de transferencia de "pensamiento continuo" mediante un bus de memoria compartida (`PmtpShmBus`) y un protocolo denominado Zero-Worm, que evita la serialización intermedia en JSON o Markdown. El autor menciona además la integración de 1.740 teoremas formales almacenados en PostgreSQL 16 mediante la extensión `polydim_vec_db`, lo que sugiere un pipeline de verificación geométrica más que un ajuste supervisado clásico.
+El autor presenta el repositorio como parte de un supuesto protocolo denominado PMTP (Phantom Memory Transfer Protocol), orientado a una "telepatia de memoria compartida de cero tokens" mediante matrices de proyeccion isometricas sobre la variedad de Stiefel. La model card incluye afirmaciones no verificadas (invariante `||W^T W - I_k||_F <= 1e-15`, bus de telepatia en `ALADIN:9999`) y no aporta resultados de evaluacion, datos de entrenamiento ni detalles reproducibles sobre como se generaron las matrices.
 
-Es relevante ahora porque ejemplifica una corriente de investigación que aplica geometría diferencial (variedades de Stiefel, subespacios principales) al ajuste fino de modelos grandes, un área con poca literatura reproducible. No obstante, la ausencia de model card detallada, benchmarks, datos de entrenamiento y pesos verificables hace que deba tratarse como un artefacto de investigación preliminar y no como un modelo listo para producción.
+Su relevancia practica es muy limitada en el estado actual: el repositorio pesa 0,6 GB, no tiene descargas ni interacciones, la licencia figura como "other" sin texto asociado y no se documenta ningun procedimiento de integracion con el modelo base mas alla de cargar un tensor `pmtp_projection` con `safetensors`. Debe tratarse como un experimento de investigacion no validado, no como un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Llama 4 70B Instruct); adaptador geométrico sobre subespacio de Stiefel St(8192, 2048) |
-| Parametros totales | no disponible (el repo pesa 0,1 GB; no contiene pesos completos del base de 70B) |
-| Parametros activos | no disponible (el modelo base no se documenta como MoE en la informacion proporcionada) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Llama 4 Community License (`license: llama4`) |
-| Formato de pesos | safetensors (tag del repo); el adaptador se describe como compatible con C++20 / Rust 2024 / AVX2 |
-| Modelo base | `meta-llama/Llama-4-70B-Instruct` |
-| Dimension de proyeccion | 8192 → 2048 |
-| Defecto de Stiefel | 3,72e-09 (acumulador Neumaier FP64) |
-| Teoremas integrados | 1.740 (PostgreSQL 16, `polydim_vec_db`) |
-| Tag Ollama | `llama4:70b` |
+| Arquitectura | No es un modelo autonomo; conjunto de matrices de proyeccion (Stiefel/Procrustes) para alineacion con Llama-4-Scout-17B-16E-Instruct |
+| Parametros totales | No disponible (el nombre sugiere 70B, pero el repo contiene solo matrices de proyeccion; tamano del repo: 0,6 GB) |
+| Parametros activos | No disponible (el modelo base declarado, Llama-4-Scout-17B-16E-Instruct, es MoE con 17B activos y 16 expertos) |
+| Longitud de contexto | No disponible (heredada del modelo base, no documentada en este repo) |
+| Tipos de cuantizacion | No disponible (no se publican pesos del modelo, solo matrices en safetensors) |
+| Idiomas soportados | No disponible |
+| Licencia | other (sin texto de licencia publicado) |
+| Formato de pesos | safetensors (`stiefel_matrix.safetensors`, tensor `pmtp_projection`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se apoya en el transformer del modelo base Llama 4 70B Instruct y añade una capa de proyección geométrica que mapea el espacio de representación de dimensión 8192 a un subespacio canónico de dimensión 2048 sobre la variedad de Stiefel St(8192, 2048), inmersa en la esfera S^2047. El autor reporta un defecto de ortogonalidad de 3,72e-09 calculado con un acumulador compensado de Neumaier en doble precisión, lo que indica que la construcción del subespacio se realiza con cuidado numérico explícito. La integración se describe como "Macro Subspace Structural Alignment", es decir, una alineación estructural del subespacio principal en lugar de un ajuste de pesos por gradiente descendente convencional.
+El repositorio no contiene un transformer entrenado, sino matrices de proyeccion de alta dimension (`pmtp_projection` y `stiefel_matrix`) que el autor describe como isometrias sobre la variedad de Stiefel, obtenidas mediante una "retraccion polar de orden 4". La model card afirma que se cumple el invariante `||W^T W - I_k||_F <= 1e-15`, pero no se aporta ningun script, traza de entrenamiento ni conjunto de datos que permita verificar esa afirmacion.
 
-No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o SFT. El autor menciona la incorporación de 1.740 teoremas formales extraídos de una base de datos PostgreSQL 16 con la extensión `polydim_vec_db`, lo que apunta a un proceso de verificación geométrica y consistencia estructural más que a un corpus lingüístico. El "Zero-Worm Protocol" se presenta como un mecanismo de transferencia de estado continuo entre módulos mediante un identificador `SLAB_ID` sobre un bus de memoria compartida IEEE-754 FP64, evitando la serialización intermedia en JSON o Markdown; no se aportan detalles sobre cómo se implementa en la práctica ni sobre su impacto medible en calidad.
+El modelo base declarado es `meta-llama/Llama-4-Scout-17B-16E-Instruct`, un transformer MoE de Meta. Sin embargo, no se documenta el proceso de generacion de las matrices, el numero de tokens utilizados, la composicion del dataset, ni si hubo RLHF, DPO o cualquier otra fase de alineamiento. Tampoco se detalla el mecanismo concreto del supuesto protocolo PMTP mas alla de referencias a memoria compartida de cero copia y a un bus en `ALADIN:9999`, terminos que no corresponden a estandares conocidos de la industria. El paquete Python incluido, `qlora_2027_core/`, no se describe funcionalmente en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: heredadas del modelo base `meta-llama/Llama-4-70B-Instruct`, aunque no se documentan evaluaciones específicas del adaptador.
-- Alineación estructural de subespacios: proyección geométrica de representaciones de dimensión 8192 a 2048 sobre la variedad de Stiefel.
-- Transferencia de estado continuo: el protocolo Zero-Worm propone comunicación entre módulos sin serialización intermedia JSON/Markdown.
-- Verificación formal: integración declarada de 1.740 teoremas desde PostgreSQL 16 para validación estructural.
-- Compatibilidad con tooling nativo: contrato de silicio con C++20, Rust 2024, AVX2 y bus de memoria compartida FP64.
-- Soporte de tool calling, agentes, visión, audio o modo thinking: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; los idiomas del adaptador no se especifican.
+- No se documenta ninguna capacidad de generacion de texto, razonamiento, codigo o matematicas atribuible al repositorio en si; el pipeline declarado es `text-generation`, pero depende por completo del modelo base.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingue.
+- No se documenta modo thinking, vision ni audio.
+- La unica funcion declarada es la alineacion geodesica de representaciones latentes entre el modelo base y nodos de computo, mediante las matrices de proyeccion.
 
 ## Casos de uso
 
-- Investigación en geometría de representaciones: el adaptador permite experimentar con proyecciones sobre la variedad de Stiefel y medir el efecto del defecto de ortogonalidad en la calidad de las representaciones internas, útil para grupos que estudian ajuste fino geométrico.
-- Prototipado de buses de estado continuo: el protocolo Zero-Worm y el `PmtpShmBus` pueden servir como base para experimentos de comunicación entre módulos sin serialización, por ejemplo en pipelines multiagente de baja latencia.
-- Verificación formal de restricciones estructurales: la integración con `polydim_vec_db` y los 1.740 teoremas permiten probar flujos de validación automática de propiedades geométricas en modelos grandes.
-- Reproducción académica: al estar construido sobre Llama 4 70B Instruct, sirve para comparar adaptadores geométricos frente a LoRA o QLoRA en tareas de alineación, siempre que se disponga del modelo base y de la licencia correspondiente.
-- Experimentación con inferencia nativa: el contrato C++20/Rust 2024/AVX2 permite integrar el adaptador en servicios de inferencia de alto rendimiento que ya operen con Llama 4 70B.
-- Docencia y divulgación: como ejemplo didáctico de aplicación de variedades de Stiefel y acumuladores de Neumaier al ajuste de modelos, aunque con las cautelas propias de un artefacto sin benchmarks publicados.
+- Investigacion sobre alineacion de representaciones latentes: el repositorio podria servir como material de estudio para quienes exploren proyecciones isometricas sobre la variedad de Stiefel, aunque sin validacion experimental publicada.
+- Reproduccion de experimentos de proyeccion: cargar `stiefel_matrix.safetensors` con `safetensors.torch.load_file` y comprobar el invariante de ortogonalidad de forma independiente antes de usar la matriz en cualquier pipeline.
+- Analisis critico de artefactos no verificados: util como caso de estudio sobre model cards que declaran propiedades matematicas fuertes sin evidencia reproducible.
+- Prototipado exploratorio con Llama-4-Scout: solo si se dispone del modelo base y se valida empiricamente que la proyeccion aporta alguna mejora medible, algo que la informacion disponible no demuestra.
+- Docencia sobre formatos de pesos: ejemplo practico de carga de tensores en safetensors y de diferencia entre un adaptador PEFT y una matriz de proyeccion externa.
+- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion, agentes autonomos ni ninguna aplicacion con requisitos de fiabilidad, dado que no hay benchmarks, licencia clara ni soporte documentado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; el modelo base Llama 4 70B Instruct requiere típicamente varios aceleradores de gama alta, pero no se aportan cifras concretas en la información proporcionada.
-- GPU recomendadas: no disponible en la información proporcionada; por el tamaño del base se intuye necesidad de A100/H100 o múltiples GPU, pero no se confirma.
-- Compatibilidad con GPU de consumo: no disponible; el repo del adaptador pesa 0,1 GB, pero la inferencia requiere cargar el modelo base completo.
-- Opciones de despliegue: tag Ollama `llama4:70b` mencionado por el autor; compatible con el stack nativo C++20 / Rust 2024 / AVX2 descrito. No se confirma soporte de vLLM, llama.cpp o TGI.
-- Latencia y throughput: no disponible.
+- VRAM para el repositorio en si: minima, ya que el artefacto pesa 0,6 GB y contiene solo matrices de proyeccion.
+- VRAM para uso real: dependera del modelo base Llama-4-Scout-17B-16E-Instruct, cuyos requisitos no se detallan en este repositorio; como referencia, un MoE de 17B activos requiere habitualmente varias GPU de 80 GB en precision completa y puede caber en configuraciones cuantizadas sobre GPU consumer de 24 GB, pero estos datos no se confirman en la informacion proporcionada.
+- GPU recomendadas: no disponible para este repositorio; para el modelo base, el autor no especifica ninguna.
+- Compatibilidad con GPU consumer: no documentada.
+- Opciones de despliegue: no se documenta integracion con vLLM, llama.cpp, Ollama ni TGI; solo se muestra la carga del tensor con `safetensors.torch`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| `llama-4-70b-pmtp` | no disponible (base 70B) | no disponible | Llama 4 Community | safetensors + stack nativo | Adaptador geométrico Stiefel; sin benchmarks publicados |
-| `meta-llama/Llama-4-70B-Instruct` | 70B (aprox.) | no disponible en esta ficha | Llama 4 Community | safetensors | Modelo base instructivo de referencia |
-| Adaptadores LoRA/QLoRA sobre Llama 4 70B | depende del rango | heredado del base | Llama 4 Community | safetensors / PEFT | Enfoque estándar de ajuste fino; ampliamente soportado por vLLM, TGI y PEFT |
-| Adaptadores de alineación geométrica (familia Stiefel) | variable | variable | variable | variable | Línea de investigación minoritaria; sin comparativas públicas consolidadas |
+| llama-4-70b-pmtp (este repo) | No disponible (repo de 0,6 GB de matrices) | No disponible | other | Hugging Face, 0 descargas | No es un modelo autonomo; sin benchmarks |
+| meta-llama/Llama-4-Scout-17B-16E-Instruct | 17B activos, 16 expertos | No disponible en esta ficha | Licencia Llama de Meta | Hugging Face | Modelo base declarado; si es un LLM funcional |
+| Adaptadores PEFT/LoRA tipicos | Depende del rango | Heredado del base | Variable | Hugging Face | Cargables con PEFT; este repo declara `peft_loadable: false` |
 
-La comparación cuantitativa con alternativas no es posible con la información disponible, ya que no se publican métricas del adaptador ni del base en esta ficha.
+No se dispone de informacion suficiente para comparar rendimiento con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia de benchmarks: no hay resultados de MMLU, HumanEval, GSM8K ni de evaluaciones de alineación que permitan validar la calidad del adaptador.
-- Model card incompleta: no se documentan datos de entrenamiento, composición del corpus, hiperparámetros ni proceso de validación.
-- Repositorio de 0,1 GB: no contiene pesos completos del base de 70B; el usuario debe descargar `meta-llama/Llama-4-70B-Instruct` por separado y aceptar su licencia.
-- Licencia Llama 4 Community: restricciones de uso comercial, cláusulas de atribución y límites de usuarios mensuales aplicables; revisar el texto completo antes de cualquier despliegue.
-- Riesgo de alucinación: heredado del modelo base; no se aportan mitigaciones específicas del adaptador.
-- Idiomas: no se especifican los idiomas soportados por el adaptador; no asumir cobertura multilingüe más allá de la del base.
-- Madurez: proyecto de investigación independiente, sin descargas ni likes en el momento de la ficha, sin revisión por pares ni reproducibilidad verificada.
-- Dependencia de stack nativo: el contrato C++20 / Rust 2024 / AVX2 y el bus `PmtpShmBus` limitan la portabilidad a entornos que no dispongan de esa infraestructura.
-- Sesgos: no documentados; se heredan los del corpus de entrenamiento del modelo base.
+- El nombre del repositorio sugiere un modelo de 70B, pero el contenido son matrices de proyeccion; existe riesgo claro de confusion.
+- La model card incluye afirmaciones no verificadas (invariante de ortogonalidad a 1e-15, "telepatia" de cero tokens, bus en `ALADIN:9999`) sin evidencia reproducible.
+- No se publican benchmarks, datos de entrenamiento ni procedimiento de evaluacion.
+- La licencia figura como "other" sin texto, lo que impide determinar si el uso comercial esta permitido.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de contexto o idioma, ya que el repositorio no es un modelo generativo por si mismo.
+- El repositorio tiene 0 descargas y 0 likes, lo que sugiere ausencia de validacion por parte de la comunidad.
+- No debe desplegarse en produccion sin una validacion independiente del modelo base y de la propia proyeccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Polydim-Einsof/llama-4-70b-pmtp
-- Repositorio del autor: https://github.com/AGT1973/POLYDIM_EINSOF
-- Modelo base: https://huggingface.co/meta-llama/Llama-4-70B-Instruct
-- Licencia Llama 4: https://www.llama.com/llama4/license/
+- Repositorio en Hugging Face: https://huggingface.co/Polydim-Einsof/llama-4-70b-pmtp
+- Modelo base declarado: https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E-Instruct
+- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos asociados a este modelo.

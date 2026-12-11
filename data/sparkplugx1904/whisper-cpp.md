@@ -2,97 +2,98 @@
 
 ## Resumen
 
-`Sparkplugx1904/whisper.cpp` es un repositorio de espejo (mirror) que redistribuye los pesos de los modelos Whisper de OpenAI convertidos al formato GGML/GGUF para su uso con la implementación en C/C++ `whisper.cpp` de Georgi Gerganov. No se trata de un modelo entrenado por el autor del repositorio, sino de una réplica de los artefactos publicados originalmente en `ggerganov/whisper.cpp`, orientada a la inferencia de reconocimiento automático de voz (ASR) en hardware modesto, incluidos dispositivos de borde y CPUs sin GPU.
+Este repositorio es una réplica del espacio oficial `ggerganov/whisper.cpp` en Hugging Face, que contiene los pesos de los modelos Whisper de OpenAI convertidos al formato ggml para su uso con la implementación en C/C++ `whisper.cpp`. No se trata de un modelo nuevo ni de un entrenamiento propio: es una redistribución de artefactos derivados de Whisper, empaquetados para inferencia eficiente en CPU y GPU de gama baja. El autor del repositorio es el usuario `Sparkplugx1904`, que actúa únicamente como publicador de los binarios.
 
-El paquete cubre toda la familia Whisper: desde `tiny` (75 MiB en precisión original) hasta `large-v3` (2,9 GiB) y la variante destilada `large-v3-turbo` (1,5 GiB), además de versiones cuantizadas q5_0, q5_1 y q8_0 que reducen el peso hasta en un 80 %. Whisper es un transformer encoder-decoder entrenado por OpenAI para transcripción y traducción de voz multilingüe, con una ventana de audio de 30 segundos procesada en fragmentos.
+Whisper es un modelo de reconocimiento automático del habla (ASR) basado en una arquitectura transformer encoder-decoder entrenada con supervisión débil sobre cientos de miles de horas de audio etiquetado. La familia cubre seis tamaños (tiny, base, small, medium, large-v1, large-v2, large-v3 y large-v3-turbo), con variantes monolingües en inglés (`.en`) y multilingües, además de cuantizaciones q5_0, q5_1 y q8_0 en formato ggml.
 
-La relevancia de este repositorio es práctica: permite descargar los binarios GGML listos para `whisper.cpp` sin depender del repositorio original, con hashes SHA documentados para verificación. Sin embargo, al ser un espejo con cero descargas y sin model card propia más allá del README copiado, conviene tratar la fuente original como referencia canónica.
+La relevancia de este repositorio es práctica: permite descargar los pesos ya convertidos y cuantizados para ejecutar transcripción de audio sin dependencias de Python ni de PyTorch, con requisitos de memoria muy bajos (desde 31 MiB para tiny-q5_1 hasta 2,9 GiB para large-v3 en fp16). Es útil para despliegues en dispositivos edge, aplicaciones de escritorio y pipelines de transcripción con latencia controlada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper de OpenAI) |
-| Parametros totales | No disponible en la informacion proporcionada (la familia Whisper va de ~39 M en tiny a ~1.550 M en large) |
+| Arquitectura | Transformer encoder-decoder (Whisper de OpenAI), pesos en formato ggml |
+| Parametros totales | No disponible en la informacion proporcionada (la familia Whisper va de ~39 M a ~1550 M según variante) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventana de audio de 30 s por segmento (no es contexto de texto) |
-| Tipos de cuantizacion | F16 (original), q8_0, q5_1 (tiny/base/small), q5_0 (medium/large) |
-| Idiomas soportados | Multilingue en variantes sin sufijo `.en`; solo ingles en variantes `.en`; lista concreta no disponible |
+| Longitud de contexto | Ventana de audio de 30 segundos por segmento (estándar de Whisper); no disponible como contexto de texto |
+| Tipos de cuantizacion | fp16 sin cuantizar, q5_0, q5_1, q8_0 (formato ggml) |
+| Idiomas soportados | Multilingüe en variantes sin sufijo `.en`; solo inglés en variantes `.en`; lista concreta de idiomas no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGML (compatible con whisper.cpp) |
+| Formato de pesos | ggml (binarios `.bin` para whisper.cpp) |
+| Tamano del repo | 32,5 GB |
+| Variantes incluidas | tiny, base, small, medium, large-v1, large-v2, large-v3, large-v3-turbo (con y sin `.en`, y con cuantizaciones) |
 
 ## Arquitectura y entrenamiento
 
-Whisper es un transformer encoder-decoder con atención multi-cabeza estándar. El encoder procesa espectrogramas mel de 30 segundos y el decoder genera tokens de texto de forma autorregresiva, con tokens especiales para detección de idioma, marcas de tiempo y traducción. Los pesos aquí distribuidos son conversiones de los checkpoints originales de OpenAI al formato GGML, sin reentrenamiento ni ajuste fino por parte del autor del repositorio.
+Los pesos corresponden a los modelos Whisper originales de OpenAI, que emplean una arquitectura transformer encoder-decoder con atención estándar. El encoder procesa espectrogramas mel de 30 segundos y el decoder genera tokens de texto de forma autorregresiva, con tokens especiales para detección de idioma, marcas de tiempo y transcripción. La conversión a ggml no altera la arquitectura, solo el formato de almacenamiento y el motor de inferencia.
 
-No se dispone en la información proporcionada de detalles sobre el dataset de entrenamiento original (OpenAI documenta 680.000 horas de audio web en Whisper), ni sobre procesos de RLHF o DPO. La innovación técnica relevante en este repositorio es la propia conversión a GGML y las cuantizaciones q5_0/q5_1/q8_0, que permiten ejecutar el modelo en CPU con consumo de memoria reducido. La variante `large-v3-turbo` corresponde a una destilación del decoder de `large-v3` que reduce el número de capas del decoder y acelera la inferencia.
+No se dispone en la información proporcionada de detalles sobre el dataset de entrenamiento original, número de tokens, composición del corpus ni procesos de RLHF o DPO. Esos datos pertenecen a la documentación de OpenAI sobre Whisper y no se reproducen en esta model card. La innovación técnica relevante aquí es la propia conversión a ggml y las cuantizaciones q5_0, q5_1 y q8_0, que reducen el tamaño entre 3 y 5 veces respecto a fp16 con pérdida de precisión limitada, permitiendo ejecución en CPU con `whisper.cpp`.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) en audio de hasta 30 segundos por segmento, con marcas de tiempo a nivel de palabra y de segmento.
-- Traducción de voz a texto en inglés desde otros idiomas (tarea `translate` de Whisper).
+- Reconocimiento automático del habla (transcripción de audio a texto) en segmentos de hasta 30 segundos.
 - Detección automática de idioma en las variantes multilingües.
-- Transcripción en streaming mediante el bucle de `whisper.cpp` con solapamiento de ventanas.
-- Ejecución en CPU sin GPU, incluidos dispositivos ARM, Raspberry Pi y móviles.
-- Variantes `.en` optimizadas para inglés con menor tasa de error en ese idioma.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente ASR.
+- Generación de marcas de tiempo a nivel de segmento y de palabra (según opciones de `whisper.cpp`).
+- Traducción de voz a texto en inglés desde otros idiomas (capacidad heredada de Whisper).
+- Variantes monolingües `.en` optimizadas para inglés con mayor precisión en ese idioma.
+- Variante `large-v3-turbo` con decoder reducido para menor latencia.
+- No soporta tool calling, function calling ni razonamiento multi-step: es un modelo puramente ASR.
+- No soporta visión, audio nativo más allá de la entrada de espectrograma, ni modo "thinking".
 
 ## Casos de uso
 
-- Transcripción de reuniones y videollamadas en local: con `large-v3-turbo` cuantizado a q5_0 (547 MiB) se puede transcribir audio en una CPU moderna sin enviar datos a la nube, útil por privacidad.
-- Subtitulado automático de vídeo: las marcas de tiempo por segmento y por palabra permiten generar ficheros SRT directamente desde `whisper.cpp`.
-- Asistentes de voz embebidos: `tiny` o `base` en q5_1 (31-57 MiB) caben en microcontroladores con suficiente RAM y permiten wake-word más transcripción en dispositivos de borde.
-- Actas y notas de voz en aplicaciones móviles: `small` q5_1 (181 MiB) ofrece un equilibrio razonable entre precisión y huella de memoria para ejecución en smartphone.
-- Indexado y búsqueda de archivos de audio: transcripción por lotes con `medium` q5_0 (514 MiB) para construir índices de texto sobre grabaciones históricas.
-- Traducción de contenido audiovisual extranjero al inglés: la tarea `translate` de Whisper permite generar subtítulos en inglés desde audio en otros idiomas sin pipeline separado.
-- Preprocesado para pipelines de NLP: transcripción con `large-v3` para alimentar sistemas de análisis de sentimiento, resumen o extracción de entidades sobre audio.
+- Transcripción en tiempo real en aplicaciones de escritorio: con `large-v3-turbo-q5_0` (547 MiB) se puede transcribir audio en streaming en un portátil sin GPU dedicada, usando `whisper.cpp` con backend CPU o Metal.
+- Subtitulado automático de vídeo: la generación de marcas de tiempo permite producir ficheros SRT/VTT directamente; `small` o `medium` ofrecen un equilibrio razonable entre calidad y velocidad para este flujo.
+- Asistentes de voz en dispositivos edge: `tiny-q5_1` (31 MiB) cabe en microcontroladores con suficiente RAM y permite comandos de voz offline sin conexión.
+- Pipelines de transcripción por lotes en servidores sin GPU: `large-v3-q5_0` (1,1 GiB) procesa horas de audio en CPU con un consumo de memoria contenido, adecuado para archivística o análisis de reuniones.
+- Aplicaciones de accesibilidad: dictado por voz en tiempo real en sistemas operativos de escritorio, con la variante `.en` para inglés o multilingüe para otros idiomas.
+- Investigación en ASR: uso como línea base reproducible en formato ggml para comparar cuantizaciones o medir latencia en distintos hardware sin depender de PyTorch.
+- Transcripción de llamadas o atención al cliente: procesamiento offline de grabaciones con `medium` para obtener texto y marcas de tiempo, preservando la privacidad al no enviar audio a la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio solo lista tamaños en disco y hashes SHA de cada variante; no incluye WER, MMLU, HumanEval ni métricas comparativas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye tamaños en disco y hashes SHA de cada variante, sin métricas de WER, latencia ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada según variante (peso en disco ≈ memoria necesaria, más overhead de runtime):
-  - `tiny` q5_1: ~31 MiB; `tiny` F16: ~75 MiB.
-  - `base` q5_1: ~57 MiB; `base` F16: ~142 MiB.
-  - `small` q5_1: ~181 MiB; `small` F16: ~466 MiB.
-  - `medium` q5_0: ~514 MiB; `medium` F16: ~1,5 GiB.
-  - `large-v3` q5_0: ~1,1 GiB; `large-v3` F16: ~2,9 GiB.
-  - `large-v3-turbo` q5_0: ~547 MiB; `large-v3-turbo` F16: ~1,5 GiB.
-- GPU recomendadas: no requiere GPU; funciona en CPU. Puede acelerarse con CUDA, Metal, Vulkan o OpenCL según la compilación de `whisper.cpp`. GPU consumer como RTX 4090 no aportan ventaja significativa frente a CPU en modelos pequeños.
-- Cabe en cualquier GPU consumer e incluso en SoC de gama baja con las variantes cuantizadas; `large-v3` F16 requiere ~3 GiB de RAM libre.
-- Opciones de despliegue: `whisper.cpp` (CLI, servidor HTTP), bindings de Python (`whisper-cpp-python`), integraciones en Ollama vía adaptadores de terceros, y contenedores Docker de la comunidad.
-- Latencia y throughput: no disponibles en la información proporcionada; dependen de la CPU/GPU, del número de hilos y de la variante elegida.
+- VRAM/RAM estimada para inferencia (según tamaño en disco del fichero ggml, más overhead de runtime):
+  - tiny: 75 MiB (fp16), 31-42 MiB cuantizado.
+  - base: 142 MiB, 57-78 MiB cuantizado.
+  - small: 466 MiB, 181-252 MiB cuantizado.
+  - medium: 1,5 GiB, 514-785 MiB cuantizado.
+  - large-v1/v2/v3: 2,9 GiB, 1,1-1,5 GiB cuantizado.
+  - large-v3-turbo: 1,5 GiB, 547-834 MiB cuantizado.
+- GPU recomendadas: cualquier GPU con backend soportado por `whisper.cpp` (CUDA, Metal, Vulkan, OpenCL). Para `large-v3` en fp16 se recomienda al menos 4 GB de VRAM; para cuantizado q5_0 basta con 2 GB.
+- Cabe en GPU de consumo: sí, todas las variantes caben en tarjetas con 4 GB o más (GTX 1650, RTX 3050, RTX 4060, etc.). Las variantes tiny y base funcionan incluso en iGPU.
+- Opciones de despliegue: `whisper.cpp` (principal), bindings de Python (`whisper-cpp-python`), integraciones en aplicaciones como `whisper.cpp` server, y conversión a otros formatos si se requiere. No está pensado para vLLM ni TGI, que no soportan este formato.
+- Latencia y throughput: no disponibles en la información proporcionada; dependen fuertemente del hardware y del tamaño del modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto audio | Cuantizacion | Licencia | Formato |
 |---|---|---|---|---|---|
-| Whisper (este repo, GGML) | ~39 M - 1.550 M según variante | 30 s por segmento | MIT | GGML | Hugging Face (espejo) |
-| Whisper original (OpenAI) | ~39 M - 1.550 M | 30 s por segmento | MIT | PyTorch (.pt) | Hugging Face `openai/whisper-*` |
-| faster-whisper (CTranslate2) | mismos pesos | 30 s por segmento | MIT | CTranslate2 | Hugging Face `Systran/faster-whisper-*` |
-| whisper.cpp original (ggerganov) | mismos pesos | 30 s por segmento | MIT | GGML | Hugging Face `ggerganov/whisper.cpp` |
+| Whisper (este repo, ggml) | ~39 M a ~1550 M según variante | 30 s por segmento | q5_0, q5_1, q8_0 | MIT | ggml |
+| Whisper original (OpenAI) | mismos tamaños | 30 s | no nativa (fp16/fp32) | MIT | PyTorch/safetensors |
+| faster-whisper (CTranslate2) | mismos tamaños | 30 s | int8, int8_float16, float16 | MIT | CTranslate2 |
+| wav2vec 2.0 (Meta) | ~95 M a ~317 M | variable, no fija a 30 s | no nativa | MIT (mayoría de variantes) | PyTorch |
 
-Las diferencias entre estas opciones son de runtime y empaquetado, no de pesos: los cuatro usan los mismos checkpoints de OpenAI. `faster-whisper` suele ofrecer mayor throughput en GPU; `whisper.cpp` prioriza portabilidad y ejecución en CPU.
+La comparación con `faster-whisper` es la más directa: ambos ofrecen los mismos pesos con distintos motores de inferencia; `whisper.cpp` prioriza portabilidad y ausencia de dependencias, mientras que `faster-whisper` suele ofrecer mayor throughput en GPU. `wav2vec 2.0` es una alternativa ASR pero con enfoque y ecosistema distintos.
 
 ## Limitaciones y advertencias
 
-- Repositorio espejo sin model card propia: el README es una copia del de `ggerganov/whisper.cpp`; no hay garantía de mantenimiento ni de actualización por parte del autor.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni de verificación independiente de los artefactos más allá de los hashes SHA listados.
-- Riesgo de alucinación: Whisper es conocido por generar texto plausible en silencios o ruido, especialmente en variantes pequeñas y en audio con música o ruido de fondo.
-- Ventana fija de 30 segundos: audios más largos requieren segmentación manual o el bucle de `whisper.cpp`, con posible pérdida de contexto entre segmentos.
-- Sesgos: el modelo original de OpenAI muestra peor rendimiento en acentos no estándar, dialectos y audio de baja calidad; no hay evaluación específica en este repositorio.
-- Licencia MIT permite uso comercial, pero conviene verificar la procedencia de los pesos frente al repositorio canónico `ggerganov/whisper.cpp` antes de desplegar en producción.
-- El tamaño del repo (31 GB) incluye todas las variantes; descargar solo el fichero GGML necesario para evitar consumo innecesario de disco y ancho de banda.
-- No soporta diarización de hablantes, puntuación avanzada ni corrección gramatical; para esas funciones se requiere postprocesado.
+- Este repositorio es una réplica no oficial del espacio de `ggerganov`; conviene verificar los hashes SHA contra el repositorio original antes de usarlos en producción.
+- Whisper puede alucinar texto en segmentos con silencio, ruido o música, especialmente en las variantes más pequeñas.
+- La ventana de audio está fijada a 30 segundos por segmento; audios más largos requieren segmentación externa (gestionada por `whisper.cpp`, pero con posibles errores en los cortes).
+- Las variantes `.en` solo transcriben inglés; usar una variante multilingüe es obligatorio para otros idiomas.
+- La calidad cae en idiomas con pocos recursos y en audio con acento marcado, ruido de fondo o solapamiento de hablantes.
+- Las cuantizaciones q5_0/q5_1 introducen pérdida de precisión frente a fp16; para máxima calidad usar los pesos sin cuantizar.
+- Licencia MIT: permite uso comercial, pero se recomienda revisar los términos del modelo Whisper original de OpenAI, ya que este repositorio solo redistribuye la conversión.
+- No hay garantía de mantenimiento ni actualizaciones por parte del autor de esta réplica.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Sparkplugx1904/whisper.cpp
-- Repositorio canónico de pesos: https://huggingface.co/ggerganov/whisper.cpp
+- Repositorio oficial de pesos ggml: https://huggingface.co/ggerganov/whisper.cpp
 - Proyecto whisper.cpp: https://github.com/ggerganov/whisper.cpp
 - Modelos en whisper.cpp: https://github.com/ggerganov/whisper.cpp/tree/master/models
-- Pesos originales de OpenAI: https://huggingface.co/openai/whisper-large-v3
-- Repositorio de OpenAI Whisper: https://github.com/openai/whisper
-- Paper de Whisper: https://arxiv.org/abs/2212.04356
+- Whisper original de OpenAI: https://github.com/openai/whisper

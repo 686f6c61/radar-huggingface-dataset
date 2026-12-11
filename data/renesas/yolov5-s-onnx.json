@@ -49,28 +49,28 @@
   "sources": [
     {
       "title": "Semiconductor & Embedded System Solutions | Renesas",
-      "url": "https://www.renesas.com/",
-      "snippet": "A global leader in microcontrollers, analog, power and SoC products, Renesas delivers trusted embedded design innovation to shape …"
-    },
-    {
-      "title": "Products | Renesas",
-      "url": "https://www.renesas.com/en/products",
-      "snippet": "Explore the Renesas Products page to efficiently navigate a wide array of semiconductor solutions. Discover microcontrollers, cutting …"
-    },
-    {
-      "title": "Renesas Electronics - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Renesas_Electronics",
-      "snippet": "Renesas Electronics Corporation (Japanese: ルネサス エレクトロニクス株式会社, Hepburn: Runesasu Erekutoronikusu Kabushiki …"
-    },
-    {
-      "title": "Renesas Electronics – Wikipedia",
-      "url": "https://de.wikipedia.org/wiki/Renesas_Electronics",
-      "snippet": "Renesas bietet eine breite Palette von Mikrocontrollern, Analog ICs und Leistungshalbleitern für verschiedene Branchen an. Zu den …"
+      "url": "https://www.renesas.com/en",
+      "snippet": "Renesas is a global company providing high-performance semiconductors and embedded solutions enabling innovation in …Read more"
     },
     {
       "title": "Renesas Electronics — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Renesas_Electronics",
-      "snippet": "Renesas Electronics Corporation (ルネサス エレクトロニクス, Renesasu erekutoronikusu?) est un important fabricant de semi …"
+      "snippet": "Renesas Electronics Corporation (ルネサス エレクトロニクス, Renesasu erekutoronikusu?) est un important fabricant de semi …Read more"
+    },
+    {
+      "title": "Renesas Electronics - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Renesas_Electronics",
+      "snippet": "Renesas Electronics Corporation (Japanese: ルネサス エレクトロニクス株式会社, Hepburn: Runesasu Erekutoronikusu Kabushiki …Read more"
+    },
+    {
+      "title": "Products | Renesas",
+      "url": "https://www.renesas.com/en/products",
+      "snippet": "Explore the Renesas Products page to efficiently navigate a wide array of semiconductor solutions. Discover microcontrollers, cutting …Read more"
+    },
+    {
+      "title": "About Renesas | Renesas",
+      "url": "https://www.renesas.com/en/about",
+      "snippet": "Renesas Electronics is a leading global supplier of microcontrollers, analog power devices and SoCs, providing innovative …Read more"
     }
   ]
 }

@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "doughmi-ilyas/qwen2.5-1.5b-customer-support-lora",
+  "slug": "doughmi-ilyas-qwen2-5-1-5b-customer-support-lora",
+  "author": "doughmi-ilyas",
+  "url": "https://huggingface.co/doughmi-ilyas/qwen2.5-1.5b-customer-support-lora",
+  "created_at": "2026-12-11T18:08:13.000Z",
+  "updated_at": "2026-12-11T18:10:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "sft",
+    "customer-support",
+    "chatbot",
+    "qwen2.5",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:bitext/Bitext-customer-support-llm-chatbot-training-dataset",
+    "base_model:Qwen/Qwen2.5-1.5B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-1.5B-Instruct",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 85333008,
+  "storage_human": "85 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Customer support response generation",
+      "dataset": "Bitext Customer Support (cleaned, 500 validation conversations)",
+      "metric": "Validation loss (best checkpoint)",
+      "value": 0.597
+    }
+  ],
+  "sources": [
+    {
+      "title": "Cómo quitar un Perfil de Negocio de tu Cuenta de Google",
+      "url": "https://support.google.com/business/answer/4669092?hl=es-419",
+      "snippet": "Si marcas tu empresa como cerrada, no desaparecerá de Maps de inmediato. Desaparecerá lentamente de los resultados de la …Read more"
+    },
+    {
+      "title": "Erste Schritte mit Google Maps - iPhone und iPad - Google Maps-Hilfe",
+      "url": "https://support.google.com/maps/answer/144349?hl=de&co=GENIE.Platform%3DiOS",
+      "snippet": "Google Maps-Widgets für iOS hinzufügen und anpassen Wenn Sie Ankunftszeiten und aktuelle Verkehrsinformationen für Ihre …Read more"
+    }
+  ]
+}

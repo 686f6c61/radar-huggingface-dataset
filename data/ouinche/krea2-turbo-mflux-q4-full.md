@@ -2,85 +2,93 @@
 
 ## Resumen
 
-Krea 2 Turbo — MLX 4-bit Full es una distribución cuantizada a 4 bits del modelo de generación de imágenes Krea 2 Turbo, originalmente publicado por Krea AI, adaptada al ecosistema de Apple Silicon mediante las librerías MLX y mflux. El autor del port es Ouinche (bajo el proyecto DiffusionBear), y el objetivo principal es resolver el problema de la huella de memoria elevada de las distribuciones estándar: mientras que la versión original incluye el codificador de texto en BF16 (~7,5 GB), esta versión incorpora un codificador de texto basado en Qwen pre-cuantizado a 4 bits (~2,15 GB), reduciendo el paquete total de ~16,5 GB a ~9,4 GB.
+Krea 2 Turbo MLX 4-bit Full es una distribucion pre-cuantizada del modelo de generacion de imagenes Krea-2-Turbo de Krea.ai, empaquetada por Ouinche para Apple Silicon mediante MLX y mflux. Frente a las distribuciones habituales, que solo cuantizan el transformer a 4 bits mientras el codificador de texto viaja en BF16 sin cuantizar (~7,5 GB), esta version aplica cuantizacion afín de 4 bits tanto al transformer como al codificador de texto basado en Qwen, reduciendo el paquete completo de ~16,5 GB a ~9,4 GB.
 
-El modelo es relevante porque permite ejecutar generación de texto a imagen de última generación en Macs con 16 GB de memoria unificada sin sufrir presión de memoria ni errores de tipo Metal OOM, algo habitual con los pesos sin cuantizar. Se trata de un pipeline text-to-image completo que incluye el transformador DiT cuantizado (4 shards, ~6,8 GB), el codificador de texto cuantizado, el VAE en formato MLX (~483 MB) y el tokenizador completo de Qwen3-VL con sus plantillas de chat. El modelo base es krea/krea-2-turbo, una variante "turbo" pensada para generar imágenes en muy pocos pasos (el ejemplo de la model card usa 8 pasos de inferencia).
+El modelo resuelve un problema practico de despliegue: permite ejecutar un text-to-image de gama alta en equipos Apple con 16 GB de memoria unificada, sin caidas por OOM de Metal ni swapping, y sin pasos de cuantizacion en el primer arranque. Es relevante para desarrolladores que quieren prototipar generacion de imagenes localmente en Mac sin depender de GPUs dedicadas ni de servicios en la nube.
+
+La arquitectura subyacente es un pipeline de difusion con transformer (aproximadamente 2.004 millones de parametros segun los safetensors del repo), codificador de texto Qwen3-VL y VAE nativo en MLX. El modelo esta pensado para inferencia rapida (8 pasos en la referencia publicada) y solo declara soporte de ingles. La licencia es la Krea 2 Community License, con umbral de facturacion anual de 1 millon de dolares para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline text-to-image (transformador de difusión + codificador de texto basado en Qwen + VAE); detalles del tipo de transformador no disponibles |
-| Parametros totales | 2.004.396.620 (según metadatos de safetensors) |
-| Parametros activos | no disponible (no es un modelo de lenguaje MoE) |
-| Longitud de contexto | no disponible (modelo de difusión; depende del tokenizador Qwen3-VL) |
-| Tipos de cuantizacion | 4 bits (transformador y codificador de texto, formato MLX) |
-| Idiomas soportados | en (según metadatos; el tokenizador Qwen3-VL puede soportar más, pero no está documentado) |
-| Licencia | creativeml-openrail-m (CreativeML Open RAIL-M) |
-| Formato de pesos | safetensors (formato MLX cuantizado) |
+| Arquitectura | Pipeline de difusion text-to-image con transformer, codificador de texto Qwen3-VL y VAE |
+| Parametros totales | 2.004.396.620 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4 bits afín en transformer y codificador de texto; VAE en FP16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | krea-2-community-license |
+| Formato de pesos | safetensors en formato MLX (repo de 10,0 GB; paquete de ~9,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-Esta distribución no es un modelo nuevo, sino un port cuantizado del modelo base krea/krea-2-turbo desarrollado por Krea AI. El paquete se compone de tres piezas: un transformador de difusión cuantizado a 4 bits (~6,8 GB repartidos en 4 shards de safetensors), un codificador de texto basado en Qwen pre-cuantizado a 4 bits (~2,15 GB) y un VAE nativo de MLX (~483 MB). El tokenizador incluido es el de Qwen3-VL, con sus plantillas de chat completas, lo que sugiere que el codificador de texto de Krea 2 Turbo deriva de la familia Qwen. No se ha publicado información sobre la arquitectura exacta del transformador (DiT, flux-like u otra variante) ni sobre el proceso de destilación que permite la variante "turbo".
+El repositorio es una conversion y cuantizacion del modelo base krea/Krea-2-Turbo, no un entrenamiento nuevo. El pipeline consta de cuatro componentes: transformer cuantizado a 4 bits en formato MLX (~6,8 GB repartidos en shards), codificador de texto Qwen3-VL tambien a 4 bits (~2,15 GB en `text_encoder/0.safetensors`), VAE nativo en MLX (~483 MB) y tokenizer completo de Qwen3-VL con sus plantillas de chat. La innovacion principal respecto a otras distribuciones es la cuantizacion del codificador de texto, que en la mayoria de conversiones se mantiene en BF16 y domina el peso del paquete.
 
-Sobre el entrenamiento del modelo original no hay datos publicados en la model card: no se conoce el número de tokens o imágenes de entrenamiento, la composición del dataset ni el uso de técnicas de alineación. La innovación principal de este repositorio es de ingeniería de despliegue, no de modelado: la cuantización previa del codificador de texto evita la cuantización al vuelo en el primer arranque (arranque instantáneo), ahorra más de 7 GB de descarga y disco, y permite ejecutar todo el pipeline en Macs con 16 GB de memoria unificada sin errores de memoria de Metal.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base utilizo RLHF o DPO; esos datos corresponden a la model card de krea/Krea-2-Turbo y no se detallan en esta ficha. La cuantizacion aplicada es afín de 4 bits, un esquema habitual en MLX que reduce precision de pesos manteniendo la estructura del transformer. El modelo esta optimizado para inferencia con pocos pasos (la referencia publicada usa 8 pasos a 768x768 con seed 42).
 
 ## Capacidades
 
-- Generación de texto a imagen (pipeline text-to-image) con prompts en lenguaje natural.
-- Generación rápida en modo "turbo": el ejemplo oficial usa 8 pasos de inferencia, indicativo de un modelo destilado para pocos pasos.
-- Comprensión de prompts mediante un codificador de texto basado en Qwen (tokenizador Qwen3-VL con plantillas de chat), lo que puede mejorar el seguimiento de prompts complejos frente a codificadores tipo CLIP.
-- Resoluciones configurables (el ejemplo usa 768x768); no se documentan límites máximos de resolución.
-- Integración nativa con las librerías MLX y mflux para Apple Silicon, y soporte de un clic en la aplicación DiffusionBear.
-- No aplica: tool calling, agentes, razonamiento multi-paso ni capacidades de visión/audio como modelo (aunque el tokenizador provenga de Qwen3-VL).
+- Generacion de imagenes a partir de prompts de texto (text-to-image) en resoluciones configurables, con 768x768 como referencia publicada.
+- Inferencia rapida con pocos pasos de difusion (8 pasos en el ejemplo oficial).
+- Reproducibilidad mediante seed fija, con imagen de referencia publicada para verificar el entorno.
+- Ejecucion nativa en Apple Silicon mediante MLX, con soporte directo en mflux y en DiffusionBear.
+- Carga directa desde el repositorio de Hugging Face sin pasos de cuantizacion en el primer arranque.
+- Soporte de prompts en ingles; no se declaran capacidades multilingues.
+- No se documentan tool calling, function calling, razonamiento multi-paso ni modo thinking: es un modelo de generacion de imagenes, no un LLM conversacional.
 
 ## Casos de uso
 
-- Generación de imágenes en portátiles Mac sin GPU dedicada: al caber el pipeline completo en 16 GB de memoria unificada, es adecuado para crear ilustraciones, concept art o assets directamente en un MacBook Pro o Mac mini sin servidor externo.
-- Prototipado rápido de prompts: la variante turbo con 8 pasos permite iterar decenas de variaciones visuales en minutos, útil para diseñadores explorando direcciones creativas.
-- Producción de assets para juegos y marketing: generación de fondos, texturas conceptuales o imágenes promocionales 768x768 (o resolución configurable) desde prompts en castellano o inglés.
-- Integración en aplicaciones nativas de macOS: la API de mflux permite incrustar la generación de imágenes en apps locales, sin enviar datos a la nube, relevante para flujos con requisitos de privacidad.
-- Estudios de difusión locales de un clic: DiffusionBear ofrece soporte nativo, ideal para usuarios que quieren generación de imágenes sin configurar entornos Python.
-- Automatización por lotes en Apple Silicon: mediante scripts Python con mflux, se pueden generar series de imágenes (por ejemplo, variantes de un prompt con distintas semillas) de forma desatendida en un Mac.
-- Ahorro de ancho de banda y disco en despliegues múltiples: el tamaño reducido (~9,4 GB frente a ~16,5 GB) facilita instalar el modelo en varios equipos o en entornos con almacenamiento limitado.
+- Prototipado local en Mac: un desarrollador con un Apple Silicon de 16 GB puede cargar el pipeline completo y generar imagenes de prueba sin GPU dedicada, gracias al paquete de ~9,4 GB y a la ausencia de OOM de Metal.
+- Generacion de assets para interfaces: crear ilustraciones, banners o placeholders con prompts cortos en ingles y 8 pasos de inferencia, integrando mflux en un script Python de build.
+- Iteracion creativa con seed fija: al publicarse una imagen de referencia con seed 42, se puede comparar el resultado local con la referencia para validar la instalacion y ajustar prompts de forma reproducible.
+- Integracion en DiffusionBear: usar la aplicacion nativa de Apple Silicon como estudio de difusion con un clic, sin gestionar dependencias de Python ni cuantizacion manual.
+- Pruebas de concepto de producto: validar ideas de generacion de imagenes en local antes de migrar a infraestructura con GPU, reduciendo coste de banda ancha y disco frente a la distribucion de ~16,5 GB.
+- Educacion y experimentacion: estudiar el efecto de la cuantizacion de 4 bits en el codificador de texto comparando este repo con el modelo base sin cuantizar.
+- Automatizacion de contenido visual en pequenos equipos: generar variaciones de imagen por lotes con seeds distintas dentro de las limitaciones de memoria de un Mac de 16 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Para un modelo text-to-image serían relevantes métricas como FID, CLIP Score o evaluaciones humanas, pero ni la model card ni los metadatos del repositorio aportan cifras. El único dato de rendimiento indirecto es el uso de 8 pasos de inferencia en el ejemplo oficial, coherente con una variante turbo destilada para pocos pasos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye una imagen de referencia generada con seed 42, 8 pasos y 768x768 como prueba de reproducibilidad, sin metricas cuantitativas (FID, CLIP score u otras).
 
 ## Requisitos de hardware
 
-- Memoria: diseñado para Macs con 16 GB de memoria unificada; el autor indica que funciona sin presión de memoria ni errores Metal OOM. El tamaño total en disco es de unos 9,4-10 GB.
-- Hardware objetivo: Apple Silicon (MacBook Pro, Mac mini, Mac Studio con chips M1/M2/M3/M4); no está orientado a GPUs NVIDIA, ya que MLX es el framework de Apple.
-- Consumer hardware: cabe cómodamente en Macs de consumo con 16 GB de RAM; en Macs con 24-32 GB o más habrá margen adicional para resoluciones mayores o generación por lotes.
-- Software de despliegue: MLX y mflux (biblioteca Python, con API `Krea2` mostrada en el ejemplo), y DiffusionBear como interfaz gráfica nativa de un clic. No es compatible con vLLM, llama.cpp, Ollama ni TGI (son herramientas para modelos de lenguaje, no para difusión).
-- Latencia: no se publican tiempos de generación concretos; el arranque es inmediato al estar pre-cuantizado, y la variante turbo requiere solo 8 pasos de inferencia por imagen en el ejemplo oficial.
+- VRAM/memoria unificada estimada: el autor indica que funciona comodamente en Apple Silicon con 16 GB de memoria unificada; el paquete ocupa ~9,4 GB en disco.
+- GPU recomendadas: Apple Silicon con memoria unificada (requisito de MLX); no se documenta soporte para GPU NVIDIA o AMD en esta distribucion.
+- Cabe en consumer GPU: si, en equipos Apple con 16 GB o mas de memoria unificada; no aplica a GPUs discretas por el formato MLX.
+- Opciones de despliegue: mflux (Python, `from mflux.models.krea2 import Krea2`) y DiffusionBear; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para este tipo de pipeline.
+- Latencia y throughput: no disponibles; solo se conoce el numero de pasos de inferencia de la referencia (8 pasos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Cuantizacion | Tamano | Plataforma | Licencia |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ouinche/krea2-turbo-mflux-q4-full | Text-to-image (Krea 2 Turbo) | 4 bits (transformador + codificador de texto) | ~9,4 GB | Apple Silicon (MLX/mflux) | CreativeML Open RAIL-M |
-| krea/krea-2-turbo (base) | Text-to-image | Sin cuantizar (codificador de texto en BF16, ~7,5 GB) | ~16,5 GB | Multiplataforma (PyTorch/ComfyUI) | no disponible |
-| FLUX.1-schnell (referencia de categoria) | Text-to-image destilado 4 pasos | BF16 y variantes GGUF/MLX de la comunidad | ~12-24 GB sin cuantizar | Multiplataforma | Apache 2.0 |
+| Ouinche/krea2-turbo-mflux-q4-full | 2.004.396.620 | no disponible | 4 bits (transformer + text encoder) | krea-2-community-license | Hugging Face, MLX/mflux |
+| krea/Krea-2-Turbo (base) | no disponible en la informacion | no disponible | BF16 en text encoder, 4 bits en transformer en distribuciones estandar | krea-2-community-license | Hugging Face |
+| Distribuciones estandar de Krea 2 Turbo | no disponible | no disponible | transformer 4 bits, text encoder BF16 (~7,5 GB) | krea-2-community-license | Hugging Face |
 
-Comparado con la distribución base de krea/krea-2-turbo, esta versión ahorra más de 7 GB y es la única de las dos que funciona con holgura en Macs de 16 GB. Frente a alternativas como FLUX.1-schnell, comparte el enfoque de pocos pasos, pero Krea 2 Turbo usa un codificador de texto basado en Qwen en lugar de T5/CLIP, y esta distribución concreta está limitada al ecosistema Apple Silicon mediante MLX, mientras que FLUX tiene soporte más amplio (CUDA, GGUF, ComfyUI). No hay datos de benchmarks que permitan comparar calidad de imagen entre ellos.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada. La diferencia principal documentada es el tamano del paquete (~9,4 GB frente a ~16,5 GB) y la cuantizacion del codificador de texto.
 
 ## Limitaciones y advertencias
 
-- Licencia CreativeML Open RAIL-M: permite uso comercial con las restricciones de uso responsable de la licencia OpenRAIL (cláusulas de uso prohibido vinculantes). Verificar la licencia del modelo base krea/krea-2-turbo, listada como "other" en los metadatos, antes de cualquier despliegue comercial.
-- Cuantización a 4 bits: puede suponer una pérdida de calidad de imagen respecto a los pesos BF16 originales, tanto en el transformador como en el codificador de texto; no se publican evaluaciones cuantificando esa degradación.
-- Plataforma limitada: el formato MLX solo funciona en Apple Silicon; no es utilizable directamente en GPUs NVIDIA ni en la mayoría de servidores de inferencia habituales.
-- Idioma: los metadatos indican inglés como idioma soportado; el rendimiento con prompts en castellano no está documentado, aunque el tokenizador Qwen3-VL suele tener cobertura multilingüe.
-- Repositorio con actividad mínima: 0 descargas y 1 like en el momento de la ficha, y sin model card detallada del modelo original; conviene validar la calidad del port por cuenta propia antes de usarlo en producción.
-- Riesgo habitual de modelos de difusión: sesgos presentes en los datos de entrenamiento del modelo base (no documentados aquí) y posibilidad de generar contenido sesgado o no deseado; la licencia OpenRAIL impone restricciones al respecto.
-- Datos del modelo original (entrenamiento, resolución máxima, número de pasos óptimo) no disponibles en la información proporcionada.
+- Solo soporta prompts en ingles; no se declaran capacidades multilingues.
+- Es una modificacion no oficial de Krea 2 Turbo, no respaldada por Krea; la calidad puede diferir del modelo base sin cuantizar.
+- La cuantizacion de 4 bits en el codificador de texto puede degradar la fidelidad al prompt respecto a la version BF16; no se han publicado metricas que lo cuantifiquen.
+- Licencia restrictiva: uso comercial permitido solo si la facturacion anual agregada de la empresa y afiliadas es inferior a 1.000.000 USD (ultimos doce meses); por encima se requiere licencia enterprise de Krea.
+- El uso comercial exige medidas razonables de filtrado de contenido y cumplimiento de la Krea 2 Acceptable Use Policy.
+- Riesgo de alucinacion visual y de sesgos heredados del dataset de entrenamiento del modelo base; no se documentan sesgos especificos.
+- Dependencia de MLX y Apple Silicon: no es portable a CUDA sin reconversion.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta; sin validacion comunitaria amplia.
+- No se documentan limites de resolucion maxima ni de longitud de prompt.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Ouinche/krea2-turbo-mflux-q4-full
-- Modelo base: https://huggingface.co/krea/krea-2-turbo
-- Licencia CreativeML Open RAIL-M: https://huggingface.co/spaces/CompVis/stable-diffusion-license
-- MLX (framework de Apple): https://github.com/ml-explore/mlx
-- mflux (difusión en MLX): https://github.com/filipstrand/mflux
-- DiffusionBear (aplicación de soporte nativo): https://github.com/OuincheWinch/DiffusionBear
+- Repositorio Hugging Face: https://huggingface.co/Ouinche/krea2-turbo-mflux-q4-full
+- Modelo base: https://huggingface.co/krea/Krea-2-Turbo
+- Licencia (PDF): https://cdn.jsdelivr.net/gh/krea-ai/krea-2@db3984fbc6e13b34c0064990fc2d95ac64d00058/assets/hf_samples/LICENSE.pdf
+- Copia de la licencia en el repo: https://huggingface.co/Ouinche/krea2-turbo-mflux-q4-full/blob/main/LICENSE.pdf
+- Aviso de atribucion: https://huggingface.co/Ouinche/krea2-turbo-mflux-q4-full/blob/main/NOTICE
+- Politica de uso aceptable: https://www.krea.ai/krea-2-use-policy
+- MLX: https://github.com/ml-explore/mlx
+- mflux: https://github.com/filipstrand/mflux
+- DiffusionBear: https://github.com/OuincheWinch/DiffusionBear

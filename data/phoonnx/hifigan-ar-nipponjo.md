@@ -2,89 +2,88 @@
 
 ## Resumen
 
-hifigan-ar-nipponjo es un vocoder HiFi-GAN empaquetado en formato ONNX por el proyecto Phoonnx, a partir del modelo original de nipponjo publicado en `nipponjo/tts-arabic-onnx`. Un vocoder no genera texto ni habla por sí mismo: su función es convertir espectrogramas mel producidos por un modelo acústico (FastPitch o MixerTTS, en este caso) en una forma de onda de audio reproducible. Este repositorio concreto está pensado para voces en árabe (`ar`) y se distribuye como pieza dependiente dentro del ecosistema de síntesis de voz de Phoonnx.
+hifigan-ar-nipponjo es un vocoder (generador neuronal de forma de onda) empaquetado por Phoonnx para su biblioteca de síntesis de voz ONNX. El modelo original procede del repositorio nipponjo/tts-arabic-onnx y su función es convertir espectrogramas mel en audio inteligible para voces en árabe. No es un modelo de texto a voz completo: actúa como la etapa final del pipeline, después del modelo acústico (FastPitch o MixerTTS) que produce los espectrogramas.
 
-La relevancia del modelo es, por tanto, operativa más que investigadora: permite ejecutar un pipeline TTS completo en árabe sobre ONNX Runtime sin depender de PyTorch, lo que facilita el despliegue en entornos ligeros, contenedores y dispositivos con recursos limitados. El repositorio ocupa aproximadamente 0,1 GB y no registra descargas ni interacciones en el momento de la consulta.
+El modelo se distribuye en formato ONNX dentro del ecosistema phoonnx, una biblioteca de TTS en Python y OVOS que descarga automáticamente el vocoder junto con cada voz. Su relevancia es práctica: permite completar pipelines de TTS árabe sin necesidad de gestionar manualmente el vocoder, y sirve de puente entre los modelos acústicos de nipponjo y la infraestructura de inferencia de Phoonnx.
 
-Se trata de un componente de infraestructura para TTS en árabe, no de un modelo de lenguaje. Cualquier evaluación de calidad debe hacerse de forma conjunta con el modelo acústico que lo alimenta (fastpitch-ar-nipponjo, mixertts-ar-mixer128 o mixertts-ar-mixer80), ya que el vocoder solo aporta la etapa de reconstrucción de la señal.
+El tamaño del repositorio es de aproximadamente 0,1 GB, lo que es coherente con un vocoder HiFi-GAN de tamaño moderado. La información pública disponible es escasa: no se detallan parámetros, contexto ni datos de entrenamiento, y la licencia figura como "other" sin texto asociado, por lo que es imprescindible revisar el repositorio upstream antes de cualquier uso en producción.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Vocoder HiFi-GAN (familia de vocoders de la colección Phoonnx) |
+| Arquitectura | Vocoder (familia HiFi-GAN, según el nombre del modelo) |
 | Parámetros totales | no disponible |
 | Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de audio, no de texto) |
-| Tipos de cuantización | no disponible (pesos distribuidos en ONNX; no se documentan variantes) |
+| Longitud de contexto | no disponible (no aplica a un vocoder; procesa espectrogramas de longitud variable) |
+| Tipos de cuantización | no disponible (distribución en ONNX; el autor no documenta variantes) |
 | Idiomas soportados | árabe (`ar`) |
-| Licencia | `other` (sin licencia registrada; el autor remite a la versión upstream) |
+| Licencia | other (sin texto de licencia registrado; consultar upstream) |
 | Formato de pesos | ONNX |
-| Tamaño del repositorio | ~0,1 GB |
-| Librería de ejecución | phoonnx |
-| Pipeline declarado | text-to-speech |
-| Modelo upstream | nipponjo/tts-arabic-onnx |
-| Autor original | nipponjo |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia HiFi-GAN, un vocoder generativo que reconstruye la forma de onda a partir de espectrogramas mel mediante un generador convolucional con upsampling progresivo y discriminadores multiperiodo y multiescala durante el entrenamiento. La model card no detalla la configuración concreta (número de capas, canales, tasas de upsampling, frecuencia de muestreo de salida), por lo que esos datos deben considerarse no disponibles en esta ficha.
+El modelo se presenta como un vocoder de la familia HiFi-GAN, aunque la model card no detalla la configuración concreta (canales, factores de upsampling, discriminadores). Un vocoder HiFi-GAN típico es una red generativa convolucional que transforma espectrogramas mel en formas de onda mediante bloques de upsampling y capas residuales, y se entrena con una combinación de pérdidas adversarias y de reconstrucción espectral.
 
-Tampoco se documentan el volumen de datos de entrenamiento, la composición del corpus árabe utilizado, ni si hubo ajuste fino o destilación. Lo único verificable es la cadena de procedencia: el vocoder proviene de `nipponjo/tts-arabic-onnx` y ha sido reempaquetado en ONNX por Phoonnx para su uso con los modelos acústicos FastPitch y MixerTTS del mismo autor. No se describe ninguna innovación técnica adicional (decodificación especulativa, atención lineal u otras) porque no aplica a un vocoder de este tipo ni aparece en la documentación.
+No se dispone de información sobre el número de tokens de audio, la composición del dataset de entrenamiento, el uso de RLHF/DPO (no aplicable a un vocoder) ni innovaciones técnicas específicas. El modelo original pertenece a nipponjo/tts-arabic-onnx, y esta versión es un empaquetado para phoonnx, no un reentrenamiento.
 
 ## Capacidades
 
-- Conversión de espectrogramas mel a forma de onda de audio (etapa final de un pipeline TTS).
-- Integración directa con los modelos acústicos fastpitch-ar-nipponjo, mixertts-ar-mixer128 y mixertts-ar-mixer80 mediante el índice de voces de phoonnx.
-- Ejecución sobre ONNX Runtime, sin requerir PyTorch en tiempo de inferencia.
-- Descarga y emparejamiento automático por parte de phoonnx: no requiere un paso de configuración propio.
-- Soporte de síntesis en árabe (`ar`) en combinación con los modelos acústicos citados.
-- No soporta tool calling, agentes, razonamiento multi-step, visión, audio de entrada ni modo thinking: no es un modelo de lenguaje.
+- Conversión de espectrogramas mel en audio (forma de onda) para voces en árabe.
+- Integración automática con los modelos acústicos FastPitch y MixerTTS de nipponjo a través del índice de voces de phoonnx.
+- Ejecución en ONNX Runtime, lo que permite despliegue en Python y en el ecosistema OVOS.
+- No realiza síntesis de texto a voz por sí mismo: requiere un modelo acústico que genere los espectrogramas.
+- No soporta tool calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- Capacidad multilingüe limitada al árabe según la model card.
 
 ## Casos de uso
 
-- Síntesis de voz en árabe en producción: el vocoder se invoca como última etapa del pipeline (texto → fonemas → mel → audio) junto a FastPitch o MixerTTS, permitiendo generar locuciones completas sin salir del ecosistema ONNX.
-- Despliegue en entornos sin PyTorch: al distribuirse en ONNX, encaja en contenedores mínimos, funciones serverless y dispositivos edge donde instalar el stack de PyTorch no es viable.
-- Asistentes de voz para OVOS: phoonnx se integra con el ecosistema OVOS, de modo que este vocoder habilita respuestas habladas en árabe en asistentes domésticos basados en dicha plataforma.
-- Lectura de contenido en árabe (noticias, artículos, documentación): combinado con un modelo acústico adecuado, permite convertir texto en audio para aplicaciones de accesibilidad o consumo pasivo.
-- Generación de audiolibros o pódcasts automatizados en árabe: la cadena FastPitch/MixerTTS + HiFi-GAN permite procesar lotes de texto de forma desatendida.
-- Pruebas y evaluación de pipelines TTS: sirve como componente de referencia para comparar la calidad de distintos modelos acústicos manteniendo fijo el vocoder.
-- Integración en aplicaciones de aprendizaje de árabe: locuciones sintéticas para ejercicios de pronunciación o dictado, siempre que la calidad del modelo acústico asociado sea suficiente.
+- Síntesis de voz en árabe dentro de asistentes OVOS: el vocoder se descarga automáticamente con la voz y convierte los espectrogramas de FastPitch o MixerTTS en audio para respuestas habladas.
+- Generación de audiolibros o contenido narrado en árabe: se puede encadenar un modelo acústico con este vocoder para producir audio de forma batch, dado su tamaño reducido (0,1 GB).
+- Integración en pipelines de TTS en Python: al estar en ONNX, se puede cargar con ONNX Runtime y ejecutar en CPU o GPU sin dependencias de frameworks pesados.
+- Prototipado de aplicaciones de accesibilidad en árabe: lectura de texto en voz alta para personas con discapacidad visual, usando el stack phoonnx completo.
+- Evaluación comparativa de vocoders: al compartir vocoder entre varias voces (mantoq, mixer128, mixer80), sirve para aislar el efecto del modelo acústico en la calidad final del audio.
+- Despliegue en entornos con recursos limitados: el tamaño del repositorio y el formato ONNX permiten ejecución en dispositivos de borde o contenedores ligeros, siempre que se acompañe del modelo acústico correspondiente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas objetivas (MOS, MCD, PESQ) ni comparaciones con otros vocoders.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio pesa ~0,1 GB, por lo que el modelo es muy ligero, pero no se documenta el consumo real en inferencia.
-- GPU recomendadas: no disponible. Por tamaño, cualquier GPU consumer moderna debería poder ejecutarlo, pero no hay datos oficiales que lo confirmen.
-- GPU consumer: previsiblemente sí en la mayoría de tarjetas actuales, dado el tamaño reducido del artefacto ONNX; sin confirmación del autor.
-- Opciones de despliegue: ONNX Runtime a través de la librería phoonnx (Python y OVOS). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un vocoder.
+- VRAM estimada para inferencia: no disponible; por el tamaño del repositorio (0,1 GB) se espera un consumo bajo, pero el autor no publica cifras.
+- GPU recomendadas: no disponible; al ser ONNX, puede ejecutarse en CPU y en GPU compatibles con ONNX Runtime.
+- ¿Cabe en GPU de consumo? No confirmado, pero el tamaño del modelo sugiere que sí en la mayoría de GPU consumer modernas.
+- Opciones de despliegue: ONNX Runtime (Python), phoonnx, OVOS. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un vocoder).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros vocoders comparables con datos de rendimiento, licencia o parámetros que permitan una comparación rigurosa. Como referencia estructural, la colección de vocoders de Phoonnx agrupa alternativas del mismo tipo, pero no se aportan cifras para contrastarlas.
+| Modelo | Tipo | Idioma | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| hifigan-ar-nipponjo | Vocoder HiFi-GAN | árabe | ONNX | other | Hugging Face (Phoonnx) |
+| nipponjo/tts-arabic-onnx (upstream) | Pipeline TTS árabe | árabe | ONNX | no disponible | Hugging Face (nipponjo) |
+| Otros vocoders de la colección Phoonnx | Vocoders | varios | ONNX | other | Hugging Face (Phoonnx) |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia `other` sin licencia registrada: el autor indica explícitamente que no hay licencia grabada y recomienda consultar la versión upstream antes de cualquier uso. El uso comercial queda, por tanto, sin garantías jurídicas claras.
-- Dependencia del modelo acústico: la calidad final del audio depende de FastPitch o MixerTTS; el vocoder por sí solo no produce habla inteligible.
-- Cobertura lingüística limitada al árabe (`ar`); no se documenta soporte multilingüe.
-- Sin datos de entrenamiento publicados: no es posible evaluar sesgos, cobertura dialectal ni calidad en distintos registros del árabe.
-- Sin métricas de calidad publicadas: no hay MOS ni comparaciones objetivas que permitan anticipar el rendimiento en producción.
-- Riesgo de artefactos de audio propios de la reconstrucción neuronal (ruido, siseo, inestabilidad en fonemas sostenidos), no cuantificado en la documentación.
-- Actividad nula en el repositorio (0 descargas, 0 likes en el momento de la consulta): no hay evidencia de uso comunitario ni de mantenimiento activo.
-- Verificar la procedencia y los términos de `nipponjo/tts-arabic-onnx` antes de redistribuir el modelo.
+- La licencia figura como "other" sin texto asociado; es obligatorio revisar la licencia del repositorio upstream (nipponjo/tts-arabic-onnx) antes de cualquier uso comercial.
+- El modelo solo genera audio a partir de espectrogramas; no acepta texto directamente ni sustituye a un modelo acústico.
+- Idioma limitado al árabe según la model card; no se documenta soporte para otras lenguas.
+- No hay información sobre sesgos, calidad subjetiva del audio (MOS) ni robustez ante entradas fuera de distribución.
+- Riesgo de artefactos o alucinaciones acústicas inherente a los vocoders generativos, no cuantificado por el autor.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario no verificables.
+- Fechas de creación y actualización del repositorio (noviembre de 2026) posteriores a la fecha habitual de referencia; conviene verificar la vigencia de los enlaces.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Phoonnx/hifigan-ar-nipponjo
-- Modelo upstream: https://huggingface.co/nipponjo/tts-arabic-onnx
-- Modelo acústico FastPitch empaquetado: https://huggingface.co/Phoonnx/fastpitch-ar-nipponjo
-- Modelo acústico MixerTTS 128: https://huggingface.co/Phoonnx/mixertts-ar-mixer128
-- Modelo acústico MixerTTS 80: https://huggingface.co/Phoonnx/mixertts-ar-mixer80
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/hifigan-ar-nipponjo
+- Repositorio upstream: https://huggingface.co/nipponjo/tts-arabic-onnx
 - Colección de vocoders de Phoonnx: https://huggingface.co/collections/Phoonnx/vocoders-6af8eab202014765d7fce3c9
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Normalización de texto y fonemizadores: https://github.com/TigreGotico/scriptconv
+- phoonnx (GitHub): https://github.com/TigreGotico/phoonnx
+- scriptconv (GitHub): https://github.com/TigreGotico/scriptconv
+- Voz fastpitch-ar-nipponjo-mantoq: https://huggingface.co/Phoonnx/fastpitch-ar-nipponjo-mantoq
+- Voz mixertts-ar-mixer128-mantoq: https://huggingface.co/Phoonnx/mixertts-ar-mixer128-mantoq
+- Voz mixertts-ar-mixer80-mantoq: https://huggingface.co/Phoonnx/mixertts-ar-mixer80-mantoq

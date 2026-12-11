@@ -5,10 +5,10 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/MORAN-STR",
   "created_at": "2026-12-02T22:24:35.000Z",
-  "updated_at": "2026-12-05T18:27:05.000Z",
+  "updated_at": "2026-12-10T18:08:32.000Z",
   "license": "mit",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "image-to-text",
   "library": "tysirai",
   "languages": [],
   "tags": [
@@ -16,6 +16,7 @@
     "safetensors",
     "hosted",
     "str/recognition",
+    "image-to-text",
     "dataset:MJSynth",
     "dataset:SynthText",
     "arxiv:1901.03003",
@@ -24,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 87,
+  "downloads_30d": 97,
   "trending_score": 0,
   "parameters": 20359635,
   "parameters_human": "20.4M",
@@ -263,14 +264,14 @@
     {
       "task": null,
       "dataset": "str/benchmark@v1 average",
-      "metric": "Word accuracy, average",
-      "value": 58.1
+      "metric": "1 - NED, average",
+      "value": 77.29
     },
     {
       "task": null,
       "dataset": "str/benchmark@v1 average",
-      "metric": "1 - NED, average",
-      "value": 77.29
+      "metric": "Word accuracy, average",
+      "value": 58.1
     }
   ],
   "sources": []

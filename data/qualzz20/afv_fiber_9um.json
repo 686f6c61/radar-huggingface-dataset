@@ -38,31 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qualzz20 (Zechosen) - Hugging Face",
-      "url": "https://huggingface.co/Qualzz20",
-      "snippet": "User profile of Zechosen on Hugging Face"
-    },
-    {
-      "title": "GGUF Model Discovery - Browse & Download AI Models",
-      "url": "https://local-ai-zone.github.io/",
-      "snippet": "Discover and download GGUF format AI models. Browse and direct download thousands of quantized AI models with detailed information, download counts, and direct links."
-    },
-    {
-      "title": "GitHub - TexasInstruments/edgeai-modelzoo: Edge AI Model Zoo",
-      "url": "https://github.com/TexasInstruments/edgeai-modelzoo",
-      "snippet": "Model Selection Tool - Performance Visualization Edge AI Studio: Model Selection Tool - Understand the performance statistics such as FPS, Latency, Accuracy & DDR bandwidth of models in the Model Zoo. Find a model that best meets your performance and accuracy goals on TI Processor from TI Model Zoo."
-    },
-    {
-      "title": "Hugging Face Viewer",
-      "url": "https://hfviewer.com/",
-      "snippet": "Interactive architecture graphs for any Hugging Face model - layers, shapes, and parameters visualized."
-    },
-    {
-      "title": "OpenModelDB",
-      "url": "https://openmodeldb.info/",
-      "snippet": "OpenModelDB is a community driven database of AI Upscaling models. We aim to provide a better way to find and compare models than existing sources."
-    }
-  ]
+  "sources": []
 }

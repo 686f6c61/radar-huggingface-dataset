@@ -2,78 +2,84 @@
 
 ## Resumen
 
-N0-TWAM es un modelo de acción-mundo (world-action model) táctil-nativo desarrollado por NeoteAI para manipulación robótica con contacto rico. A diferencia de los modelos de lenguaje convencionales, este modelo modela conjuntamente visión, tacto y acción bajo un objetivo unificado de flujo rectificado (rectified flow / flow-matching). Predice tres flujos acoplados por fragmento: vídeo futuro, tacto futuro y la acción de bajo nivel que los realiza. Es, según sus autores, el primer modelo de acción-mundo táctil entrenado a gran escala.
+N0-TWAM (NeoteAI n0-twam-univtac-delta) es un checkpoint de post-entrenamiento multitarea de un modelo world-action para manipulacion robotica con tacto nativo, desarrollado por NeoteAI en colaboracion con el equipo TEAI de la Universidad Fudan. El modelo resuelve el problema de control de robots en tareas de contacto rico (inserciones de precision, agarre, extraccion), donde la informacion visual por si sola resulta insuficiente y se requiere senal tactil de alta frecuencia.
 
-El checkpoint `n0-twam-univtac-delta` es un post-entrenamiento multi-tarea del árbol de liberación N0-TWAM (`wan_twam`), en su paso 10000 final. Está especializado en las 8 tareas de un solo brazo del benchmark UniVTAC, con espacio de acción delta de horizonte (`pi05_delta`). El modelo base es `pretrain_mot_umi_mixed/checkpoint_step_16500_r42` (MoT narrow, sin tacto local). Cuenta con 7.207.357.844 parámetros (~7,2 mil millones) y se distribuye en formato safetensors bajo licencia Apache-2.0, lo que permite uso comercial sin restricciones.
+Este checkpoint concreto se ha post-entrenado sobre ocho tareas de brazo unico del benchmark UniVTAC, empleando flujos tactiles GelSight sin marcadores (modalidad `rgb`). La variante `pi05_delta` indica que el modelo predice deltas de accion sobre un horizonte temporal, en lugar de trayectorias absolutas. El repositorio incluye el transformador en safetensors, las estadisticas de normalizacion por tarea y los scripts de conversion HDF5 a LeRobot.
 
-La relevancia de este modelo reside en que integra percepción táctil de alta resolución (GelSight rgb sin marcadores) como una modalidad de primera clase, algo poco común en modelos de manipulación robótica, y lo hace mediante una arquitectura Mixture-of-Transformers con expertos de modalidad separados.
+Con 7.207.357.844 parametros (aproximadamente 7,2 mil millones) y un tamano de repositorio de 14,4 GB, es un modelo de gran escala para el dominio de robotica, no un modelo de lenguaje general. Su relevancia actual radica en que demuestra que los modelos world-action con entrada tactil pueden generalizar entre tareas de contacto distintas mediante post-entrenamiento multitarea, manteniendo normalizacion independiente por tarea.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Transformers (MoT) con objetivo de flujo rectificado / flow-matching |
-| Parametros totales | 7.207.357.844 (~7,2B) |
-| Parametros activos | no disponible (no se especifica el numero de parametros activos por experto) |
-| Longitud de contexto | no disponible (modelo de accion, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (solo safetensors en precision original) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria diffusers) |
+| Arquitectura | Transformer world-action (N0-TWAM), variante pi05_delta con prediccion de deltas de accion |
+| Parametros totales | 7.207.357.844 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
+| Idiomas soportados | no disponible (modelo de robotica; los prompts de tarea estan en ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (directorio `transformer/` con config.json + safetensors) |
 
 ## Arquitectura y entrenamiento
 
-N0-TWAM emplea una arquitectura Mixture-of-Transformers con tres expertos de modalidad: visión, tacto y acción. Cada experto procesa su flujo de entrada y, bajo un objetivo conjunto de flujo rectificado, el modelo predice el futuro visual y táctil antes de generar la acción. El pre-entrenamiento se realiza a escala con flujos táctiles sincronizados por dedo, lo que permite al modelo anticipar el contacto antes de ejecutar el movimiento.
+La arquitectura es un transformer world-action de N0-TWAM orientado a manipulacion con contacto rico. El checkpoint incorpora tensores tactiles locales (`local_tactile` = 18) que procesan flujos GelSight en modalidad `rgb` sin marcadores, combinados con observaciones visuales. La variante `pi05_delta` predice incrementos de accion sobre un horizonte delta, lo que reduce el espacio de salida frente a la prediccion de poses absolutas.
 
-El checkpoint `n0-twam-univtac-delta` se obtiene mediante post-entrenamiento sobre la base `pretrain_mot_umi_mixed/checkpoint_step_16500_r42`, con la siguiente receta: LocalTactile activado en modo "current", horizonte h12 con APF12, expertos MoT narrow (dimensiones de acción/tactil 1024, FFN 4096), sin dropout táctil, tasa de aprendizaje 1e-4 con decaimiento coseno y 10000 pasos. El tacto se captura con sensores GelSight en modo rgb sin marcadores. La normalización es per-task (q01/q99 por robot), no una media agrupada, lo que implica que el checkpoint debe servirse con la configuración de normalización de la tarea concreta evaluada.
+El post-entrenamiento se realizo sobre ocho tareas de brazo unico del benchmark UniVTAC, cada una con sus propias estadisticas de normalizacion (tablas q01/q99 publicadas en `norm/`). El modelo card indica que el envelope elemento a elemento de estas tablas reproduce de forma exacta a nivel de bits el `norm_stat` agrupado de `train_meta.json`. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion completa del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Predicción conjunta de futuro visual, futuro táctil y acción de bajo nivel para manipulación robótica.
-- Soporte multi-tarea: entrenado sobre las 8 tareas de un solo brazo del benchmark UniVTAC.
-- Espacio de acción delta de horizonte (`pi05_delta`), que permite control fino y suave.
-- Percepción táctil de alta resolución mediante GelSight rgb sin marcadores (marker-less), integrada como modalidad de entrada.
-- Modelado de contacto rico: capaz de anticipar el contacto físico antes de ejecutar la acción.
-- No es un modelo de lenguaje: no genera texto ni soporta tool calling, agentes ni razonamiento simbólico.
+- Control de manipulacion robotica en tareas de contacto rico: insercion de tubo en fixture inclinado, insercion de precision peg-in-hole, insercion de conector HDMI, agarre con clasificacion por textura tactil, extraccion de llave de cerradura, rotacion de lata, levantamiento de botella junto a pared y colocacion de botella en estante.
+- Fusion multimodal vision + tacto: procesa flujos GelSight `rgb` sin marcadores junto con observaciones visuales.
+- Prediccion de deltas de accion sobre horizonte temporal (variante delta).
+- Multitarea con normalizacion por tarea: un solo checkpoint sirve las ocho tareas, seleccionando estadisticas segun la tarea evaluada.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales: entrada tactil nativa (`local_tactile`), prompts de tarea verbatim para servir/evaluar.
 
 ## Casos de uso
 
-- Manipulación robótica con contacto rico: el modelo puede ejecutar tareas de inserción, ensamblaje o agarre de precisión donde el tacto es crítico, prediciendo el contacto antes de actuar.
-- Control predictivo basado en modelo: al predecir el futuro visual y táctil, puede usarse como world model para planificación de movimientos en bucle cerrado.
-- Aprendizaje por imitación con datos táctiles: sirve como política multi-tarea entrenada con demostraciones, útil para transferir habilidades a robots reales con sensores GelSight.
-- Investigación en modelos de mundo para robótica: su arquitectura MoT y su entrenamiento a escala lo convierten en un banco de pruebas para estudiar la integración de modalidades físicas en modelos generativos.
-- Automatización industrial de precisión: tareas de un solo brazo como inserción de conectores o montaje de piezas pequeñas pueden delegarse a este modelo en entornos controlados.
-- Desarrollo de sistemas de control táctil-visual: combinado con un servidor de inferencia (`ar_server`), puede desplegarse en robots reales con cámaras táctiles GelSight para ejecutar las 8 tareas UniVTAC.
+- Insercion de precision en linea de montaje: el modelo ejecuta `insert_hole` y `insert_HDMI` usando la senal tactil GelSight para corregir desalineaciones que la vision no detecta, adecuado por su entrenamiento especifico en contacto rico.
+- Clasificacion de objetos por textura en picking: la tarea `grasp_classify` permite agarrar y clasificar piezas por su textura tactil, util en control de calidad o separacion de materiales.
+- Desmontaje y extraccion de componentes: `pull_out_key` (desenroscar y extraer llave) se aplica a operaciones de desmontaje que requieren fuerza y orientacion controladas.
+- Manipulacion de envases en almacen: `lift_bottle` y `put_bottle_in_shelf` cubren agarre y colocacion de botellas cerca de obstaculos (pared, estante), con reorientacion a vertical.
+- Reorientacion de objetos cilindricos: `lift_can` rota una lata tumbada hasta dejarla vertical, tarea de reorientacion que exige control fino del agarre.
+- Investigacion en robotica tactil: servir el checkpoint con `multitask_server` y las estadisticas por tarea para reproducir los experimentos del paper N0-TWAM y comparar variantes.
+- Evaluacion de politicas world-action: usar el checkpoint como referencia base en benchmarks UniVTAC de brazo unico para medir transferencia multitarea.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El paper arXiv (2607.23783) describe el modelo y su entrenamiento, pero no se incluyen cifras concretas de MMLU, HumanEval u otros tests estándar, al tratarse de un modelo de acción robótica y no de lenguaje. Se recomienda consultar el paper para métricas específicas de éxito en tareas de manipulación.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~7,2B parámetros en safetensors (14,4 GB), la inferencia en FP16 requeriría al menos 15-16 GB de VRAM solo para los pesos, más overhead de activaciones y buffers de difusión. En FP32 serían ~29 GB.
-- GPU recomendadas: tarjetas con 24 GB o más, como RTX 4090, A100 (40 GB) o H100 (80 GB). No se dispone de información sobre cuantización, por lo que no se puede garantizar funcionamiento en GPUs de 16 GB o inferiores.
-- En consumer GPU: es plausible en una RTX 4090 (24 GB) en FP16, pero no está confirmado por el autor.
-- Opciones de despliegue: el autor menciona un `ar_server` con configuración `AR_SERVE_RUN` / `AR_SERVE_TASK` para servir el checkpoint con la normalización per-task correcta. No se mencionan vLLM, llama.cpp ni Ollama, que son específicos de modelos de lenguaje.
-- Latencia y throughput: no disponible. Al ser un modelo de flujo rectificado con predicción multi-modal, la latencia dependerá del número de pasos de inferencia y del hardware.
+- VRAM estimada para inferencia: con 7,2 mil millones de parametros en safetensors sin cuantizar, se requiere aproximadamente 14,4 GB solo para pesos en precision de 16 bits, mas memoria para activaciones y buffers de observacion (vision + tacto). En fp32 serian unos 28,8 GB.
+- GPU recomendadas: A100 (40/80 GB) o H100 para servir el checkpoint sin cuantizar con margen para el pipeline multimodal; RTX 4090 (24 GB) podria alojar los pesos en fp16 pero con margen ajustado para activaciones.
+- Cabe en consumer GPU: probablemente en RTX 4090 de 24 GB en fp16; en GPUs de 16 GB requeriria cuantizacion, no documentada en la informacion disponible.
+- Opciones de despliegue: el autor documenta `multitask_server` con variables de entorno `TWAM_SERVE_POOL` y `TWAM_SERVE_TASK` (ver DEPLOY.md en el repositorio GitHub). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables directos en la información proporcionada. N0-TWAM se presenta como el primer modelo de acción-mundo táctil entrenado a gran escala, por lo que no hay alternativas establecidas con la misma combinación de visión, tacto y acción. Modelos de política robótica como RT-2 o OpenVLA se centran en visión-lenguaje-acción, pero no integran tacto como modalidad de primera clase ni utilizan un objetivo de flujo rectificado multi-modal. La comparativa queda pendiente de futuras publicaciones.
+No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Como referencia cualitativa, este checkpoint se situa en la categoria de modelos world-action para manipulacion con tacto (frente a politicas puramente visuales o modelos de imitacion clasicos), pero no se aportan cifras de parametros, contexto ni benchmarks de alternativas.
 
 ## Limitaciones y advertencias
 
-- Es un modelo especializado en robótica, no un modelo de lenguaje: no genera texto, no soporta tool calling ni razonamiento simbólico.
-- Requiere configuración específica de normalización per-task: si se sirve con la media agrupada (`pooled envelope` en `train_meta.json`), las acciones se des-normalizan a una escala incorrecta y el modelo falla.
-- Depende de hardware táctil específico (GelSight rgb sin marcadores) para la entrada táctil; no funciona con otras modalidades táctiles sin reentrenamiento.
-- Limitado a las 8 tareas de un solo brazo de UniVTAC en este checkpoint; no cubre tareas dual-arm (disponibles en otros checkpoints de la familia).
-- Riesgo de alucinación en acciones si el servidor de inferencia no se configura correctamente (norm, claves de cámara/tacto, canales de acción).
-- Licencia Apache-2.0 permite uso comercial, pero el modelo no incluye garantías de seguridad para operación en entornos no supervisados.
-- No se dispone de información sobre sesgos o comportamientos no deseados fuera del dominio de manipulación.
+- El checkpoint esta especializado en ocho tareas concretas de UniVTAC; no es un modelo general y no debe esperarse transferencia a tareas fuera de ese conjunto sin post-entrenamiento adicional.
+- Servir el modelo con el envelope agrupado de `train_meta.json` es un fallback inalcanzable segun el autor y desnormalizaria las acciones a la escala incorrecta; es obligatorio usar la configuracion `multitask_server` con las claves por tarea.
+- Los prompts de tarea deben enviarse verbatim tal como aparecen en la tabla del model card; variaciones pueden degradar el comportamiento.
+- Dependencia de hardware tactil GelSight en modalidad `rgb` sin marcadores: sin ese sensor, el modelo no puede operar como se entreno.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existe riesgo de predicciones de accion incorrectas en condiciones de contacto no vistas.
+- Sesgos conocidos: no disponible.
+- Limitaciones de idioma: no disponible; los prompts estan en ingles.
+- Licencia apache-2.0: permite uso comercial y modificacion con atribucion; no se indican restricciones adicionales en la informacion disponible.
+- Para produccion, verificar la compatibilidad de la version de `diffusers` y del servidor `multitask_server` con el checkpoint, y validar las estadisticas de normalizacion por tarea antes de desplegar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/NeoteAI/n0-twam-univtac-delta
-- GitHub (repositorio N0-TWAM): https://github.com/neoteai/N0-TWAM
-- Página de investigación: https://research.neoteai.com/n0-twam/
-- Paper arXiv: https://arxiv.org/abs/2607.23783
+- Modelo en Hugging Face: https://huggingface.co/NeoteAI/n0-twam-univtac-delta
+- Paper N0-TWAM (arXiv): https://arxiv.org/abs/2607.23783
+- Repositorio GitHub N0-TWAM: https://github.com/neoteai/N0-TWAM
+- Documentacion de despliegue (DEPLOY.md): https://github.com/neoteai/N0-TWAM/blob/main/docs/DEPLOY.md#serving-a-multi-task-checkpoint
+- Estadisticas de normalizacion y prompts: https://huggingface.co/NeoteAI/n0-twam-univtac-delta/tree/main/norm

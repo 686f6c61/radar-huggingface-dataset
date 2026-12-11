@@ -2,88 +2,90 @@
 
 ## Resumen
 
-Ayase-Momo-Z-Image es un LoRA (Low-Rank Adaptation) de texto a imagen desarrollado por SeeSee21 (también conocido como SeeSeeLP en Civitai) que adapta el modelo base Tongyi-MAI/Z-Image-Turbo para generar representaciones del personaje Ayase Momo, protagonista del manga y anime Dandadan. El adaptador se publica bajo licencia Apache-2.0, coherente con la del modelo base, y está pensado exclusivamente para prompts en inglés.
+Ayase-Momo-Z-Image es un LoRA de personaje publicado por SeeSee21 que adapta el modelo de difusion texto-a-imagen Z-Image-Turbo de Tongyi-MAI para generar representaciones consistentes de Ayase Momo, personaje del manga y anime Dandadan. No se trata de un modelo fundacional, sino de un adaptador de bajo rango que se carga sobre los pesos base y modifica su comportamiento para fijar la identidad visual del personaje: corte bob castaño, ojos rojizos, choker con colgante verde, pendientes circulares verdes y uniforme escolar con jersey rosa.
 
-El repositorio ocupa 0,2 GB y contiene un único archivo de pesos en formato safetensors (`dandadan_ayase_momo_3.safetensors`). No se trata de un modelo autónomo: requiere cargarse sobre Z-Image-Turbo, un modelo de difusión de texto a imagen de Alibaba Tongyi-MAI, y su función es inyectar el conocimiento visual del personaje (peinado bob castaño, ojos rojizos, jersey rosa, falda escolar navy, gargantilla con colgante verde y pendientes circulares verdes) sin reentrenar el modelo completo.
+El objetivo es practico: quien ya utiliza Z-Image-Turbo para ilustracion estilo anime puede incorporar este LoRA para obtener al personaje sin depender de descripciones largas ni de la deriva de identidad tipica de los modelos genericos. El repositorio ocupa 0,2 GB y contiene un unico archivo de pesos en formato safetensors, lo que refleja su naturaleza de adaptador ligero y no de modelo completo.
 
-Su relevancia es acotada pero clara para la comunidad de generación de imágenes anime: ofrece un adaptador ligero y de bajo peso (rango LoRA típico) que permite producir ilustraciones consistentes del personaje en escenas de acción, retratos y composiciones detalladas con un coste computacional mínimo adicional sobre el modelo base. No hay datos publicados de descargas ni de likes en el momento de la ficha.
+Es relevante en el ecosistema de generacion de imagenes porque demuestra el flujo habitual de personalizacion sobre modelos turbo: un LoRA pequeno, con palabras de activacion claras y un rango de peso recomendado, que se integra en ComfyUI mediante un cargador de LoRA. La licencia Apache-2.0 y el hecho de que el modelo base sea abierto facilitan su uso tanto en experimentacion como en produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusión texto a imagen Z-Image-Turbo |
-| Parámetros totales | no disponible (el repositorio pesa 0,2 GB; el número de parámetros del adaptador no se especifica) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (depende del tokenizador y del codificador de texto del modelo base) |
-| Tipos de cuantización | no disponible (se distribuye en safetensors; no se documentan variantes GGUF ni fp8) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion Z-Image-Turbo |
+| Parametros totales | no disponible (adaptador; el tamano del repo es de 0,2 GB) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo texto-a-imagen; no aplica ventana de contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en safetensors) |
+| Idiomas soportados | ingles (en) para los prompts |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (`dandadan_ayase_momo_3.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador sigue el esquema estándar de LoRA: matrices de bajo rango inyectadas en las capas del transformer de difusión de Z-Image-Turbo, que se suman a los pesos congelados del modelo base durante la inferencia. El peso recomendado de aplicación es de 0,4 a 1,0; el autor advierte que valores altos pueden provocar "overbaking" (saturación o artefactos por sobreajuste del estilo). No se especifica el rango, el alpha, las capas objetivo ni la configuración exacta del entrenamiento.
+El modelo es un LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base Z-Image-Turbo para especializarlo en un concepto concreto. No se especifica en la informacion disponible sobre que capas exactas se aplica el adaptador, ni el rango utilizado, ni el numero de pasos de entrenamiento. El modelo base es un difusion texto-a-imagen de la familia Z-Image de Tongyi-MAI, orientado a generacion rapida (variante Turbo).
 
-El dataset, según la model card, es una colección personalizada de ilustraciones y referencias de Ayase Momo, curada y revisada para mantener consistencia de estilo. No se indica el número de imágenes, la resolución de entrenamiento, el número de pasos, la tasa de aprendizaje ni si se usó regularización o captions automáticos. Tampoco hay información sobre el proceso de curación más allá de la mención a un control de calidad. El adaptador está optimizado para el modelo base Z-Image-Turbo y no se declara compatibilidad con otras variantes de Z-Image ni con otros modelos de difusión.
+El entrenamiento se realizo sobre un dataset propio de ilustraciones e imagenes de referencia de Ayase Momo, descrito por el autor como curado y revisado en calidad para mantener un estilo consistente. No se detalla el numero de imagenes, la resolucion de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas como regularizacion o captions automaticos. Tampoco se documenta el uso de RLHF, DPO ni tecnicas de alineacion, algo que no aplica habitualmente a LoRAs de difusion.
 
 ## Capacidades
 
-- Generación de imágenes de texto a imagen del personaje Ayase Momo en estilo anime, con control mediante prompts descriptivos en inglés.
-- Reproducción consistente de atributos del personaje: pelo bob castaño, ojos rojizos, jersey rosa, falda escolar navy, calcetines flojos, gargantilla con colgante verde y pendientes circulares verdes.
-- Composición de escenas de acción y dinámicas, incluidas posturas de combate y efectos de energía psíquica (tonos púrpura y verde) descritos en los prompts de ejemplo.
-- Soporte de prompts detallados con etiquetas estilo danbooru (1girl, solo, choker, pleated skirt, etc.), lo que facilita la integración con flujos de trabajo de Stable Diffusion basados en tags.
-- Generación de escenas cotidianas (comer con palillos, sentada junto a una valla, con sudadera con capucha) además de escenas de terror y acción.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio: es exclusivamente un adaptador de generación de imágenes.
-- Capacidad multilingüe limitada al inglés según la model card; no se documenta soporte de prompts en otros idiomas.
+- Generacion de imagenes texto-a-imagen en estilo anime con identidad consistente del personaje Ayase Momo.
+- Activacion mediante las palabras clave `Ayase Momo` o `Ayase Momo from Dandadan`.
+- Soporte de prompts en lenguaje natural y en formato de etiquetas (tag style), segun los ejemplos de la model card.
+- Capacidad de representar escenas de accion, escenarios atmosfericos (pasillos abandonados, iluminacion dramatica) y composiciones detalladas.
+- Ajuste de intensidad del personaje mediante el peso del LoRA, en un rango recomendado de 0,4 a 1,0.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente generativo de imagen.
+- Capacidades multilingues limitadas al ingles en los prompts, segun la etiqueta de idioma del repositorio.
+- No dispone de modo de pensamiento, vision, audio ni otras capacidades multimodales.
 
 ## Casos de uso
 
-- Ilustración de fan art de Dandadan: cargar el LoRA sobre Z-Image-Turbo con peso entre 0,4 y 1,0 y usar los trigger words "Ayase Momo" o "Ayase Momo from Dandadan" para generar ilustraciones del personaje en escenas nuevas, manteniendo coherencia visual entre imágenes.
-- Creación de paneles para cómics amateur o doujinshi: el adaptador permite generar variaciones de pose y expresiones del personaje con prompts detallados, útil para bocetos y storyboards de proyectos no comerciales o comerciales bajo Apache-2.0.
-- Diseño de personajes para juegos indie o prototipos: al estar bajo Apache-2.0 y apoyarse en un modelo base también Apache-2.0, el adaptador puede integrarse en pipelines de previsualización de assets, siempre que se respeten los derechos del personaje original.
-- Generación de escenas de acción y terror: los prompts de ejemplo del autor demuestran que el LoRA responde bien a descripciones de atmósfera (pasillo escolar abandonado, luces parpadeantes, partículas de polvo) y a efectos de psicokinesis, lo que lo hace adecuado para ilustración de portadas o key art de fan projects.
-- Pruebas de concepto de adaptadores LoRA: por su tamaño reducido (0,2 GB) y su licencia permisiva, sirve como ejemplo didáctico para estudiar cómo se comporta un LoRA de personaje sobre un modelo de difusión turbo, incluyendo el efecto del peso en la fidelidad y el overbaking.
-- Exploración de estilos con tags estilo danbooru: la combinación de trigger words con tags como `1girl`, `solo`, `choker` o `pleated skirt` permite integrar el LoRA en flujos de trabajo existentes de Stable Diffusion WebUI, ComfyUI o InvokeAI que ya usen Z-Image-Turbo.
+- Ilustracion de fan art: el LoRA permite generar imagenes de Ayase Momo con coherencia visual entre distintas generaciones, usando la palabra de activacion y un peso entre 0,4 y 1,0 para controlar la fidelidad al personaje.
+- Creacion de escenas de accion: los prompts de ejemplo muestran que el adaptador responde bien a descripciones de posturas de combate, energia psiquica y entornos tensos, lo que lo hace util para ilustrar momentos dinamicos del personaje.
+- Prototipado de portadas y thumbnails: con Z-Image-Turbo como base rapida, el LoRA sirve para producir variaciones de portada para videos o articulos sobre Dandadan en pocos pasos de inferencia.
+- Generacion de material para comunidades de fans: imagenes consistentes del personaje para foros, redes sociales o wikis, con la ventaja de que la licencia Apache-2.0 permite su uso sin restricciones comerciales adicionales.
+- Pruebas de concepto en pipelines de difusion: util para desarrolladores que quieran evaluar como se comporta un LoRA de personaje sobre Z-Image-Turbo en ComfyUI antes de entrenar sus propios adaptadores.
+- Composicion de escenas narrativas: combinando el LoRA con prompts detallados se pueden generar ilustraciones secuenciales de un mismo personaje en distintos entornos, utiles para storyboards o comics amateur.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma específica para el LoRA. El adaptador añade una sobrecarga mínima (0,2 GB en disco) sobre el modelo base Z-Image-Turbo; el requisito real de VRAM lo determina el modelo base, cuyo tamaño no se detalla en la información proporcionada.
-- GPU recomendadas: no disponible. Al depender de Z-Image-Turbo, se recomienda consultar los requisitos de ese modelo base; no se documentan GPU concretas (A100, H100, RTX 4090, etc.) en la información disponible.
-- ¿Cabe en GPU de consumo? no disponible; depende del modelo base y de la precisión de carga.
-- Opciones de despliegue: no se documentan explícitamente. Al ser un safetensors de LoRA, es compatible con los cargadores de LoRA habituales de herramientas como Stable Diffusion WebUI, ComfyUI o InvokeAI, siempre que soporten el modelo base Z-Image-Turbo. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusión de imagen.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma especifica; depende del modelo base Z-Image-Turbo y de la resolucion de generacion, no del LoRA, que anade una sobrecarga minima (0,2 GB en disco).
+- GPU recomendadas: no disponibles en la informacion proporcionada; al tratarse de un LoRA sobre un modelo turbo de difusion, se recomienda consultar los requisitos del modelo base Z-Image-Turbo.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; depende del modelo base.
+- Opciones de despliegue: ComfyUI con un cargador de LoRA, segun indica el autor. No se mencionan otras herramientas como vLLM, llama.cpp, Ollama o TGI, que no aplican a modelos de difusion de imagen.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Modelo base | Contexto / resolución | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ayase-Momo-Z-Image (SeeSee21) | LoRA de personaje | Z-Image-Turbo | no disponible | Apache-2.0 | Hugging Face y Civitai (v1.0) |
-| Ayase Momo (SeaArt AI) | Modelo de personaje en plataforma | no disponible | no disponible | no disponible | SeaArt AI |
-| Z-Image-Turbo (Tongyi-MAI) | Modelo de difusión texto a imagen | no aplica | no disponible | Apache-2.0 | Hugging Face |
+| Modelo | Tipo | Modelo base | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Ayase-Momo-Z-Image (SeeSee21) | LoRA de personaje | Z-Image-Turbo | no disponible (0,2 GB) | no aplica | Apache-2.0 | Hugging Face, Civitai |
+| Z-Image-Turbo (Tongyi-MAI) | Modelo de difusion texto-a-imagen | no aplica | no disponible | no aplica | no disponible en la informacion | Hugging Face |
+| LoRAs de personaje para otros modelos de difusion (por ejemplo, sobre SDXL o Flux) | LoRA de personaje | SDXL, Flux u otros | variable | no aplica | variable segun autor | Hugging Face, Civitai |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de las alternativas como para establecer una comparación cuantitativa de rendimiento. La comparativa se limita a tipo de artefacto, modelo base, licencia y disponibilidad.
+La comparacion con alternativas concretas no esta disponible en la informacion proporcionada, ya que no se han facilitado datos de otros LoRAs de personaje ni de sus modelos base.
 
 ## Limitaciones y advertencias
 
-- Es un LoRA de personaje con licencia Apache-2.0, pero el personaje Ayase Momo y Dandadan son propiedad de sus titulares de derechos (Yukinobu Tatsu / Shueisha); el uso comercial de imágenes del personaje puede infringir derechos de autor independientemente de la licencia del adaptador.
-- Solo admite prompts en inglés según la model card; los prompts en castellano u otros idiomas no están documentados y pueden degradar la fidelidad.
-- Riesgo de overbaking con pesos altos (por encima de 1,0): el autor advierte que valores elevados saturan el estilo; se recomienda el rango 0,4-1,0.
-- Dependencia estricta del modelo base Z-Image-Turbo: no se declara compatibilidad con otras variantes de Z-Image ni con otros modelos de difusión, por lo que no puede usarse de forma autónoma.
-- Dataset de entrenamiento no documentado en detalle (sin número de imágenes, resolución ni composición), lo que impide evaluar sesgos o cobertura de poses y expresiones.
-- Riesgo de alucinación visual: como todo modelo generativo, puede producir anatomía incorrecta, detalles inconsistentes del atuendo o artefactos en las manos y accesorios, especialmente en composiciones complejas.
-- Sin métricas de calidad publicadas (FID, CLIP score, evaluaciones humanas) ni datos de descargas o adopción que permitan validar su rendimiento frente a otros LoRA del personaje.
-- El repositorio se creó y actualizó en noviembre de 2026 y no registra descargas ni likes en la información disponible; la comunidad de validación es inexistente por el momento.
+- Sesgos conocidos: no documentados por el autor; al ser un LoRA de personaje entrenado sobre un dataset propio, puede heredar sesgos estilisticos del conjunto de imagenes utilizado.
+- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar detalles anatomicos o de vestuario incorrectos, especialmente con pesos altos.
+- Limitacion de idioma: los prompts estan pensados para ingles; el rendimiento con otros idiomas no esta documentado.
+- Restricciones de licencia: la licencia Apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Z-Image-Turbo, no detallada en la informacion disponible.
+- Caveat de produccion: el autor advierte que pesos superiores a 1,0 pueden "sobrecocinar" la imagen (overbake), por lo que se recomienda mantenerse en el rango 0,4-1,0.
+- Dependencia del modelo base: el LoRA no funciona de forma autonoma; requiere cargar Z-Image-Turbo y un cargador de LoRA en ComfyUI.
+- Sin workflow publicado: la pagina de Civitai no incluye un workflow, por lo que el usuario debe adaptar el suyo propio.
+- Version unica: solo existe la version v1.0, sin historial de mejoras ni correcciones documentadas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SeeSee21/Ayase-Momo-Z-Image
 - Modelo base: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
 - Perfil del autor en Hugging Face: https://huggingface.co/SeeSee21
-- Civitai (modelo): https://civitai.red/models/2189797
-- Civitai (perfil del autor): https://civitai.red/user/SeeSeeLP
-- Alternativa en SeaArt AI: https://www.seaart.ai/models/detail/cs2mf05e878c739r09r0
+- Civitai: https://civitai.red/models/2189797
+- YouTube del autor: https://www.youtube.com/@SeeSee-AI
+- GitHub del autor: https://github.com/seesee75-commits
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

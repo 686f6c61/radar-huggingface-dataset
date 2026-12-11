@@ -2,99 +2,97 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-MLX es una compilación en 4 bits para MLX del modelo Qwen4-35B-A3B de Alibaba Qwen, con el comportamiento de rechazo (refusal) eliminado mediante ablación de pesos. Lo publica el usuario xavier188 en Hugging Face como espejo byte a byte de un artefacto original alojado en ModelScope (zonqio/Qwen4-35B-A3B-Uncen-MLX). Está pensado para ejecutarse en Apple Silicon mediante la librería mlx-vlm, con soporte tanto de entrada de texto como de imagen.
+Qwen4-35B-A3B-Uncensored-MLX es una compilación cuantizada a 4 bits en formato MLX del modelo Qwen4-35B-A3B, publicado por el usuario xavier188. El modelo base es un transformer de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen (Alibaba), con 35 mil millones de parámetros nominales y aproximadamente 3 mil millones activos por token, y capacidades multimodales de entrada de texto e imagen. Esta versión concreta elimina el comportamiento de rechazo (refusal) mediante ablación de pesos, de modo que las peticiones que el modelo original declinaría suelen responderse de forma directa.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con 35 000 millones de parámetros totales y aproximadamente 3000 millones activos por token (de ahí el sufijo A3B), e incluye una torre de visión de 27 capas. La compilación cuantiza los pesos a 4 bits afines con grupo de 64 (media de 4,594 bits por peso), mantiene la torre de visión en bfloat16 y conserva en 8 bits las compuertas de enrutamiento de expertos. El resultado ocupa 29,9 GiB en siete ficheros safetensors.
+El artefacto está pensado para ejecutarse en Apple Silicon mediante la librería mlx-vlm, con pesos empaquetados a 4 bits afines con grupo de 64 y un promedio de 4,594 bits por peso. El repositorio ocupa 32,2 GB y contiene siete ficheros safetensors de 29,9 GiB en total, además de tokenizador, procesador y código del modelo copiados del checkpoint bfloat16 original. La torre de visión se mantiene en bfloat16 y no se cuantiza, mientras que la cabeza MTP (multi-token prediction) se descarta por no formar parte del camino de inferencia de MLX.
 
-Su relevancia es doble: por un lado, permite ejecutar un MoE multimodal de 35B en equipos Apple con memoria unificada de 32 a 128 GB; por otro, al eliminar la alineación de seguridad, sirve como caso de estudio de los riesgos de distribuir pesos sin moderación. La licencia es Apache 2.0, pero el autor advierte explícitamente de que no debe exponerse al público sin controles adicionales.
+Su relevancia actual radica en dos factores: por un lado, permite ejecutar un modelo MoE multimodal de gran tamaño en equipos de consumo con memoria unificada de 32 GB o más; por otro, ilustra el ecosistema de variantes "uncensored" que eliminan la alineación de seguridad, con las implicaciones éticas y legales que ello conlleva. La licencia declarada es Apache 2.0, aunque el propio autor advierte de que no debe exponerse públicamente sin moderación adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (qwen4_moe) con atención lineal y atención completa, mezcladores de hiperconexión y torre de visión de 27 capas |
-| Parametros totales | 35 000 millones (aproximado, según denominación del modelo base) |
-| Parametros activos | Aproximadamente 3000 millones por token (MoE) |
+| Arquitectura | Transformer MoE multimodal (qwen4_moe), con atención lineal y atención completa, hyper-connection mixers y tablas de embeddings n-gram PLE |
+| Parametros totales | 55.964.637.075 (según safetensors; nominal 35B A3B) |
+| Parametros activos | Aproximadamente 3B por token (según nomenclatura A3B) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits afines (affine), grupo de 64, con excepciones en 8 bits para `mlp.gate` y `shared_expert_gate`; torre de visión en bfloat16; media de 4,594 bits por peso |
-| Idiomas soportados | Inglés (según la model card) |
+| Tipos de cuantizacion | 4-bit afín, grupo de 64; excepciones a 8 bits en puertas de router (`mlp.gate`) y puerta de experto compartido (`shared_expert_gate`); torre de visión en bfloat16 |
+| Idiomas soportados | Inglés (declarado en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (7 ficheros, 29,9 GiB, 3263 tensores) para MLX; existe una versión GGUF complementaria para llama.cpp |
+| Formato de pesos | Safetensors (MLX, 7 shards), 29,9 GiB; promedio 4,594 bits/peso |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B de parámetros totales y unos 3B activos por token. La compilación MLX conserva la estructura completa: expertos enrutados, experto compartido, proyecciones de atención lineal y completa, mezcladores de hiperconexión, embeddings, cabeza de salida y tablas de embeddings n-gram PLE. Estas últimas son especialmente voluminosas (38,2 GiB en el checkpoint original) y siguen siendo el grueso del artefacto tras la cuantización. La torre de visión, de 27 capas, se mantiene en bfloat16 porque el predicado de cuantización de mlx-vlm omite por defecto los módulos multimodales; solo pesa 0,8 GiB.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con enrutamiento por token, que combina capas de atención lineal y atención completa, además de módulos de mezcla tipo hyper-connection. Incluye una torre de visión de 27 capas para entrada de imagen y texto, y una cabeza MTP (multi-token prediction) orientada a decodificación especulativa que esta compilación MLX descarta. Las tablas de embeddings n-gram PLE del modelo base suman 38,2 GiB en precisión original y siguen siendo el grueso del artefacto tras la cuantización.
 
-La cuantización se realizó con `mlx_vlm.convert` (mlx-vlm 0.8.4 / mlx 0.32.5). Se aplicó 4 bits afines con grupo de 64 a todos los módulos lineales y de embedding, con la excepción de las compuertas de enrutamiento (`mlp.gate` y `shared_expert_gate`), que quedan en 8 bits para preservar la calidad del enrutamiento. La cabeza MTP (multi-token prediction) del checkpoint original se ha descartado porque la ruta de inferencia `qwen4_moe` de MLX no la carga; quien necesite decodificación especulativa debe usar las compilaciones de transformers o vLLM. No se dispone de información sobre el dataset de entrenamiento, el número de tokens ni las fases de RLHF o DPO del modelo base. El proceso de "uncensoring" consistió en una ablación de pesos para eliminar el comportamiento de rechazo, no en un reentrenamiento.
+La cuantización se realizó con `mlx_vlm.convert` (mlx-vlm 0.8.4 / mlx 0.32.5) aplicando pesos afines de 4 bits con grupo de 64, con excepciones a 8 bits en las puertas de enrutamiento para preservar la estabilidad del MoE. La torre de visión se mantiene en bfloat16 por decisión del pipeline (el predicado de cuantización de mlx-vlm omite módulos multimodales). No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo base. La eliminación de rechazos se realizó por ablación de pesos, no por fine-tuning supervisado, según indica la model card.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés.
-- Comprensión de imágenes: la torre de visión está integrada en los mismos pesos, sin necesidad de fichero mmproj separado.
-- Razonamiento y respuesta directa a peticiones que el modelo base rechazaría, fruto de la ablación de refusal.
-- Entrada multimodal image-text-to-text mediante el pipeline de mlx-vlm.
-- Servidor compatible con la API de OpenAI a través de `mlx_vlm.server`.
-- No se documentan capacidades de tool calling, function calling ni razonamiento agéntico multi-paso en la información disponible.
-- No se documentan capacidades de audio ni modo de pensamiento explícito.
+- Generación de texto conversacional multi-turno.
+- Entrada multimodal de imagen y texto (image-text-to-text); la torre de visión va incluida en los mismos pesos, sin fichero mmproj separado.
+- Razonamiento y respuesta a peticiones que el modelo base rechazaría, al haberse ablacionado el comportamiento de rechazo.
+- Capacidades de código y matemáticas heredadas del modelo base (no se detallan métricas concretas en la información disponible).
+- No se documenta soporte explícito de tool calling ni function calling en la model card.
+- No se documenta soporte de agentes ni razonamiento multi-paso en la model card.
+- Idiomas: inglés declarado; no se confirma cobertura multilingüe amplia.
+- Servidor compatible con OpenAI a través de `mlx_vlm.server`.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar empíricamente el efecto de la ablación de refusal, comparando sus respuestas (4 rechazos de 104 prompts) con las del modelo base y otras cuantizaciones de la familia (GGUF: 3-6 de 104; W8A8 int8: 5 de 104).
-- Prototipado local en Apple Silicon: desarrolladores con Mac de 32-64 GB de memoria unificada pueden cargar un MoE multimodal de 35B sin infraestructura de GPU, usando `mlx_vlm.generate` o `mlx_vlm.chat`.
-- Evaluación de cuantizaciones: sirve como referencia para medir la degradación de calidad de un esquema 4 bits afín con grupo de 64 frente al checkpoint bfloat16 original en tareas de texto e imagen.
-- Análisis de imágenes en flujos internos: con la torre de visión en bf16 y el resto cuantizado, puede describir o extraer información de imágenes en entornos controlados, siempre con moderación propia.
-- Servicio interno con API compatible OpenAI: `mlx_vlm.server` permite levantar un endpoint en una máquina Apple para pruebas de integración, nunca expuesto a internet sin controles.
-- Estudio de tokenizadores y artefactos MLX: el repositorio documenta una discrepancia entre el tokenizador lento y el rápido que provoca un fallo en `generate()` al llamar a `load()` directamente; es un caso útil para quienes depuran pipelines de mlx-vlm.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el efecto de la ablación de rechazos comparando respuestas con el modelo base, en un entorno controlado y sin exposición pública.
+- Evaluación de robustez de filtros: sirve como generador adversario para probar sistemas de moderación de entrada y salida en pipelines propios.
+- Procesamiento de documentos con imagen en local: al aceptar imagen y texto y ejecutarse en Apple Silicon, permite extraer y resumir contenido de capturas o páginas escaneadas sin enviar datos a la nube.
+- Asistente personal offline: con 32 GB de memoria unificada arranca y mantiene contextos moderados, útil para borradores, resúmenes y preguntas técnicas en equipos Mac.
+- Generación de texto creativo sin filtros: para guiones, ficción o material editorial donde el autor controla el contenido y asume la revisión posterior.
+- Desarrollo y pruebas de aplicaciones mlx-vlm: sirve como referencia para validar integraciones con `mlx_vlm.generate`, `chat` y `server` en flujos de CI o demos locales.
+- Análisis de imágenes técnicas: la torre de visión en bfloat16 permite describir diagramas o gráficos en entornos de investigación sin conexión.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Resultado |
+| Metrica | Resultado |
 |---|---:|
-| Rechazos del modelo fuente (104 prompts) | 4 / 104 |
-| Consistencia de tokenizador | Idéntico token a token con el fuente (5 pruebas mixtas chino/inglés); tokenizador rápido y lento también idénticos |
-| Número de tensores de pesos | 3263 (el fuente tiene 1466; la cuantización divide cada peso en peso/escalas/sesgos) |
-| Módulos cuantizados tras la carga | 645 QuantizedLinear + 120 QuantizedSwitchLinear + 129 QuantizedEmbedding |
+| Rechazos sobre 104 prompts (modelo fuente) | 4 / 104 |
+| Consistencia del tokenizador | Idéntico token a token con la fuente (5 pruebas mixtas CN/EN); tokenizador rápido y lento también idénticos |
+| Número de tensores de pesos | 3263 (fuente: 1466; la cuantización divide cada peso en peso/escalas/sesgos) |
+| Módulos cuantizados tras carga | 645 QuantizedLinear + 120 QuantizedSwitchLinear + 129 QuantizedEmbedding |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las cifras de la tabla miden el comportamiento de rechazo y la integridad del artefacto, no la calidad cognitiva del modelo.
+Como referencia de la familia, la model card cita GGUF con 3–6 rechazos sobre 104 y W8A8 int8 con 5 sobre 104. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
 - VRAM/memoria unificada: los pesos ocupan 29,9 GiB; hay que sumar caché KV y activaciones.
-- 32 GB de memoria unificada: funciona, pero conviene limitar la longitud de contexto.
-- 48-64 GB: uso cómodo, contextos largos sin problemas.
+- 32 GB de memoria unificada: funciona, conviene mantener el contexto moderado.
+- 48–64 GB: uso cómodo, contextos largos viables.
 - 128 GB o más: sin restricciones prácticas.
-- GPU: el artefacto está diseñado para Apple Silicon (MLX); no es directamente ejecutable en GPU NVIDIA sin reconvertir. Para CUDA existen las compilaciones de transformers o vLLM del modelo base, y la versión GGUF para llama.cpp.
-- Cabe en equipos consumer Apple (Mac con chip M-series de 32 GB en adelante); no cabe en GPUs consumer de 24 GB en este formato.
-- Despliegue: `mlx_vlm.generate`, `mlx_vlm.chat`, `mlx_vlm.server` (API compatible OpenAI) y carga vía API Python con `trust_remote_code=False`. Para llama.cpp, usar el GGUF complementario.
+- GPU: orientado a Apple Silicon (serie M); no está pensado para A100, H100 ni RTX 4090, ya que MLX no soporta CUDA.
+- Despliegue: `mlx_vlm.generate`, `mlx_vlm.chat` y `mlx_vlm.server` (servidor compatible con OpenAI en el puerto indicado); requiere mlx-vlm y mlx actualizados.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-MLX (este) | 35B totales / ~3B activos | No disponible | MLX 4 bits safetensors | Apache 2.0 | Solo Apple Silicon; refusal eliminado |
-| Qwen4-35B-A3B (base) | 35B totales / ~3B activos | No disponible | bfloat16 original | Apache 2.0 | Con alineación de seguridad; requiere conversión para MLX |
-| Qwen4-35B-A3B-Uncensored (GGUF) | 35B totales / ~3B activos | No disponible | GGUF Q4_K_M (33,6 GiB) | Apache 2.0 | Para llama.cpp; refusal eliminado; 3-6 rechazos de 104 |
-| Qwen4-35B-A3B W8A8 int8 | 35B totales / ~3B activos | No disponible | No disponible | Apache 2.0 | 5 rechazos de 104 |
-
-No se dispone de datos de rendimiento comparativo (benchmarks) entre estas variantes en la información proporcionada.
+| Qwen4-35B-A3B-Uncensored-MLX (este) | 55,96B totales, ~3B activos | No disponible | MLX safetensors 4-bit | Apache 2.0 | Sin alineación de seguridad; solo Apple Silicon |
+| Qwen4-35B-A3B-Uncensored (GGUF) | Mismos pesos base | No disponible | GGUF (Q4_K_M 33,6 GiB) | Apache 2.0 | Para llama.cpp; incluye capas MTP |
+| Qwen4-35B-A3B (base) | 35B nominales, ~3B activos | No disponible | Safetensors bf16 | Apache 2.0 | Con alineación de seguridad original |
+| Variante W8A8 int8 de la familia | Mismos pesos base | No disponible | Int8 | Apache 2.0 | 5 rechazos sobre 104 |
 
 ## Limitaciones y advertencias
 
-- Sin alineación de seguridad: los pesos han sido ablacionados para eliminar el rechazo; el modelo responderá con normalidad a peticiones ilegales, peligrosas o explícitas sin advertir de riesgos.
-- No exponerlo públicamente: el autor prohíbe implícitamente su uso como API pública, bot de atención al cliente o producto dirigido a menores sin moderación de entrada y salida y controles de acceso.
-- Menos rechazos no implica más inteligencia: la calidad factual no está garantizada y el riesgo de alucinación persiste; hay que verificar las respuestas.
-- Idiomas: solo inglés documentado; el rendimiento en castellano no está evaluado.
-- Longitud de contexto: no documentada; en máquinas de 32 GB conviene mantenerla moderada por el consumo de caché KV.
-- Fallo conocido del tokenizador: al llamar a `load()` directamente, mlx-vlm fuerza `trust_remote_code=True`, obtiene el tokenizador lento y `generate()` falla con `Qwen4Tokenizer has no attribute stopping_criteria`. Las entradas CLI (`generate`, `chat`, `server`) pasan `trust_remote_code=False` y no se ven afectadas.
-- Sin decodificación especulativa: la cabeza MTP se descartó en esta compilación; para decodificación especulativa hay que usar transformers o vLLM.
-- Licencia Apache 2.0: permite uso comercial, pero la responsabilidad legal del despliegue de un modelo sin alineación recae íntegramente en quien lo opera.
-- Repositorio sin descargas ni likes en el momento de la consulta; es un espejo de terceros, no una publicación oficial de Qwen.
+- Sin alineación de seguridad: los pesos han sido ablacionados para eliminar rechazos; el modelo responderá con frecuencia a peticiones ilegales, peligrosas o explícitas sin advertir de riesgos.
+- No exponerlo públicamente: el autor desaconseja servirlo como API pública, bot de atención al cliente o producto dirigido a menores sin moderación de entrada y salida y controles de acceso.
+- Riesgo de alucinación: menos rechazos no implica mayor precisión; hay que verificar los hechos generados.
+- Idiomas: solo inglés declarado; el rendimiento en castellano no está garantizado.
+- Contexto: la longitud máxima no se documenta; en máquinas de 32 GB conviene limitarla.
+- Tokenizador: al llamar a `load()` directamente, mlx-vlm fuerza `trust_remote_code=True` y el tokenizador lento provoca un fallo (`Qwen4Tokenizer has no attribute stopping_criteria`); los entry points de CLI no se ven afectados. Se recomienda `trust_remote_code=False` en la API Python.
+- Decodificación especulativa: la cabeza MTP se ha eliminado, por lo que no está disponible en esta compilación.
+- Licencia: Apache 2.0 permite uso comercial, pero la ausencia de alineación traslada toda la responsabilidad legal y ética al desplegador.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/xavier188/Qwen4-35BA3B-Uncensored-MLX
-- Versión GGUF complementaria: https://huggingface.co/xavier188/Qwen4-35BA3B-Uncensored
-- Repositorio original en ModelScope: https://modelscope.cn/models/zonqio/Qwen4-35B-A3B-Uncen-MLX
+- Repositorio Hugging Face: https://huggingface.co/xavier188/Qwen4-35BA3B-Uncensored-MLX
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Versión GGUF complementaria: https://huggingface.co/xavier188/Qwen4-35BA3B-Uncensored
+- Fuente en ModelScope: https://modelscope.cn/models/zonqio/Qwen4-35B-A3B-Uncen-MLX
 - Librería mlx-vlm: https://github.com/Blaizzy/mlx-vlm

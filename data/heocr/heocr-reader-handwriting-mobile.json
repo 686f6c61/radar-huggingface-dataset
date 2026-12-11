@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "HeOCR/heocr-reader-handwriting-mobile",
+  "slug": "heocr-heocr-reader-handwriting-mobile",
+  "author": "HeOCR",
+  "url": "https://huggingface.co/HeOCR/heocr-reader-handwriting-mobile",
+  "created_at": "2026-12-11T15:00:49.000Z",
+  "updated_at": "2026-12-11T15:00:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": "onnx",
+  "languages": [
+    "he"
+  ],
+  "tags": [
+    "onnx",
+    "ocr",
+    "hebrew",
+    "handwriting",
+    "int8",
+    "mobile",
+    "ctc",
+    "image-to-text",
+    "he",
+    "base_model:HeOCR/heocr-reader-handwriting",
+    "base_model:quantized:HeOCR/heocr-reader-handwriting",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 8213055,
+  "storage_human": "8 MB",
+  "context_length": null,
+  "base_model": "HeOCR/heocr-reader-handwriting",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

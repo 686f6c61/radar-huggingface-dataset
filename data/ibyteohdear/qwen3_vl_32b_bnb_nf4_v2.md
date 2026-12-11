@@ -2,51 +2,50 @@
 
 ## Resumen
 
-`qwen3_vl_32b_bnb_nf4_v2` es una cuantizacion de 4 bits en formato bitsandbytes NF4 del modelo `prithivMLmods/Qwen3-VL-32B-Instruct-abliterated-v1`, publicado por el usuario `ibyteohdear`. Se trata, por tanto, de una variante derivada de Qwen3-VL-32B-Instruct, el modelo vision-lenguaje de 32 mil millones de parametros de la familia Qwen3, sobre la que se ha aplicado una tecnica de "abliteration" (eliminacion de rechazos) para producir una version sin censura orientada a generacion de imagen-a-texto conversacional.
+`ibyteohdear/qwen3_vl_32b_bnb_nf4_v2` es una cuantizacion de 4 bits del modelo multimodal `prithivMLmods/Qwen3-VL-32B-Instruct-abliterated-v1`, que a su vez deriva de la familia Qwen3-VL de Alibaba. Se trata de un modelo vision-lenguaje (image-text-to-text) de aproximadamente 33.360 millones de parametros, empaquetado con bitsandbytes en formato NF4 con doble cuantizacion y almacenamiento en `uint8`, pensado para reducir el peso en memoria del modelo original en bfloat16.
 
-El modelo resuelve el problema de inferir un VLM de 32B en hardware con VRAM limitada: la cuantizacion NF4 con doble cuantizacion reduce el peso de los pesos de ~64 GB en bf16 a un repositorio de 21,9 GB, manteniendo en bf16 los componentes criticos (torre visual, embeddings, normalizacion y cabeza de lenguaje). El resultado es un checkpoint cargable con `transformers` y `bitsandbytes` sin configuracion de cuantizacion adicional.
+El modelo conserva intactas en bf16 las partes mas sensibles a la precision: el encoder visual (`model.visual`), los embeddings de tokens, la capa de normalizacion final y la cabeza de lenguaje (`lm_head`). El resto de las capas lineales del transformer de lenguaje se cuantizan a 4 bits. Esto permite cargar un modelo de 32B en GPUs con menos VRAM que las necesarias para la version completa, a costa de una ligera perdida de calidad numerica.
 
-Es relevante para desarrolladores que quieran experimentar con un VLM de gran tamano en una sola GPU de 24 GB o en dos GPUs consumer, o que necesiten un modelo sin filtros de rechazo para tareas de investigacion sobre alineacion, red teaming o generacion creativa sin restricciones. No es un modelo oficial de Qwen ni ha sido validado por el equipo original; es un artefacto comunitario con cero descargas y cero likes en el momento de la consulta.
+La particularidad del linaje es que el modelo base es una version "abliterated" (tambien etiquetada como "heretic" y "uncensored"), es decir, con los mecanismos de rechazo suavizados o eliminados mediante tecnicas de edicion de pesos. Esto lo hace relevante para investigacion sobre alineamiento, evaluacion de sesgos y experimentacion con modelos sin filtros de rechazo, pero no para despliegues de produccion que requieran salvaguardas. El repositorio es de un autor individual, tiene 56 descargas y no declara licencia ni idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (torre visual + modelo de lenguaje), derivada de Qwen3-VL-32B-Instruct |
+| Arquitectura | Transformer multimodal vision-lenguaje (Qwen3-VL), cuantizado con bitsandbytes NF4 |
 | Parametros totales | 33.357.390.064 (~33,4B) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit bitsandbytes NF4 con doble cuantizacion (nested absmax), almacenamiento uint8, compute dtype bfloat16 |
+| Tipos de cuantizacion | 4-bit NF4 con doble cuantizacion (nested absmax), compute dtype bfloat16, almacenamiento uint8; visual, embed_tokens, norm y lm_head en bf16 |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (cuantizados, cargables con `transformers` + `bitsandbytes`) |
+| Formato de pesos | safetensors (repo de 49,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-VL-32B-Instruct, un transformer multimodal que combina una torre visual (procesador de imagenes) con un modelo de lenguaje de 32B. La variante `abliterated-v1` de `prithivMLmods` aplica abliteration, una tecnica de edicion de pesos que proyecta fuera las direcciones de activacion asociadas al rechazo de peticiones, produciendo un modelo que responde a instrucciones que el modelo original declinaria. No se dispone de informacion sobre el dataset de abliteration, el numero de tokens utilizados ni si hubo RLHF o DPO adicional en esta variante.
+El modelo subyacente es un Qwen3-VL de 32B, es decir, un transformer de lenguaje combinado con un encoder visual que procesa imagenes y las proyecta al espacio de tokens del modelo de lenguaje, permitiendo tareas image-text-to-text. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens, ni si hubo fases de RLHF o DPO; esa informacion pertenece al modelo original de Qwen y no se reproduce aqui.
 
-La cuantizacion de `ibyteohdear` aplica bitsandbytes 4-bit con `quant_type="nf4"` y doble cuantizacion activada, manteniendo en bf16 la torre visual (`model.visual`), los embeddings (`model.language_model.embed_tokens`), la normalizacion (`model.language_model.norm`) y la cabeza de lenguaje (`lm_head`). Esta decision preserva la precision en las capas mas sensibles a la cuantizacion (entrada/salida y vision) mientras comprime el cuerpo del transformer. No se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal.
+La innovacion de este repositorio concreto es la estrategia de cuantizacion: se aplica bitsandbytes 4-bit con `quant_type="nf4"` y doble cuantizacion para comprimir las capas lineales del modelo de lenguaje, mientras se mantienen en bfloat16 el encoder visual, los embeddings, la normalizacion y la cabeza de salida. Segun la model card, no es necesario pasar `quantization_config` al cargar, ya que la configuracion de cuantizacion viene incluida en el repositorio. Requiere `bitsandbytes`, `accelerate` y `transformers>=4.57`.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Comprension de imagen y texto combinados (pipeline `image-text-to-text`): descripcion de imagenes, respuesta a preguntas visuales, extraccion de informacion de capturas o documentos.
-- Razonamiento y respuesta a instrucciones en modo instruct.
-- Comportamiento sin censura (abliterated): responde a peticiones que el modelo original rechazaria, orientado a investigacion y red teaming.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, audio): no disponible.
+- Generacion de texto y razonamiento conversacional multi-turno.
+- Comprension de imagenes y respuesta a preguntas sobre contenido visual (pipeline image-text-to-text).
+- Generacion de codigo y matematicas (heredadas del modelo Qwen3-VL base, aunque no se documentan evaluaciones en este repo).
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible para esta cuantizacion concreta.
+- Razonamiento multi-paso y uso como agente: no confirmado en la informacion disponible.
+- Capacidades multilingues: no documentadas en este repositorio.
+- Modo "abliterated"/"uncensored": el modelo base tiene los rechazos suavizados, orientado a experimentacion sin filtros.
+- Etiquetas think: la model card de este repositorio no las menciona; no confirmado.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y red teaming: el caracter abliterated permite estudiar como un VLM de 32B responde a prompts que el modelo original rechaza, util para analizar sesgos y mecanismos de rechazo en modelos multimodales.
-- Descripcion de imagenes en pipelines de accesibilidad: el modelo puede generar texto alternativo detallado para imagenes en aplicaciones web, aprovechando la torre visual mantenida en bf16 para preservar calidad.
-- Extraccion de informacion de documentos escaneados: dado un pipeline image-text-to-text, se puede usar para convertir capturas, facturas o formularios en texto estructurado en local.
-- Prototipado de asistentes visuales en hardware consumer: con 21,9 GB de pesos cuantizados, cabe en una RTX 4090 (24 GB) o en dos GPUs de 16 GB, permitiendo iterar sin infraestructura de datacenter.
-- Generacion creativa sin restricciones: escritura de ficcion, guiones o contenido artistico donde el modelo original aplicaria filtros de seguridad, en entornos controlados de investigacion.
-- Evaluacion comparativa de cuantizaciones: sirve como referencia para medir la perdida de calidad de NF4 con doble cuantizacion frente al modelo en bf16 en tareas vision-lenguaje.
-- Analisis de imagenes en entornos offline: al ser un checkpoint local cargable con `transformers`, se puede desplegar en escenarios sin conexion donde no se permite enviar datos a APIs externas.
+- Investigacion sobre alineamiento y seguridad: permite estudiar como responde un modelo de 32B con los mecanismos de rechazo editados, comparandolo con la version original alineada, gracias a que la cuantizacion facilita ejecutarlo en hardware mas modesto.
+- Analisis de sesgos en modelos multimodales: al procesar imagenes y texto, sirve para auditar como un modelo sin filtros describe personas, escenas o contenido sensible.
+- Prototipado de asistentes vision-lenguaje en local: la cuantizacion NF4 reduce el peso en memoria, lo que permite montar demos de image-text-to-text en una sola GPU de gama alta de consumo o profesional.
+- Evaluacion de perdida de calidad por cuantizacion: util para medir cuanto degrada el esquema NF4 con doble cuantizacion respecto al modelo en bf16 en tareas de VQA y generacion.
+- Experimentacion academica con modelos abliterated: base para papers o tesis que necesiten un modelo grande sin rechazos y con capacidad visual, sin requerir un cluster de GPUs.
+- Generacion de descripciones y analisis de imagenes en entornos controlados de laboratorio: por ejemplo, etiquetado o estudio de contenido visual donde no se requieran salvaguardas de produccion.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos cuantizados ocupan ~21,9 GB; con overhead de activaciones, cache KV y el procesador visual, se recomienda un minimo de 24 GB de VRAM para contexto corto y 32-48 GB para contextos largos o batches mayores.
-- GPU recomendadas: A100 40/80 GB, H100, L40S, o dos RTX 4090/3090 en paralelo con `device_map="auto"`.
-- Cabe en GPU consumer: si, en una RTX 4090 (24 GB) con margen ajustado, o en dos RTX 3090/4090 de 24 GB. En GPUs de 16 GB no cabe en una sola unidad.
-- Opciones de despliegue: `transformers` con `bitsandbytes` y `accelerate` (requiere `transformers>=4.57`); vLLM, llama.cpp, Ollama y TGI no estan confirmados para este checkpoint NF4 concreto (llama.cpp y Ollama requeririan conversion a GGUF, no disponible en el repo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el repo pesa 49,3 GB, por lo que se necesita al menos una GPU con ~48 GB de VRAM para cargarlo completo en 4-bit (por ejemplo, A6000, A100 80GB o H100). Con offloading a CPU mediante `device_map="auto"` puede ejecutarse en GPUs mas pequenas, a costa de latencia.
+- GPU recomendadas: A100 80GB, H100, A6000 48GB para carga completa; RTX 4090 (24GB) solo con offloading parcial o cuantizaciones adicionales.
+- Cabe en GPU de consumo: no de forma completa en 24GB; requiere offloading o cuantizacion mas agresiva.
+- Opciones de despliegue: `transformers` con `bitsandbytes` y `accelerate` (metodo documentado). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este formato NF4.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ibyteohdear/qwen3_vl_32b_bnb_nf4_v2` | ~33,4B | no disponible | NF4 4-bit | no disponible | Hugging Face, 0 descargas |
-| `prithivMLmods/Qwen3-VL-32B-Instruct-abliterated-v1` (base) | ~32B | no disponible | bf16 (sin cuantizar) | no disponible | Hugging Face |
-| Qwen3-VL-32B-Instruct (original) | ~32B | no disponible | bf16, GPTQ, AWQ (segun publicacion oficial) | no disponible en esta ficha | Hugging Face, ampliamente descargado |
+| `ibyteohdear/qwen3_vl_32b_bnb_nf4_v2` | ~33,4B | no disponible | 4-bit NF4 | no disponible | Hugging Face (56 descargas) |
+| `prithivMLmods/Qwen3-VL-32B-Instruct-abliterated-v1` (base) | ~32B | no disponible | bf16 | no disponible | Hugging Face |
+| Qwen3-VL-32B-Instruct (original) | ~32B | no disponible | bf16 | no disponible en esta ficha | Hugging Face |
 
-La comparativa se limita a la cadena de derivacion del propio checkpoint; no se dispone de datos de rendimiento para comparar con alternativas de otros fabricantes.
+La comparativa se limita al linaje directo porque la informacion proporcionada no incluye datos de rendimiento ni de otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo comunitario sin validacion oficial: cero descargas y cero likes en el momento de la consulta; no hay evidencia de que la cuantizacion haya sido evaluada en tareas downstream.
-- Abliteration: la eliminacion de rechazos puede degradar la coherencia en tareas generales y aumenta el riesgo de generar contenido danino, sesgado o inexacto. Etiquetado como `not-for-all-audiences`.
-- Riesgo de alucinacion: inherente a los VLM de esta escala, especialmente en descripcion de imagenes con texto pequeno o dominios especializados; la cuantizacion NF4 puede agravarlo.
-- Perdida de calidad por cuantizacion: aunque se mantienen en bf16 la torre visual, embeddings, norm y lm_head, el cuerpo del transformer en NF4 puede degradar tareas de razonamiento y precision numerica.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; el modelo base y el original Qwen tienen sus propias condiciones que deben verificarse por separado.
-- Idiomas y contexto no documentados: no se puede garantizar soporte multilingue ni una longitud de contexto concreta.
-- Fecha de creacion en el repositorio (2026-12-08) posterior a la fecha actual de referencia habitual; verificar la integridad y procedencia del checkpoint antes de usarlo en produccion.
-- Requiere `transformers>=4.57`, `bitsandbytes` y `accelerate`; no hay garantia de compatibilidad con vLLM, TGI o llama.cpp.
+- Modelo "abliterated"/"uncensored": los mecanismos de rechazo estan suavizados o eliminados, lo que implica riesgo de generar contenido inapropiado, danino o ilegal. No apto para produccion sin capas de moderacion externas.
+- Cuantizacion 4-bit: perdida de precision respecto al bf16, con posible degradacion en tareas de razonamiento complejo, matematicas o comprension visual fina.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se documentan evaluaciones de fidelidad en este repositorio.
+- Licencia no declarada: no se puede confirmar el uso comercial; hay que remitirse al modelo base y a la licencia original de Qwen3-VL.
+- Idiomas no documentados: no se puede garantizar soporte de castellano ni de otros idiomas.
+- Longitud de contexto no especificada en este repo.
+- Repositorio de autor individual con 56 descargas y 0 likes: sin garantias de mantenimiento ni soporte.
+- Requiere `transformers>=4.57`, `bitsandbytes` y `accelerate`; el soporte en otros runtimes (vLLM, TGI) no esta documentado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ibyteohdear/qwen3_vl_32b_bnb_nf4_v2
+- Repositorio Hugging Face: https://huggingface.co/ibyteohdear/qwen3_vl_32b_bnb_nf4_v2
 - Modelo base: https://huggingface.co/prithivMLmods/Qwen3-VL-32B-Instruct-abliterated-v1
-- Repositorio de bitsandbytes: https://github.com/bitsandbytes-foundation/bitsandbytes
-- Documentacion de transformers para Qwen3-VL: https://huggingface.co/docs/transformers
-- Papers, blogs o demos adicionales: no disponibles en la informacion proporcionada.

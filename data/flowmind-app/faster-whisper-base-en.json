@@ -1,0 +1,44 @@
+{
+  "schema": 2,
+  "id": "flowmind-app/faster-whisper-base.en",
+  "slug": "flowmind-app-faster-whisper-base-en",
+  "author": "flowmind-app",
+  "url": "https://huggingface.co/flowmind-app/faster-whisper-base.en",
+  "created_at": "2026-12-11T17:29:07.000Z",
+  "updated_at": "2026-12-11T17:29:12.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 145216508,
+  "storage_human": "145 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Whisper Lesson 4 – Speeding Up or Outsourcing the Processing ...",
+      "url": "http://go/v1/ATxhcQnwnANXaxwzGAEZrOV6Nis3ntHpO2LNwGrtg0jwxQOiv1HD8E8vOxe8CM0bGbYp6Lktz_EP77XXXr-wKRsYQD62NWC7GiHfmRXHHBXK-x-2uOguo6wvm6kY2pj6CTIPSM18M2m6djrGV7tzpRCfckltn-O1sT6fVP1FktgZLFEQwcHnvkXnTdf5IaN9r7OLs96J0SgT3KyfbF9djF6egMytC5SjO3sNh9wDUmvyXMFbtjYbf4_our3C0jBc3DiS-09q7ZTGAA",
+      "snippet": "Like whisper, faster-whisper also comes with different sizes of models. Hi and welcome back! In this part, we’re going to look at some alternatives to speed stuff up or outsource the…"
+    }
+  ]
+}

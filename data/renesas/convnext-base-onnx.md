@@ -2,116 +2,103 @@
 
 ## Resumen
 
-ConvNeXt-Base-ONNX es un artefacto de despliegue publicado por Renesas que contiene el clasificador de imagenes ConvNeXt-Base en formato ONNX FP32, optimizado para ejecutarse sobre la NPU NPX6-48K de la plataforma Renesas R-Car X5H. Deriva del checkpoint timm/convnext_base.fb_in22k_ft_in1k (config de OpenMMLab convnext_base_in21k_pre_3rdparty_in1k) y cuenta con 88,6 millones de parametros con una resolucion de entrada de 448 × 448.
+ConvNeXt-Base-ONNX es la exportación a formato ONNX del modelo ConvNeXt-Base de Facebook AI (originalmente publicado en el repositorio timm), empaquetada por Renesas para su despliegue sobre el acelerador NPU NPX6-48K integrado en el SoC R-Car X5H. El modelo resuelve clasificación de imágenes sobre ImageNet-1k, partiendo de un checkpoint preentrenado en ImageNet-21k y afinado posteriormente en ImageNet-1k. La relevancia de este repositorio no reside en el modelo en sí —es un ConvNeXt-Base estándar de 88,6 millones de parámetros— sino en el flujo de despliegue: un ONNX FP32 que la cadena de herramientas MWMX de Renesas convierte automáticamente a INT8 en tiempo de compilación para ejecutarse en la NPU.
 
-Su relevancia no esta en la arquitectura en si, que es un ConvNeXt-Base estandar preentrenado en ImageNet-22k y ajustado en ImageNet-1k, sino en el flujo de despliegue: el modelo FP32 se entrega como ONNX y es el toolchain MWMX de Renesas el que realiza la conversion automatica a INT8 en tiempo de compilacion, sin necesidad de un paso de cuantizacion separado. Esto simplifica la puesta en produccion sobre silicio Renesas y da una cifra de latencia medida en hardware real (6,490 ms con un NPU de 12 nucleos a 850 MHz, batch 1).
+El autor advierte explícitamente en la model card de que el repositorio fue renombrado: anteriormente se llamaba `ConvNext-OD` y se presentaba como detector de objetos, pero el grafo solo contiene una cabeza de clasificación ImageNet-21k→1k con un único tensor de salida, sin cabeza de detección. El nombre actual refleja el contenido real. La resolución de entrada es 448×448, inferida del sufijo `_448` del checkpoint de origen.
 
-El autor advierte explicitamente de que el repositorio fue renombrado porque el nombre anterior atribuia al modelo una tarea de deteccion de objetos que no existe: el grafo tiene una unica salida correspondiente a una cabeza de clasificacion ImageNet-21k → 1k, sin cabeza de deteccion. Es, por tanto, un modelo de clasificacion de imagenes para inferencia en el borde, no un sistema de deteccion.
+Se trata de un artefacto orientado a hardware embebido automoción, no a inferencia en servidor. Su utilidad práctica está limitada a quien disponga de una placa R-Car X5H con NPU NPX6 y del runtime MWMX; para el resto de usuarios, el ONNX puede servir como referencia de exportación o para validar el propio modelo ConvNeXt-Base en frameworks estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ConvNeXt-Base (red convolucional) |
+| Arquitectura | ConvNeXt-Base (CNN pura con bloques tipo transformer) |
 | Parametros totales | 88,6 M |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | ONNX FP32 en origen; auto-cast a INT8 por el toolchain MWMX en tiempo de compilacion (no se distribuye fichero INT8) |
-| Idiomas soportados | no aplica (modelo de vision) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (FP32) |
-| Tarea | Clasificacion de imagenes |
-| Resolucion de entrada | 448 × 448 (inferida del sufijo `_448` del checkpoint) |
-| Modelo base | timm/convnext_base.fb_in22k_ft_in1k |
-| Hardware objetivo | Renesas R-Car X5H, NPU NPX6-48K |
-| Tamano del repositorio | 0,4 GB |
-| Artefactos incluidos | `fp32/convnext-base_in21k-pre_3rdparty_in1k.onnx` |
+| Longitud de contexto | no aplica (visión; entrada 448×448×3) |
+| Tipos de cuantizacion | FP32 en el artefacto publicado; INT8 auto-cast por la toolchain MWMX en tiempo de compilación |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (FP32); no se distribuye fichero INT8 separado |
+| Tarea | Clasificación de imágenes (ImageNet-1k) |
+| Modelo base | timm/convnext_base.fb_in22k_ft_in1k (config OpenMMLab `convnext_base_in21k_pre_3rdparty_in1k`) |
+| Resolución de entrada | 448 × 448 |
+| Plataforma objetivo | Renesas R-Car X5H, NPU NPX6-48K |
+| Tamaño del repositorio | 0,7 GB |
 
 ## Arquitectura y entrenamiento
 
-ConvNeXt-Base es una red convolucional pura con un diseno inspirado en los transformers de vision. Segun la model card, el checkpoint de origen es timm/convnext_base.fb_in22k_ft_in1k, correspondiente a la configuracion de OpenMMLab `convnext_base_in21k_pre_3rdparty_in1k`. El identificador del checkpoint de origen (`in21k_pre_3rdparty_in1k`) indica un preentrenamiento sobre ImageNet-21k seguido de un ajuste fino sobre ImageNet-1k, si bien la composicion exacta del dataset, el numero de tokens o imagenes vistas, el esquema de aumento de datos y el proceso de ajuste no se detallan en la informacion proporcionada. No hay RLHF, DPO ni tecnicas de alineacion, al tratarse de un clasificador supervisado y no de un modelo generativo.
+ConvNeXt-Base es una red convolucional pura que adopta decisiones de diseño propias de los transformers de visión: convoluciones depthwise de 7×7, normalización LayerNorm en lugar de BatchNorm, activación GELU, menos capas de activación por bloque y una proporción invertida de canales (4×) en el bloque MLP. El checkpoint de origen sigue el pipeline de entrenamiento de Facebook AI: preentrenamiento en ImageNet-21k y ajuste fino posterior en ImageNet-1k, tal como indica el sufijo `fb_in22k_ft_in1k` del identificador de timm.
 
-La innovacion tecnica relevante en este repositorio no esta en el entrenamiento sino en el pipeline de despliegue: el grafo ONNX se exporta en FP32 y el runtime MWMX (Middleware MX) lo compila y lo convierte automaticamente a INT8 para su ejecucion en la NPU NPX6-48K del R-Car X5H. No existe un fichero INT8 distribuido por separado ni un paso de cuantizacion manual documentado. El grafo presenta una unica salida tensorial correspondiente a la cabeza de clasificacion.
+La model card no aporta detalles sobre el número de tokens de entrenamiento, la composición del dataset más allá de ImageNet-21k/1k, ni sobre el uso de técnicas de alineación. No hay información sobre innovaciones de inferencia (decodificación especulativa, atención lineal, etc.), algo esperable en un modelo puramente convolucional de clasificación. La única particularidad técnica documentada es el flujo de despliegue: el ONNX FP32 se compila con MWMX y la propia herramienta inserta la cuantización INT8, sin que el usuario tenga que generar un modelo cuantizado por separado.
 
 ## Capacidades
 
-- Clasificacion de imagenes en las clases de ImageNet-1k, con una cabeza derivada del preentrenamiento en ImageNet-21k.
-- Procesamiento de entradas RGB a 448 × 448 pixeles.
-- Ejecucion en la NPU NPX6-48K del R-Car X5H mediante el runtime MWMX, con precision INT8 tras el auto-cast del toolchain.
-- Inferencia por lotes con batch size 1 en la configuracion medida.
-- No soporta tool calling ni function calling.
-- No soporta agentes, razonamiento multi-paso ni generacion de texto.
-- No dispone de capacidades multilingues (no procesa texto).
-- No dispone de modo thinking, vision-lenguaje, audio ni ninguna capacidad multimodal mas alla de la clasificacion de imagen.
-- No incluye cabeza de deteccion de objetos ni de segmentacion, a pesar de lo que sugeria el nombre anterior del repositorio.
+- Clasificación de imágenes en 1000 clases de ImageNet-1k.
+- Extracción de características visuales de propósito general (el backbone ConvNeXt-Base es reutilizable para tareas aguas abajo, aunque este repositorio solo incluye la cabeza de clasificación).
+- Inferencia en hardware embebido de automoción mediante la NPU NPX6-48K del R-Car X5H.
+- Ejecución en INT8 sobre NPU tras la auto-cast de la toolchain MWMX, con entrada ONNX FP32.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
+- No tiene capacidades multilingües ni modo de razonamiento (thinking mode).
+- No incluye visión generativa, audio ni detección de objetos (pese al nombre histórico del repositorio).
 
 ## Casos de uso
 
-- Clasificacion de imagenes en el borde sobre automocion: el modelo se ejecuta directamente sobre la NPU NPX6-48K del R-Car X5H, lo que permite clasificar fotogramas o imagenes de camara a bordo sin depender de conectividad ni de un servidor externo, con una latencia medida de 6,490 ms por inferencia.
-- Inspeccion visual industrial embebida: en una linea de fabricacion con una plataforma R-Car X5H, el modelo puede clasificar piezas o productos a 448 × 448 para tareas de control de calidad binario o multiclase, siempre que se reentrene o ajuste la cabeza al dominio concreto.
-- Etiquetado y curado de datasets de imagen: dado su coste computacional bajo en INT8, puede usarse para preetiquetar grandes volumenes de imagenes de 448 × 448 antes de una revision humana, reduciendo el esfuerzo de anotacion.
-- Filtrado previo en pipelines de vision: como etapa de descarte rapido antes de modelos mas costosos (por ejemplo, un detector o un modelo vision-lenguaje), clasificando escenas y descartando aquellas irrelevantes.
-- Extraccion de caracteristicas para busqueda por similitud: el backbone ConvNeXt puede emplearse para obtener embeddings de imagen y alimentar un indice vectorial, aunque esta funcionalidad no esta documentada ni verificada en la model card y requeriria exponer una capa intermedia del grafo.
-- Validacion de toolchain y benchmarking de NPU: el repositorio sirve como caso de referencia para verificar que el flujo ONNX FP32 → MWMX → INT8 funciona correctamente sobre R-Car X5H, y para comparar la particion de 12 nucleos frente a configuraciones alternativas.
-- Analitica de video en retail o espacios publicos: conteo o categorizacion agregada de escenas, sujeto a las limitaciones de exactitud no publicadas y a las consideraciones legales y de privacidad aplicables.
+- Clasificación de imágenes en cabina o dominio del vehículo: el modelo puede etiquetar fotogramas capturados por cámaras a bordo sobre el SoC R-Car X5H, aprovechando la inferencia INT8 en NPU con latencia de milisegundos y sin depender de conectividad a la nube.
+- Preprocesado de pipelines de percepción automoción: usar la salida de 1000 clases como señal auxiliar de contexto (tipo de escena, presencia de objetos genéricos) antes de etapas más específicas, siempre que se acepte que no es un detector.
+- Validación de la toolchain MWMX: el artefacto sirve como caso de prueba reproducible para verificar que la cadena de compilación ONNX→INT8→NPU funciona correctamente en una placa X5H antes de portar modelos propios.
+- Clasificación de imágenes industriales o de inspección: con un ajuste fino adicional sobre el backbone (fuera del alcance de este repo), podría adaptarse a control de calidad visual en líneas de producción embebidas.
+- Referencia de exportación ONNX: desarrolladores que necesiten comparar su propia exportación de ConvNeXt-Base contra una versión validada por un fabricante de silicio pueden usar este grafo como baseline.
+- Prototipado en entornos sin GPU: al ser un ONNX de 0,7 GB, puede ejecutarse en CPU con ONNX Runtime para pruebas funcionales de la cabeza de clasificación antes de pasar al hardware objetivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de exactitud (top-1/top-5) en la informacion disponible: la model card indica explicitamente "TBD — not yet measured/published for this repo". El unico dato de rendimiento publicado es de latencia, medido con hardware-in-the-loop sobre silicio R-Car X5H real mediante el runtime MWMX (pipeline CI "APM80", target de rendimiento de envio).
+La model card solo publica una medida de latencia en hardware, no resultados de precisión (accuracy marcada como TBD).
 
-| Runtime | Precision | Dispositivo | Latencia (ms) | Tipo |
+| Runtime | Precisión | Dispositivo | Latencia | Tipo |
 |---|---|---|---|---|
-| MWMX Runtime | INT8 (auto) | X5H · 1× NPU · 12 nucleos · 850 MHz | 6,490 | Medido |
+| MWMX Runtime | INT8 (auto) | X5H · 1× NPU · 12 núcleos · 850 MHz | 6,490 ms | Medida (HIL) |
 
-Condiciones de la medicion: un solo NPU, batch size 1, entrada de 3 × 448 × 448. El autor indica que la particion de 1 nucleo de IA no compilo en el pipeline CI de origen, por lo que solo esta disponible el resultado de 12 nucleos, y confirma que el fallo de compilacion con 1 nucleo seguia produciendose en la ejecucion de benchmark del 2026-09-16.
+Condiciones: batch size 1, entrada 3×448×448, hardware-in-the-loop sobre silicio físico R-Car X5H, pipeline CI `metawaremx_runtime` (objetivo APM80). Solo está disponible el resultado con 12 núcleos de IA; la compilación para 1 núcleo falló en el pipeline y seguía fallando en la ejecución del 2026-09-16.
+
+No se han publicado resultados de benchmarks de precisión (top-1/top-5 en ImageNet) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware principal: placa Renesas R-Car X5H con NPU NPX6-48K. Es un requisito imprescindible para reproducir la latencia publicada.
-- Configuracion medida: 1 × NPU, 12 nucleos de IA, 850 MHz, batch 1, entrada 3 × 448 × 448, precision INT8.
-- Configuracion de 1 nucleo: no disponible, la compilacion falla segun el autor.
-- Pesos en disco: aproximadamente 354 MB en FP32 (88,6 M de parametros × 4 bytes); cerca de 89 MB equivalentes en INT8. Estimacion propia, no publicada en la model card.
-- Memoria para inferencia: el modelo es pequeno (88,6 M de parametros) y cabe holgadamente en cualquier GPU de consumo actual; no obstante, no se han publicado cifras oficiales de VRAM ni de memoria del sistema. Como referencia orientativa, con pesos FP32 y activaciones para batch 1 a 448 × 448 el consumo deberia situarse en el rango de 1 a 2 GB, pero se trata de una estimacion no verificada.
-- GPU recomendadas: no disponibles. El modelo no esta publicado con soporte oficial para CUDA, ROCm ni Metal; su destino declarado es la NPU NPX6.
-- Opciones de despliegue: runtime MWMX de Renesas sobre R-Car X5H. Al ser un grafo ONNX estandar, podria ejecutarse con ONNX Runtime en CPU o GPU, pero esta via no esta documentada ni validada por el autor y las latencias serian muy distintas de la publicada.
-- Throughput: no disponible. Solo se publica latencia por inferencia con batch 1.
-- Requisitos previos declarados: placa R-Car X5H con NPU NPX6, runtime MWMX y la CLI de Hugging Face para la descarga (`hf download Renesas/ConvNeXt-Base-ONNX --repo-type=model --include "fp32/*"`).
+- VRAM estimada para inferencia: no aplica en el destino; el modelo se ejecuta en NPU. En GPU/CPU con ONNX Runtime, el grafo FP32 de 88,6 M de parámetros ocupa aproximadamente 0,35 GB en FP32 y unos 0,09 GB en INT8, más activaciones.
+- GPU recomendadas: no disponible para el flujo objetivo; cualquier GPU con soporte ONNX Runtime puede ejecutar el grafo FP32 para pruebas.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna para inferencia ONNX FP32; el destino real es la NPU NPX6-48K del R-Car X5H.
+- Opciones de despliegue: runtime MWMX nativo de Renesas (obligatorio para la NPU); ONNX Runtime para validación en CPU/GPU.
+- Latencia y throughput: 6,490 ms por imagen con batch 1 en la configuración de 12 núcleos a 850 MHz; no se publica throughput agregado.
+- Prerrequisitos: placa R-Car X5H con NPU NPX6, runtime MWMX y Hugging Face CLI para descargar los pesos.
 
 ## Comparativa con modelos similares
 
-No se han publicado resultados de exactitud ni de latencia comparables en la informacion disponible para ninguno de los modelos de la tabla, por lo que las celdas de rendimiento se marcan como no disponibles.
-
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Entrada | Tarea | Licencia | Despliegue objetivo |
 |---|---|---|---|---|---|
-| Renesas/ConvNeXt-Base-ONNX (este modelo) | 88,6 M | 448 × 448 | Latencia 6,490 ms en X5H (12 nucleos, INT8); exactitud no disponible | Apache-2.0 | ONNX FP32 en Hugging Face, destino NPU NPX6 |
-| timm/convnext_base.fb_in22k_ft_in1k | no disponible en la informacion proporcionada (mismo checkpoint de origen) | no disponible | no disponible | no disponible | Pesos PyTorch en Hugging Face |
-| ConvNeXt-Base (config OpenMMLab `convnext_base_in21k_pre_3rdparty_in1k`) | no disponible | 448 × 448 segun el sufijo del checkpoint | no disponible | no disponible | Repositorio MMPreTrain |
-| Otros clasificadores ONNX para borde (por ejemplo MobileNet o EfficientNet en variantes ligeras) | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
+| Renesas/ConvNeXt-Base-ONNX | 88,6 M | 448×448 | Clasificación ImageNet-1k | Apache 2.0 | NPU NPX6 (R-Car X5H) |
+| timm/convnext_base.fb_in22k_ft_in1k | 88,6 M | 224×224 (por defecto) | Clasificación ImageNet-1k | Apache 2.0 | GPU/CPU (PyTorch) |
+| ConvNeXt-Tiny (timm) | 28,6 M | 224×224 | Clasificación ImageNet-1k | Apache 2.0 | GPU/CPU |
+| ResNet-50 (torchvision) | 25,6 M | 224×224 | Clasificación ImageNet-1k | BSD-3 | GPU/CPU |
 
-En la practica, la comparacion directa mas relevante es contra el checkpoint timm original del que deriva, ya que comparten pesos; la diferencia entre ambos es el formato (ONNX frente a PyTorch) y el proceso de conversion a INT8. Cualquier afirmacion sobre perdida de exactitud por la cuantizacion queda pendiente de la publicacion de metricas por parte del autor.
+La comparación con alternativas de la misma categoría en hardware embebido de Renesas no está disponible en la información proporcionada. Frente al checkpoint original de timm, la diferencia principal es la resolución de entrada (448 frente a 224) y el empaquetado ONNX para NPU.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de nomenclatura: el autor advierte que el repositorio fue renombrado porque el nombre anterior atribuia al modelo deteccion de objetos. El grafo contiene una unica salida de clasificacion y no existe cabeza de deteccion. Si el objetivo era deteccion, hay que confirmar el checkpoint previsto.
-- Ausencia de metricas de exactitud: no se han publicado valores de top-1 ni top-5 para este repositorio. No es posible cuantificar la degradacion introducida por el auto-cast a INT8.
-- Cuantizacion automatica sin control del usuario: la conversion a INT8 la realiza el toolchain MWMX en tiempo de compilacion; no se documenta calibracion ni verificacion de precision posterior al cast.
-- Fallo de compilacion con 1 nucleo de IA: solo esta disponible la configuracion de 12 nucleos, lo que limita el uso en escenarios con presupuesto energetico muy restringido.
-- Dependencia de hardware propietario: reproducir las cifras publicadas exige una placa Renesas R-Car X5H con NPU NPX6-48K y el runtime MWMX. La ruta alternativa con ONNX Runtime no esta documentada.
-- Dominio limitado a clasificacion ImageNet: el modelo clasifica en las 1000 clases de ImageNet-1k. Su uso en dominios especificos (industrial, medico, automocion) requerira ajuste fino con datos propios.
-- Sin datos sobre sesgos: no hay evaluacion de sesgos ni de equidad por clase, subpoblacion o condiciones de iluminacion. Es un riesgo relevante en despliegues de vision sobre personas.
-- Riesgo de clasificacion erronea con alta confianza: como cualquier clasificador softmax, puede producir predicciones incorrectas con probabilidad alta en entradas fuera de distribucion. Se recomienda umbral de confianza y validacion con datos representativos del dominio.
-- Idiomas: no aplica; el modelo no procesa texto.
-- Licencia: Apache-2.0 permite uso comercial y modificacion, pero conviene verificar por separado la licencia y los terminos del checkpoint de origen timm/convnext_base.fb_in22k_ft_in1k y las condiciones de uso de los datos de ImageNet para el caso concreto de despliegue.
-- Madurez del repositorio: 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad.
-- Advertencia de seguridad: la model card es contenido generado por el autor y debe tratarse como referencia de datos, no como instrucciones de ejecucion.
+- El nombre histórico `ConvNext-OD` sugería detección de objetos, pero el grafo no contiene cabeza de detección; usarlo para localización de objetos produciría resultados incorrectos.
+- La precisión (accuracy) no está medida ni publicada para este repositorio; no hay garantía documentada de que la auto-cast INT8 preserve la precisión del modelo FP32 original.
+- Solo se ha validado la compilación para 12 núcleos de IA; la configuración de 1 núcleo falla de forma reproducible.
+- Requiere hardware propietario (R-Car X5H con NPU NPX6) y el runtime MWMX; no es desplegable en infraestructura estándar sin conversión adicional.
+- Modelo de visión sin capacidades de lenguaje, razonamiento o agentes; no admite tool calling.
+- Riesgo de sesgo heredado de ImageNet-21k/1k: las 1000 clases son genéricas y no cubren dominios específicos de automoción, lo que puede provocar clasificaciones erróneas en escenas de conducción.
+- Licencia Apache 2.0 permite uso comercial, pero la licencia del checkpoint base de timm y de los datos de entrenamiento debe verificarse por separado según el caso de uso.
+- El repositorio figura con 0 descargas y 0 likes, y la model card está marcada como recién renombrada; conviene confirmar con el autor qué checkpoint se pretendía publicar si el objetivo real era detección.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Renesas/ConvNeXt-Base-ONNX
-- Modelo base en Hugging Face: https://huggingface.co/timm/convnext_base.fb_in22k_ft_in1k
-- Configuracion de OpenMMLab MMPreTrain: https://github.com/open-mmlab/mmpretrain/blob/main/configs/convnext/metafile.yml
-- Sitio de Renesas: https://www.renesas.com/
-- Pagina de productos de Renesas: https://www.renesas.com/en/products
-- Renesas Electronics en Wikipedia (ingles): https://en.wikipedia.org/wiki/Renesas_Electronics
-- Renesas Electronics en Wikipedia (aleman): https://de.wikipedia.org/wiki/Renesas_Electronics
-- Renesas Electronics en Wikipedia (frances): https://fr.wikipedia.org/wiki/Renesas_Electronics
+- Repositorio Hugging Face: https://huggingface.co/Renesas/ConvNeXt-Base-ONNX
+- Modelo base en timm: https://huggingface.co/timm/convnext_base.fb_in22k_ft_in1k
+- Configuración OpenMMLab de referencia: https://github.com/open-mmlab/mmpretrain/blob/main/configs/convnext/metafile.yml
+- Renesas Electronics (sitio corporativo): https://www.renesas.com/en
+- Renesas, página de productos: https://www.renesas.com/en/products
+- Renesas, información corporativa: https://www.renesas.com/en/about

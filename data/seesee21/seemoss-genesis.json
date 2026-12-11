@@ -52,16 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "SeeMoss-Genesis checkpoint AI model | Social Diffusion",
-      "url": "https://socialdiff.net/checkpoints/62899",
-      "snippet": "Explore SeeMoss-Genesis, a checkpoint AI image model for MOSS Image. See its versions, details, and images created with it on Social Diffusion."
-    },
-    {
-      "title": "SeeSee21 (Sebastian) - Hugging Face",
-      "url": "https://huggingface.co/SeeSee21",
-      "snippet": "👋 Welcome to my profile! I’m currently working on several AI-related projects, including optimized checkpoints, streamlined workflows, and custom LoRAs. I also enjoy creating AI-generated images ..."
-    }
-  ]
+  "sources": []
 }

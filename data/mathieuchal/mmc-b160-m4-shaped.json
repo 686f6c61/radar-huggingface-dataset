@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "Mathieuchal/mmc-b160-m4-shaped",
+  "slug": "mathieuchal-mmc-b160-m4-shaped",
+  "author": "Mathieuchal",
+  "url": "https://huggingface.co/Mathieuchal/mmc-b160-m4-shaped",
+  "created_at": "2026-12-11T15:35:19.000Z",
+  "updated_at": "2026-12-11T15:35:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "unconditional-image-generation",
+  "library": "diffusers",
+  "languages": [],
+  "tags": [
+    "diffusers",
+    "safetensors",
+    "one-step-generation",
+    "class-conditional",
+    "imagenet",
+    "pixel-space",
+    "optimal-transport",
+    "unconditional-image-generation",
+    "dataset:ILSVRC/imagenet-1k",
+    "arxiv:2612.10032",
+    "arxiv:2610.20331",
+    "base_model:jaykim1102/priming",
+    "base_model:finetune:jaykim1102/priming",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 115063936,
+  "parameters_human": "115.1M",
+  "storage_bytes": 466303196,
+  "storage_human": "466 MB",
+  "context_length": null,
+  "base_model": "jaykim1102/priming",
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "One-step class-conditional image generation",
+      "dataset": "ImageNet 256x256",
+      "metric": "FID-50k (mean of 3 sampling seeds)",
+      "value": 1.224
+    },
+    {
+      "task": "One-step class-conditional image generation",
+      "dataset": "ImageNet 256x256",
+      "metric": "FDr5 (mean normalized Fréchet distance, 5 encoders)",
+      "value": 10.8
+    }
+  ],
+  "sources": []
+}

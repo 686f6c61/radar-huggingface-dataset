@@ -2,96 +2,91 @@
 
 ## Resumen
 
-Y-QB-2B-Omini es un checkpoint experimental de tipo texto desarrollado por el usuario MuXue1230, construido como un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-2B-Base. A pesar del nombre "Omini", que sugiere un modelo omnicomprensivo con audio y visión, el autor aclara explícitamente que se trata de una vista previa de desarrollo centrada únicamente en texto, y que el nombre del proyecto se conserva para el modelo completo que planea publicar en el futuro. El modelo no incluye pesos base: el repositorio contiene únicamente tensores LoRA en FP32 con rango 8 y alpha 16, distribuidos en rutas externas y de memoria separadas.
+Y-QB-2B-Omini es un checkpoint experimental de ajuste fino mediante LoRA sobre el modelo base Qwen/Qwen3.5-2B-Base, publicado por el usuario MuXue1230. A pesar del nombre "Omini", que sugiere un modelo omni (audio, visión y texto), la propia model card aclara que se trata de una vista previa de desarrollo exclusivamente textual: no es un modelo multimodal completo, sino un primer paso hacia un proyecto mayor que conserva la denominación por motivos de continuidad. El repositorio contiene únicamente los tensores del adaptador LoRA (rango 8, alpha 16) en FP32, no los pesos del modelo base.
 
-La relevancia de este modelo es limitada y debe entenderse en clave de investigación temprana. El propio autor reconoce que la aceptación conductual no ha sido superada ("NOT PASSED") y que las métricas de revisión local son bajas: 13/25 en respuestas externas, 17/25 en el canal de memoria y 0/8 en trayectorias completas. Estas cifras provienen de conjuntos de retención de desarrollo reutilizados repetidamente, no de un benchmark ciego e independiente, por lo que no deben interpretarse como una evaluación rigurosa de capacidades.
+El modelo se distribuye como un conjunto de archivos safetensors con tensores LoRA nombrados de forma explícita, con rutas separadas para el canal externo y el de memoria, y no como un directorio PEFT estándar. Esto implica que no puede cargarse con las utilidades habituales de PEFT sin el cargador y el protocolo de inferencia específicos que el autor publica en un Space de Hugging Face. La licencia del adaptador es MIT, mientras que el modelo base se distribuye aparte bajo Apache 2.0.
 
-El modelo está pensado para experimentación con protocolos de memoria, validación de alcance e interrupciones, usando un arnés en C# que gestiona commits de memoria y olvido. No es un modelo listo para producción ni para uso general: es un artefacto de investigación con licencia MIT sobre el adaptador, mientras que el modelo base mantiene su licencia Apache 2.0 original.
+Su relevancia es limitada y de carácter experimental: el propio autor declara que la aceptación conductual no se ha superado y que las evaluaciones locales son holdouts de desarrollo reutilizados, no un benchmark ciego independiente. Está pensado para quienes quieran reproducir o auditar el protocolo de entrenamiento y evaluación del autor, no para uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (adaptador LoRA sobre Qwen/Qwen3.5-2B-Base) |
-| Parametros totales | no disponible (el adaptador LoRA tiene rango 8, alpha 16; el base es de 2B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los tensores del adaptador están en FP32; el base se distribuye en BF16 no cuantizado) |
-| Idiomas soportados | chino (zh) |
-| Licencia | MIT para el adaptador y la documentación; Apache 2.0 para el modelo base |
-| Formato de pesos | safetensors (tensores LoRA con nombres exactos, no es un directorio PEFT estándar) |
+| Arquitectura | Transformer (modelo base Qwen/Qwen3.5-2B-Base) con adaptador LoRA de rango 8 y alpha 16 |
+| Parametros totales | No disponible (el adaptador LoRA es de rango 8; los parámetros del base no se detallan en la información) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los tensores del adaptador se distribuyen en FP32; el base en BF16) |
+| Idiomas soportados | Chino (zh) |
+| Licencia | MIT para el adaptador; el base Qwen/Qwen3.5-2B-Base bajo Apache 2.0 |
+| Formato de pesos | safetensors (tensores LoRA; no es un directorio PEFT estándar ni un modelo autónomo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Qwen/Qwen3.5-2B-Base, un transformer de 2.000 millones de parámetros en precisión BF16, revisión `b1485b2fa6dfa1287294f269f5fb618e03d52d7c`. Sobre esta base se aplica un adaptador LoRA de rango 8 y alpha 16, con tensores entrenables en FP32 organizados en dos rutas separadas: una externa y otra de memoria. Los archivos bajo `checkpoints/r21-clean/` contienen estos tensores con nombres exactos y no constituyen un modelo base autónomo ni un directorio de adaptador PEFT convencional; requieren un cargador específico y un protocolo de inferencia propio disponible en el código fuente del Space del autor.
+El modelo se construye sobre Qwen/Qwen3.5-2B-Base, en la revisión `b1485b2fa6dfa1287294f269f5fb618e03d52d7c`, mediante un ajuste LoRA de rango 8 y alpha 16 cuyos tensores se almacenan en FP32. Los pesos se organizan en dos rutas diferenciadas, una externa y otra de memoria, y se acompañan de un archivo `release.json` que registra los módulos objetivo, los hashes inmutables y la revisión local completa. No se incluyen pesos del modelo base en el repositorio.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El autor menciona que el corpus de entrenamiento incluye atribución del NUS SMS corpus (documentada en `NOTICE.md`), pero la licencia del modelo no relicencia dicho corpus. El entrenamiento y las pruebas se ejecutan localmente. La innovación técnica destacable es el protocolo de inferencia con rutas separadas para respuestas externas y memoria, junto con un arnés en C# que gestiona validación de alcance, commits de memoria, interrupciones y olvido. La percepción y el diálogo de corta duración están acotados, y el historial eliminado no se usa como fuente de recuperación en inferencia.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. La model card menciona atribución al NUS SMS Corpus en `NOTICE.md`, lo que sugiere el uso de ese corpus como parte de los datos, aunque la licencia del modelo no relicencia el corpus de entrenamiento. El protocolo de inferencia y el cargador asociado se publican en el Space del autor, junto con un arnés en C# que gestiona la validación de alcance, los commits de memoria, la interrupción y el olvido.
 
 ## Capacidades
 
-- Generación de texto en chino, orientada a diálogo y respuestas externas.
-- Canal de memoria separado para almacenar y recuperar información entre turnos, con commits gestionados por el arnés.
-- Soporte de protocolo de inferencia con rutas externas y de memoria diferenciadas.
-- Validación de alcance y gestión de interrupciones mediante el arnés en C#.
-- Mecanismo de olvido: el historial eliminado no se recupera como fuente de inferencia.
-- Capacidades de razonamiento multi-paso limitadas y no verificadas; el autor advierte que el modelo puede perder restricciones, atribuir mal acciones y confundir planes con resultados.
-- No soporta tool calling ni function calling de forma documentada.
-- No soporta visión ni audio, a pesar del nombre del proyecto.
-- No hay soporte multilingüe documentado más allá del chino.
-- No dispone de modo "thinking" ni capacidades especiales adicionales.
+- Generación de texto en chino, heredada del modelo base y del ajuste LoRA.
+- Canal de memoria separado, diseñado para codificar y recuperar información dentro de las trayectorias de conversación.
+- Canal externo para respuestas y gestión de alcance mediante el arnés de validación.
+- Soporte de interrupción y olvido de historial gestionado por el arnés en C#.
+- Capacidades multimodales (audio, visión): no disponibles; el modelo es exclusivamente textual.
+- Soporte de tool calling / function calling: no disponible en la información.
+- Soporte de agentes y razonamiento multi-paso: previsto en el diseño, pero la model card indica fallos en trayectorias completas (0/8) y pérdida de restricciones.
+- Modo de razonamiento o etiquetas think: no disponible en la información.
 
 ## Casos de uso
 
-- Investigación sobre protocolos de memoria en modelos de lenguaje: el modelo permite experimentar con rutas separadas de memoria y respuestas externas, usando el arnés en C# para gestionar commits y olvido. Es adecuado porque el autor ha diseñado explícitamente este mecanismo y lo documenta en `release.json`.
-- Validación de alcance en agentes conversacionales: el arnés permite comprobar si el modelo respeta restricciones de alcance y gestiona interrupciones, lo que sirve para estudiar fallos de atribución de acciones en entornos controlados.
-- Estudio de olvido selectivo: el modelo permite verificar que el historial eliminado no se utiliza como fuente de recuperación, un caso útil para investigar privacidad y gestión de contexto en diálogos multi-turno.
-- Pruebas de evaluación conductual con conjuntos de retención: investigadores pueden replicar las métricas locales del autor (13/25, 17/25, 0/8) para comparar variantes del adaptador o protocolos de inferencia.
-- Desarrollo de cargadores personalizados: dado que los tensores no son un directorio PEFT estándar, el modelo sirve como caso de prueba para implementar cargadores que respeten los nombres exactos y las dos rutas de tensores.
-- Docencia sobre limitaciones de modelos pequeños: el modelo ilustra de forma concreta los fallos típicos de un adaptador LoRA de rango bajo sobre una base de 2B en tareas de memoria y razonamiento multi-paso, con métricas explícitas de fracaso.
-- Experimentación con modelos base de 2B en chino: permite comparar el efecto del adaptador frente al base Qwen3.5-2B-Base en tareas de diálogo y memoria, siempre en un entorno de investigación.
+- Investigación y auditoría del protocolo de entrenamiento: el repositorio incluye `release.json`, hashes y un informe de revisión local que permiten reproducir y verificar el proceso de ajuste LoRA sobre Qwen3.5-2B-Base.
+- Estudio de canales de memoria en conversación: el modelo separa una ruta de memoria de una ruta externa, lo que lo hace útil para experimentar con codificación y recuperación de memoria en diálogos acotados, aunque el autor advierte de fallos de codificación.
+- Evaluación de arneses de validación de alcance: el arnés en C# permite probar mecanismos de interrupción y olvido de historial, útil para quienes investigan control de contexto en agentes.
+- Reproducción de experimentos locales: dado que el entrenamiento y las pruebas se ejecutan en local, sirve como banco de pruebas para pipelines de ajuste LoRA de bajo coste sobre modelos de 2B.
+- Docencia sobre limitaciones de modelos post-entrenados: el modelo documenta explícitamente sus fallos (13/25 en respuestas externas, 17/25 en canal de memoria, 0/8 en trayectorias completas), lo que lo convierte en un caso de estudio sobre evaluación honesta.
+- Desarrollo de cargadores personalizados: al no ser un directorio PEFT estándar, requiere un cargador propio, lo que puede interesar a quien diseñe herramientas de carga de adaptadores no convencionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor proporciona únicamente métricas de revisión local sobre conjuntos de retención de desarrollo reutilizados, que no constituyen un benchmark ciego e independiente:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card incluye únicamente métricas de revisión local sobre holdouts de desarrollo reutilizados:
 
-| Metrica local | Resultado |
+| Metrica (revision local, holdouts de desarrollo) | Resultado |
 |---|---|
 | Respuestas externas | 13/25 |
 | Canal de memoria | 17/25 |
 | Trayectorias completas | 0/8 |
 | Aceptacion conductual | NO SUPERADA |
 
+El autor advierte que el éxito en el envío del protocolo no equivale a corrección semántica y que estas cifras no constituyen un benchmark ciego independiente.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma específica. El adaptador LoRA en FP32 es pequeño (rango 8 sobre una base de 2B), pero requiere cargar el modelo base Qwen3.5-2B-Base en BF16, que ocupa aproximadamente 4 GB de VRAM solo en pesos.
-- GPU recomendadas: no disponible. Por el tamaño del base (2B), cabría en GPUs de consumo como RTX 3060 de 12 GB o RTX 4090, pero el autor no documenta requisitos ni pruebas en hardware concreto.
-- Cabe en GPU de consumo: probablemente sí, dado el tamaño del base, pero no está confirmado por el autor.
-- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI. El autor indica que el cargador y el protocolo de inferencia están en el código fuente del Space, y que las pruebas se ejecutan localmente con un arnés en C#.
+- VRAM estimada para inferencia: no disponible en la información; depende del modelo base Qwen/Qwen3.5-2B-Base (2B parámetros) más el adaptador LoRA en FP32, que es de pequeño tamaño (repositorio de 0,6 GB).
+- GPU recomendadas: no disponibles en la información; por el tamaño del base (2B), cabría esperar ejecución en GPUs de consumo, pero no se confirma.
+- Compatibilidad con GPU de consumo: probable por el tamaño del base, aunque no confirmada en la información.
+- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI; el autor indica que el cargador y el protocolo de inferencia están en el Space de Hugging Face y que la validación se realiza con un arnés en C#.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Y-QB-2B-Omini | 2B (base) + LoRA r8 | no disponible | MIT (adaptador) / Apache 2.0 (base) | Hugging Face, experimental | Solo chino, aceptación conductual no superada |
-| Qwen/Qwen3.5-2B-Base | 2B | no disponible | Apache 2.0 | Hugging Face | Modelo base sin adaptador; capacidades generales no evaluadas aquí |
-| Alternativas de 2B comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de información sobre modelos comparables en la documentación proporcionada |
+No disponible. La información proporcionada no incluye comparaciones con otros modelos de la misma categoría, y el carácter experimental y no estándar del adaptador dificulta una comparación directa.
 
 ## Limitaciones y advertencias
 
-- Aceptación conductual no superada: el autor declara explícitamente "NOT PASSED" y advierte que el modelo puede perder restricciones, atribuir mal acciones, confundir planes con resultados y fallar al codificar memoria.
-- Métricas de evaluación débiles y no independientes: los conjuntos de retención se han reutilizado repetidamente y no son un benchmark ciego; el éxito en el protocolo no implica corrección semántica.
-- Riesgo elevado de alucinación y de errores de atribución en tareas multi-paso, reconocido por el autor.
-- Idiomas: solo chino documentado; no hay soporte multilingüe verificado.
-- Contexto: longitud no disponible; la percepción y el diálogo de corta duración están acotados según el autor.
-- Licencia: el adaptador es MIT, pero el modelo base Qwen3.5-2B-Base se distribuye bajo Apache 2.0 y debe cumplirse por separado. La licencia del modelo no relicencia el corpus de entrenamiento (NUS SMS corpus, atribuido en `NOTICE.md`).
-- Formato no estándar: los tensores no son un directorio PEFT convencional ni un modelo autónomo; requieren cargador y protocolo específicos, lo que complica su integración en pipelines estándar.
-- No apto para producción: es una vista previa de desarrollo con 0 descargas y 0 likes en el momento de la consulta, sin validación externa.
-- No incluye audio ni visión a pesar del nombre "Omini"; el proyecto completo está planificado pero no disponible.
+- Aceptación conductual no superada: el autor declara explícitamente que el modelo puede perder restricciones, atribuir mal las acciones, confundir planes con resultados o fallar al codificar memoria.
+- No es un modelo omni: pese al nombre, es exclusivamente textual; las capacidades de audio y visión son parte de un plan futuro, no del checkpoint actual.
+- No es un adaptador PEFT estándar: los tensores LoRA requieren un cargador y un protocolo de inferencia específicos; no puede cargarse con las utilidades habituales de PEFT.
+- Evaluación no independiente: las métricas proceden de holdouts de desarrollo reutilizados, no de un benchmark ciego, por lo que pueden estar sobreajustadas al proceso de desarrollo.
+- Idioma limitado al chino, según la etiqueta de idioma del repositorio.
+- Longitud de contexto no documentada, lo que impide planificar su uso en conversaciones largas.
+- Licencia: el adaptador es MIT, pero el modelo base se distribuye aparte bajo Apache 2.0; el corpus de entrenamiento (NUS SMS Corpus) no queda relicenciado por la licencia del modelo.
+- Sin datos de benchmarks estándar ni de rendimiento en producción, lo que desaconseja su uso comercial o en entornos críticos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MuXue1230/Y-QB-2B-Omini
-- Código fuente del Space (cargador y protocolo de inferencia): https://huggingface.co/spaces/MuXue1230/Y/tree/main
+- Space con el cargador y el protocolo de inferencia: https://huggingface.co/spaces/MuXue1230/Y/tree/main
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B-Base
-- Revisión del base: `b1485b2fa6dfa1287294f269f5fb618e03d52d7c`
+- Estado de entrenamiento y revisión (referenciado en la model card): TRAINING_STATUS.md (en el repositorio del modelo)
+- Atribución del corpus (referenciado en la model card): NOTICE.md (en el repositorio del modelo)

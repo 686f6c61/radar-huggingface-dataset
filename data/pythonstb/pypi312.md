@@ -2,97 +2,99 @@
 
 ## Resumen
 
-La ficha corresponde al repositorio de Hugging Face `PythonSTB/pypi312`, publicado por el usuario PythonSTB. En el momento de la consulta, la informacion disponible es practicamente nula: no se declara pipeline, licencia, idiomas, arquitectura ni tipo de modelo. El unico dato objetivo es el tamano del repositorio, 0,2 GB, junto con 0 descargas y 1 like.
+PythonSTB/pypi312 no es un modelo de inteligencia artificial, sino un repositorio de paquetes Python empaquetados como wheels para Android. Lo publica el usuario PythonSTB (firmado como "Rimi") y su funcion es ofrecer un indice compatible con PEP 503 desde el que `pip` puede descargar extensiones nativas compiladas para Python 3.12 sobre Android. El repositorio resuelve un problema concreto de la cadena de herramientas: la mayoria de proyectos con codigo C/C++/Fortran (numpy, scipy, pandas, duckdb, lxml) no publican wheels para `android_24_arm64_v8a` ni `android_24_x86_64`, lo que obliga a compilar en el dispositivo o a cruzar compilacion manualmente.
 
-No es posible confirmar que se trate de un modelo de lenguaje. El identificador "pypi312" sugiere, sin ninguna confirmacion oficial, que el contenido podria estar relacionado con el indice de paquetes de Python o con un artefacto de empaquetado para Python 3.12, pero esto es una inferencia a partir del nombre y no un hecho verificado. Las fechas de creacion y actualizacion del repositorio (13 de septiembre de 2026) son posteriores a la fecha habitual de publicacion de modelos y no se acompanan de ningun anuncio tecnico.
+El repositorio tiene un tamano de 1,4 GB y contiene wheels con etiquetas de plataforma especificas de Android (API 24 o superior) para dos arquitecturas: arm64-v8a (dispositivos reales) y x86_64 (emuladores). Se integra con la aplicacion PythonSTB, que incorpora un gestor de paquetes propio (PipManager) y un terminal con salida de `pip` en vivo.
 
-Por tanto, esta ficha no puede evaluar capacidades, rendimiento ni idoneidad del contenido. Se limita a documentar los metadatos verificables y a marcar explicitamente como "no disponible" todo aquello que no ha podido confirmarse, siguiendo el criterio de no inventar datos.
+Es relevante para desarrolladores que ejecutan Python embebido en Android (Termux, Chaquopy, apps con CPython embebido, Kivy/BeeWare, scripts de automatizacion en movil) y que necesitan bibliotecas cientificas o de red sin recurrir a compilacion local. No contiene pesos, tokenizador ni pipeline de inferencia; los tags de Hugging Face (`pip`, `python`, `android`, `wheels`) describen el tipo de artefacto, no un modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible |
-| Tamano del repositorio | 0,2 GB |
-| Pipeline declarado | no disponible |
-| Etiquetas | `region:us` |
-| Descargas | 0 |
-| Likes | 1 |
-| Fecha de creacion | 2026-09-13 |
-| Ultima actualizacion | 2026-09-13 |
+| Arquitectura | no disponible (no es un modelo neuronal; es un indice de paquetes PEP 503) |
+| Parametros totales | no disponible (no aplica) |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | no disponible (no aplica) |
+| Licencia | other (propietaria segun el badge de la model card; el texto completo esta en el fichero LICENSE del repo) |
+| Formato de pesos | wheels `.whl` con etiquetas `cp312-cp312-android_24_arm64_v8a` y `cp312-cp312-android_24_x86_64` |
+| Version de Python | 3.12 (CPython, ABI `cp312`) |
+| Plataforma objetivo | Android API 24+ |
+| Arquitecturas | arm64-v8a y x86_64 |
+| Tamano del repositorio | 1,4 GB |
+| Biblioteca declarada | `pip` |
+| Indice | compatible con PEP 503 (`/wheels/` como raiz) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura del contenido del repositorio. No se dispone de datos sobre numero de parametros, tipo de red (transformer, MoE, SSM, hibrida u otra), mecanismo de atencion, tokenizador, ventana de contexto ni estrategia de decodificacion.
+No aplica: el repositorio no contiene un modelo entrenado. Su "arquitectura" es la de un indice simple de paquetes Python (simple repository API de PEP 503) servido sobre el almacenamiento de Hugging Face, con una jerarquia `wheels/<paquete>/` que contiene los ficheros `.whl`, un script de prueba (`Test_<Paquete>.py`) y una guia de usuario (`<PAQUETE>_USER_GUIDE.txt`) por paquete.
 
-Tampoco se ha publicado informacion sobre el proceso de entrenamiento: no se conocen el volumen de tokens, la composicion del dataset, la existencia de fases de ajuste fino supervisado, RLHF, DPO u otras tecnicas de alineacion. Cualquier afirmacion al respecto seria especulativa.
-
-El unico dato estructural aprovechable es el tamano del repositorio, 0,2 GB. Por aritmetica de precisiones, un modelo denso de 7 000 millones de parametros en `fp16` ocuparia aproximadamente 14 GB solo en pesos, de modo que 0,2 GB no puede contener un modelo de ese orden en precision completa. Esto acota el contenido a una de estas posibilidades: un modelo muy pequeno, una version fuertemente cuantizada, un conjunto de ficheros de configuracion y tokenizador sin pesos, o material sin relacion con pesos de un modelo de lenguaje. No es posible determinar cual de ellas se cumple con la informacion disponible.
+Los wheels estan compilados para CPython 3.12 con el ABI `cp312` y la etiqueta de plataforma Android (`android_24_arm64_v8a`, `android_24_x86_64`), lo que implica enlazado contra la NDK y el conjunto minimo de APIs de Android 24. El conjunto cubre extensiones nativas habituales en cargas cientificas y de red: numpy 2.5.2, pandas 2.3.3, scipy, scikit-image, matplotlib, opencv, pillow, duckdb, lightgbm, lxml, aiohttp, bcrypt, cffi, greenlet, psutil, pydantic, PyNaCl, PyYAML, tkinter (Tcl/Tk 8.6), entre otros.
 
 ## Capacidades
 
-- Generacion de texto: no disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas no esta declarado).
-- Capacidades especiales (modo thinking, vision, audio, decodificacion especulativa): no disponible.
-
-No se puede confirmar ninguna capacidad concreta ni verificarla contra una model card, un paper o una demo.
+- Servir como indice `pip` alternativo mediante `--extra-index-url` o `--find-links` contra `https://huggingface.co/PythonSTB/pypi312/resolve/main/`.
+- Instalacion de wheels binarios precompilados para Android sin necesidad de toolchain local (NDK, compilador C, headers).
+- Cobertura de dos arquitecturas en un mismo indice: arm64-v8a para dispositivos fisicos y x86_64 para emuladores.
+- Instalacion por paquete individual, multiples paquetes en una sola invocacion o con especificadores de version (`numpy==2.5.2`, `pandas>=2.0`).
+- Integracion con la app PythonSTB mediante PipManager: instalacion, upgrade, reinstall, uninstall y modos NoDeps y NoCache.
+- Deteccion de paquetes ya instalados y registro automatico de exito/fallo con sugerencias ante errores comunes.
+- Soporte de extras de paquetes (`requests[socks]`).
+- Configuracion global de `pip` via `pip.ini` (Windows) o `pip.conf` (Linux/macOS) para que `pip install <paquete>` funcione sin flags.
 
 ## Casos de uso
 
-No es posible derivar casos de uso concretos ni recomendaciones de despliegue a partir de la informacion disponible, por las siguientes razones:
-
-- No esta confirmado que el repositorio contenga pesos de un modelo, con lo que no se puede evaluar si es inferible.
-- Se desconoce la licencia, por lo que no se puede determinar si su uso comercial esta permitido.
-- Se desconoce el pipeline declarado, de modo que no se sabe si esta pensado para generacion de texto, clasificacion, extraccion de caracteristicas u otra tarea.
-- Se desconoce el idioma o los idiomas de trabajo, lo que impide recomendar su uso en productos en castellano.
-- Se desconoce la longitud de contexto, dato determinante para escenarios de conversacion multi-turno o analisis de documentos largos.
-- No hay benchmarks ni evaluaciones publicadas por el autor, por lo que no hay base para afirmar su adecuacion a tareas de codigo, matematicas o atencion al cliente.
-
-Cualquier caso de uso que se redactase aqui seria una invencion sin respaldo. Se recomienda contactar con el autor del repositorio o inspeccionar directamente los ficheros publicados antes de considerar su uso en cualquier entorno, incluido el de pruebas.
+- Ejecucion de scripts de analisis de datos en Android: instalar numpy, pandas y scipy desde el indice permite correr notebooks o scripts de analisis en un movil o tablet sin compilar, usando wheels ya enlazados contra la NDK.
+- Procesamiento de imagen en el dispositivo: pillow, opencv y scikit-image estan disponibles para arm64-v8a, lo que habilita pipelines de vision (redimensionado, filtros, extraccion de caracteristicas) en apps Android con CPython embebido.
+- Automatizacion de red y scraping: aiohttp, yarl, propcache y lxml cubren clientes HTTP asincronos y parseo HTML/XML, utiles en bots o tareas de monitorizacion que corren en segundo plano en el telefono.
+- Consultas analiticas locales: duckdb y lightgbm permiten ejecutar SQL analitico y entrenar modelos de gradient boosting sobre datos locales sin salir del dispositivo.
+- Empaquetado y distribucion de apps Python para Android: desarrolladores que embeben CPython (por ejemplo con Chaquopy o builds propios) pueden resolver dependencias nativas apuntando `pip` a este indice durante el build o en tiempo de ejecucion.
+- Pruebas en emuladores: la variante x86_64 permite validar la app en el emulador oficial de Android con el mismo conjunto de wheels que se usara en dispositivos arm64.
+- Entornos educativos y de prototipado: con PipManager y el terminal integrado de PythonSTB se puede instalar un stack cientifico completo en un dispositivo Android sin ordenador de apoyo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-No constan puntuaciones en MMLU, HumanEval, GSM8K, MT-Bench, MMLU-Pro, LiveCodeBench ni en ninguna otra evaluacion estandar. Tampoco hay comparaciones con modelos de referencia, curvas de escalado, resultados de evaluacion humana ni informes de ablacion.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de rendimiento, latencia ni comparativas de velocidad de instalacion o de ejecucion de los wheels.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al no conocerse el numero de parametros ni el formato de pesos, no se puede calcular ni siquiera un rango orientativo.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no determinable. El tamano del repositorio (0,2 GB) es compatible con ejecucion en memoria unificada o incluso en CPU para modelos muy pequenos o cuantizados, pero esto es una deduccion a partir del tamano del fichero, no una medicion del modelo.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, TensorRT-LLM, transformers): no disponible. No se ha confirmado que existan pesos en formatos compatibles con estos motores.
-- Latencia y throughput estimados: no disponible.
+- No requiere GPU ni VRAM: no es un modelo de inferencia.
+- Almacenamiento: el repositorio completo ocupa 1,4 GB; la instalacion efectiva depende de los paquetes elegidos (numpy, scipy y opencv son los mas voluminosos).
+- Dispositivo: Android API 24 o superior, con ABI arm64-v8a (dispositivos reales) o x86_64 (emuladores). No se mencionan wheels para armeabi-v7a ni x86 de 32 bits.
+- Memoria RAM: no especificada; dependera de los paquetes instalados (pandas y opencv son los que mas memoria consumen en tiempo de ejecucion).
+- Despliegue: `pip` con `--extra-index-url` o `--find-links`; integracion nativa con la app PythonSTB y su PipManager. No aplican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables porque se desconoce la categoria del contenido: no se sabe si es un modelo de lenguaje, un modelo de vision, un clasificador, un conjunto de datos auxiliares o un artefacto de empaquetado. Sin esa categoria minima no hay una base valida para construir una comparativa de parametros, contexto, rendimiento o licencia.
+No disponible: no existen "modelos similares" en el sentido habitual. Como referencia de categoria, los indices de wheels para Android se comparan con:
+
+| Alternativa | Cobertura | Licencia | Disponibilidad |
+|---|---|---|---|
+| PythonSTB/pypi312 | wheels cp312 para android_24 arm64-v8a y x86_64; ~20+ paquetes listados | other (propietaria) | Hugging Face, indice PEP 503 |
+| PyPI oficial | wheels para Linux, macOS y Windows; sin etiquetas Android nativas | licencias por paquete | pypi.org |
+| Termux packages | binarios y recetas para el entorno Termux (no wheels pip genericos) | licencias por paquete | repositorios de Termux |
+| Compilacion local con NDK | cualquier paquete compilable, a coste de toolchain y tiempo | licencias por paquete | manual |
 
 ## Limitaciones y advertencias
 
-- Opacidad total de metadatos: no se declaran licencia, idiomas, pipeline ni arquitectura, lo que impide cualquier evaluacion de idoneidad.
-- Riesgo legal: al no existir licencia declarada, no se puede asumir permiso de uso comercial ni de redistribucion. En ausencia de licencia explicita, los derechos quedan reservados por defecto en la mayoria de jurisdicciones.
-- Ausencia de validacion externa: 0 descargas y 1 like indican que el repositorio no ha sido probado ni contrastado por la comunidad.
-- Riesgo de contenido inesperado: un repositorio sin model card puede contener scripts, binarios o ficheros de configuracion; se recomienda inspeccionar el contenido antes de ejecutar cualquier codigo asociado.
-- Fechas incoherentes: la fecha de creacion y actualizacion declarada (2026-09-13) no permite situar el contenido en una cronologia tecnologica conocida, lo que refuerza la necesidad de verificacion manual.
-- Resultados de busqueda no concluyentes: todas las referencias recuperadas en la busqueda web corresponden a generadores de codigos QR y no guardan relacion alguna con el repositorio. No aportan informacion sobre el modelo ni sobre su autor.
-- Riesgo de alucinacion y sesgos: no evaluables, ya que no se ha confirmado que exista un modelo subyacente.
-- Advertencia para produccion: no se recomienda integrar este repositorio en ningun pipeline de produccion sin una auditoria previa del contenido y la confirmacion por escrito de la licencia aplicable.
+- No es un modelo de IA: no genera texto, no razona y no tiene capacidades cognitivas. Cualquier evaluacion como modelo carece de sentido.
+- La licencia es "other" y el badge de la model card indica "Proprietary": antes de uso comercial hay que revisar el fichero LICENSE del repositorio y las licencias individuales de cada paquete redistribuido (numpy, scipy, opencv, duckdb, etc. tienen sus propias condiciones, algunas copyleft como GPL en el caso de componentes de OpenCV o Tcl/Tk).
+- Cobertura limitada a Python 3.12 y a Android API 24+ en arm64-v8a y x86_64; no hay wheels para otras versiones de Python, otras APIs de Android ni arquitecturas de 32 bits.
+- El indice se sirve desde Hugging Face; la disponibilidad y el ancho de banda dependen de esa plataforma y de la ruta `resolve/main/`, que puede cambiar.
+- Repositorio con 0 descargas y 2 likes en el momento de la consulta: no hay evidencia de uso comunitario ni de mantenimiento sostenido; conviene verificar la integridad de los wheels antes de usarlos en produccion.
+- Los paquetes redistribuidos pueden no estar actualizados respecto a PyPI (por ejemplo numpy 2.5.2 y pandas 2.3.3 son versiones concretas fijadas en el repo).
+- No se documentan procesos de firma, hashes de verificacion ni cadena de suministro; instalar desde indices de terceros con `--extra-index-url` expone a riesgo de dependencias no auditadas.
+- No hay informacion sobre sesgos, alucinaciones ni limitaciones de contexto porque no aplican a este artefacto.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/PythonSTB/pypi312
-- Perfil del autor en Hugging Face: https://huggingface.co/PythonSTB
-- Resultados de la busqueda web: ninguna de las referencias recuperadas (qrcodecreator.com, qr-code-generator.com, freeonlineqr.com, canva.com/qr-code-generator, the-qrcode-generator.com) esta relacionada con este repositorio, por lo que se omiten como fuentes de la ficha.
-- Paper, blog tecnico, repositorio de codigo o demo: no disponibles.
+- Arbol de ficheros (wheels): https://huggingface.co/PythonSTB/pypi312/tree/main
+- Licencia: https://huggingface.co/PythonSTB/pypi312/raw/main/LICENSE
+- Indice PEP 503: https://huggingface.co/PythonSTB/pypi312/resolve/main/
+- Python 3.12: https://www.python.org/
+- Android Developers (API levels): https://developer.android.com
+- PEP 503 (simple repository API): https://peps.python.org/pep-0503/

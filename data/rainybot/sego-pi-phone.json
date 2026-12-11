@@ -44,16 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Lidl autour de moi : trouvez un magasin proche rapidement",
-      "url": "https://www.telephone.city/enseigne/lidl/",
-      "snippet": "Nov 2, 2026 · Vous cherchez un Lidl autour de vous ? Accédez en quelques secondes aux magasins Lidl proches, avec leurs …"
-    },
-    {
-      "title": "LIDL Aquitaine : Liste des magasins, horaires ouverture, téléphone et ...",
-      "url": "https://www.promoalert.com/magasin/lidl-aquitaine-horaires-telephone-adresse-21-0-0-4-0-0.html",
-      "snippet": "Vous souhaitez retrouver votre magasin Lidl ? Alors n'hésitez pas à consulter notre liste de tous les magasins Lidl se situant près de …"
-    }
-  ]
+  "sources": []
 }

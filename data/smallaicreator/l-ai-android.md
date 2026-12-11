@@ -2,116 +2,92 @@
 
 ## Resumen
 
-L-AI es una aplicación Android desarrollada por UltraLabs y publicada en Hugging Face por el usuario SmallAICreator. Permite conversar con modelos de lenguaje que se ejecutan íntegramente en el propio teléfono mediante una compilación propia de llama.cpp, sin cuenta ni servidor en la nube: las conversaciones no salen del dispositivo salvo que se active una función que requiera red, como la búsqueda web. No es un modelo de pesos, sino el cliente que los carga y los gestiona.
+L-AI es una aplicación Android de código cerrado desarrollada por UltraLabs que permite ejecutar modelos de lenguaje de forma totalmente local en el teléfono, sin cuenta ni conexión a la nube. No se trata de un modelo de IA en sí, sino de un motor de inferencia y una interfaz de chat construidos sobre una compilación reciente de llama.cpp, capaz de cargar cualquier modelo en formato GGUF (Qwen, Llama, Gemma, Phi, Mistral, LFM, modelos MoE, etc.) e incluso modelos heredados en formato GGML `.bin`.
 
-El repositorio SmallAICreator/L-AI-Android distribuye el binario `L-AI-1.5.apk` (65 MB) para Android 11 o superior y arquitectura arm64-v8a, dentro de un repositorio de 0,2 GB. La aplicación carga cualquier modelo en formato GGUF (Qwen, Llama, Gemma, Phi, LFM, Mistral, modelos MoE) y también modelos heredados en GGML `.bin` (LLaMA GGJT/GGMF/ggml, GPT-2 y GPT-NeoX) que otras aplicaciones ya no admiten, cada uno con su propia plantilla de chat.
+El repositorio de Hugging Face aloja el paquete de instalación (`L-AI-1.86.apk`, 87 MB) junto con los materiales de distribución de la aplicación. La relevancia de este proyecto radica en su enfoque de privacidad radical: las conversaciones no salen del dispositivo salvo que el usuario active funciones que requieran red, como la búsqueda web. La aplicación está pensada para Android 11 o superior sobre arquitectura arm64-v8a.
 
-Su relevancia actual está en acercar la inferencia local a móviles de gama media mediante decodificación especulativa con modelo borrador, offloading y prefetch de expertos en arquitecturas MoE, cuantización de la caché KV, atención flash y una API compatible con OpenAI servida en la red local.
+La ficha describe, por tanto, una aplicación cliente de inferencia local y no un modelo con pesos propios. Los parámetros, contexto y rendimiento dependen del modelo GGUF que el usuario cargue en cada momento, por lo que los datos de arquitectura y entrenamiento del modelo subyacente no son aplicables a esta ficha.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No aplicable: el repositorio distribuye una aplicación Android, no un modelo de pesos. La inferencia la realiza llama.cpp |
-| Parametros totales | No aplicable: depende del modelo GGUF o GGML que cargue el usuario (la documentación recomienda entre 0,5B y 8B) |
-| Parametros activos | No aplicable (no es un modelo MoE; sí admite cargar modelos MoE de terceros) |
-| Longitud de contexto | No aplicable: la fija el modelo cargado y la memoria disponible en el dispositivo |
-| Tipos de cuantizacion | Del modelo cargado: las habituales de GGUF (la documentación recomienda Q4/Q8 en móvil). De la caché KV: f16, q8_0 y q4_0 |
-| Idiomas soportados | No disponible (no se especifican idiomas de interfaz ni de generación; estos últimos dependen del modelo cargado) |
-| Licencia | l-ai-freeware (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | No aplicable al repositorio (contiene un APK). La aplicación carga GGUF y GGML `.bin` |
-| Versión | 1.5 (build 6) |
-| Paquete | `com.ultralabs.lai` |
-| Android mínimo | Android 11 (API 30) |
-| ABI | arm64-v8a (64 bits ARM) |
-| Tamaño del APK | 65 MB |
-| Tamaño del repositorio | 0,2 GB |
-| Motor de inferencia | llama.cpp (MIT), compilación propia |
-| Modelo de titulado incluido | Cyronius/titler (Apache-2.0), ~20 ms por título |
-| Certificado de firma | `CN=UltraLabs, O=UltraLabs` |
-| SHA-256 del APK | `4411ccf6f9ec7b0ac164fe98c36734469557f2614cfc886e5776e00f7b1bed43` |
-| SHA-256 del certificado | `517602ea12fa156ab2713e6ca298fc856e95454ff2132c6a5267d6dec16af8c9` |
-| Descargas / likes en Hugging Face | 0 / 0 |
-| Fecha de creación / actualización | 6 de octubre de 2026 (ambas) |
+| Arquitectura | Aplicación Android cliente sobre llama.cpp (motor de inferencia); el modelo subyacente depende del GGUF cargado |
+| Parámetros totales | No disponible (depende del modelo GGUF que se cargue) |
+| Parámetros activos | No disponible (los modelos MoE cargados leen solo unos pocos expertos por token) |
+| Longitud de contexto | No disponible (depende del modelo cargado) |
+| Tipos de cuantización | GGUF (incluye variantes con imatrix como Q3_K_S.imatrix.gguf); modelos GGML `.bin` heredados (GGJT/GGMF/ggml) |
+| Idiomas soportados | No disponible (depende del modelo cargado) |
+| Licencia | l-ai-freeware (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | GGUF y GGML `.bin` heredado; archivos de proyector de visión `mmproj` (Q8 o F16) |
 
 ## Arquitectura y entrenamiento
 
-No existe entrenamiento ni dataset asociado: el repositorio no contiene pesos, sino el binario de una aplicación Android nativa (arquitectura arm64-v8a) que actúa como front-end y como motor de inferencia. El motor real es llama.cpp, sobre el que la aplicación implementa gestión de plantillas de chat por modelo, detección y carga automática de ficheros GGUF y de formatos heredados GGML `.bin`, y descarga automática del fichero proyector `mmproj` cuando el modelo elegido tiene capacidades de visión.
+L-AI no es un modelo entrenado, sino un frontend de inferencia. Su núcleo es una compilación de llama.cpp fechada el 5 de diciembre de 2026, que incorpora soporte para Qwen4-35B-A3B, MiniCPM5 MoE, Apertus v1.5, Amazon Ergo y Clef-Omni, además de Inkling 2, RAON-1-mini, Hunyuan v4 Flash y DeepSeek 4.1. La aplicación aplica a cada modelo su propia plantilla de chat (ChatML, Llama 3, Llama 2, Gemma, Phi-3, Zephyr, Alpaca, Vicuna o Plain), y permite sustituirla por una plantilla Jinja personalizada con vista previa en vivo.
 
-Las innovaciones técnicas que declara la documentación del autor son de tipo sistemas, no de modelado: decodificación especulativa con un modelo borrador, offloading y prefetch de expertos para modelos MoE, cuantización de la caché KV (f16, q8_0, q4_0), atención flash, carga mediante memory-mapping o en RAM, y un benchmark integrado que mide procesamiento de prompt y generación. Además, incorpora un modelo de titulado empaquetado de unos 20 ms para nombrar conversaciones y genera sugerencias de seguimiento en el dispositivo sin invocar al modelo principal. No se documentan fases de RLHF, DPO ni ajuste alguno, porque no se entrena ningún modelo en este repositorio.
+Entre las innovaciones técnicas destacan la detección automática de modelos MoE a partir del nombre ("-A3B", "MoE") o del recuento de expertos en la cabecera del archivo, y un modo de baja memoria que mapea en RAM los archivos demasiado grandes y transmite desde el almacenamiento los expertos no leídos en cada token. También incorpora descarga automática del proyector de visión asociado a cada modelo, gestión de archivos draft (dspark, DFlash, MTP, EAGLE, *-draft) en una sección separada y verificación SHA-256 de las actualizaciones. No hay datos públicos sobre datasets de entrenamiento ni sobre procesos de RLHF/DPO, ya que la aplicación no entrena modelos.
 
 ## Capacidades
 
-- Ejecución local de modelos GGUF de múltiples familias (Qwen, Llama, Gemma, Phi, LFM, Mistral y modelos MoE), cada uno con su plantilla de chat propia.
-- Compatibilidad con modelos heredados GGML `.bin`: LLaMA (GGJT/GGMF/ggml), GPT-2 y GPT-NeoX (StableCode, StableLM-alpha, Pythia, Dolly, RedPajama).
-- Visión: adjuntar imágenes desde galería o cámara para que un modelo con fichero `mmproj` las describa; el proyector se descarga automáticamente al bajar el modelo desde Hugging Face.
-- Modo de razonamiento ("thinking") con botón de activación que solo aparece en modelos compatibles, presupuesto de pensamiento configurable y panel desplegable de "Thought process".
-- Tool calling nativo: búsqueda web (DuckDuckGo / Wikipedia), calculadora con resultados exactos y creación de ficheros.
-- Conocimiento local (RAG): admite ficheros TXT, PDF y EPUB y recupera los pasajes más relevantes para el contexto del modelo.
-- Memoria persistente de hechos entre conversaciones, con visualización y borrado por parte del usuario.
-- Personas y comandos de barra: `/summarize`, `/translate`, `/eli5`, `/fix` y comandos personalizados.
-- Interfaz conversacional con Markdown, bloques de código con copiar y ejecutar (vista previa HTML/JS en vivo), gráficos, diagramas Mermaid y LaTeX.
-- Regeneración con versiones, edición y reenvío, y bifurcación de una conversación desde cualquier mensaje.
-- Lectura en voz alta, entrada de voz con autoenvío opcional y respuesta háptica durante la generación.
-- Sugerencias de seguimiento instantáneas calculadas en el dispositivo sin coste de inferencia, y nombres automáticos de chat mediante el modelo de titulado incluido.
-- Chats temporales que no se guardan ni se memorizan.
-- Historial con búsqueda, carpetas, fijados, compartir, exportación (`.md` / `.txt`), copia de seguridad y restauración.
-- Integraciones: servidor de API compatible con OpenAI en la red local, Share-to-L-AI, mosaico de ajustes rápidos y widget de pantalla de inicio.
-- Personalización visual: Material You o colores propios, 9 preajustes, negro AMOLED, estilos de burbuja/tarjeta/minimal, fuentes, tamaño de texto y fondos de chat.
+- Chat multi-turno con modelos GGUF y GGML `.bin` cargados localmente, con plantilla de chat específica por modelo.
+- Ejecución totalmente offline y sin cuenta; la red solo se usa para funciones opcionales como búsqueda web o descarga de modelos.
+- Modo de continuación de texto para modelos base sin plantilla de chat.
+- Visión: descripción de imágenes adjuntas desde galería o cámara mediante modelos con archivo `mmproj`.
+- Descarga integrada desde Hugging Face con etiquetado de compatibilidad según la RAM del teléfono ("fits", "runs (low-memory mode)", "too big") y recomendación de archivos adecuados.
+- Inicio de sesión en Hugging Face para descargar modelos con acceso restringido (Gemma, Llama) tras aceptar sus términos.
+- Carga de modelos desde una unidad USB sin copiarlos al almacenamiento interno.
+- Actualizador integrado con descarga reanudable y verificación SHA-256.
+- Registro de depuración opcional para resolución de problemas.
 
 ## Casos de uso
 
-- Asistente privado sin conexión: en un teléfono de 6-8 GB de RAM con un modelo de 1B-4B en Q4 se puede redactar, resumir y responder correos o notas sin que el contenido salga del dispositivo, lo que encaja en entornos con requisitos estrictos de confidencialidad.
-- Descripción y extracción de información de imágenes: con un modelo de visión y su `mmproj` se pueden fotografiar pizarras, recibos o etiquetas y pedir una descripción o un resumen; útil para trabajo de campo y para accesibilidad.
-- Consulta de documentación técnica offline: la función de conocimiento local permite añadir manuales en PDF o EPUB y consultar pasajes concretos sin cobertura, algo práctico en despliegues industriales o instalaciones sin red.
-- Automatización de cálculos y búsquedas con tool calling: la calculadora devuelve resultados exactos y la búsqueda web (DuckDuckGo/Wikipedia) permite resolver consultas de actualidad cuando hay conexión, sin salir de la aplicación.
-- Servidor de inferencia personal en la red local: la API compatible con OpenAI permite usar el modelo del teléfono desde un PC, por ejemplo desde un script de automatización, un cliente de chat o un editor de código, reutilizando hardware que ya se tiene.
-- Demostraciones de producto y pruebas de concepto: sirve para mostrar un chatbot funcional sin depender de proveedores externos ni de conectividad, útil en ferias, visitas comerciales o pilotos con clientes.
-- Evaluación de modelos GGUF antes de desplegarlos: el benchmark integrado (procesamiento de prompt y generación) y la carga de cualquier GGUF convierten el móvil en un banco de pruebas rápido para comparar cuantizaciones Q4, Q8 y modelos MoE pequeños.
-- Formación y estudio: los comandos `/eli5`, `/summarize` y `/translate`, junto con la lectura en voz alta, permiten repasar apuntes o documentos en movilidad con un modelo pequeño cargado localmente.
-- Manejo de información sensible en chats temporales: para consultas puntuales sobre datos personales o profesionales, el modo temporal evita que la conversación se guarde en el historial o pase a la memoria persistente.
+- Chat privado en el móvil: conversaciones con un modelo local sin que los mensajes salgan del dispositivo, adecuado para usuarios preocupados por la privacidad o que trabajan sin conectividad.
+- Asistente offline en entornos sin red: uso en aviones, zonas rurales o instalaciones aisladas donde no hay cobertura, cargando previamente un GGUF en el teléfono.
+- Análisis de imágenes en local: descripción de fotos tomadas con la cámara mediante un modelo de visión con proyector `mmproj`, sin subir la imagen a ningún servidor.
+- Pruebas de modelos en dispositivo: evaluación rápida de distintos GGUF (Qwen, Llama, Gemma, Phi, Mistral, MoE) con sus plantillas nativas y ajustes de muestreo por modelo.
+- Modelos grandes en hardware modesto: ejecución de modelos MoE de 7B a Q3_K_S a unos 9 tok/s y de 16B-A4B a unos 6 tok/s en un Pixel 6a de 6 GB, gracias al modo de baja memoria con caché RAM.
+- Almacenamiento externo de modelos: uso de una memoria USB-C para mantener una biblioteca de GGUF sin ocupar el almacenamiento interno, con lectura directa desde la unidad.
+- Desarrollo y depuración de plantillas de chat: prueba de plantillas Jinja personalizadas con vista previa para adaptar modelos base o ajustados a un formato conversacional concreto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas de MMLU, HumanEval, GSM8K ni similares, y no procede atribuirle ninguna, ya que no contiene pesos de modelo.
-
-La documentación del autor sí menciona dos datos de rendimiento concretos: un benchmark integrado que mide velocidad de procesamiento de prompt y de generación (sin valores publicados) y un modelo de titulado empaquetado que tarda aproximadamente 20 ms por título generado. No se publican cifras de latencia ni de throughput por token para ningún modelo concreto.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente aporta cifras de velocidad en un dispositivo concreto (Pixel 6a, 6 GB de RAM): aproximadamente 9 tok/s para un MoE de 7B en Q3_K_S y aproximadamente 6 tok/s para un 16B-A4B.
 
 ## Requisitos de hardware
 
-- Plataforma: Android 11 (API 30) o superior, exclusivamente en arquitectura arm64-v8a. No se distribuye binario para x86, 32 bits ni iOS.
-- No aplica VRAM: la inferencia se ejecuta sobre la memoria RAM y la CPU del teléfono. La aplicación permite carga con memory-mapping (sin copiar el modelo a RAM) o carga completa en RAM.
-- Guía de tamaño de modelo según RAM, indicada por el autor: 4 GB de RAM, hasta ~1,5B en Q4; 6-8 GB de RAM, hasta ~4B en Q4; 12 GB o más, modelos de 7-8B en Q4 o modelos MoE pequeños.
-- GPU recomendadas: no disponible. La documentación no menciona aceleración por GPU (Vulkan, OpenCL) ni delegación a NPU.
-- Almacenamiento: 65 MB para el APK, más el tamaño del modelo GGUF o GGML descargado. El permiso opcional de acceso a todos los ficheros permite cargar un modelo grande directamente desde el almacenamiento sin duplicarlo.
-- Opciones de despliegue: instalación por sideload del APK (fuera de Google Play), descarga de modelos desde Hugging Face dentro de la propia aplicación o adición de un fichero de modelo ya presente en el dispositivo; servidor de API compatible con OpenAI accesible desde la red local.
-- Latencia y throughput: no disponible. Solo se conoce el dato del modelo de titulado (~20 ms) y la existencia de un benchmark integrado sin resultados publicados.
+- Dispositivo Android 11 o superior con arquitectura arm64-v8a.
+- RAM: el tamaño máximo de modelo depende de la memoria del teléfono; la aplicación clasifica cada archivo como "fits", "runs (low-memory mode)" o "too big" según la RAM total, no según la memoria libre en ese momento.
+- Modelos MoE: admiten archivos de hasta aproximadamente 1,5 veces la RAM del dispositivo, ya que solo leen unos pocos expertos por token y el resto se transmite desde el almacenamiento.
+- Almacenamiento: el APK ocupa 87 MB; los modelos GGUF pueden residir en el almacenamiento interno o en una unidad USB conectada.
+- Despliegue: aplicación Android nativa; no se contemplan vLLM, TGI, Ollama ni llama.cpp de escritorio, aunque el motor subyacente sea llama.cpp.
+- Latencia y throughput: dependen del modelo y del dispositivo; las únicas cifras publicadas son las del Pixel 6a mencionadas arriba.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificados de alternativas en la información proporcionada, por lo que no se incluye una tabla comparativa con cifras. Como referencia cualitativa, la categoría de aplicaciones Android de inferencia local incluye el ejemplo oficial de llama.cpp para Android, MLC-LLM/MLCChat y otros clientes de chat GGUF, pero sus especificaciones de licencia, formatos soportados y rendimiento no aparecen en el material consultado y no deben darse por sentadas.
+| Producto | Tipo | Modelos soportados | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| L-AI | App Android de inferencia local | Cualquier GGUF y GGML `.bin` heredado | Depende del modelo | l-ai-freeware (código cerrado) | APK en Hugging Face |
+| llama.cpp | Motor de inferencia multiplataforma | GGUF | Depende del modelo | MIT | Código abierto en GitHub |
+| Ollama | Runtime local de escritorio y servidor | GGUF y modelos propios | Depende del modelo | MIT | Código abierto |
+| LM Studio | App de escritorio con GUI | GGUF y MLX | Depende del modelo | Propietaria (gratuita) | Descarga directa |
 
-El diferencial que sí declara el autor es la combinación de tres elementos: compatibilidad con modelos GGUF de múltiples familias, carga de modelos heredados GGML `.bin` que otros clientes ya no admiten, y un conjunto de herramientas de aceleración (decodificación especulativa, offloading de expertos MoE, cuantización de caché KV y atención flash) junto con servidor de API compatible con OpenAI. La verificación de ese diferencial frente a otras aplicaciones queda pendiente de una comparación directa.
+No se dispone de datos de rendimiento comparativos entre estas herramientas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: carece de parámetros, contexto, dataset y benchmarks propios. Cualquier afirmación de rendimiento depende exclusivamente del modelo GGUF o GGML que el usuario cargue.
-- Tracción nula verificable: 0 descargas y 0 likes en Hugging Face, sin validación de la comunidad ni historial público de incidencias.
-- Licencia `l-ai-freeware` (marcada como `other` en Hugging Face): permite descargar, usar y compartir la aplicación en forma no modificada. No se detallan condiciones de uso comercial ni de redistribución de versiones modificadas, ni se indica si el código fuente se publica; al distribuirse solo el APK, no es auditable.
-- Licencias de terceros: los modelos que cargue el usuario se rigen por sus propias licencias, que pueden prohibir el uso comercial o imponer condiciones adicionales. La licencia de la aplicación no cubre esos pesos.
-- Instalación por sideload: el APK se instala fuera de Google Play, lo que exige habilitar la instalación desde el navegador o el gestor de ficheros. Conviene verificar el SHA-256 del APK (`4411ccf6…bed43`) y del certificado (`517602ea…af8c9`) antes de instalar.
-- Firma autogenerada: el certificado es `CN=UltraLabs, O=UltraLabs`, sin cadena de confianza externa. Las actualizaciones futuras deberán mantener la misma firma para poder instalarse sobre la versión previa.
-- Permiso opcional de acceso a todos los ficheros y servicio en primer plano con notificaciones: son necesarios para cargar modelos grandes sin duplicarlos y para mantener el servidor local activo, pero amplían la superficie de riesgo si se conceden sin necesidad.
-- Riesgo de alucinación elevado: los tamaños recomendados (0,5B-4B en Q4) son modelos pequeños con alta tasa de error factual. El RAG local sobre TXT/PDF/EPUB solo lo mitiga parcialmente y depende de la calidad de la recuperación.
-- Idiomas: no se especifican idiomas de interfaz ni de generación. La documentación está redactada en inglés y el comportamiento multilingüe dependerá por completo del modelo cargado.
-- Restricciones de plataforma: solo arm64-v8a y Android 11 o superior. Queda fuera cualquier dispositivo x86, de 32 bits o con versiones antiguas del sistema.
-- Heterogeneidad de metadatos: las fechas de creación y actualización del repositorio (6 de octubre de 2026) y la ausencia de campos como `pipeline` o idiomas dificultan la trazabilidad del proyecto.
+- No es un modelo: no tiene pesos, entrenamiento ni benchmarks propios; cualquier evaluación de calidad depende del GGUF cargado.
+- Licencia "l-ai-freeware" con etiqueta "other": no se detallan en la información disponible las condiciones exactas de uso comercial, redistribución o modificación del APK.
+- Código cerrado: no hay repositorio público de código fuente ni posibilidad de auditar el motor ni la interfaz.
+- Repositorio con 0 descargas: proyecto de nicho y reciente, sin comunidad amplia ni validación externa documentada.
+- Riesgo de alucinación y sesgos: heredados del modelo GGUF que el usuario cargue; la aplicación no aplica filtros ni salvaguardas adicionales documentadas.
+- Idiomas: no se especifican; dependen del modelo cargado.
+- Rendimiento limitado por el hardware móvil: los modelos grandes requieren modo de baja memoria y velocidades de decodificación bajas (unos pocos tok/s en dispositivos de gama media).
+- La descarga de modelos restringidos requiere aceptar los términos de Hugging Face y disponer de cuenta.
+- Funciones como la búsqueda web rompen el aislamiento offline y envían datos a Internet si el usuario las activa.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/SmallAICreator/L-AI-Android
-- llama.cpp (motor de inferencia, MIT): https://github.com/ggml-org/llama.cpp
-- Cyronius/titler (modelo de titulado incluido, Apache-2.0): https://huggingface.co/Cyronius/titler
-- GRAFT-1B (modelo pequeño recomendado por el autor): https://huggingface.co/SmallAICreator/GRAFT-1B
-- GRAFT-1B-Vision-GGUF (variante con soporte de imagen): https://huggingface.co/SmallAICreator/GRAFT-1B-Vision-GGUF
-- MiniGPT2-22M-GGUF (modelo minúsculo de demostración): https://huggingface.co/SmallAICreator/MiniGPT2-22M-GGUF
+- APK de descarga: `L-AI-1.86.apk` (enlazado desde la model card del repositorio)
+- llama.cpp (motor de inferencia subyacente): https://github.com/ggml-org/llama.cpp
+- Hugging Face (descarga de modelos GGUF): https://huggingface.co

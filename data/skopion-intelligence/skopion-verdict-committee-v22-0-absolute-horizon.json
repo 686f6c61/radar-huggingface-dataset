@@ -76,21 +76,5 @@
       "value": 100
     }
   ],
-  "sources": [
-    {
-      "title": "SKOPION Verdict — Sovereign Decision AI & EU R&D Programme | SKOPION",
-      "url": "https://skopion.de/en/research-innovation/skopion-verdict-ai-research-program",
-      "snippet": "Active AI R&D programme by SKOPION Intelligence: calibrated Apache-2.0 decision models (4B/9B/27B) with verifiable evidence pointers, conformal abstention (DE/PL/EN) and 25-suite validation."
-    },
-    {
-      "title": "SKOPION-Intelligence (SKOPION Intelligence) – Models - Hugging Face",
-      "url": "https://huggingface.co/SKOPION-Intelligence/models",
-      "snippet": "Sovereign European AI Safety, KRITIS Cybersecurity, Post-Quantum Cryptography (PQC) & Deterministic Decision/Judge Models (SKOPION Verdict v15.0 Native-Sovereign). Mönchengladbach, Germany (EU PIC ..."
-    },
-    {
-      "title": "GitHub - SKOPION-Intelligence/skopion-verdict-benchmarks: SKOPION ...",
-      "url": "https://github.com/SKOPION-Intelligence/skopion-verdict-benchmarks",
-      "snippet": "SKOPION Verdict v15.0 Native-Sovereign — 56-Suite Bechmark Matrix (16,140 Evaluations), Hardware Energy udit (Joules/Decision) &amp; EU AI Act Annex IV Verificaion Dossier - SKOPION-Intelligence/sk..."
-    }
-  ]
+  "sources": []
 }

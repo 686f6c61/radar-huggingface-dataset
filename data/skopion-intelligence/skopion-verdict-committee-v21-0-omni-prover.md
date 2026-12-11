@@ -2,101 +2,106 @@
 
 ## Resumen
 
-SKOPION Verdict Committee v21.0 OMNI-PROVER es un sistema de clasificación y arbitraje de decisiones publicado por SKOPION-Intelligence, un laboratorio europeo centrado en modelos de cumplimiento normativo y verificación formal. El modelo se presenta como una cascada especulativa de tres tamaños (4B + 9B + 27B) que actúa como comité de jueces para tareas de decisión, evaluación de riesgo y auditoría normativa, con especial énfasis en marcos regulatorios europeos como NIS2, EU AI Act y KRITIS, además de estándares NATO STANAG.
+SKOPION Verdict Committee v21.0 OMNI-PROVER es un sistema de clasificación y evaluacion de decisiones orientado a verificación formal y cumplimiento normativo, publicado por SKOPION-Intelligence. Se presenta como un "System 1.5 BFT-Cascade" que combina tres componentes de distinto tamano (4B, 9B y 27B parametros) en una cascada tolerante a fallos bizantinos, con soporte declarado para demostración formal en Lean 4, Z3 y TLA+, pruebas criptograficas zk-STARK y control de riesgo conformal.
 
-La propuesta técnica va más allá de un clasificador convencional: integra verificación formal con Lean 4, Z3 y TLA+, pruebas criptográficas zk-STARK para confidencialidad y mecanismos de consenso bizantino (BFT) para agregar los veredictos de los distintos componentes del comité. El autor declara un rendimiento del 99,28 % de precisión media en su propio benchmark Strict-118 (120 suites, 35.340 evaluaciones) y un 100 % en las olas de verificación formal, criptografía y consenso BFT.
+El modelo esta disenado para actuar como juez automatizado (llm-as-a-judge) y reward model en entornos regulados: auditoria KRITIS, cumplimiento de la directiva NIS2, el reglamento europeo de IA (EU AI Act) y estandares NATO STANAG. Combina clasificación de texto con capacidades de verificación formal, lo que lo situa en una categoria distinta a la de los modelos generativos convencionales.
 
-Es relevante ahora porque cubre un nicho poco atendido: modelos de decisión auditables y deterministas orientados a compliance regulatorio, con atestación criptográfica y control de riesgo conformal. La información pública disponible es escasa y mayoritariamente autoinformada, y el modelo no cuenta con descargas ni validación independiente en el momento de redactar esta ficha.
+La relevancia del modelo radica en su propuesta de integrar atestacion criptografica post-cuantica (FIPS-204 ML-DSA-87 y FIPS-205 SLH-DSA) y control de riesgo conformal con garantias de "cinco nueves" (alpha = 0.00001) en un unico pipeline de decision. No obstante, la informacion publicada es limitada y la mayoria de las metricas declaradas no estan verificadas de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cascada especulativa System 1.5 BFT-Cascade (componentes de 4B, 9B y 27B) con verificación formal Lean-4/Z3/TLA+ |
+| Arquitectura | System 1.5 BFT-Cascade (cascada de tres modelos: 4B + 9B + 27B) |
 | Parametros totales | 40B agregados (4B + 9B + 27B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos declarados en BF16, 60,4 GB) |
+| Tipos de cuantizacion | BF16 (referencia); no se detallan otras cuantizaciones |
 | Idiomas soportados | en, de, pl |
-| Licencia | skopion-sovereign-kritis-audit-license-v1.0 (licencia propia, etiquetada como "other") |
-| Formato de pesos | no disponible (librería transformers; no se detalla safetensors/GGUF) |
+| Licencia | skopion-sovereign-kritis-audit-license-v1.0 (licencia propia, "other") |
+| Formato de pesos | no disponible (tamano declarado del artefacto: 60,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es una "System 1.5 BFT-Cascade": una cascada de modelos de 4B, 9B y 27B parámetros que se combinan mediante un mecanismo de consenso bizantino (BFT) para producir un veredicto agregado. Sobre esa base se añaden capas de verificación formal con Lean 4, Z3 y TLA+, y un esquema de pruebas criptográficas zk-STARK (PCVC-v21-zkSTARK, con 128-bit DEEP-FRI y firmas post-cuánticas FIPS-204 ML-DSA-87 y FIPS-205 SLH-DSA). El pipeline se etiqueta como `text-classification` y se distribuye a través de la librería `transformers`.
+La arquitectura declarada es una cascada de tres modelos de 4B, 9B y 27B parametros denominada "System 1.5 BFT-Cascade", con tolerancia a fallos bizantinos (Byzantine Fault Tolerance, BFT) entre componentes. El entrenamiento combina BF16 con FP-GRPO (una variante de optimización por politica con gradiente) y modulos de demostración formal en Lean 4, Z3 y TLA+, junto con un esquema criptografico denominado PCVC-v21-zkSTARK. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO convencionales.
 
-El entrenamiento se describe como BF16 con FP-GRPO (una variante de GRPO con precisión flotante), aunque no se especifican el número de tokens, la composición del dataset ni si hubo fases adicionales de RLHF o DPO. El autor menciona control de riesgo conformal split-conformal con alpha = 0,00001 ("five-nines") y un consumo energético verificado de 8,65 julios por decisión sobre 4x NVIDIA H100 80GB HBM3. No se detallan innovaciones de decodificación especulativa más allá del nombre de la cascada, ni se aportan datos sobre atención lineal u otras optimizaciones de contexto.
+Las innovaciones tecnicas destacadas por el autor incluyen: demostración formal automatica en Lean 4, Z3 y TLA+ (Wave-18), pruebas de conocimiento cero zk-STARK con 128-bit DEEP-FRI (Wave-19), consenso bizantino y SLSA L4 (Wave-20), control de riesgo conformal split con alpha = 0.00001 y atestacion post-cuantica mediante FIPS-204 ML-DSA-87 y FIPS-205 SLH-DSA. Estos elementos se presentan como parte del pipeline de decision, aunque no se aportan detalles de implementacion ni artefactos reproducibles en la informacion disponible.
 
 ## Capacidades
 
-- Clasificación de decisiones y veredictos en tareas de compliance y auditoría normativa (KRITIS, NIS2, EU AI Act, NATO STANAG).
-- Arbitraje tipo "LLM-as-a-judge" y modelo de recompensa (reward model) para evaluar salidas de otros modelos.
-- Verificación formal de propiedades mediante Lean 4, Z3 y TLA+, según las olas Wave-18 declaradas.
-- Generación de pruebas criptográficas zk-STARK para confidencialidad y atestación (Wave-19).
-- Consenso bizantino tolerante a fallos (BFT) y cumplimiento SLSA L4 para agregar veredictos (Wave-20).
-- Control de riesgo conformal con garantías estadísticas (alpha = 0,00001).
-- Capacidades multilingües limitadas a inglés, alemán y polaco.
-- No se documentan capacidades de visión, audio, tool calling ni razonamiento multi-paso más allá de la propia cascada de verificación.
+- Clasificación de texto y evaluacion de decisiones (pipeline `text-classification`).
+- Actuacion como juez automatizado (llm-as-a-judge) y reward model.
+- Verificación formal declarada en Lean 4, Z3 y TLA+.
+- Generación de pruebas criptograficas zk-STARK con esquema DEEP-FRI de 128 bits.
+- Consenso bizantino (BFT) y cumplimiento SLSA L4 declarados.
+- Control de riesgo conformal con garantia de cinco nueves (alpha = 0.00001).
+- Atestacion post-cuantica con FIPS-204 ML-DSA-87 y FIPS-205 SLH-DSA.
+- Soporte multilingue limitado a ingles, aleman y polaco.
+- Orientacion a marcos normativos: KRITIS, NIS2, EU AI Act, NATO STANAG.
+- No se declaran capacidades de generación de texto general, codigo, matematicas, vision ni audio.
 
 ## Casos de uso
 
-- Auditoría de cumplimiento NIS2: el modelo puede clasificar evidencias y decisiones de una organización frente a los requisitos de la directiva, usando el comité BFT para reducir falsos positivos en dictámenes regulatorios.
-- Evaluación de riesgo KRITIS en infraestructuras críticas: la cascada permite emitir veredictos auditables sobre incidentes y controles, con atestación criptográfica del resultado.
-- Clasificación de conformidad con el EU AI Act: útil para etiquetar sistemas de IA según niveles de riesgo y generar trazas verificables de la decisión.
-- Juez automático en pipelines de evaluación de modelos: actúa como reward model o evaluador de salidas en procesos de RLHF/GRPO, con control conformal del riesgo de error.
-- Verificación formal de políticas y contratos: la integración con Lean 4, Z3 y TLA+ permite comprobar propiedades de sistemas antes de desplegar cambios en producción.
-- Atestación post-cuántica de decisiones: en entornos que exigen firmas ML-DSA-87 o SLH-DSA, el modelo puede emitir veredictos con prueba criptográfica asociada.
-- Arbitraje multi-parte en disputas regulatorias: el mecanismo BFT permite agregar dictámenes de varios evaluadores y documentar el consenso alcanzado.
+- Auditoria de cumplimiento NIS2: el modelo puede clasificar y evaluar evidencias de cumplimiento en infraestructuras criticas, emitiendo veredictos con atestacion criptografica y control de riesgo conformal.
+- Verificación formal de politicas de seguridad: uso de los modulos Lean 4, Z3 y TLA+ para comprobar propiedades de sistemas antes de su despliegue en entornos regulados.
+- Evaluacion automatizada de modelos (llm-as-a-judge): empleo como juez en pipelines de evaluacion interna, con la ventaja de generar atestaciones verificables de cada decision.
+- Reward modeling en entornos regulados: uso como reward model en procesos de ajuste donde se requiere trazabilidad y resistencia a manipulacion por parte de componentes bizantinos.
+- Cumplimiento del EU AI Act: clasificación de sistemas de IA por nivel de riesgo y generación de evidencia auditable para autoridades de supervision.
+- Auditoria KRITIS en operadores de infraestructura critica: evaluacion de decisiones operativas con garantias conformales y registro criptografico post-cuantico.
+- Verificación de documentacion NATO STANAG: clasificación y validacion de documentos conforme a estandares de la OTAN en ingles, aleman y polaco.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Resultado |
-|---|---|---|
-| Strict-118 External Decision, Formal Proving & Judge Benchmark Matrix (120 suites / 35.340 evaluaciones) | Accuracy media (%) | 99,28 |
-| Wave-18 Lean-4/Z3/TLA+ Formal Proving (7 suites) | Accuracy (%) | 100,00 |
-| Wave-19 zk-STARK Confidential (7 suites) | Accuracy (%) | 100,00 |
-| Wave-20 Byzantine BFT & SLSA L4 (6 suites) | Accuracy (%) | 100,00 |
+Datos declarados por el autor en el model-index de la model card (no verificados de forma independiente):
 
-Los resultados proceden del `model-index` declarado por el autor y no están verificados de forma independiente (`verified: false`). No se han publicado resultados en benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| Strict-118 External Decision, Formal Proving & Judge Benchmark Matrix (120 suites / 35.340 evaluaciones) | Precision media externa Strict-118 (%) | 99,28 |
+| Wave-18 Lean-4/Z3/TLA+ Formal Proving, Wave-19 zk-STARK Confidential & Wave-20 Byzantine BFT (%) | Precision (%) | 100,00 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores proceden exclusivamente del model-index del autor y no cuentan con verificacion independiente.
 
 ## Requisitos de hardware
 
-- Pesos declarados en BF16 con un total de 60,4 GB, lo que requiere al menos 60 GB de VRAM para cargar la cascada completa sin cuantización.
-- Configuración de referencia del autor: 4x NVIDIA H100 80GB HBM3, con un consumo declarado de 8,65 julios por decisión.
-- No cabe en GPUs de consumo (RTX 4090, 24 GB) en BF16; sería necesario cuantizar o ejecutar los componentes por separado.
-- No se documentan opciones de despliegue específicas (vLLM, llama.cpp, Ollama, TGI); la librería declarada es `transformers`.
-- No se publican datos de latencia ni throughput más allá del consumo energético por decisión.
+- VRAM estimada para inferencia: no disponible de forma desagregada; el artefacto declarado ocupa 60,4 GB en BF16, lo que requiere al menos 64 GB de memoria de GPU para cargar la cascada completa.
+- GPU recomendadas: no especificadas por el autor; por tamano, la cascada completa en BF16 requiere GPUs de clase A100 80 GB o H100 80 GB.
+- Cabe en GPU de consumo: no para la cascada completa; los componentes individuales de 4B y 9B podrian ejecutarse en GPUs de consumo (por ejemplo, RTX 4090 de 24 GB) si se dispusiera de pesos en cuantizacion reducida, dato no confirmado.
+- Opciones de despliegue: la model card indica compatibilidad con `transformers` y `endpoints_compatible`; no se detallan soportes para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. El autor declara un consumo energetico de 8,65 julios por decision en ejecucion determinista de referencia HPC/edge, sin especificar la plataforma.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| SKOPION Verdict Committee v21.0 OMNI-PROVER | 40B (4B+9B+27B) | no disponible | Propietaria (skopion-sovereign-kritis-audit-license-v1.0) | Comité BFT con verificación formal y compliance |
-| SKOPION Verdict Committee v15.0 Native | no disponible | no disponible | skopion-sovereign-kritis-audit-license-v1.0 | Versión anterior de la misma familia |
-| Modelos juez genéricos (p. ej. Prometheus, judge models abiertos) | 7B-70B | 4K-32K típicamente | Apache 2.0 / MIT habitual | Evaluación LLM-as-a-judge sin verificación formal |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SKOPION Verdict Committee v21.0 OMNI-PROVER | 40B (4B + 9B + 27B) | no disponible | Cascada BFT + verificación formal + zk-STARK | skopion-sovereign-kritis-audit-license-v1.0 | Hugging Face (0 descargas) |
+| Alternativas de clasificación/judge de proposito general | no disponible | no disponible | Clasificación de texto estandar | variable | no disponible |
+| Alternativas de verificación formal asistida por LLM | no disponible | no disponible | Demostración formal (Lean, Z3, TLA+) | variable | no disponible |
 
-No se dispone de información suficiente para comparar rendimiento con alternativas de la misma categoría; los benchmarks del autor no son directamente comparables con los de modelos juez de propósito general.
+No se dispone de informacion suficiente para establecer una comparativa cuantitativa con modelos de la misma categoria. La propuesta del autor (cascada BFT con verificación formal y atestacion criptografica) no tiene equivalencias publicas claras en el momento de redactar esta ficha.
 
 ## Limitaciones y advertencias
 
-- Todos los resultados de benchmarks son autoinformados y no verificados (`verified: false`); no hay validación independiente.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de redactar la ficha, lo que impide contrastar su comportamiento real.
-- La licencia es propietaria (`skopion-sovereign-kritis-audit-license-v1.0`) y restringe el uso comercial; es necesario revisar los términos en el enlace oficial antes de cualquier despliegue.
-- Solo cubre inglés, alemán y polaco; no hay soporte documentado para castellano ni otras lenguas.
-- No se especifican longitud de contexto, composición del dataset ni detalles de entrenamiento, lo que dificulta evaluar sesgos y riesgos de alucinación.
-- El enfoque en compliance regulatorio europeo puede introducir sesgos hacia marcos normativos concretos y no es extrapolable a otras jurisdicciones sin revisión.
-- El consumo energético y la configuración de hardware declarados (4x H100) implican un coste de despliegue elevado.
-- La naturaleza determinista y auditables del sistema no exime de revisión humana en decisiones regulatorias de alto impacto.
+- Las metricas declaradas (99,28 % y 100 %) no estan verificadas de forma independiente; el campo `verified` del model-index es `false`.
+- No se publican detalles de arquitectura interna, datos de entrenamiento, numero de tokens ni proceso de alineacion.
+- La licencia es propietaria ("skopion-sovereign-kritis-audit-license-v1.0"); es imprescindible revisar sus terminos antes de cualquier uso comercial.
+- Soporte limitado a tres idiomas (ingles, aleman y polaco); no se declara castellano.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face, sin evidencia de adopcion o validacion por parte de la comunidad.
+- No se declaran capacidades generativas generales, de codigo, matematicas o vision; su uso esta acotado a clasificación y evaluacion de decisiones.
+- El consumo energetico declarado (8,65 J/decision) y las garantias conformales (alpha = 0.00001) no incluyen metodologia de medicion reproducible.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
+- No se especifican requisitos de contexto maximo ni limites de longitud de entrada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SKOPION-Intelligence/skopion-verdict-committee-v21.0-omni-prover
-- DOI oficial (Zenodo): https://doi.org/10.5281/zenodo.24009481
+- DOI principal (Zenodo): https://doi.org/10.5281/zenodo.24009481
 - DOI conceptual: https://doi.org/10.5281/zenodo.24005152
-- Comunidad Zenodo: https://zenodo.org/communities/skopion-intelligence/
+- DOI v20.0.0: https://doi.org/10.5281/zenodo.24005153
+- Comunidad Zenodo SKOPION Intelligence: https://zenodo.org/communities/skopion-intelligence/
 - Dataset de benchmarks en Kaggle: https://www.kaggle.com/datasets/skopionintelligence/skopion-verdict-v20-singularity-benchmarks
-- Repositorio GitHub: https://github.com/SKOPION-Intelligence/skopion-verdict-benchmarks
+- Repositorio GitHub de benchmarks: https://github.com/SKOPION-Intelligence/skopion-verdict-benchmarks
+- Adaptador JevBench / Decision Index 0.4: https://github.com/SKOPION-Intelligence/skopion-verdict-benchmarks/blob/main/docs/JEVBENCH_DECISION_INDEX_SUBMISSION.md
 - Portal EN: https://skopion.de/en/research-innovation/skopion-verdict-ai-research-program
 - Portal DE: https://skopion.de/de/forschung-innovation/skopion-verdict-ki-forschungsprogramm
 - Portal PL: https://skopion.de/pl/badania-innowacje/program-badawczy-ai-skopion-verdict
-- Versión anterior v15.0: https://huggingface.co/SKOPION-Intelligence/skopion-verdict-committee-v15.0-native
+- Licencia: https://skopion.de/en/research-innovation/skopion-verdict-ai-research-program

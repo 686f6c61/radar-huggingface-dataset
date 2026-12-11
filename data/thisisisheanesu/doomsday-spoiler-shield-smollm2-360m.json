@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "thisisisheanesu/doomsday-spoiler-shield-smollm2-360m",
+  "slug": "thisisisheanesu-doomsday-spoiler-shield-smollm2-360m",
+  "author": "thisisisheanesu",
+  "url": "https://huggingface.co/thisisisheanesu/doomsday-spoiler-shield-smollm2-360m",
+  "created_at": "2026-12-11T15:39:27.000Z",
+  "updated_at": "2026-12-11T17:08:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "spoiler-detection",
+    "content-filtering",
+    "text-classification",
+    "smollm2",
+    "en",
+    "base_model:HuggingFaceTB/SmolLM2-360M",
+    "base_model:quantized:HuggingFaceTB/SmolLM2-360M",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1448569162,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": "HuggingFaceTB/SmolLM2-360M",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

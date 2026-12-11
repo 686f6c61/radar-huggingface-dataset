@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Kushim-Jiang/ids-ocr",
+  "slug": "kushim-jiang-ids-ocr",
+  "author": "Kushim-Jiang",
+  "url": "https://huggingface.co/Kushim-Jiang/ids-ocr",
+  "created_at": "2026-12-11T04:09:22.000Z",
+  "updated_at": "2026-12-11T05:09:30.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "ids-ocr",
+    "ocr",
+    "chinese-characters",
+    "ideographic-description-sequences",
+    "vision-encoder-decoder",
+    "rare-characters",
+    "zh",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 1,
+  "trending_score": 0,
+  "parameters": 25144578,
+  "parameters_human": "25.1M",
+  "storage_bytes": 110038136,
+  "storage_human": "110 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

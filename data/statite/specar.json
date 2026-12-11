@@ -46,11 +46,5 @@
   "renamed_to": "Statite/StrideAR",
   "renamed_at": "2026-11-18T04:47:31.141Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Statite",
-      "url": "https://statite.ai/",
-      "snippet": "statite Research and engineering for efficient AI inference. Research SpecAR Speculative decoding for autoregressive video generation. 2026"
-    }
-  ]
+  "sources": []
 }

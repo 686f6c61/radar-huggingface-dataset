@@ -2,53 +2,55 @@
 
 ## Resumen
 
-DAN-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR), es decir, un sistema de vision por computador que transcribe el texto contenido en imagenes del mundo real: rotulos, senalizacion, matricula de vehiculos, carteles o capturas de pantalla. Lo desarrolla el usuario tysirai y se distribuye con licencia MIT tanto para el codigo como para los pesos, lo que facilita su uso comercial sin restricciones adicionales. El modelo resuelve el problema de convertir una imagen recortada que contiene una palabra o linea de texto en la cadena de caracteres correspondiente.
+DAN-STR es un modelo de reconocimiento de texto en escena (Scene Text Recognition, STR) publicado por el usuario tysirai en Hugging Face. Su tarea es image-to-text: recibe una imagen que contiene texto y devuelve la cadena de caracteres correspondiente. Con 18.231.967 parametros y un repositorio de 0,1 GB, es un modelo compacto orientado a inferencia ligera, no un modelo de lenguaje generativo de proposito general.
 
-Se trata de un modelo compacto, con 18.231.967 parametros totales y un repositorio de apenas 0,1 GB, lo que lo hace muy ligero para despliegue en produccion o en hardware modesto. La model card lo etiqueta con la tarea `str/recognition` y lo entrena sobre los datasets sinteticos MJSynth y SynthText, un enfoque clasico en el campo del reconocimiento de texto en escena. La arquitectura concreta no se detalla en la informacion disponible, aunque el nombre "DAN" sugiere una red de tipo attention o de alineamiento, y el tag `arxiv:1912.10205` apunta al paper de referencia asociado.
+El modelo se distribuye bajo licencia MIT (tanto codigo como pesos) y se entrenó con los datasets sinteticos MJSynth y SynthText, el pipeline clasico para STR. La model card lo etiqueta como "hosted" dentro del ecosistema tysirai y referencia el paper arXiv:1912.10205, asociado a arquitecturas de reconocimiento de texto. No declara idiomas soportados de forma explicita.
 
-Su relevancia actual radica en que ofrece un reconocedor de texto ligero, con licencia permisiva y resultados publicados en el conjunto estandar de benchmarks de STR (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, entre otros), lo que permite evaluarlo rapidamente frente a alternativas comerciales o de mayor tamano. No obstante, los resultados en dominios dificiles como texto curvo, multi-orientado o escenas naturales no acotadas son notablemente bajos, lo que delimita su ambito de aplicacion realista.
+Su relevancia practica esta en el rendimiento declarado sobre benchmarks estandar de STR: 90,27 % de word accuracy en IIIT5K, 88,72 % en SVT y 89,82 % en IC03, con caidas notables en escenas mas dificiles como IC15 (71,59 %) o SVHN (53,63 %). Es una pieza util para pipelines de OCR de texto recortado, no para OCR de documentos completos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de reconocimiento de texto en escena, probablemente red neuronal con atencion; tag arxiv:1912.10205) |
+| Arquitectura | no disponible (modelo de reconocimiento de texto en escena, image-to-text) |
 | Parametros totales | 18.231.967 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Longitud de contexto | no aplica (modelo vision, no autoregresivo de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (entrenado sobre MJSynth y SynthText, predominantemente ingles) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT (codigo, pesos); datos de entrenamiento: desconocido |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo. El nombre DAN-STR y el tag `arxiv:1912.10205` sugieren una red de reconocimiento de texto con mecanismo de atencion o alineamiento, pero no se confirma en la model card. El modelo cuenta con 18.231.967 parametros, un tamano propio de reconocedores de texto ligeros disenados para inferencia rapida.
+La informacion disponible no detalla la arquitectura interna mas alla de la etiqueta image-to-text y la referencia al paper arXiv:1912.10205. Por el tamano (18,2 M de parametros) y la tarea, se trata de una red convolucional o hibrida CNN-recurrente orientada a reconocimiento de lineas de texto recortadas, no de un transformer generativo. La model card no especifica si emplea attention, CTC o decodificacion autoregresiva.
 
-El entrenamiento se realizo sobre dos datasets sinteticos ampliamente usados en el campo: MJSynth (texto renderizado sobre fondos variados) y SynthText (texto sintetico incrustado en imagenes naturales). No se especifica el numero de tokens ni de imagenes de entrenamiento, ni si hubo etapas de ajuste fino supervisado, RLHF o similares. Tampoco se documentan innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal.
+El entrenamiento se realizo sobre MJSynth y SynthText, ambos datasets sinteticos generados por composicion de texto sobre fondos reales, el estandar de facto para preentrenar modelos STR. No se documenta el numero de tokens ni de imagenes, la composicion exacta del dataset, ni si hubo etapas de fine-tuning supervisado, RLHF o DPO (no aplicables en esta tarea). La model card marca los datos de entrenamiento como "unknown" en cuanto a licencia.
 
 ## Capacidades
 
-- Reconocimiento de texto en escena (STR): transcribe palabras o lineas de texto contenidas en imagenes recortadas.
-- Tarea de image-to-text segun el model-index, orientada a la lectura de texto en imagenes.
-- Entrenado sobre datos sinteticos (MJSynth, SynthText), lo que le aporta cierta robustez ante variaciones de fuente y fondo.
-- No se documenta soporte de tool calling, function calling ni capacidades de agente.
-- No se documenta modo thinking, vision general (mas alla de OCR), audio ni otras capacidades especiales.
-- Capacidades multilingues: no disponibles; el entrenamiento con MJSynth y SynthText sugiere un sesgo hacia el alfabeto latino y el ingles.
+- Reconocimiento de texto en escena sobre imagenes recortadas de palabras o lineas (image-to-text).
+- Salida de cadena de caracteres a partir de una imagen de entrada.
+- Buen rendimiento en texto horizontal, limpio y de escenas controladas (IIIT5K, SVT, IC03).
+- Capacidad limitada en texto curvo, multi-orientado o artistico (ver benchmarks).
+- No dispone de tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No es un modelo multilingue declarado; los idiomas soportados figuran como no disponibles.
+- No incorpora vision general, audio ni modo de razonamiento extendido; su unica modalidad de salida es texto reconocido.
 
 ## Casos de uso
 
-- Digitalizacion de documentos escaneados: el modelo puede transcribir recortes de texto impreso en documentos, facturas o formularios, aprovechando su entrenamiento con texto sintetico renderizado y su bajo coste computacional.
-- Lectura de matriculas y senalizacion en imagenes controladas: adecuado para recortes bien delimitados de texto horizontal, como placas o carteles frontales, donde el modelo alcanza precisiones cercanas al 88-90 % en benchmarks como IIIT5K o IC03.
-- Preprocesado en pipelines de OCR: puede actuar como etapa de reconocimiento de palabra sobre recortes generados por un detector de texto, integrándose en un sistema OCR completo.
-- Moderacion y extraccion de texto en capturas de pantalla: util para extraer texto de imagenes de interfaz con tipografia limpia, un dominio cercano al texto renderizado sinteticamente.
-- Indexacion de imagenes con texto para busqueda: permite enriquecer metadatos de imagenes con el texto detectado, habilitando busqueda por contenido textual.
-- Prototipado e investigacion en STR: su licencia MIT y su tamano reducido lo hacen idoneo como linea base reproducible para experimentos academicos o para comparar con reconocedores mas pesados.
-- Despliegue en dispositivos con recursos limitados: con 18 millones de parametros y pesos safetensors de ~0,1 GB, puede ejecutarse en CPU o GPUs de gama baja para tareas de reconocimiento puntual.
+- Digitalizacion de matriculas y senales: el modelo puede leer texto corto y horizontal en imagenes de camara, adecuado por su tamano reducido y su accuracy superior al 88 % en SVT e IC03.
+- Lectura de etiquetas y tickets en comercio: reconocimiento de lineas de texto impresas en fotografias de producto, con la salvedad de que el texto debe estar razonablemente recto.
+- Preprocesado en pipelines de OCR documental: uso como segundo paso sobre regiones de texto ya detectadas por un detector, aprovechando su bajo coste computacional (18,2 M de parametros).
+- Extraccion de texto en capturas de pantalla y UI: reconocimiento de cadenas cortas en interfaces, donde el texto suele ser horizontal y limpio.
+- Automatizacion de inventario y logistica: lectura de codigos alfanumericos impresos en cajas o palets en condiciones de iluminacion controlada.
+- Filtrado y anotacion de datasets: generacion automatica de transcripciones preliminares sobre imagenes sinteticas o de dominio similar a MJSynth y SynthText, para revision humana posterior.
+- Prototipado rapido en entornos con recursos limitados: al ocupar 0,1 GB, puede desplegarse en CPU o GPU de gama baja para validar un flujo STR antes de invertir en un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (no verificados, `verified: false`), sobre la tarea image-to-text:
+Resultados declarados por el autor en el model-index (no verificados, `verified: false`), sobre el board "TysirAI str board 2026.6", run 4dfb928c9fe138ab.
 
 | Dataset | Word accuracy (%) | 1 - NED (%) |
 |---|---|---|
@@ -66,50 +68,38 @@ Resultados declarados por el autor en el model-index (no verificados, `verified:
 | Union14M-L multi-oriented | 3,65 | 19,36 |
 | Union14M-L artistic | 38,67 | 72,82 |
 
-Los mejores resultados se concentran en benchmarks de texto horizontal y relativamente limpio (IIIT5K, IC03, SVT), mientras que el rendimiento cae drasticamente en texto multi-orientado (3,65 % de word accuracy) y en escenas naturales no acotadas como SVHN o COCO-Text-V2.
+No se han publicado en la informacion disponible resultados comparativos con otros modelos ni cifras de MMLU, HumanEval o GSM8K, que no aplican a esta tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 18,2 millones de parametros, el modelo en precision completa ocupa del orden de decenas de MB, y en cuantizacion de 8 o 4 bits aun menos (estimacion orientativa, no confirmada por el autor).
-- GPU recomendadas: cualquier GPU moderna es suficiente; para lotes grandes se puede usar A100 o H100, aunque no son necesarias. Una RTX 4090 o incluso GPUs de gama media-baja cubren el caso de uso sin problema.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU consumer e incluso en CPU para inferencia por lotes pequenos.
-- Opciones de despliegue: no se documentan integraciones especificas con vLLM, llama.cpp, Ollama o TGI (no es un modelo de lenguaje, por lo que estas herramientas no aplican directamente). El formato safetensors permite cargarlo con frameworks de vision habituales; la libreria indicada es `tysirai`, propietaria del autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 dado el tamano de 18,2 M de parametros (unos 73 MB de pesos); en fp16 aproximadamente 36 MB.
+- GPU recomendadas: cualquier GPU moderna sirve; no requiere A100 ni H100. Una RTX 4090 o incluso una GTX 1650 son mas que suficientes.
+- Cabe holgadamente en GPU de consumo e incluso en CPU para inferencia por lotes pequenos.
+- Opciones de despliegue: el modelo usa la libreria `tysirai`, no estandar; no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI. La integracion habitual seria via Transformers o el runtime propio del autor.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por tamano, se espera del orden de milisegundos por imagen en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tysirai/DAN-STR | 18,2 M | imagen de texto recortado | IIIT5K 90,27 %; IC15 71,59 % | MIT | Hugging Face |
-| Alternativas de STR ligeras (p. ej. CRNN, Rosetta) | no disponible | imagen de texto recortado | no disponible | variable | variable |
-| Reconocedores STR basados en transformer (p. ej. ABINet, PARSeq) | no disponible | imagen de texto recortado | no disponible | variable | variable |
+No se dispone de datos de benchmarks de modelos alternativos en la informacion proporcionada, por lo que la comparativa cuantitativa figura como no disponible. A modo orientativo de categoria, los modelos STR clasicos comparables serian CRNN, ASTER, MORAN y SAR, pero no se aportan cifras verificables para contrastar.
 
-No se dispone de datos comparativos verificados en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas concretas; los modelos citados son referencias genericas del campo y sus cifras no estan confirmadas aqui.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tysirai/DAN-STR | 18,2 M | no aplica | ver tabla de benchmarks | MIT | Hugging Face |
+| Alternativas STR (CRNN, ASTER, MORAN, SAR) | no disponible | no aplica | no disponible | variable | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks estan declarados por el autor y marcados como no verificados (`verified: false`); deben tomarse con cautela.
-- Rendimiento muy bajo en texto multi-orientado (3,65 % de word accuracy en Union14M-L multi-oriented) y en texto artistico o curvo, lo que limita su uso en escenas naturales complejas.
-- Resultados pobres en dominios como SVHN (53,63 %) y COCO-Text-V2 (55,06 %), tipicos de texto en escenas no acotadas.
-- Entrenado sobre datos sinteticos (MJSynth, SynthText); la composicion exacta y la cobertura linguistica no estan documentadas, y el soporte multilingue no esta confirmado.
-- Riesgo de alucinacion de caracteres: como todo modelo de reconocimiento, puede producir transcripciones plausibles pero incorrectas en imagenes de baja calidad o con tipografias no vistas.
-- Licencia MIT para codigo y pesos, lo que permite uso comercial; sin embargo, la licencia de los datos de entrenamiento figura como "desconocida", lo que conviene revisar antes de un despliegue comercial.
-- No se documentan sesgos especificos, pero al entrenarse con datos sinteticos puede presentar sesgos hacia ciertas fuentes o estilos de texto.
-- La arquitectura y los detalles de entrenamiento no estan publicados, lo que dificulta la reproducibilidad y el analisis de fallos.
+- Rendimiento muy bajo en texto multi-orientado (3,65 % word accuracy en Union14M-L multi-oriented) y en texto curvo (33,43 %), lo que limita su uso en escenas naturales no controladas.
+- Caida acusada en SVHN (53,63 %) y COCO-Text-V2 (55,06 %), dominios alejados del entrenamiento sintetico.
+- Riesgo de alucinacion de caracteres en imagenes de baja calidad o con ruido, habitual en modelos STR entrenados con datos sinteticos.
+- Idiomas soportados no declarados; no se garantiza cobertura multilingue ni alfabetos no latinos.
+- Datos de entrenamiento con licencia "unknown", lo que puede ser un riesgo legal en produccion aunque los pesos sean MIT.
+- Resultados de benchmarks no verificados por terceros (`verified: false`); deben tratarse como declaraciones del autor.
+- No es un modelo de lenguaje: no soporta instrucciones, tool calling ni razonamiento; no debe confundirse con un LLM.
+- Dependencia de la libreria `tysirai`, poco extendida, lo que puede complicar el mantenimiento y la portabilidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tysirai/DAN-STR
-- Paper de referencia (tag arxiv:1912.10205): https://arxiv.org/abs/1912.10205
-- Resultados del leaderboard STR (TysirAI str board 2026.3): https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.3
-- Dataset IIIT5K-STR: https://huggingface.co/datasets/tysirai/IIIT5K-STR
-- Dataset SVT-STR: https://huggingface.co/datasets/tysirai/SVT-STR
-- Dataset IC03-STR: https://huggingface.co/datasets/tysirai/IC03-STR
-- Dataset IC13-STR: https://huggingface.co/datasets/tysirai/IC13-STR
-- Dataset IC15-STR: https://huggingface.co/datasets/tysirai/IC15-STR
-- Dataset SVTP-STR: https://huggingface.co/datasets/tysirai/SVTP-STR
-- Dataset CUTE80-STR: https://huggingface.co/datasets/tysirai/CUTE80-STR
-- Dataset SVHN-STR: https://huggingface.co/datasets/tysirai/SVHN-STR
-- Dataset COCO-Text-V2-STR: https://huggingface.co/datasets/tysirai/COCO-Text-V2-STR
-- Dataset TextZoom-STR: https://huggingface.co/datasets/tysirai/TextZoom-STR
-- Dataset Union14M-L-STR: https://huggingface.co/datasets/tysirai/Union14M-L-STR
+- Modelo en Hugging Face: https://huggingface.co/tysirai/DAN-STR
+- Paper de referencia: https://arxiv.org/abs/1912.10205
+- Resultados del board: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.6

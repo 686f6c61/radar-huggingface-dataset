@@ -2,74 +2,85 @@
 
 ## Resumen
 
-Plaguekind/Minimax-H3 es un paquete de nodos y flujos de trabajo (workflows) para ComfyUI que facilita el uso del modelo MiniMax-H3, un sistema de generación de vídeo nativo multimodal desarrollado por MiniMax-AI. El modelo base, MiniMax-H3 (también conocido como Hailuo AI 3.0), es un modelo de 33 000 millones de parámetros capaz de producir vídeo de alta resolución (hasta 2K) con una banda sonora completamente sincronizada (ambiente, efectos de sonido y habla) en una sola pasada. El repositorio de Plaguekind aporta una capa de usabilidad sobre este modelo, integrando componentes como el codificador de texto Qwen3-VL de 32B, un VAE de vídeo con cuantización int8 y un VAE de audio en FP32, además de interpolación de fotogramas con FILM. La relevancia actual radica en que democratiza el acceso a un modelo de generación de vídeo con audio de última generación, permitiendo a desarrolladores e investigadores ejecutarlo en hardware de consumo (se menciona compatibilidad con 16 GB de VRAM) mediante una interfaz visual estándar como ComfyUI.
+Minimax-H3 es un modelo de generación de vídeo a partir de imagen (image-to-video, i2v) publicado por el usuario Plaguekind en Hugging Face. Se trata de un fine-tune y empaquetado de trabajo sobre el modelo base MiniMax-H3, distribuido por MiniMaxAI y adaptado para su uso en ComfyUI mediante un nodepack propio. El repositorio no contiene pesos de un modelo de lenguaje, sino un workflow y una configuración de inferencia orientada a la generación de vídeo con audio, referencias visuales y control fino del muestreo.
+
+La relevancia de esta ficha es acotada: el modelo está pensado para usuarios de ComfyUI que quieran generar vídeo con audio sincronizado, referencias de identidad (FaceID), compatibilidad con LoRAs de estilo (Eros, Sulphur) y control de sparsity para reducir consumo de VRAM. No es un modelo de propósito general para texto, razonamiento o código, y la información disponible no permite caracterizar sus capacidades lingüísticas ni sus benchmarks.
+
+El autor mantiene una cadencia de versiones muy alta (de V5.5 a V14 documentadas en la model card), con cambios frecuentes en nodepack, versiones de ComfyUI y PyTorch, lo que implica una dependencia fuerte de un stack concreto y un riesgo de rotura entre versiones. La licencia declarada es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion latente para generacion de video y audio sincronizado (basado en MiniMax-H3) |
-| Parametros totales | 33 000 millones (segun fuentes externas; no confirmado en la ficha oficial) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de generacion de video, no de texto) |
-| Tipos de cuantizacion | int8 para VAE de video y text encoder; FP32 para VAE de audio (segun el workflow) |
-| Idiomas soportados | no disponible (el text encoder Qwen3-VL soporta multiples idiomas, pero no se especifica) |
+| Arquitectura | no disponible (modelo base de generación de vídeo MiniMax-H3; el repositorio distribuye workflow y configuración de inferencia) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (la model card menciona kernels int8 y una cuantización propia de "pika singularity prism beta7" descrita como un 0,5 % por debajo de int8HQ) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (modelos de difusion, VAE, text encoder y LoRA) |
+| Formato de pesos | no disponible (el repositorio se describe como workflow para ComfyUI; no se detalla el formato de los pesos) |
 
 ## Arquitectura y entrenamiento
 
-MiniMax-H3 es un modelo de difusion latente especificamente disenado para generacion de video con audio sincronizado. A diferencia de los modelos de difusion de video tradicionales que solo generan fotogramas, MiniMax-H3 produce simultaneamente el video y una pista de audio coherente con las acciones y el entorno representado. El modelo integra un codificador de texto multimodal (Qwen3-VL de 32B) para interpretar prompts complejos y una arquitectura de VAE dual (video y audio) para comprimir y reconstruir las senales. El repositorio de Plaguekind no modifica el entrenamiento del modelo base, sino que ofrece una configuracion optimizada para ComfyUI, incluyendo una LoRA turbo de 8 pasos que reduce el numero de iteraciones necesarias (de 15-20 pasos a 8) sin una perdida notable de calidad. No se dispone de informacion detallada sobre los datos de entrenamiento ni sobre el proceso de alineacion (RLHF, DPO, etc.).
+No se dispone de información sobre la arquitectura interna del modelo base MiniMax-H3 en la documentación proporcionada. El repositorio de Plaguekind se presenta como un fine-tune sobre `Comfy-Org/MiniMax-H3` y `MiniMaxAI/MiniMax-H3`, con un workflow de ComfyUI que orquesta la generación de vídeo y audio. La model card describe componentes de inferencia más que de entrenamiento: nodos propios (H3 master node, H3 Combo node), soporte de referencias (refmods), atención dispersa (sparse attention con densidades configurables entre 0,5 y 0,95), kernels int8, caché H3, upscaling por tiles y un sampler con shift configurable.
+
+En cuanto a innovaciones técnicas documentadas, destacan el uso de Spark-attn en el nodo SLA a partir de la versión V14, la gestión de memoria equiparable a un nodo nativo, el aumento de tokens ("Token Aug") para mejorar la calidad visual con impacto mínimo en velocidad, y el sesgo/boost de referencias sin coste de velocidad para referencias potenciadas. También se menciona un encoder de texto (Lokken Text encoder) y un VAE ligero (lynnreal light vae). No se especifican volúmenes de datos de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de video a partir de una imagen inicial (i2v), texto (t2v) o una imagen de referencia (r2v).
-- Produccion de audio sincronizado (ambiente, efectos de sonido y habla) junto con el video en una sola pasada.
-- Interpolacion de fotogramas mediante FILM para aumentar la tasa de fotogramas (por ejemplo, de 24 a 48 fps).
-- Soporte de resoluciones de hasta 2K, aunque se advierte que la interpolacion FFLF es poco fiable por encima de 640 px de resolucion.
-- Integracion con ComfyUI mediante nodos personalizados (ComfyUI-PlagueKind-Nodes) y optimizaciones de memoria (chunks de memoria configurables).
-- Compatibilidad con Sage Attention para acelerar la atencion en GPU compatibles.
-- Modo turbo opcional mediante LoRA de 8 pasos para reducir el tiempo de generacion.
+- Generación de vídeo a partir de imagen (i2v) con audio asociado.
+- Soporte de hasta tres vídeos con audio y tres ranuras de audio adicionales en el nodo H3 (a partir de V12).
+- Referencias de identidad y estilo (FaceID), con compatibilidad con LoRAs Eros y Sulphur.
+- Creación y uso de refmods (referencias modulares) dentro de un subgrafo.
+- Recorte de vídeo y adición de referencias de audio extra.
+- Control de muestreo con shift ajustable y pasos recomendados entre 5 y 12 (6-8 en V14).
+- Atención dispersa configurable con distintas densidades para equilibrar calidad y velocidad.
+- Upscaling por tiles y upscaler propio con corrección de errores en V12.
+- Modo de referencia VLM con opción de omisión directa a codificación de texto.
+- No se documentan capacidades de texto, razonamiento, código, matemáticas, tool calling ni agentes.
 
 ## Casos de uso
 
-- Creacion de contenido para redes sociales: generar clips cortos con audio ambiental y locucion a partir de una imagen o un prompt textual, ideal para plataformas como TikTok o Instagram Reels.
-- Prototipado de escenas cinematograficas: los directores pueden previsualizar una secuencia con sonido sincronizado a partir de un storyboard o una imagen de referencia, acelerando el proceso de preproduccion.
-- Generacion de videos educativos: producir explicaciones visuales animadas con narracion integrada sin necesidad de herramientas de edicion de audio separadas.
-- Desarrollo de videojuegos: crear cinemáticas o videos promocionales con efectos de sonido y voces a partir de conceptos artisticos, reduciendo el tiempo de produccion.
-- Publicidad y marketing: generar anuncios breves con musica y efectos de sonido a partir de una imagen de producto y un eslogan, sin depender de estudios de grabacion.
-- Accesibilidad y demos tecnicas: integrar el modelo en pipelines de ComfyUI para experimentar con generacion de video multimodal en entornos de investigacion, gracias a su licencia MIT que permite uso comercial y modificacion.
+- Generación de vídeo publicitario a partir de una imagen de producto: el workflow permite fijar la imagen inicial, aplicar referencias de estilo y generar un clip con audio, útil para prototipos rápidos de campañas.
+- Creación de contenido para redes sociales con personajes recurrentes: el soporte de FaceID y refmods facilita mantener la coherencia de identidad entre tomas.
+- Iteración de storyboards animados: con pasos recomendados de 6 a 8 y shift ajustable, se pueden generar versiones rápidas de baja calidad para validar encuadres antes de renders finales.
+- Producción de vídeo con audio sincronizado en un solo pipeline: las ranuras de audio adicionales y el control de shift de audio (3 para voz limpia, 5 para música y efectos) permiten ajustar la mezcla sin herramientas externas.
+- Integración en flujos de ComfyUI para artistas técnicos: el nodepack y los nodos propios permiten encadenar generación, upscaling por tiles y recorte dentro del mismo grafo.
+- Experimentación con cuantizaciones y kernels int8 en hardware de gama alta: la cuantización propia del autor y el soporte de kernels int8 permiten reducir VRAM a costa de una pérdida mínima declarada (0,5 % frente a int8HQ).
+- Evaluación de LoRAs de estilo en pipelines de vídeo: la compatibilidad con Eros y Sulphur y el boost de referencias facilitan probar estilos sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de datos comparativos con otros modelos de generacion de video.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: se menciona que con 16 GB de VRAM, un tamaño de chunk de memoria de 4 era el maximo viable en el workflow V2. Para resoluciones mayores o modos sin chunking, se recomienda al menos 24 GB.
-- GPU recomendadas: NVIDIA RTX 4090 (24 GB) para un uso comodo; tarjetas con 16 GB (como RTX 4080) pueden funcionar con limitaciones de memoria.
-- Compatibilidad con consumer GPU: si, con 16 GB o mas de VRAM, aunque se recomienda activar las optimizaciones de memoria y usar la LoRA turbo para reducir el consumo.
-- Opciones de despliegue: el modelo se ejecuta exclusivamente dentro de ComfyUI, utilizando los nodos personalizados de Plaguekind y dependencias como ComfyUI-KJNodes, Rgthree-comfy, Nvidia_RTX_Nodes_ComfyUI y VideoHelperSuite.
-- Latencia y throughput: no se proporcionan cifras exactas; el uso de la LoRA turbo de 8 pasos y Sage Attention reduce significativamente el tiempo de generacion en comparacion con los 15-20 pasos estandar.
+- VRAM estimada: no disponible de forma numérica. La model card menciona reducción de VRAM pico en V11 y que la cuantización propia ahorra 5 GB frente a int8HQ, pero no da cifras absolutas.
+- GPU recomendadas: el autor menciona una RTX 5090 como equipo de desarrollo; no se detallan otras GPU compatibles.
+- ¿Cabe en GPU de consumo? No confirmado. El uso de kernels int8, atención dispersa y cuantizaciones sugiere que el objetivo es hardware de gama alta de consumo, pero no se especifica el mínimo.
+- Stack de despliegue: ComfyUI (versión 0.44.0 o superior desde V12), nodepack propio en versión 1.7.4 (V14) y PyTorch 2.13cu130 o superior.
+- Latencia y throughput: no disponibles. Solo se indican comparativas relativas (por ejemplo, densidad de sparsity 0,9 es un 15-20 % más rápida que 0,85 con degradación mínima).
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa con otros modelos de generacion de video con audio sincronizado (como Runway Gen-3, Pika o Kling). La informacion disponible solo cubre el workflow de Plaguekind y el modelo MiniMax-H3, sin datos de rendimiento relativo.
+No disponible. La información proporcionada no incluye datos de otros modelos de generación de vídeo comparables (parámetros, contexto, benchmarks o licencia) que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- El workflow depende de multiples nodos personalizados y extensiones de ComfyUI, lo que puede complicar la instalacion y el mantenimiento.
-- La interpolacion FFLF (frame interpolation) es poco fiable en resoluciones superiores a 640 px, limitando la calidad en salidas de alta resolucion.
-- Se advierte que el uso de "easy cache" (caché facil) degrada notablemente la calidad del video generado, por lo que no se recomienda.
-- El modelo requiere un codificador de texto grande (Qwen3-VL 32B) que consume recursos adicionales de VRAM y memoria.
-- Aunque la licencia es MIT, el modelo base MiniMax-H3 puede tener restricciones adicionales de uso comercial segun los terminos de MiniMax-AI; se recomienda verificar la licencia del modelo original.
-- No se documentan sesgos o riesgos de alucinacion especificos, pero como todo modelo generativo de video, puede producir contenido inexacto o no deseado en escenarios complejos.
-- La generacion de audio sincronizado puede fallar en prompts ambiguos o con multiples fuentes de sonido simultaneas.
+- Dependencia estricta de versiones: el workflow exige versiones concretas de ComfyUI, nodepack y PyTorch; saltarse una actualización puede romper el grafo.
+- Cadencia de cambios muy alta: entre V5.5 y V14 se han modificado nodos, samplers y valores por defecto, lo que dificulta la reproducibilidad a medio plazo.
+- Documentación orientada a usuarios de ComfyUI: no hay información sobre arquitectura, datos de entrenamiento ni evaluación objetiva.
+- Riesgo de artefactos audiovisuales: el propio autor advierte de "rareza en el audio" al subir el boost de referencias por encima de 1.
+- El modo turbo se eliminó en V11 por degradar vídeo y audio, lo que indica sensibilidad del pipeline a configuraciones agresivas.
+- El upscaling se describe como trabajo en progreso (WIP) en varias versiones.
+- Licencia MIT declarada, pero al ser un fine-tune sobre MiniMax-H3 conviene verificar las condiciones del modelo base antes de uso comercial.
+- No se documentan sesgos, cobertura idiomática ni evaluación de alucinación, por lo que no pueden evaluarse.
+- El repositorio incluye enlaces de donación y una dirección de Monero; no afectan al uso técnico pero conviene tenerlos en cuenta al auditar el contenido.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Plaguekind/Minimax-H3
-- GitHub del modelo base MiniMax-H3: https://github.com/MiniMax-AI/MiniMax-H3
-- GitHub de nodos de Plaguekind: https://github.com/PlagueKind/Comfyui-PlagueKind-Nodes
-- Espacio de demostracion (por mcuo): https://huggingface.co/spaces/mcuo/plaguekind-minimax-h3
-- Hub de recursos MiniMax H3: https://github.com/ai-models-lab/minimax-h3
+- Hugging Face: https://huggingface.co/Plaguekind/Minimax-H3
+- Modelo base (MiniMaxAI): https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Modelo base (Comfy-Org): https://huggingface.co/Comfy-Org/MiniMax-H3
+- Enlace de apoyo al autor: https://throne.com/plaguekind/item/073bace1-2e1a-4492-95e6-024b4da6459b

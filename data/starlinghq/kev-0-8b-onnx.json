@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Freebox : offres internet Fibre, Wi-Fi 7, TV et avantages box et mobile",
-      "url": "https://www.free.fr/freebox",
-      "snippet": "Passez à la Fibre ultra rapide dès 24,99€/mois. Très Haut Débit, Wi-Fi 7 dernière génération, Box 5G et forfaits mobiles 5G+, sans …"
-    },
-    {
-      "title": "Free Mobile : offres mobiles 4G/5G, téléphones, sans engagement",
-      "url": "https://mobile.free.fr/",
-      "snippet": "Profitez d'un forfait mobile sans engagement à prix réduit et de la qualité du réseau mobile Free 4G/5G. Téléphones en plusieurs fois …"
-    },
-    {
-      "title": "Espace abonné Freebox",
-      "url": "https://moncompte.free.fr/",
-      "snippet": "Bienvenue chez vous Avec votre Espace Abonné Freebox, gérez votre compte, consultez vos factures, souscrivez une option et bien …"
-    },
-    {
-      "title": "Infos Free et toute l'actualité sur notre site - Portail Free",
-      "url": "https://portail.free.fr/",
-      "snippet": "Bienvenue sur le portail Free. Retrouvez toutes les infos Free dédiées à nos offres, à nos produits, leur utilisation et bien plus encore."
-    },
-    {
-      "title": "Assistance Free - Mon compte et services",
-      "url": "https://assistance.free.fr/univers/mon-compte-et-services",
-      "snippet": "Découvrez l'assistance complète pour gérer votre compte et vos services Free, y compris les abonnements, factures et options."
-    }
-  ]
+  "sources": []
 }

@@ -2,105 +2,115 @@
 
 ## Resumen
 
-C-VIS ablation checkpoints (cvis_ablate) es una coleccion de pesos resultantes de un estudio de ablacion sobre el modelo Qwen3.5-9B, publicada por el usuario Nhckdvrl (ding xiang) en Hugging Face. No se trata de un modelo original, sino de un conjunto de fine-tunes completos obtenidos tras 160 pasos de optimizacion con GRPO (Group Relative Policy Optimization) sobre la rama `cvis_ablate`, entrenados con la libreria ms-swift. El objetivo del repositorio es documentar el efecto de distintas estrategias de curriculum de datos sobre el rendimiento en tareas de razonamiento visual-matematico.
+C-VIS ablation checkpoints (cvis_ablate) es un repositorio de pesos publicado por el usuario Nhckdvrl que recoge los resultados de un estudio de ablacion sobre el metodo C-VIS (curriculum visual para razonamiento multimodal). Cada carpeta del repositorio contiene un fine-tune completo de Qwen3.5-9B tras 160 pasos del optimizador GRPO, entrenado con la libreria ms-swift. No se trata de un modelo unico, sino de una coleccion de 20 checkpoints organizados en cinco experimentos y cuatro rondas por experimento.
 
-Cada carpeta del repositorio contiene una ronda finalizada de un experimento concreto: shards de safetensors, configuracion, tokenizer, processor, plantilla de chat y `trainer_state.json` con el historial de entrenamiento. Los experimentos comparan variantes como curriculum sin historial, dificultad uniforme, categoria uniforme, ausencia de filtro de dificultad y un pool fijo de imagenes. El repositorio es relevante para investigadores que trabajen en RL aplicado a modelos multimodales y quieran reproducir o analizar el impacto de decisiones de muestreo de datos.
+El objetivo del repositorio es documentar el efecto de distintas estrategias de curriculum y filtrado de datos sobre el rendimiento en razonamiento matematico y multimodal. Los checkpoints se evaluan sobre tres benchmarks: MathVision (304 ejemplos), MathVista (1000 ejemplos) y MMMU (900 ejemplos), con muestreo a temperatura 0.7. Los resultados se presentan como porcentaje de acierto por ronda y experimento.
 
-El modelo base subyacente es Qwen3.5-9B, por lo que hereda su arquitectura y capacidades multimodales, aunque la model card no detalla las especificaciones tecnicas del modelo original. El repositorio ocupa 263,5 GB, coherente con multiples checkpoints completos de un modelo de aproximadamente 9 mil millones de parametros.
+El modelo base es Qwen3.5-9B, un transformer denso de aproximadamente 9 mil millones de parametros con capacidades multimodales. El repositorio tiene un tamano de 752,8 GB, coherente con almacenar 20 copias completas de los pesos en safetensors. La licencia no esta declarada en la informacion disponible, lo que supone una advertencia importante para cualquier uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (heredada de Qwen3.5-9B; detalles no disponibles) |
+| Arquitectura | Transformer denso (base Qwen3.5-9B) |
 | Parametros totales | aproximadamente 9 mil millones (modelo base Qwen3.5-9B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se publican pesos safetensors sin cuantizar) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (shards), con config, tokenizer, processor y chat template |
+| Formato de pesos | safetensors (shards), con config, tokenizer, processor, chat template y trainer_state.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-9B, un transformer multimodal de aproximadamente 9 mil millones de parametros, y se somete a un fine-tune completo (no adaptadores) durante 160 pasos de optimizacion con GRPO. El entrenamiento se realizo con ms-swift, framework de la comunidad ModelScope para fine-tuning y RL. GRPO es una variante de optimizacion por politica proximal que estima la ventaja relativa dentro de grupos de respuestas, evitando la necesidad de un modelo critico separado.
+El modelo parte de Qwen3.5-9B, un transformer denso multimodal. Sobre esa base se aplica un fine-tune completo (no LoRA) con GRPO (Group Relative Policy Optimization) durante 160 pasos del optimizador por ronda, usando ms-swift como framework de entrenamiento. Cada checkpoint corresponde a una ronda terminada de un experimento de curriculum concreto.
 
-La innovacion del repositorio no reside en la arquitectura, sino en el diseno experimental: cinco variantes de curriculum de datos (c1 a c4 y a4) evaluadas en rondas sucesivas. `c1_no_history` entrena sin historial de conversacion; `c2_uniform_difficulty` muestrea dificultades de forma uniforme; `c3_uniform_category` uniformiza por categoria; `c4_no_difficulty_filter` elimina el filtro de dificultad; y `a4_fixed_images` emplea un pool fijo de imagenes. Cada ronda se evalua sobre los splits completos de MathVision (304 ejemplos), MathVista (1000) y MMMU (900) con temperatura 0,7. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas previas de SFT o DPO.
+Los cinco experimentos de ablacion son: `a4_fixed_images` (pool de imagenes fijo), `c1_no_history` (curriculum sin historial), `c2_uniform_difficulty` (curriculum de dificultad uniforme), `c3_uniform_category` (curriculum de categoria uniforme) y `c4_no_difficulty_filter` (sin filtro de dificultad). Cada experimento tiene cuatro rondas. El repositorio no incluye estados del optimizador, solo los pesos finales de cada ronda junto con el historial de entrenamiento en `trainer_state.json`. No se detalla la composicion del dataset de entrenamiento ni el numero de tokens utilizados.
 
 ## Capacidades
 
-- Razonamiento visual-matematico: el modelo esta disenado y evaluado para resolver problemas matematicos a partir de imagenes, como reflejan los benchmarks MathVision, MathVista y MMMU.
-- Comprension multimodal: al derivar de Qwen3.5-9B, se espera soporte de entrada de imagen y texto, aunque la model card no detalla las capacidades exactas del base.
-- Generacion de texto y razonamiento: heredadas del modelo base Qwen3.5-9B.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Razonamiento matematico multimodal: los checkpoints se evaluan especificamente en MathVision, MathVista y MMMU, lo que indica entrenamiento orientado a problemas matematicos con entrada visual.
+- Procesamiento de vision y texto: el repositorio incluye processor y chat template, coherente con un modelo multimodal que acepta imagenes y texto.
+- Razonamiento multi-paso: el uso de GRPO sugiere optimizacion sobre cadenas de razonamiento, aunque la model card no lo detalla explicitamente.
+- Generacion de texto: heredada del modelo base Qwen3.5-9B.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente: no disponible en la informacion proporcionada.
 - Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking, vision o audio: se confirma vision por los benchmarks; otros modos no disponibles.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion en RL para modelos multimodales: el repositorio permite reproducir y comparar estrategias de curriculum (uniforme por dificultad, por categoria, sin filtro) sobre un mismo modelo base, aislando el efecto del muestreo de datos en el rendimiento final.
-- Analisis de ablacion de datos de entrenamiento: cada carpeta contiene `trainer_state.json` con el historial de entrenamiento, lo que facilita estudiar la evolucion de la recompensa y la estabilidad del entrenamiento por ronda.
-- Evaluacion comparativa de checkpoints: al incluir multiples rondas por experimento, se puede medir la varianza entre rondas y detectar sobreajuste o degradacion, como ocurre en `c1_no_history` entre la ronda 3 y la 4 en MathVision.
-- Punto de partida para fine-tuning posterior: los pesos safetensors pueden cargarse con `from_pretrained` indicando el subfolder del experimento y ronda, y servir como inicializacion para nuevos entrenamientos con ms-swift.
-- Reproduccion de pipelines GRPO: el repositorio documenta la configuracion y el tokenizer necesarios para replicar el flujo de entrenamiento con ms-swift en entornos de investigacion.
-- Estudio de robustez multimodal: los resultados en MathVision, MathVista y MMMU permiten analizar como distintas estrategias de curriculum afectan a la precision en problemas visuales de distinta dificultad.
+- Investigacion en curriculum learning para RL: el repositorio permite reproducir y comparar cinco estrategias de curriculum (sin historial, dificultad uniforme, categoria uniforme, sin filtro de dificultad, imagenes fijas) sobre el mismo modelo base, lo que facilita analisis controlados del efecto de cada estrategia.
+- Estudio de ablacion de datos multimodales: util para investigadores que quieran aislar el impacto del filtrado por dificultad en el rendimiento de razonamiento matematico visual, comparando `c4_no_difficulty_filter` frente a `c2_uniform_difficulty`.
+- Evaluacion de estabilidad entre rondas: al publicar cuatro rondas por experimento, permite analizar la varianza del rendimiento a lo largo del entrenamiento y detectar sobreajuste o degradacion (por ejemplo, la caida de `c1_no_history` de 54,28% a 50,33% en MathVision entre las rondas 3 y 4).
+- Baseline para nuevas tecnicas de RL multimodal: los checkpoints sirven como punto de partida o comparacion para propuestas de GRPO con vision, dado que cubren un rango de configuraciones de curriculum.
+- Analisis de trade-off entre benchmarks: los datos permiten estudiar si mejorar MathVision degrada MMMU o MathVista, util para disenar funciones de recompensa en RL.
+- Reproduccion de pipelines con ms-swift: el repositorio documenta el flujo de entrenamiento (GRPO, 160 pasos, fine-tune completo) y puede servir como referencia practica para montar experimentos similares con la misma herramienta.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (splits completos, temperatura 0,7):
+Resultados publicados en la model card (porcentaje de acierto, temperatura 0.7). Se muestran las cuatro rondas por experimento.
 
 | Experimento | Ronda | MathVision | MathVista | MMMU |
 |---|---|---|---|---|
 | a4_fixed_images | 1 | 50,66% | 81,80% | 68,67% |
 | a4_fixed_images | 2 | 51,64% | 82,60% | 68,44% |
+| a4_fixed_images | 3 | 53,95% | 82,80% | 68,22% |
+| a4_fixed_images | 4 | 52,30% | 82,90% | 68,56% |
 | c1_no_history | 1 | 53,29% | 82,60% | 69,22% |
 | c1_no_history | 2 | 53,29% | 82,40% | 69,00% |
 | c1_no_history | 3 | 54,28% | 83,20% | 70,11% |
 | c1_no_history | 4 | 50,33% | 82,80% | 70,89% |
 | c2_uniform_difficulty | 1 | 52,63% | 81,80% | 70,33% |
+| c2_uniform_difficulty | 2 | 54,61% | 83,20% | 71,44% |
+| c2_uniform_difficulty | 3 | 54,61% | 82,90% | 69,00% |
+| c2_uniform_difficulty | 4 | 51,97% | 82,50% | 69,78% |
 | c3_uniform_category | 1 | 53,29% | 83,70% | 70,11% |
 | c3_uniform_category | 2 | 53,95% | 81,80% | 70,67% |
 | c3_uniform_category | 3 | 53,95% | 82,80% | 69,78% |
+| c3_uniform_category | 4 | 54,61% | 83,40% | 71,44% |
 | c4_no_difficulty_filter | 1 | 54,93% | 82,00% | 69,78% |
 | c4_no_difficulty_filter | 2 | 56,25% | 82,10% | 69,00% |
 | c4_no_difficulty_filter | 3 | 55,59% | 83,20% | 70,00% |
 | c4_no_difficulty_filter | 4 | 57,57% | 82,30% | 70,11% |
 
-El mejor resultado en MathVision corresponde a `c4_no_difficulty_filter` ronda 4 con 57,57%, mientras que el mejor en MathVista es `c3_uniform_category` ronda 1 con 83,70% y el mejor en MMMU es `c1_no_history` ronda 4 con 70,89%. No se proporcionan resultados del modelo base sin entrenamiento ni de modelos comparables en la informacion disponible.
+El mejor resultado en MathVision corresponde a `c4_no_difficulty_filter/round_4` (57,57%). En MathVista el maximo es 83,70% (`c3_uniform_category/round_1`) y en MMMU el maximo es 71,44% (`c2_uniform_difficulty/round_2` y `c3_uniform_category/round_4`). No se proporcionan comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; para un modelo de aproximadamente 9 mil millones de parametros en safetensors sin cuantizar se requiere del orden de 18 GB en FP16/BF16 solo para pesos, mas memoria para activaciones y cache KV.
-- GPU recomendadas: no indicadas por el autor; por tamano, una A100 40 GB, H100 o L40S serian adecuadas para inferencia en precision completa.
-- Cabe en GPU de consumo: previsiblemente si en RTX 4090 (24 GB) en BF16 para inferencia, aunque no se confirma en la informacion disponible.
-- Opciones de despliegue: la carga se documenta con `transformers` mediante `from_pretrained` y subfolder; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: al tratarse de un modelo de aproximadamente 9 mil millones de parametros en precision completa (fp16/bf16), se necesitan del orden de 18-20 GB solo para los pesos, mas memoria para el procesador visual y el KV cache. En cuantizacion de 8 bits el requisito baja a unos 10-11 GB; en 4 bits, a unos 6-7 GB.
+- GPU recomendadas: A100 (40/80 GB) o H100 para inferencia en precision completa con contexto largo; L40S o RTX 6000 Ada para despliegues de produccion en fp16.
+- GPU de consumo: cabe en RTX 4090 (24 GB) en fp16 con contexto moderado, y en RTX 3090/4080 en cuantizacion de 8 o 4 bits. En GPUs de 16 GB o menos sera necesario cuantizar.
+- Opciones de despliegue: transformers (carga por subcarpeta con `from_pretrained`), vLLM y TGI para servido de alto rendimiento, llama.cpp/Ollama si se generan versiones GGUF (no incluidas en el repositorio). El repositorio esta etiquetado como `endpoints_compatible`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | MathVision | MathVista | MMMU | Licencia |
 |---|---|---|---|---|---|---|
-| cvis_ablate (c4_no_difficulty_filter r4) | aproximadamente 9B | no disponible | 57,57% | 82,30% | 70,11% | no disponible |
-| Qwen3.5-9B (base) | aproximadamente 9B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| C-VIS ablation (c4/round_4) | aprox. 9B | no disponible | 57,57% | 82,30% | 70,11% | no disponible |
+| Qwen3.5-9B (base) | aprox. 9B | no disponible | no disponible | no disponible | no disponible | no disponible |
 | Otros modelos multimodales de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de resultados del modelo base ni de alternativas comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no puede completarse.
+No se dispone de datos de benchmarks del modelo base Qwen3.5-9B ni de alternativas comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- El repositorio es un artefacto de investigacion (estudio de ablacion), no un modelo listo para produccion; no incluye estados del optimizador ni documentacion de despliegue.
-- La licencia no esta declarada, lo que impide determinar si el uso comercial esta permitido; debe consultarse con el autor o con la licencia del modelo base Qwen3.5-9B.
-- No se detallan los idiomas soportados ni el comportamiento fuera del dominio visual-matematico evaluado.
-- Riesgo de alucinacion inherente a los modelos generativos; no se han publicado evaluaciones de factualidad ni de calibracion.
-- Los resultados varian notablemente entre rondas (por ejemplo, MathVision cae de 54,28% a 50,33% en `c1_no_history` entre las rondas 3 y 4), lo que sugiere inestabilidad en el entrenamiento GRPO y desaconseja seleccionar checkpoints sin evaluacion propia.
-- Las evaluaciones se realizaron a temperatura 0,7, lo que introduce variabilidad no cuantificada en las puntuaciones.
-- El tamano del repositorio (263,5 GB) implica costes de almacenamiento y descarga considerables para quien quiera reproducir el estudio completo.
-- No se documentan sesgos conocidos, limitaciones de contexto ni caveats de produccion adicionales.
+- Licencia no declarada: no se especifica la licencia del repositorio ni la del modelo base, lo que impide determinar si el uso comercial esta permitido. Es imprescindible contactar con el autor o consultar la licencia de Qwen3.5-9B antes de cualquier despliegue en produccion.
+- Repositorio de investigacion, no de produccion: los checkpoints son resultados intermedios de un estudio de ablacion (cuatro rondas por experimento), sin garantia de ser la version optima ni de estar alineados para uso general.
+- Varianza entre rondas: los resultados fluctuan de forma notable entre rondas del mismo experimento (por ejemplo, `c1_no_history` cae de 54,28% a 50,33% en MathVision entre las rondas 3 y 4), lo que indica inestabilidad del entrenamiento y riesgo de sobreajuste.
+- Sesgos conocidos: no documentados en la model card; al heredar el modelo base Qwen3.5-9B, arrastra los sesgos de sus datos de preentrenamiento, no evaluados aqui.
+- Riesgo de alucinacion: no cuantificado; el fine-tune con GRPO sobre tareas matematicas puede incrementar la confianza en razonamientos incorrectos si la recompensa no penaliza adecuadamente los errores.
+- Limitaciones de contexto e idioma: no disponibles. La model card no detalla la ventana de contexto efectiva ni los idiomas cubiertos.
+- Idiomas: no se especifica que idiomas soporta el fine-tune; el entrenamiento parece centrado en benchmarks en ingles.
+- Ausencia de estados del optimizador: el repositorio no permite reanudar el entrenamiento desde estos checkpoints, solo inferencia o evaluacion.
+- Tamano del repositorio: 752,8 GB, lo que dificulta su descarga y almacenamiento; conviene descargar solo la subcarpeta de la ronda de interes.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Nhckdvrl/cvis-ablate
-- Perfil del autor en Hugging Face: https://huggingface.co/Nhckdvrl
-- Perfil del autor en GitHub: https://github.com/Nhckdvrl/
-- Repositorio GitHub del autor (World-Action Model post-training): https://github.com/Nhckdvrl/
+- Repositorio en Hugging Face: https://huggingface.co/Nhckdvrl/cvis-ablate
+- Modelo base Qwen3.5-9B: no disponible en la informacion proporcionada
+- Paper de C-VIS: no disponible en la informacion proporcionada
+- Repositorio de ms-swift: no disponible en la informacion proporcionada
+- Documentacion de GRPO: no disponible en la informacion proporcionada
+- Demos o blogs adicionales: no disponibles en la informacion proporcionada

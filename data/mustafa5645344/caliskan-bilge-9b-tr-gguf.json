@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Mustafa5645344/Caliskan-Bilge-9B-TR-GGUF",
+  "slug": "mustafa5645344-caliskan-bilge-9b-tr-gguf",
+  "author": "Mustafa5645344",
+  "url": "https://huggingface.co/Mustafa5645344/Caliskan-Bilge-9B-TR-GGUF",
+  "created_at": "2026-12-11T18:34:58.000Z",
+  "updated_at": "2026-12-11T18:39:51.000Z",
+  "license": "bilge-community-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "tr",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "turkish",
+    "bilge",
+    "llama.cpp",
+    "text-generation",
+    "tr",
+    "en",
+    "base_model:BILGEM-AI/Bilge-9B-base",
+    "base_model:quantized:BILGEM-AI/Bilge-9B-base",
+    "license:other",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9031693312,
+  "parameters_human": "9.03B",
+  "storage_bytes": 21578417088,
+  "storage_human": "21.6 GB",
+  "context_length": 40960,
+  "base_model": "BILGEM-AI/Bilge-9B-base",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

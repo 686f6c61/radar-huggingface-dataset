@@ -1,61 +1,84 @@
 # themohal/saraiki-whisper-small
 
 ## Resumen
+Saraiki-whisper-small es un ajuste fino (fine-tuning) del modelo openai/whisper-small, desarrollado por el usuario themohal, orientado al reconocimiento automatico del habla (ASR) en idioma saraiki (codigo ISO `skr`), una lengua indoaria hablada principalmente en el sur de la provincia de Punjab (Pakistan). El modelo parte de la arquitectura transformer encoder-decoder de Whisper, con 241,7 millones de parametros, y se distribuye en formato safetensors a traves de la libreria transformers.
 
-El modelo `themohal/saraiki-whisper-small` es un checkpoint alojado en Hugging Face por el usuario `themohal`, con licencia MIT y etiquetado para la región de Estados Unidos. Por su nombre, parece tratarse de una adaptación del modelo Whisper-small de OpenAI al idioma saraiki, una lengua indoaria hablada principalmente en Pakistán. Sin embargo, la model card publicada no contiene ninguna descripción técnica, datos de entrenamiento, métricas o instrucciones de uso, por lo que toda la información disponible se limita a los metadatos básicos del repositorio.
+El problema que aborda es la escasez de sistemas ASR para lenguas de bajos recursos: Whisper, pese a cubrir decenas de idiomas, no incluye saraiki entre sus lenguas soportadas de forma nativa, por lo que este ajuste busca cubrir esa laguna mediante entrenamiento supervisado sobre un corpus propio (`themohal/saraiki-s2s-dataset`). El modelo se presenta como una herramienta de accesibilidad y transcripcion para una comunidad linguistica sin soporte comercial.
 
-El modelo no registra descargas ni valoraciones, y su fecha de creación es de agosto de 2026, lo que sugiere que es un proyecto reciente y posiblemente en fase experimental. No se ha publicado ningún paper, documentación técnica ni resultados de evaluación que permitan validar su rendimiento o sus capacidades reales. A pesar de la falta de información, su existencia apunta a un esfuerzo por extender el reconocimiento automático del habla a lenguas de bajos recursos como el saraiki, un área de interés creciente en la comunidad de IA.
-
-Dado el vacío documental, esta ficha se limita a reflejar los datos disponibles y advierte explícitamente de las incertidumbres. Cualquier uso en producción debería ir precedido de una evaluación independiente y de la consulta directa al autor.
+La relevancia actual es limitada pero clara: se trata de un modelo de nicho, con muy pocas descargas (10) y sin likes, lo que indica un proyecto incipiente o de investigacion. Su licencia CC BY-NC 4.0 restringe el uso comercial, y el acceso esta restringido (gated) en Hugging Face, requiriendo aceptar condiciones. No se dispone de datos publicados sobre el rendimiento ni sobre la composicion exacta del corpus de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por el nombre, posiblemente Whisper-small, sin confirmar) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer encoder-decoder (Whisper) |
+| Parametros totales | 241.734.912 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (Whisper-small trabaja con ventanas de 30 s de audio) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el nombre sugiere saraiki, sin confirmar) |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Idiomas soportados | saraiki (skr); lista oficial de idiomas no disponible |
+| Licencia | CC BY-NC 4.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura de openai/whisper-small: un transformer encoder-decoder con atencion multi-cabeza estandar, disenado para transcripcion de audio en ventanas de 30 segundos y con capacidad de traduccion y deteccion de idioma en el modelo original. El ajuste fino se realizo sobre el dataset `themohal/saraiki-s2s-dataset`, cuyo tamano, numero de horas de audio, composicion y proceso de anotacion no estan documentados en la informacion disponible.
 
-No se ha publicado ninguna información sobre la arquitectura, el proceso de entrenamiento, los datos utilizados o las técnicas aplicadas. El nombre del repositorio sugiere una relación con el modelo Whisper-small de OpenAI, que es un transformer encoder-decoder entrenado para reconocimiento automático del habla, pero no hay confirmación oficial de que este checkpoint derive de él ni de cómo se ha adaptado al saraiki. Tampoco se conocen detalles sobre el dataset de entrenamiento, el número de tokens, ni si se emplearon técnicas como fine-tuning supervisado, RLHF o DPO.
+No se especifica si se aplicaron tecnicas adicionales como RLHF, DPO, decodificacion especulativa o attention lineal; tratandose de un fine-tuning de Whisper, lo esperable es un entrenamiento supervisado con pares audio-transcripcion y posiblemente aumentacion de datos, pero no hay confirmacion. Tampoco se detalla el numero de tokens de audio ni la division train/validation/test.
 
 ## Capacidades
-
-No se han documentado capacidades específicas para este modelo. Dado que no hay información sobre su entrenamiento ni su evaluación, no es posible afirmar qué tareas puede realizar con fiabilidad. Si efectivamente se trata de un Whisper-small adaptado al saraiki, podría esperarse que realice transcripción de audio en ese idioma, pero esto es una hipótesis no verificada.
+- Reconocimiento automatico del habla (ASR) en saraiki: transcripcion de audio a texto.
+- Pipeline `automatic-speech-recognition` integrado en transformers.
+- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
+- Capacidad multilingue: limitada al idioma de ajuste (saraiki); no se documenta soporte para otros idiomas.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje generativo general).
+- No se documenta vision, audio generativo ni modo thinking.
+- Orientado a accesibilidad y transcripcion de contenidos en lengua saraiki.
 
 ## Casos de uso
-
-No se dispone de información suficiente para proponer casos de uso concretos. Cualquier aplicación práctica requeriría primero una validación del modelo en tareas reales de transcripción, algo que no se ha documentado. Se recomienda contactar con el autor o realizar pruebas propias antes de considerar su uso en cualquier escenario.
+- Transcripcion de entrevistas y testimonios orales en saraiki: el modelo convierte grabaciones de campo en texto para archivos linguisticos y estudios sociolinguisticos, aprovechando el ajuste especifico al idioma.
+- Subtitulado de contenido audiovisual local: permite generar subtitulos en saraiki para videos comunitarios, educativos o de medios locales, mejorando la accesibilidad de hablantes que no dominan Urdu o Ingles.
+- Documentacion de patrimonio oral: transcripcion de poesía, cuentos y tradicion oral saraiki para su preservacion digital, con revision humana posterior.
+- Asistentes de voz para servicios publicos locales: integracion en sistemas de atencion ciudadana en saraiki, aunque con las cautelas de precision de un modelo pequeno y de nicho.
+- Investigacion en ASR de bajos recursos: uso como linea base o punto de partida para experimentos de fine-tuning, comparacion de tecnicas de aumentacion y evaluacion en lenguas indoarias.
+- Herramientas de accesibilidad para personas con discapacidad auditiva: generacion de transcripciones en tiempo casi real de conversaciones en saraiki, previa validacion de latencia y calidad.
+- Educacion: transcripcion de clases y materiales didacticos en saraiki para entornos rurales con recursos limitados.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-No se dispone de información sobre requisitos de hardware, VRAM, GPUs recomendadas, opciones de despliegue o latencia. Si el modelo es efectivamente una variante de Whisper-small, podría ejecutarse en GPUs de consumo medio (por ejemplo, RTX 3060 o superior) con cuantización, pero esto es una suposición no confirmada.
+- VRAM estimada para inferencia: al tratarse de un modelo de 241,7 M de parametros, la inferencia en FP32 requiere aproximadamente 1 GB de VRAM; en FP16, en torno a 0,5 GB; en cuantizacion de 8 bits, menos de 0,5 GB (estimaciones teoricas, no confirmadas por el autor).
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien funciona en CPU para lotes pequenos.
+- Cabe holgadamente en GPU consumer e incluso en dispositivos con poca memoria.
+- Opciones de despliegue: transformers (pipeline de ASR), endpoints de Hugging Face; compatibilidad con llama.cpp/Ollama no documentada (Whisper no es un modelo de texto puro y requiere backend especifico).
+- Latencia y throughput estimados: no disponibles; dependen del hardware y de la duracion del audio.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable. El modelo más cercano por nombre es `openai/whisper-small`, que es un modelo de reconocimiento de voz multilingüe con 244 millones de parámetros y licencia MIT. Sin embargo, no se puede confirmar que `saraiki-whisper-small` comparta arquitectura o rendimiento con él. Otras alternativas para ASR en lenguas de bajos recursos podrían ser modelos como `whisper-large-v3` o sistemas específicos de lenguas regionales, pero no hay datos que permitan una comparación objetiva.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| themohal/saraiki-whisper-small | 241,7 M | ventanas de 30 s de audio | saraiki | CC BY-NC 4.0 | gated, 10 descargas |
+| openai/whisper-small | 241,7 M | ventanas de 30 s de audio | multilingue (99 idiomas, sin saraiki nativo) | MIT | publico, ampliamente usado |
+| openai/whisper-base | 74 M | ventanas de 30 s de audio | multilingue | MIT | publico |
+| Modelos ASR especificos para lenguas indoarias de bajos recursos | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparativa directa con alternativas especificas para saraiki no esta disponible en la informacion proporcionada; whisper-small es la referencia natural por ser el modelo base, pero no cubre saraiki de forma nativa.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de documentación: no hay model card técnica, ni instrucciones de uso, ni ejemplos de inferencia.
-- Riesgo de alucinación y errores de transcripción: sin evaluación publicada, no se puede garantizar la precisión del modelo en ningún idioma.
-- Sesgos potenciales: al no conocer los datos de entrenamiento, no se pueden descartar sesgos lingüísticos o culturales.
-- Licencia MIT: permite uso comercial y modificación, pero al no haber documentación, el usuario asume todo el riesgo.
-- Soporte limitado: el autor no ha publicado ningún canal de soporte ni actualizaciones.
-- Fecha de creación reciente (agosto de 2026): el modelo puede ser inestable o estar en fase experimental.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial sin autorizacion expresa; revisar condiciones antes de integrar en productos.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede complicar despliegues automatizados.
+- Modelo de nicho con muy pocas descargas y sin validacion externa documentada; riesgo elevado de baja calidad o sobreajuste al corpus de entrenamiento.
+- Dataset de entrenamiento no documentado en detalle: se desconoce el tamano, la diversidad de hablantes, acentos y condiciones acusticas, lo que limita la evaluacion de robustez.
+- Riesgo de alucinacion y errores de transcripcion, especialmente en audio ruidoso, hablantes no nativos o vocabulario tecnico.
+- Limitacion de contexto: ventanas de 30 segundos propias de Whisper; audios largos requieren segmentacion.
+- Sin soporte documentado de otros idiomas ni de cambio de codigo (code-switching) con urdu o ingles, frecuente en la comunidad saraiki.
+- No es un modelo conversacional ni de razonamiento: no debe usarse para tareas de generacion de texto libre, tool calling o agentes.
+- Posibles sesgos derivados de la sobrerrepresentacion de determinados hablantes o registros en el corpus.
+- El tamano del repo (60,9 GB) es desproporcionado para los pesos del modelo, lo que sugiere la presencia de checkpoints o artefactos adicionales; conviene revisar antes de descargar.
 
 ## Enlaces
-
-- [Hugging Face - themohal/saraiki-whisper-small](https://huggingface.co/themohal/saraiki-whisper-small)
-- [GitHub - themohal/saraiki-whisper-small-app](https://github.com/themohal/saraiki-whisper-small-app)
-- [Referencia: openai/whisper-small en Hugging Face](https://huggingface.co/openai/whisper-small) (modelo base probable, sin confirmación)
+- Hugging Face: https://huggingface.co/themohal/saraiki-whisper-small
+- Dataset de entrenamiento: https://huggingface.co/datasets/themohal/saraiki-s2s-dataset
+- Modelo base: https://huggingface.co/openai/whisper-small
+- Paper de Whisper: https://arxiv.org/abs/2212.04356
+- Repositorio de Whisper (OpenAI): https://github.com/openai/whisper

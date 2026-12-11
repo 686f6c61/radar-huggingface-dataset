@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "parseh/opus-mt-gmw-en",
+  "slug": "parseh-opus-mt-gmw-en",
+  "author": "parseh",
+  "url": "https://huggingface.co/parseh/opus-mt-gmw-en",
+  "created_at": "2026-12-11T15:01:21.000Z",
+  "updated_at": "2026-12-11T15:01:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "onnx",
+  "languages": [
+    "de",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "marian",
+    "translation",
+    "opus-mt",
+    "quantized",
+    "parseh",
+    "de",
+    "en",
+    "base_model:Helsinki-NLP/opus-mt-tc-bible-big-gmw-en",
+    "base_model:quantized:Helsinki-NLP/opus-mt-tc-bible-big-gmw-en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 350771569,
+  "storage_human": "351 MB",
+  "context_length": null,
+  "base_model": "Helsinki-NLP/opus-mt-tc-bible-big-gmw-en",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

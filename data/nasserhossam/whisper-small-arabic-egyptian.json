@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "NasserHossam/whisper-small-arabic-egyptian",
+  "slug": "nasserhossam-whisper-small-arabic-egyptian",
+  "author": "NasserHossam",
+  "url": "https://huggingface.co/NasserHossam/whisper-small-arabic-egyptian",
+  "created_at": "2026-12-11T01:16:06.000Z",
+  "updated_at": "2026-12-11T01:42:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "safetensors",
+    "whisper",
+    "arabic",
+    "egyptian-arabic",
+    "speech-recognition",
+    "automatic-speech-recognition",
+    "ar",
+    "dataset:google/fleurs",
+    "base_model:openai/whisper-small",
+    "base_model:finetune:openai/whisper-small",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 5,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 966995080,
+  "storage_human": "967 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "FLEURS ar_eg (test)",
+      "metric": "WER (normalized)",
+      "value": 24.63
+    }
+  ],
+  "sources": []
+}

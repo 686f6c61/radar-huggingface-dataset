@@ -2,90 +2,94 @@
 
 ## Resumen
 
-WebSentiment EmbeddingGemma ML-7 es un clasificador de sentimiento de siete niveles (de -3, muy negativo, a +3, muy positivo) para texto web en ingles, frances, espanol, aleman, italiano y portugues. Lo publica el usuario SDeaure y se construye como una sonda lineal (regresion logistica multinomial) sobre los embeddings congelados de google/embeddinggemma-300m. El encoder no se modifica: la cabeza es un unico fichero JSON de 119 KB con 7 x 768 pesos, 7 sesgos y un vector de medias.
+WebSentiment EmbeddingGemma ML-7 es una cabeza de clasificación de sentimiento de siete niveles (de -3, muy negativo, a +3, muy positivo) para texto web en ingles, frances, espanol, aleman, italiano y portugues. No se trata de un modelo generativo ni de un encoder afinado: es una regresion logistica multinomial entrenada sobre embeddings congelados de google/embeddinggemma-300m. El encoder no se modifica en ningun momento, y la cabeza en si ocupa un unico fichero JSON de 119 KB (7 x 768 pesos, 7 sesgos y un vector de medias).
 
-El modelo resuelve un problema concreto de analisis de opinion en paginas web y entornos SEO: asignar una polaridad graduada, no binaria, a fragmentos de texto, manteniendo la posibilidad de reutilizar los mismos embeddings para busqueda y clustering. Al mantener el encoder congelado, el coste de inferencia se limita al de EmbeddingGemma-300m y la cabeza puede ejecutarse en el navegador mediante transformers.js.
+El modelo resuelve un problema muy concreto: asignar una polaridad fina y graduada a fragmentos de texto web (resenas, descripciones de producto, parrafos de paginas) sin necesidad de desplegar un LLM. Al mantener el encoder congelado, los mismos embeddings pueden servir simultaneamente para busqueda, clustering y sentimiento, y la cabeza se ejecuta en el navegador mediante transformers.js. Es relevante para pipelines de SEO, analisis de opiniones a escala y clasificacion en el borde (edge) donde el coste por inferencia y la latencia importan.
 
-Es relevante ahora porque demuestra un patron de bajo coste (sonda lineal sobre embeddings de proposito general) para tareas de clasificacion multilingue, con artefactos ligeros, licencia permisiva CC-BY-4.0 y despliegue tanto en Python como en JavaScript. No es un modelo generativo: es un cabezal de clasificacion acoplado a un encoder de 300 millones de parametros.
+El autor es SDeaure y el modelo se publica bajo licencia CC-BY-4.0. El repositorio tiene un tamano de 0.0 GB (solo contiene la cabeza y el codigo de inferencia), y el modelo base es google/embeddinggemma-300m, que esta sujeto a sus propios terminos de acceso restringido en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sonda lineal (regresion logistica multinomial) sobre embeddings congelados de google/embeddinggemma-300m |
-| Parametros totales | 300M en el encoder (congelado) + 5.383 en la cabeza (7 x 768 pesos, 7 sesgos, 1 vector de medias) |
+| Arquitectura | Regresion logistica multinomial (linear probe) sobre embeddings congelados de EmbeddingGemma-300m |
+| Parametros totales | 7 x 768 pesos + 7 sesgos + 1 vector de medias (119 KB en JSON); el encoder base tiene 300M |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Maximo 256 tokens por texto (recorte aplicado en la receta de encoding) |
-| Tipos de cuantizacion | El encoder puede cuantizarse (en transformers.js se usa dtype q8); la cabeza es JSON en coma flotante |
+| Longitud de contexto | 256 tokens maximo por texto (recorte del encoder) |
+| Tipos de cuantizacion | El encoder base admite q8 en transformers.js; la cabeza es JSON en coma flotante, sin cuantizacion propia |
 | Idiomas soportados | Ingles, frances, espanol, aleman, italiano, portugues |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | head.json y head-noprefix.json (JSON); encoder en safetensors y ONNX (via onnx-community/embeddinggemma-300m-ONNX) |
+| Formato de pesos | JSON (head.json y head-noprefix.json); el encoder se obtiene aparte en safetensors u ONNX |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un pipeline en dos etapas. Primero, un encoder transformer (EmbeddingGemma-300m) genera embeddings de 768 dimensiones, L2-normalizados y sin truncamiento Matryoshka, a partir de textos de como maximo 256 tokens. Despues, una regresion logistica multinomial de 7 clases opera sobre esos embeddings centrados. La cabeza se entrena sobre embeddings congelados: el encoder no recibe ajuste fino, lo que reduce el coste de entrenamiento a la estimacion de 5.383 parametros.
+La arquitectura es un clasificador lineal de siete clases entrenado sobre representaciones de EmbeddingGemma-300m. Cada texto se codifica con el prefijo `task: classification | query: ` (equivalente a `prompt_name="Classification"` en sentence-transformers), se trunca a 256 tokens, se normaliza en L2 y se mantiene a 768 dimensiones sin truncamiento Matryoshka. Sobre ese vector se aplica una regresion logistica multinomial que devuelve una probabilidad por cada nivel de sentimiento. Antes de la cabeza, el embedding se centra restando la media del corpus o la media de referencia incluida en head.json.
 
-La receta de encoding es parte del contrato del modelo: se antepone el prefijo `task: classification | query: ` a cada texto (equivalente a `prompt_name="Classification"` en sentence-transformers), se trunca a 256 tokens, se normaliza en L2 y no se aplica truncamiento Matryoshka. El modelo ofrece dos cabezas: head.json, que espera embeddings con ese prefijo, y head-noprefix.json, para embeddings sin prefijo. Mezclarlas degrada el macro-F1 entre 3 y 10 puntos. Antes de la cabeza se aplica centrado, bien con la media del propio corpus (`center="corpus"`, recomendado para lotes de cientos de textos o mas y para texto no web) o con la media de entrenamiento incluida en el fichero (`center="reference"`, para textos sueltos o lotes pequenos). El dataset de entrenamiento es SDeaure/websentiment-ml-7; no se detalla en la informacion disponible su composicion, numero de tokens ni si hubo tecnicas de RLHF o DPO.
+Se proporcionan dos cabezas: head.json, que espera embeddings con prefijo, y head-noprefix.json, para embeddings sin prefijo. Mezclarlas cuesta entre 3 y 10 puntos de macro-F1, segun la model card. El dataset de entrenamiento es SDeaure/websentiment-ml-7. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO (no aplica a un clasificador lineal). La innovacion tecnica principal es el desacoplamiento encoder/cabeza: el encoder congelado permite reutilizar los mismos embeddings para varias tareas y ejecutar la clasificacion en el navegador.
 
 ## Capacidades
 
-- Clasificacion de sentimiento en 7 niveles discretos (-3 a +3) con probabilidad por nivel.
-- Salida `expected`: media ponderada por probabilidad, de -3 a +3, util para ranking y promediado.
-- Salida `label` en 3 clases (negativo, neutro, positivo) por masa de probabilidad, sin umbral ajustado.
-- Multilingue en seis idiomas: ingles, frances, espanol, aleman, italiano y portugues.
-- Reutilizacion de los mismos embeddings para busqueda, clustering y sentimiento simultaneamente.
-- Ejecucion en navegador o Node mediante transformers.js con encoder ONNX cuantizado a q8.
-- Dos cabezas intercambiables segun se controle o no el prefijo de encoding.
-- Modo de centrado configurable (corpus o referencia) para adaptar el sesgo del lote.
+- Clasificacion de sentimiento en siete niveles (-3 a +3) con probabilidad por clase.
+- Resumen `expected`: media ponderada por probabilidad, de -3 a +3, util para ranking y promediado.
+- Etiqueta ternaria (`label`) por masa de probabilidad: negativo, neutral o positivo, sin umbral ajustado.
+- Soporte multilingue en seis idiomas: en, fr, es, de, it, pt.
+- Ejecucion en navegador y Node mediante transformers.js con el encoder en q8.
+- Inferencia en Python con sentence-transformers y transformers.
+- Acepta embeddings precalculados (`ws.predict(embeddings=X)`) para reutilizar codificaciones.
+- Centrado configurable: `center="corpus"` para lotes grandes o texto no web, `center="reference"` para textos sueltos.
+- Variante experimental con contexto de pagina (websentiment-egemma-ml-7-ctx) para puntuar segmentos usando la pagina como contexto.
+- No soporta tool calling, agentes, vision ni audio: es un clasificador, no un modelo generativo.
 
 ## Casos de uso
 
-- Analisis de opinion en resenas de producto: procesar lotes de cientos de resenas por idioma con `center="corpus"` y ordenar por la puntuacion `expected` para priorizar las mas negativas en atencion al cliente.
-- Monitorizacion de reputacion en foros y redes: clasificar menciones en seis idiomas con una sola cabeza y agregar la media ponderada por volumen para detectar cambios de tendencia.
-- SEO y analisis de contenido web: puntuar fragmentos de paginas y comparar la polaridad de titulares, meta descripciones y cuerpo, reutilizando los mismos embeddings para busqueda semantica interna.
-- Moderacion de comentarios: usar la etiqueta de 3 clases como primera capa de filtrado de contenido muy negativo (-3) y derivar el resto a revision humana.
-- Enriquecimiento de un indice de busqueda: almacenar el embedding una sola vez y derivar tanto la similitud como el sentimiento, evitando duplicar inferencia.
-- Analisis de encuestas abiertas: aplicar el modelo a respuestas cortas en varios idiomas y agregar la puntuacion `expected` por segmento de respondent.
-- Clasificacion en el navegador: integracion con transformers.js para puntuar texto en cliente sin enviar datos a un servidor, con encoder ONNX q8.
+- Analisis de resenas de producto a escala: codificar cada resena con EmbeddingGemma y clasificar con la cabeza para obtener una distribucion de polaridad por producto; el coste es una pasada del encoder de 300M mas una multiplicacion matricial de 7x768.
+- Monitorizacion de reputacion de marca: procesar menciones web y noticias en los seis idiomas soportados y agregar la puntuacion `expected` por fuente y por dia para detectar cambios de tono.
+- SEO y analisis de contenido: puntuar parrafos de paginas competidoras para medir el tono editorial y comparar con el propio contenido, reutilizando los mismos embeddings para busqueda semantica y clustering.
+- Clasificacion en el navegador: integrar la cabeza con transformers.js en una extension o widget para etiquetar texto del usuario sin enviar datos a un servidor, gracias a que la cabeza es un JSON de 119 KB.
+- Moderacion de comentarios en foros: usar la etiqueta ternaria como primer filtro para derivar los casos negativos a revision humana, con la ventaja de que el encoder ya esta desplegado para otras tareas.
+- Enrutado de tickets de soporte: clasificar el tono de mensajes entrantes en seis idiomas para priorizar clientes con sentimiento muy negativo (-3) y asignar recursos.
+- Investigacion en ciencias sociales: analizar corpus multilingues de texto web con una escala graduada y reproducible, aprovechando el centrado por corpus para normalizar entre fuentes.
+- Puntuacion de segmentos con contexto de pagina: usar la variante ctx para evaluar secciones concretas de una pagina teniendo en cuenta el resto del documento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona variaciones de macro-F1 asociadas al uso del prefijo y al tipo de centrado (perdida de 3 a 10 puntos al mezclar cabezas; 3 puntos al usar centrado de referencia en textos cortos de benchmark), pero no incluye la tabla de resultados ni cifras absolutas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona perdidas de 3 a 10 puntos de macro-F1 al mezclar cabezas o al usar centrado de referencia en textos cortos, pero no incluye tablas numericas de resultados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el encoder de 300M en fp16 ocupa aproximadamente 0,6 GB de pesos; en q8, alrededor de 0,3 GB. La cabeza anade unos pocos kilobytes.
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM libre puede ejecutar el encoder en fp16; una RTX 3060, RTX 4060 o superior ofrece margen holgado. Para lotes grandes, A100 o H100 mejoran el throughput.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU dedicada reciente, e incluso en CPU para lotes moderados.
-- Opciones de despliegue: sentence-transformers (Python), transformers.js con ONNX (navegador y Node), y cualquier runtime que permita ejecutar el encoder y aplicar la cabeza en JSON.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: el encoder EmbeddingGemma-300m en fp16 ocupa aproximadamente 0.6 GB; en q8, alrededor de 0.3 GB. La cabeza anade 119 KB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; A100, H100, RTX 4090, RTX 3090, RTX 4060 o incluso GPUs integradas para lotes pequenos.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en CPU para volumenes moderados.
+- Opciones de despliegue: sentence-transformers y transformers en Python; transformers.js en navegador y Node; ONNX Runtime con el modelo onnx-community/embeddinggemma-300m-ONNX; vLLM y TGI no aplican porque no es un modelo generativo.
+- Latencia y throughput: no disponibles de forma oficial. La cabeza es una operacion de 7x768 por texto, despreciable frente al coste del encoder; el cuello de botella es la codificacion del encoder de 300M.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WebSentiment EmbeddingGemma ML-7 | 300M (encoder) + 5.383 (cabeza) | 256 tokens | Sonda lineal sobre embeddings | CC-BY-4.0 | Hugging Face |
-| google/embeddinggemma-300m | 300M | No disponible en la informacion | Encoder de embeddings | No disponible en la informacion | Hugging Face (gated) |
-| Modelos de sentimiento multilingue genericos | No disponible | No disponible | Clasificadores especificos | No disponible | No disponible |
+| WebSentiment EmbeddingGemma ML-7 | Cabeza de 119 KB + encoder 300M | 256 tokens | Linear probe sobre embeddings congelados, 7 niveles | CC-BY-4.0 | Hugging Face |
+| Modelos de sentimiento basados en BERT/RoBERTa afinados | 100M-300M | 512 tokens | Fine-tuning completo del encoder | Variable | Hugging Face |
+| LLMs generativos con prompting de sentimiento | Miles de millones | 8K-128K | Prompt zero/few-shot | Variable | APIs y Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+La ventaja frente a un BERT afinado es el coste de despliegue y la reutilizacion de embeddings; la desventaja es que la cabeza no aprende representaciones nuevas y depende de la calidad del encoder. Frente a un LLM generativo, la cabeza es orders de magnitud mas barata y determinista, pero no explica sus decisiones ni maneja instrucciones.
 
 ## Limitaciones y advertencias
 
-- El encoder esta congelado: la calidad depende por completo de EmbeddingGemma-300m y no se corrige con el entrenamiento de la cabeza.
-- Mezclar head.json y head-noprefix.json con el tipo de embedding equivocado degrada el macro-F1 entre 3 y 10 puntos.
-- El truncamiento a 256 tokens limita el analisis de documentos largos; los fragmentos deben segmentarse previamente.
-- El centrado por referencia en textos cortos de benchmark desplaza la frontera del neutro y cuesta 3 puntos de macro-F1, aunque el ranking (Spearman) se mantiene.
-- El modelo no genera texto: no sirve para resumen, extraccion ni razonamiento; solo clasifica polaridad.
-- Riesgo de alucinacion no aplica como tal, pero si de calibracion: las probabilidades de una regresion logistica sobre embeddings pueden sobreconfiar en dominios alejados del entrenamiento.
-- No se documentan sesgos especificos ni la composicion del dataset de entrenamiento, lo que dificulta evaluar su cobertura cultural y linguistica.
-- La licencia CC-BY-4.0 permite uso comercial con atribucion; conviene verificar los terminos del encoder base (EmbeddingGemma es gated y requiere aceptar sus condiciones).
-- El repositorio muestra 0 descargas y 0 likes en el momento de la consulta, sin validacion externa conocida.
+- No es un modelo generativo: no responde preguntas, no razona ni genera texto.
+- Dependencia estricta del prefijo y del centrado: usar head.json sin prefijo o con el centrado incorrecto degrada el macro-F1 entre 3 y 10 puntos.
+- La longitud de contexto esta limitada a 256 tokens; textos mas largos se truncan y pueden perder informacion relevante.
+- El centrado por corpus requiere un lote representativo; en textos sueltos conviene el centrado de referencia.
+- Riesgo de sesgo heredado del encoder EmbeddingGemma y del dataset de entrenamiento; no se documentan analisis de sesgo en la informacion disponible.
+- La escala de siete niveles es subjetiva y puede no coincidir con las convenciones de otros datasets.
+- El encoder base esta sujeto a terminos de acceso restringido en Hugging Face y requiere aceptar condiciones y autenticacion.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero conviene revisar los terminos del encoder base por separado.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion externa publica.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SDeaure/websentiment-egemma-ml-7
-- Variante con contexto de pagina: https://huggingface.co/SDeaure/websentiment-egemma-ml-7-ctx
-- Encoder base: https://huggingface.co/google/embeddinggemma-300m
-- Encoder ONNX para transformers.js: https://huggingface.co/onnx-community/embeddinggemma-300m-ONNX
+- Modelo base: https://huggingface.co/google/embeddinggemma-300m
+- Variante con contexto: https://huggingface.co/SDeaure/websentiment-egemma-ml-7-ctx
 - Dataset de entrenamiento: https://huggingface.co/datasets/SDeaure/websentiment-ml-7
+- Demo en Spaces: https://huggingface.co/spaces/SDeaure/websentiment-demo
+- Encoder ONNX para transformers.js: https://huggingface.co/onnx-community/embeddinggemma-300m-ONNX

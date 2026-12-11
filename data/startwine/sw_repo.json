@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "StartWine/sw_repo · Hugging Face",
-      "url": "https://huggingface.co/StartWine/sw_repo",
-      "snippet": "StartWine / sw_repo like 0 Follow StartWine 2 License:gpl-3.0 Model card FilesFiles and versions xet Community Copy to bucket new Source"
-    },
-    {
-      "title": "StartWine (StartWine) - Hugging Face",
-      "url": "https://huggingface.co/StartWine/models",
-      "snippet": "Org profile for StartWine on Hugging Face, the AI community building the future."
-    },
-    {
-      "title": "GitHub - amd/RyzenAI-SW: AMD Ryzen™ AI Software includes the tools and ...",
-      "url": "https://github.com/amd/RyzenAI-SW",
-      "snippet": "AMD Ryzen™ AI Software includes the tools and runtime libraries for optimizing and deploying AI inference on AMD Ryzen™ AI powered PCs. - amd/RyzenAI-SW"
-    },
-    {
-      "title": "RyzenAI-SW/WinML at main · amd/RyzenAI-SW · GitHub",
-      "url": "https://github.com/amd/RyzenAI-SW/tree/main/WinML/",
-      "snippet": "AMD Ryzen™ AI Software includes the tools and runtime libraries for optimizing and deploying AI inference on AMD Ryzen™ AI powered PCs. - amd/RyzenAI-SW"
-    },
-    {
-      "title": "Examples, Demos, Tutorials — Ryzen AI Software 1.7.0 documentation",
-      "url": "https://ryzenai.docs.amd.com/en/1.7/examples.html",
-      "snippet": "Image Classification Finetuned DistilBERT for Text Classification LLM examples LLMs on RyzenAI with ONNX Runtime GenAI API ONNX Runtime GenAI (OGA)‑based RAG LLM Running Vision Language Model (VLM) on RyzenAI NPU Running GPT-OSS-20B with chat template iGPU # ResNet50 on iGPU Other examples, demos, and tutorials # Refer to RyzenAI-SW repo"
-    }
-  ]
+  "sources": []
 }

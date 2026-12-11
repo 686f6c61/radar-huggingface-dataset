@@ -2,85 +2,86 @@
 
 ## Resumen
 
-`zk0bot/study001-specialist-exp-eye-drops` es un artefacto de investigación publicado por el usuario zk0bot en Hugging Face. Se trata de un modelo derivado de `lerobot/smolvla_base`, entrenado como especialista ("expert-only") para una tarea concreta de robótica: `eye_drops_to_basket`, es decir, manipular un frasco de gotas oftálmicas y depositarlo en una cesta. Por tanto, no es un modelo de lenguaje generalista, sino una política visuomotora (vision-language-action) orientada a control robótico.
+study001-specialist-exp-eye-drops es un checkpoint de investigación publicado por el usuario zk0bot dentro del proyecto zk0 (Study 001). Se trata de un modelo de política robótica (vision-language-action) derivado de `lerobot/smolvla_base`, afinado específicamente para una única tarea manipulativa: mover un frasco de colirio hasta su cesta objetivo (`eye_drops_to_basket`). No es un modelo de lenguaje general, sino un artefacto de estudio que sirve como referencia de techo ("fair specialist baseline") en una comparativa entre entrenamiento centralizado y federado.
 
-El modelo tiene 450.046.176 parámetros (unos 450 millones) y se distribuye en formato safetensors con un repositorio de 0,9 GB, lo que es coherente con pesos en precisión de 16 bits. El entrenamiento consistió en 3.000 pasos sobre un alcance reducido de 155 tensores, partiendo de la base SmolVLA, y alcanzó una pérdida final de entrenamiento de 0,088. El autor indica explícitamente que este no es el modelo final que se distribuye, sino una referencia de especialista con ajuste completo (full fine-tuning) dentro del "Study 001".
+La variante "expert-only" implica que solo se entrenan las capas de experto de acción (un ámbito de 155 tensores), manteniendo congelado el resto del modelo base durante 3.000 pasos sobre 50 demostraciones de ArmnetBench. El checkpoint final registra una pérdida de entrenamiento de 0,088. Cuenta con 450.046.176 parámetros y un repositorio de 0,9 GB en formato safetensors.
 
-Su relevancia es acotada pero clara para quien investiga en VLA y robótica de manipulación: sirve como línea base de especialista frente a variantes más generales, y documenta un protocolo de entrenamiento reproducible (pasos, alcance de tensores, pérdida). No obstante, la información pública es muy escasa: no hay pipeline declarado, no se listan idiomas, no hay benchmarks ni descargas, y la model card es mínima.
+Es relevante en el contexto de la investigación en robótica y aprendizaje federado: proporciona un punto de comparación reproducible con el que medir si las variantes federadas del mismo modelo (como `ivelin/zk0-smolvla-fl`) alcanzan el rendimiento de un especialista entrenado de forma centralizada bajo el mismo ámbito de entrenamiento. No está pensado para despliegue en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) derivada de `lerobot/smolvla_base`; detalles internos no disponibles |
+| Arquitectura | Vision-language-action (VLA) basada en SmolVLA (`lerobot/smolvla_base`); detalles internos no disponibles |
 | Parametros totales | 450.046.176 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (`model.safetensors`), con `config.json`, `train_config.json`, `tokenizer/` y ficheros de procesador (empaquetado de política LeRobot) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `lerobot/smolvla_base`, una base VLA de la familia SmolVLA orientada a control de robots a partir de observaciones visuales e instrucciones. El autor no detalla en la model card la arquitectura interna (número de capas, dimensión oculta, mecanismo de atención, codificador visual), por lo que esos datos deben considerarse no disponibles. Lo que sí se especifica es el procedimiento: ajuste completo sobre un subconjunto de 155 tensores ("expert-only"), durante 3.000 pasos, con una pérdida final de entrenamiento de 0,088.
+El modelo parte de `lerobot/smolvla_base`, un modelo de política vision-language-action del ecosistema LeRobot. La ficha del autor no detalla la arquitectura interna (número de capas, dimensión de atención, mecanismo de fusión visión-lenguaje-acción), por lo que esos datos no están disponibles. Lo que sí se especifica es el régimen de entrenamiento: solo se actualizan las capas de experto de acción, un ámbito de 155 tensores, mientras el resto de los pesos permanece congelado.
 
-No se indica el número de tokens ni la composición del dataset de entrenamiento, ni si hubo etapas de RLHF, DPO o ajuste por preferencias; en el contexto de políticas VLA esto sería habitualmente imitación supervisada sobre demostraciones, pero el autor no lo confirma. La innovación declarada no es arquitectónica sino metodológica: aislar un especialista de ajuste completo como referencia superior ("ceiling reference") para comparar con el modelo finalmente distribuido, `ivelin/zk0-smolvla-fl`.
+El ajuste se realizó durante 3.000 pasos sobre 50 demostraciones de la tarea `eye_drops_to_basket` procedentes de ArmnetBench, alcanzando una pérdida final de entrenamiento de 0,088. No se menciona el uso de RLHF, DPO ni ninguna técnica de alineación adicional; tampoco se documentan innovaciones técnicas específicas más allá del entrenamiento restringido al experto de acción.
 
 ## Capacidades
 
-- Control visuomotor para la tarea específica `eye_drops_to_basket`: el modelo recibe observaciones (previsiblemente imágenes) y produce acciones para manipular un frasco de gotas y colocarlo en una cesta.
-- Ejecución de una política especializada entrenada con ajuste completo, pensada como referencia de rendimiento en esa tarea concreta.
-- No se documentan capacidades de generación de texto, razonamiento, código o matemáticas; es un artefacto de política robótica, no un LLM de propósito general.
+- Ejecución de una única tarea de manipulación robótica: trasladar un frasco de colirio a su cesta objetivo.
+- Control de política visuomotora a partir de observaciones visuales, en el marco de LeRobot.
+- No se documentan capacidades de generación de texto, razonamiento general, código, matemáticas ni visión descriptiva.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada; su naturaleza es de política de acción.
-- Capacidades multilingües: no disponibles; no se listan idiomas.
-- Capacidades especiales (modo thinking, visión, audio): la componente visual es implícita en la familia VLA, pero el autor no la detalla.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (modo thinking, audio, etc.): no disponibles.
 
 ## Casos de uso
 
-- Investigación en políticas VLA especializadas: usar este checkpoint como línea base "ceiling" de ajuste completo para comparar con variantes más generales o con el modelo distribuido `ivelin/zk0-smolvla-fl` en la misma tarea.
-- Reproducción de experimentos de robótica de manipulación: el protocolo documentado (3.000 pasos, 155 tensores, pérdida 0,088) permite replicar el entrenamiento y verificar la pérdida reportada.
-- Evaluación de técnicas de ajuste parcial frente a ajuste completo: al ser un especialista expert-only, sirve para medir la brecha de rendimiento frente a políticas con congelación de capas o adaptadores.
-- Docencia y divulgación sobre SmolVLA: un checkpoint pequeño (450 M de parámetros, 0,9 GB) facilita demostraciones de flujo de entrenamiento y despliegue en entornos académicos.
-- Pruebas de integración con LeRobot: al derivar de `lerobot/smolvla_base`, es un candidato para validar pipelines de carga, inferencia y evaluación del ecosistema LeRobot.
-- Análisis de sensibilidad al alcance de tensores: comparar qué tensores (los 155 del alcance) son suficientes para una tarea de manipulación concreta y cuáles no aportan.
+- Referencia de techo en estudios de aprendizaje federado: se usa como baseline centralizado contra el que se compara el rendimiento de variantes federadas del mismo modelo en la tarea de colirio, garantizando que ambos brazos se entrenaron bajo el mismo ámbito de 155 tensores.
+- Reproducibilidad de experimentos: al publicar pesos, configuración de modelo y configuración de entrenamiento, permite a otros investigadores repetir el ajuste de 3.000 pasos sobre las 50 demostraciones de ArmnetBench.
+- Evaluación de entrenamiento restringido al experto: sirve para medir cuánto rendimiento se conserva cuando solo se ajustan las capas de acción frente a un fine-tune completo (`zk0bot/study001-specialist-eye-drops`).
+- Docencia y divulgación sobre VLA: como ejemplo compacto (450 M de parámetros, 0,9 GB) de cómo se empaqueta una política LeRobot con tokenizer y procesador.
+- Punto de partida para nuevas tareas de manipulación: el checkpoint puede reutilizarse como inicialización para ajustar el experto de acción en tareas análogas de recogida y colocación.
+- Auditoría de pipelines de entrenamiento: la pérdida final de 0,088 y el ámbito de tensores documentado permiten verificar la integridad de un pipeline de entrenamiento antes de escalar a otros brazos del estudio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato numérico reportado es la pérdida final de entrenamiento (0,088), que no es una métrica de evaluación ni es comparable con benchmarks estándar de LLM (MMLU, HumanEval, GSM8K) ni con métricas de éxito en robótica, que no se proporcionan.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento documentado es la pérdida final de entrenamiento de 0,088 tras 3.000 pasos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 450 M de parámetros, en fp16 los pesos ocupan aproximadamente 0,9 GB; el consumo real dependerá del codificador visual y de los buffers de inferencia, no documentados.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, cabría en GPUs de consumo con suficiente VRAM, pero el autor no lo especifica.
-- ¿Cabe en GPU de consumo? Probablemente sí por tamaño de pesos, pero no hay confirmación oficial ni requisitos declarados.
-- Opciones de despliegue: no disponible; al ser un artefacto LeRobot/SmolVLA, el ecosistema natural sería LeRobot, pero no se documenta.
+- VRAM estimada para inferencia: no disponible. Con 450 M de parámetros, los pesos en precisión nativa ocuparían aproximadamente 0,9 GB en fp16, pero no se documenta el consumo real de memoria durante la inferencia.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; el tamaño de pesos sugiere que cabría en GPU de consumo, pero no hay confirmación del autor.
+- Opciones de despliegue: empaquetado como política LeRobot (tokenizer y ficheros de procesador incluidos); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que además no son adecuados para un modelo de acción.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `zk0bot/study001-specialist-exp-eye-drops` | 450.046.176 | no disponible | `eye_drops_to_basket` (especialista) | Apache 2.0 | Hugging Face, 0 descargas |
-| `lerobot/smolvla_base` | no disponible | no disponible | Base VLA generalista | no disponible | Hugging Face (referencia del autor) |
-| `ivelin/zk0-smolvla-fl` | no disponible | no disponible | Modelo distribuido del Study 001 | no disponible | Hugging Face (referencia del autor) |
+| study001-specialist-exp-eye-drops | 450.046.176 | no disponible | eye_drops_to_basket (experto de acción) | Apache 2.0 | Hugging Face (zk0bot) |
+| zk0bot/study001-specialist-eye-drops | no disponible | no disponible | eye_drops_to_basket (fine-tune completo) | no disponible | Hugging Face (zk0bot) |
+| ivelin/zk0-smolvla-fl | no disponible | no disponible | modelo federado del proyecto zk0 | no disponible | Hugging Face (ivelin) |
+| lerobot/smolvla_base | no disponible | no disponible | base VLA de LeRobot | no disponible | Hugging Face (lerobot) |
 
-No se dispone de datos de rendimiento ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que la comparación se limita a la relación declarada por el autor: este checkpoint es un especialista de referencia y no el modelo distribuido.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de investigación ("study artifact"), no un modelo listo para producción; el propio autor indica que no es el modelo distribuido.
-- Especialización extrema: entrenado solo para `eye_drops_to_basket`; no debe esperarse generalización a otras tareas de manipulación.
-- La model card es mínima: sin pipeline, sin idiomas, sin benchmarks y sin instrucciones de uso; esto dificulta la evaluación independiente.
-- No hay métricas de éxito en la tarea, solo pérdida de entrenamiento; la pérdida de entrenamiento no garantiza buen rendimiento en el robot real.
-- Riesgo de sobreajuste al conjunto de demostraciones de la tarea, dado el ajuste completo sobre un alcance reducido de 155 tensores.
-- Sesgos conocidos: no documentados; en robótica, los sesgos provienen de la distribución de demostraciones (posiciones, iluminación, objetos), que no se describe.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de documentación sobre el dataset de entrenamiento impide verificar la procedencia de los datos y posibles restricciones heredadas.
-- No se documentan requisitos de hardware ni compatibilidad con frameworks de despliegue, lo que añade riesgo operativo.
+- Es un artefacto de estudio y una copia de seguridad de checkpoint; el autor indica explícitamente que no es el modelo distribuido del proyecto zk0.
+- Especializado en una única tarea (`eye_drops_to_basket`); no generaliza a otras tareas sin un nuevo ajuste.
+- Entrenado solo sobre 50 demostraciones, lo que limita la cobertura de variaciones visuales y de posiciones de los objetos.
+- No se documentan sesgos, riesgos de alucinación ni comportamiento fuera de distribución; al ser un modelo de acción, el riesgo relevante es la ejecución de movimientos incorrectos en el robot.
+- Idiomas soportados no disponibles; no se puede asumir soporte multilingüe.
+- Licencia Apache 2.0, que permite uso comercial, pero el autor no valida el modelo para producción.
+- No se documentan requisitos de seguridad para el despliegue físico en un robot.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zk0bot/study001-specialist-exp-eye-drops
-- Modelo base citado: https://huggingface.co/lerobot/smolvla_base
-- Modelo distribuido citado: https://huggingface.co/ivelin/zk0-smolvla-fl
+- Variante de fine-tune completo: https://huggingface.co/zk0bot/study001-specialist-eye-drops
+- Modelo distribuido del proyecto zk0: https://huggingface.co/ivelin/zk0-smolvla-fl
+- Modelo base: https://huggingface.co/lerobot/smolvla_base

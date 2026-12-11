@@ -2,119 +2,127 @@
 
 ## Resumen
 
-Clearline-NC-CPU es un modelo de supresion de ruido en tiempo real publicado por Scicom-intl, pensado para integrarse como `FrameProcessor` de audio en LiveKit Agents. No es un modelo de lenguaje: es una red de mejora de voz (speech enhancement) que procesa audio a 16 kHz en flujo continuo, con 32 ms de latencia algorítmica, y que se ejecuta exclusivamente en CPU mediante ONNX Runtime. Su funcion es limpiar la senal de voz antes de que llegue a un reconocedor automatico del habla (ASR) o a un oyente humano, y se presenta como sustituto directo de GTCRN, la referencia habitual en este nicho.
+Clearline-NC-CPU es un modelo de supresion de ruido y mejora de voz orientado a agentes conversacionales de LiveKit, desarrollado por Scicom-intl. Se presenta como un reemplazo directo de GTCRN y resuelve un problema concreto: limpiar la senal de audio que recibe el reconocedor de voz de un agente sin degradar la tasa de error de palabra (WER) del ASR. Frente a filtros agresivos que introducen artefactos, Clearline prioriza que el reconocedor entienda mejor, no que el audio suene mas bonito.
 
-El modelo forma parte de la familia Clearline, junto con Clearline-NC-GPU (del que el modo `quality` es un destilado) y Clearline-VAD. Ofrece dos modos con compromisos distintos: `asr`, orientado a reducir la tasa de error de palabra de un ASR posterior, y `quality`, orientado a la percepcion subjetiva de un oyente humano. La revision de noviembre de 2026 fusiona los grafos ONNX, reduciendo el coste por trama a 189 µs en modo `asr` y 376 µs en modo `quality` sobre un nucleo, frente a los 1089 µs de GTCRN.
+El modelo opera a 16 kHz con un retardo de 32 ms, procesa audio de banda ancha y telefonia, y esta disenado para ejecutarse en un unico hilo de CPU mediante onnxruntime y numpy, sin torch ni GPU. Se distribuye en formato ONNX con grafos fusionados y ofrece dos modos: `asr` (por defecto, pensado para el reconocedor) y `quality` (para un oyente humano).
 
-La relevancia practica esta en el coste: un 1,51 % de un nucleo por flujo en modo `asr` a 16 kHz con 8 flujos concurrentes, lo que permite desplegar cancelacion de ruido en telefonia y agentes de voz sin GPU. El repositorio esta marcado como trabajo en curso y se actualiza por revisiones, por lo que conviene fijar una revision concreta en produccion.
+La relevancia actual radica en su coste: en modo ASR consume el 1,22 % de un nucleo por flujo a 16 kHz con 8 flujos, frente al 5,71 % de GTCRN, y mantiene el WER de Whisper large-v3 igual al de la senal sin procesar (ratio 1,00 sobre ocho condiciones). La model card indica que el paper asociado esta pendiente de publicacion (preprint).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de mejora de voz en dominio espectral (grafos ONNX fusionados); modo `quality` con 256 unidades y niveles/ganancias por bin, modo `asr` con 128 unidades |
+| Arquitectura | Red neuronal para mejora de voz en dominio espectral; grafo ONNX fusionado. Modo quality con nucleo de 384 unidades y camino compartido por 257 bins; modo ASR con nucleo de 128 unidades |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; procesa tramas de 20 ms en streaming con 32 ms de retardo |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX y pesos PyTorch sin cuantizar declarada) |
-| Idiomas soportados | no disponible (modelo agnostico al idioma; opera sobre la senal acustica) |
+| Longitud de contexto | no aplica (procesamiento por tramas de 20 ms; retardo de 32 ms) |
+| Tipos de cuantizacion | Pesos de 8 bits en las matrices grandes del modo quality; modo ASR en el grafo fusionado. No se detallan mas esquemas |
+| Idiomas soportados | no disponible (procesamiento de audio independiente del idioma) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (`clearline_nc_asr.onnx`, `clearline_nc.onnx`, variantes en `plain/`) y PyTorch (`pytorch/*.pt`) |
-
-Otros datos tecnicos: frecuencia de muestreo de 16 kHz, pipeline `audio-to-audio`, libreria `onnx`, tamano de repositorio 0,0 GB (segun Hugging Face), una instancia por flujo de audio.
+| Formato de pesos | ONNX (grafos fusionados `clearline_nc_asr.onnx` y `clearline_nc.onnx`; version `plain/`), PyTorch `.pt` en float |
+| Frecuencia de muestreo | 16 kHz (acepta cualquier tasa de sala; 16 kHz evita remuestreo) |
+| Retardo | 32 ms |
+| Tamano del repo | 0,0 GB |
 
 ## Arquitectura y entrenamiento
 
-Clearline-NC-CPU es una red de supresion de ruido que opera en el dominio de la frecuencia sobre tramas cortas de audio, con dos variantes de capacidad: el modo `asr` (128 unidades) y el modo `quality` (256 unidades, con niveles y ganancias por bin). El modo `quality` se obtiene por destilacion de un profesor GPU, la version 1 de Clearline-NC-GPU. Los grafos publicados en esta revision estan fusionados: realizan la misma funcion con dos quintas partes de los operadores que las versiones anteriores, y las versiones sin fusionar se conservan en `plain/` para plugins anteriores al 11 de noviembre de 2026. El script `clearline/nc_fast.py` regenera el grafo fusionado a partir de los pesos.
+La model card describe un modelo de mejora de voz que opera sobre el espectro (257 bins) con un nucleo de 128 unidades en modo ASR y de 384 unidades en modo quality, este ultimo con un camino pequeno compartido por todos los bins. El modo quality se destila desde Clearline-NC-GPU y mantiene sus matrices grandes en 8 bits. Ambos modos se distribuyen como grafos fusionados con dos quintos de los operadores de un grafo plano; el grafo ASR es funcionalmente identico a su version plana (`plain/`), coincidiendo hasta el ultimo digito en cada metrica.
 
-El entrenamiento cubre audio de banda ancha y audio telefonico. La model card indica que los detalles de entrenamiento de ambos modos estan en el preprint de Clearline, pero no se proporcionan en la informacion disponible el numero de horas de audio, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o preferencias (poco probables en una tarea de regresion espectral). La evaluacion telefonica incluye cinco codecs a 8 kHz (G.711, GSM, Opus, AMR-NB y G.723.1), de los cuales los dos ultimos no aparecian en entrenamiento. La innovacion destacable es de ingenieria: fusion de operadores, buffers escritos en sitio y correccion de un defecto que hacia crecer el coste por trama en llamadas largas cuando la sala no corria a 16 kHz.
+El modo ASR se ajusto para mantener el ruido 20 dB por debajo y reinyectar el 70 % de la entrada, el punto donde el WER de Whisper fue minimo en datos de desarrollo. No se detalla el numero de tokens ni la composicion exacta del dataset de entrenamiento, pero la model card afirma explicitamente que no se entreno con VoiceBank, VCTK ni DEMAND. Tampoco se especifica si hubo RLHF/DPO (no aplica a una tarea de audio) ni innovaciones como decodificacion especulativa. La estabilidad numerica del grafo quality es identica muestra a muestra en CPUs x86 con AVX2, con o sin VNNI; en x86 mas antiguos difiere 59 dB por debajo de la senal.
 
 ## Capacidades
 
-- Supresion de ruido en streaming sobre audio de 16 kHz con 32 ms de retardo, integrable como `rtc.FrameProcessor[rtc.AudioFrame]` en LiveKit Agents.
-- Dos modos de operacion: `asr` (reduce ruido 20 dB y remezcla el 70 % de la entrada para preservar inteligibilidad ante un reconocedor) y `quality` (elimina ruido de fondo y conserva todas las voces, incluida una segunda voz dentro de aproximadamente 1 dB).
-- Ejecucion exclusiva en CPU mediante ONNX Runtime, sin dependencia de GPU.
-- Procesamiento de audio telefonico de banda estrecha (8 kHz) y de banda ancha, con robustez ante codecs de telefonia.
-- Manejo de ruido no estacionario tipo babble de multitud, con reduccion de aproximadamente 25 dB en modo `quality`.
-- Una instancia por flujo, lo que permite multiplexar muchos flujos concurrentes en un mismo nucleo.
-- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multimodales: es un componente de preprocesado de audio, no un modelo generativo.
+- Supresion de ruido de fondo en tiempo real con retardo de 32 ms.
+- Mejora de voz para reconocimiento automatico (modo `asr`) y para escucha humana (modo `quality`).
+- Procesamiento de audio de banda ancha (16 kHz) y de telefonia (8 kHz, codecs G.711, GSM, Opus, AMR-NB, G.723.1).
+- Integracion como plugin de LiveKit mediante `NoiseCancellation(...)` o `ClearlineNC()` desde STT-API.
+- Ejecucion en un unico hilo de CPU con onnxruntime y numpy, sin dependencia de torch ni GPU.
+- Coste de CPU constante a lo largo de una llamada, a cualquier tasa de sala.
+- Una instancia por flujo de audio; admite multiples flujos concurrentes.
+- No es un modelo generativo: no realiza ASR, traduccion ni sintesis; es un preprocesador de audio.
 
 ## Casos de uso
 
-- Atencion al cliente por telefonia IP: el modo `asr` mantiene la tasa de error de palabra de Whisper practicamente en el nivel de la senal sin procesar a traves de G.711, GSM y Opus (3,20 %, 6,96 % y 4,81 % frente a 3,25 %, 7,41 % y 4,94 % sin filtrar), lo que lo hace adecuado para limpiar audio antes de un ASR en centros de llamadas.
-- Agentes de voz en tiempo real sobre LiveKit: se integra como `AudioInputOptions(noise_cancellation=...)` y procesa cada trama de 20 ms con 189 µs de CPU en modo `asr`, cabiendo en el presupuesto de un agente conversacional sin GPU.
-- Transcripcion de reuniones y notas: el modo `asr` baja la tasa de error de Whisper en el conjunto sintetico de DNS 2020 del 5,38 % sin procesar al 5,02 %, util para pipelines de actas automaticas con audio de sala.
-- Comunicaciones de voz para oyentes humanos: el modo `quality` alcanza PESQ 2,575 en VoiceBank+DEMAND frente a 2,535 de GTCRN y SI-SDR de 17,4 dB frente a 14,6 dB, por lo que mejora la percepcion subjetiva en llamadas o grabaciones.
-- Despliegue masivo en CPU sin acelerador: con 1,51 % de un nucleo por flujo en modo `asr` a 16 kHz (8 flujos), un solo nucleo puede sostener decenas de flujos concurrentes en un servidor convencional.
-- Preprocesado en entornos con codecs legacy: el modo `asr` se mantiene cerca de la senal sin procesar incluso en G.723.1 y AMR-NB, no vistos en entrenamiento (7,78 % y 5,24 % frente a 7,72 % y 4,83 %), lo que permite desplegarlo en infraestructura telefonica antigua.
-- Filtro previo en asistentes de voz embebidos: al ser ONNX sobre CPU y con grafos fusionados de bajo coste, encaja en dispositivos sin GPU que necesiten cancelacion de ruido antes de un ASR local.
+- Agentes de voz en LiveKit: se inserta como `noise_cancellation` en `RoomOptions` para limpiar la entrada del agente antes del ASR, con 32 ms de retardo y sin GPU.
+- Reconocimiento de voz en produccion: en modo ASR mantiene el WER de Whisper large-v3 en 1,55 % en banda ancha y 2,90 % en G.711, frente a 1,45 % y 2,95 % sin procesar, lo que permite desplegar ASR en entornos ruidosos sin reentrenar el reconocedor.
+- Atencion al cliente telefonica: con codecs de telefonia el modo ASR queda a la par de la senal sin procesar (G.711 3,20 % frente a 3,25 %; GSM 6,96 % frente a 7,41 %), adecuado para centralitas y call centers.
+- Transcripcion de reuniones y grabaciones: el modo quality mejora la inteligibilidad para un oyente humano (PESQ 2,597 en VoiceBank+DEMAND y 2,550 en DNS 2020 sintetico), util para actas o subtitulado revisado por personas.
+- Despliegue masivo en CPU: con 1,22 % de un nucleo por flujo a 16 kHz y 8 flujos, permite decenas de flujos concurrentes en un solo servidor Xeon sin GPUs.
+- Preprocesado en pipelines de STT-API: se integra como `ClearlineNC()` para limpiar audio antes de enviarlo a un servicio de transcripcion, reduciendo el WER en condiciones ruidosas.
+- Agentes embebidos o edge: al no requerir torch ni GPU y usar onnxruntime, puede ejecutarse en dispositivos con CPU modesta para asistentes de voz locales.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (Whisper large-v3 sobre 824 enunciados de test de VoiceBank y 150 clips sinteticos de DNS 2020, con el arnes de STT-API):
+Resultados de la model card. WER de Whisper large-v3 sobre 824 utterances de VoiceBank test y 150 clips sinteticos DNS, comparado con su propia transcripcion de la senal limpia.
 
 | Metrica | GTCRN | ASR mode | Quality mode |
-|---|---|---|---|
-| CPU por flujo, 16 kHz, 8 flujos (% de un nucleo) | 6,19 % | **1,51 %** | 2,50 % |
-| CPU por flujo, 48 kHz, 8 flujos | 6,83 % | **2,49 %** | 3,28 % |
-| CPU por trama de 20 ms a 16 kHz, un nucleo | 1089 µs | **189 µs** | 376 µs |
-| VoiceBank+DEMAND PESQ | 2,535 | 2,135 | **2,575** |
-| VoiceBank+DEMAND SI-SDR | 14,6 dB | 10,5 dB | **17,4 dB** |
-| DNS 2020 sintetico PESQ | 2,293 | 1,697 | **2,389** |
-| DNS 2020 grabaciones reales, DNSMOS global | **2,75** | 2,34 | 2,73 |
-| WER de Whisper, banda ancha / G.711 (sin procesar 1,45 % / 2,95 %) | 2,65 % / 4,26 % | **1,55 % / 2,90 %** | 2,32 % / 5,79 % |
-| WER de Whisper, DNS 2020 sintetico (sin procesar 5,38 %) | 5,30 % | **5,02 %** | 6,48 % |
-| WER de Whisper en 8 condiciones, ratio medio frente a sin procesar | 2,17 | **1,00** | 1,45 |
+|---|---:|---:|---:|
+| VoiceBank+DEMAND PESQ | 2,535 | 2,135 | **2,597** |
+| VoiceBank+DEMAND SI-SDR | 14,6 dB | 10,5 dB | **16,8 dB** |
+| DNS 2020 sintetico PESQ | 2,293 | 1,697 | **2,550** |
+| DNS 2020 real, DNSMOS overall | 2,75 | 2,34 | **2,77** |
+| Whisper WER banda ancha / G.711 (sin procesar 1,45 % / 2,95 %) | 2,65 % / 4,26 % | **1,55 % / 2,90 %** | 2,45 % / 5,93 % |
+| Whisper WER DNS 2020 sintetico (sin procesar 5,38 %) | 5,30 % | **5,02 %** | 6,07 % |
+| Whisper WER sobre 8 condiciones, ratio medio vs sin procesar | 2,17 | **1,00** | 1,46 |
 
-Rendimiento telefonico (WER de Whisper tras cinco codecs a 8 kHz):
+Telefonia (824 utterances a traves de cinco codecs a 8 kHz, luego filtro, luego Whisper):
 
-| Codec | Sin procesar | GTCRN | ASR mode | Quality mode |
-|---|---|---|---|---|
-| G.711 | 3,25 % | 10,72 % | **3,20 %** | 4,64 % |
+| Whisper WER | Sin procesar | GTCRN | ASR mode | Quality mode |
+|---|---:|---:|---:|---:|
+| G.711 | 3,25 % | 10,72 % | **3,20 %** | 4,88 % |
 | GSM | 7,41 % | 15,60 % | **6,96 %** | 9,10 % |
-| Opus | 4,94 % | 13,46 % | **4,81 %** | 7,32 % |
-| AMR-NB (no visto en entrenamiento) | 4,83 % | 13,66 % | **5,24 %** | 6,99 % |
-| G.723.1 (no visto en entrenamiento) | 7,72 % | 16,62 % | **7,78 %** | 9,89 % |
+| Opus | 4,94 % | 13,46 % | **4,81 %** | 6,86 % |
+| AMR-NB* | 4,83 % | 13,66 % | 5,24 % | 6,69 % |
+| G.723.1* | 7,72 % | 16,62 % | 7,78 % | 10,11 % |
+
+(*) codecs nunca vistos en entrenamiento.
+
+Coste de CPU (un nucleo de un servidor Xeon, menor es mejor):
+
+| Metrica | GTCRN | ASR mode | Quality mode |
+|---|---:|---:|---:|
+| CPU por flujo, 16 kHz, 8 flujos (% de nucleo) | 5,71 % | **1,22 %** | 2,79 % |
+| CPU por flujo, 48 kHz, 8 flujos | 6,87 % | **2,30 %** | 3,91 % |
+| CPU por trama de 20 ms a 16 kHz, un nucleo | 1109 µs | **194 µs** | 533 µs |
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo se ejecuta en CPU via ONNX Runtime y no requiere GPU.
-- CPU: 189 µs por trama de 20 ms en modo `asr` y 376 µs en modo `quality` sobre un nucleo; 1,51 % y 2,50 % de un nucleo por flujo respectivamente con 8 flujos a 16 kHz.
-- GPU recomendadas: ninguna; el modelo esta disenado explicitamente para CPU.
-- Cabe en cualquier CPU consumer; no hay requisito de acelerador grafico.
-- Opciones de despliegue: ONNX Runtime y el plugin de LiveKit incluido en el repositorio (`clearline/livekit.py`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia: 32 ms de retardo algoritmico por el filtrado en streaming, mas el coste de computo por trama; el plugin despierta cincuenta veces por segundo.
-- Throughput: con 1,51 % de nucleo por flujo, un nucleo puede sostener del orden de decenas de flujos concurrentes en modo `asr`; la cifra exacta depende del hardware y no se publica.
+- Inferencia en CPU exclusivamente; no requiere GPU ni VRAM.
+- Un unico hilo de CPU por flujo; 1,22 % de un nucleo por flujo en modo ASR a 16 kHz (8 flujos), 2,79 % en modo quality.
+- 194 µs por trama de 20 ms en modo ASR y 533 µs en modo quality sobre un nucleo Xeon, muy por debajo del presupuesto de tiempo real.
+- Recomendado cualquier CPU x86 con AVX2; el grafo quality es numericamente identico con o sin VNNI. En x86 antiguos la salida difiere 59 dB por debajo de la senal.
+- Cabe en cualquier hardware consumer, incluidos mini-PC y dispositivos edge, al no necesitar GPU.
+- Despliegue via onnxruntime y numpy; plugin para LiveKit y STT-API. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia fija de 32 ms por el diseno de tramas; throughput escalable en paralelo por flujo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / trama | CPU por flujo (16 kHz, 8 flujos) | PESQ VoiceBank+DEMAND | WER Whisper (banda ancha) | Licencia |
-|---|---|---|---|---|---|---|---|
-| Clearline-NC-CPU (ASR) | Supresion de ruido ONNX | no disponible | trama de 20 ms, 32 ms de retardo | **1,51 %** | 2,135 | **1,55 %** | no disponible |
-| Clearline-NC-CPU (quality) | Supresion de ruido ONNX | no disponible | trama de 20 ms, 32 ms de retardo | 2,50 % | **2,575** | 2,32 % | no disponible |
-| GTCRN | Supresion de ruido | no disponible | trama de 20 ms | 6,19 % | 2,535 | 2,65 % | no disponible |
-| Clearline-NC-GPU (v1/v2) | Supresion de ruido (profesor GPU) | no disponible | no disponible | no aplica (GPU) | no disponible | no disponible | no disponible |
+| Modelo | Tipo | Coste CPU (16 kHz, 8 flujos) | WER Whisper (ratio vs sin procesar) | PESQ VoiceBank+DEMAND | Licencia |
+|---|---|---:|---:|---:|---|
+| Clearline-NC-CPU (ASR) | Supresion de ruido | 1,22 % | 1,00 | 2,135 | no disponible |
+| Clearline-NC-CPU (quality) | Supresion de ruido | 2,79 % | 1,46 | 2,597 | no disponible |
+| GTCRN | Supresion de ruido | 5,71 % | 2,17 | 2,535 | no disponible |
 
-La comparacion se limita a GTCRN y a la variante GPU de la propia familia, que son los unicos terminos de referencia citados en la informacion disponible.
+Clearline-NC-CPU se posiciona como sustituto de GTCRN en agentes de voz: en modo ASR reduce el coste de CPU a menos de una cuarta parte y mantiene el WER del reconocedor, mientras que en modo quality supera a GTCRN en las tres metricas de calidad de audio. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Repositorio en trabajo en curso: la model card advierte que el modelo sigue entrenandose y que cada subida es una revision distinta; es imprescindible fijar una revision concreta en produccion.
-- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor; tratar como restriccion bloqueante hasta verificarlo.
-- El modo `quality` empeora el WER de Whisper en telefonia (5,79 % en G.711 frente a 2,90 % del modo `asr` y 2,95 % sin procesar) y en DNS 2020 sintetico (6,48 % frente a 5,38 % sin procesar); no debe usarse delante de un ASR.
-- El modo `asr` degrada la calidad perceptual (PESQ 2,135 y SI-SDR 10,5 dB, por debajo de GTCRN); no es la opcion para un oyente humano.
-- En grabaciones reales de DNS 2020 el DNSMOS global es 2,34 en modo `asr` y 2,73 en `quality`, ambos por debajo de los 2,75 de GTCRN; el modelo no lidera en esa condicion.
-- Solo procesa audio a 16 kHz de forma nativa; las salas a otras frecuencias requieren remuestreo y, en revisiones anteriores al 11 de noviembre de 2026, el coste por trama crecia con la duracion de la llamada (siete veces mas al final de una llamada de diez minutos a 48 kHz).
-- Una instancia por flujo de audio: no es reentrante ni compartible entre flujos.
-- No se documentan sesgos, tasas de alucinacion (no genera texto) ni cobertura idiomatica; al operar sobre la senal acustica, el comportamiento depende del tipo de ruido y no del idioma.
-- No hay datos publicados sobre cuantizacion, numero de parametros ni composicion del dataset de entrenamiento, lo que limita la reproducibilidad.
+- No es un modelo de ASR, traduccion ni sintesis; solo preprocesa audio. Su utilidad depende del reconocedor que le siga.
+- El modo quality degrada el WER de Whisper (ratio 1,46; 5,93 % en G.711 frente a 2,95 % sin procesar), por lo que no debe usarse delante de un ASR en produccion.
+- En codecs no vistos en entrenamiento (AMR-NB, G.723.1) el modo ASR queda ligeramente por encima de la senal sin procesar (5,24 % frente a 4,83 %; 7,78 % frente a 7,72 %).
+- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
+- Idiomas no declarados; el procesamiento es independiente del idioma, pero no hay validacion multilingue publicada.
+- Paper pendiente de publicacion (preprint), por lo que no hay revision por pares de los resultados.
+- No entrenado con VoiceBank, VCTK ni DEMAND; el rendimiento en dominios muy distintos (musica, ruido industrial) no esta documentado.
+- Antes del 2026-11-11 el plugin ralentizaba llamadas a tasas distintas de 16 kHz; versiones antiguas deben actualizarse.
+- Riesgo de artefactos en condiciones extremas no cuantificado en la model card; conviene validar con audio propio antes de produccion.
+- El repositorio figura con 0,0 GB y 0 descargas, lo que sugiere publicacion reciente y poca validacion externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Scicom-intl/Clearline-NC-CPU
-- Clearline-NC-GPU (version 1, profesor del modo `quality`): https://huggingface.co/Scicom-intl/Clearline-NC-GPU/tree/ac5d95507431e0616cd6eaa5d28c316882b8b236
-- Clearline-VAD: https://huggingface.co/Scicom-intl/Clearline-VAD
+- Version GPU: https://huggingface.co/Scicom-intl/Clearline-NC-GPU
+- VAD: https://huggingface.co/Scicom-intl/Clearline-VAD
 - Coleccion Clearline: https://huggingface.co/collections/Scicom-intl/clearline-6ae3f6e7cbdc1a74fc801725
-- Preprint de Clearline: no disponible (citado en la model card sin enlace)
-- Repositorio de codigo del plugin: incluido en el propio repositorio de Hugging Face (`clearline/`)
-- Demo: no disponible
+- Plugin LiveKit en STT-API: https://github.com/Scicom-AI-Enterprise-Organization/STT-API/tree/main/stt_api/livekit_plugin/clearline
+- Paper: Clearline: voice activity detection and noise cancellation for voice agents, on one CPU core (preprint pendiente; sin URL disponible)

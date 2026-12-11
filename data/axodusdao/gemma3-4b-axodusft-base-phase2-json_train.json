@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "AxodusDAO/gemma3-4B-AxodusFT-BASE-phase2-JSON_train",
+  "slug": "axodusdao-gemma3-4b-axodusft-base-phase2-json_train",
+  "author": "AxodusDAO",
+  "url": "https://huggingface.co/AxodusDAO/gemma3-4B-AxodusFT-BASE-phase2-JSON_train",
+  "created_at": "2026-12-11T17:42:57.000Z",
+  "updated_at": "2026-12-11T17:44:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gemma3",
+    "image-text-to-text",
+    "text-generation-inference",
+    "unsloth",
+    "conversational",
+    "en",
+    "base_model:AxodusDAO/gemma3-4B-AxodusFT-BASE",
+    "base_model:finetune:AxodusDAO/gemma3-4B-AxodusFT-BASE",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4300079472,
+  "parameters_human": "4.30B",
+  "storage_bytes": 8638351521,
+  "storage_human": "8.6 GB",
+  "context_length": null,
+  "base_model": "AxodusDAO/gemma3-4B-AxodusFT-BASE",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

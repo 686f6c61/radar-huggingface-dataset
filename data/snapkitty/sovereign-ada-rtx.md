@@ -2,82 +2,87 @@
 
 ## Resumen
 
-Sovereign Ada RTX es un proyecto de software, no un modelo de inteligencia artificial. Se trata de un procesador determinista completo recreado desde primeros principios en Ada 2022, un lenguaje de programación diseñado para sistemas críticos de seguridad. El autor, Snapkitty, lo presenta como "un ordenador" implementado íntegramente en Ada puro, sin dependencias de sistema operativo, sin asignación dinámica de memoria, sin bibliotecas externas y sin llamadas al sistema. El repositorio contiene 43 archivos fuente con un total de 132 KB, organizados en 21 paquetes que cubren desde tipos de CPU, unidad aritmético-lógica (ALU), memoria con comprobación de límites, hasta un motor de tensores denominado "Resonant Tensor Exchange" (RTX) con capacidades de redes neuronales convolucionales (CNN) y máquinas de vectores de soporte (SVM).
+Sovereign Ada RTX es un proyecto publicado en Hugging Face por el usuario Snapkitty que no es un modelo de lenguaje, sino un ordenador determinista completo reimplementado en Ada 2022 desde primeros principios. El autor lo describe explícitamente como "un ordenador, no una librería ni un framework": incluye un sistema de tipos que modela registros de CPU y anchos de bus, una ALU con detección de desbordamiento, memoria de capacidad fija con comprobación de límites, un decodificador de instrucciones, una máquina de estados de ciclo fetch-decode-execute, un motor de integridad CRC/ECC y un procesador de tensores de 256 dimensiones denominado Resonant Tensor Exchange (RTX).
 
-Aunque el nombre incluye "RTX" y hay componentes de redes neuronales, todo es código Ada compilado, no pesos de un modelo entrenado. El proyecto incluye un conjunto de autopruebas (40 tests) y una suite de 9 benchmarks, además de un REPL de arranque en frío. La relevancia actual radica en demostrar cómo se puede construir un sistema de cómputo completo y verificado sin depender de infraestructura externa, un enfoque útil para sistemas embebidos, aviónica, automoción y otros dominios donde el comportamiento indefinido no es aceptable.
+El paquete se distribuye como código fuente Ada (43 ficheros, 132 KB) que se compila con `gnatmake`, e incorpora un REPL de arranque en frío, 40 pruebas de autodiagnóstico (POST) y 9 benchmarks. La relevancia del proyecto es más pedagógica y de verificación formal que práctica para inferencia: demuestra cómo construir una pila de computación fail-closed sin dependencias del sistema operativo, sin asignación dinámica de memoria, sin recolector de basura y sin llamadas al sistema.
 
-No se dispone de información sobre descargas, uso o métricas de adopción, ya que el repositorio muestra cero descargas y cero me gusta en Hugging Face.
+Conviene subrayar que el repositorio tiene 0.0 GB de tamaño y 0 descargas, no declara pipeline de Hugging Face ni idiomas soportados, y su licencia es una licencia de código propietaria denominada "sovereign-source-license". No hay evidencia de que sea un modelo entrenado con pesos publicados.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No aplica (es un proyecto de software en Ada, no un modelo de IA) |
-| Parametros totales | No aplica |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | Ada 2022 (código fuente), documentación en inglés |
-| Licencia | SSv1.0 (según badge en la model card; no disponible en los metadatos de Hugging Face) |
-| Formato de pesos | No aplica (el repositorio contiene código fuente Ada, no pesos serializados) |
+| Arquitectura | Pila de computación determinista en Ada 2022 (registros, ALU, memoria, decodificador, máquina de estados, motor tensorial de 256 dimensiones); no es un transformer |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | sovereign-source-license (etiqueta "other") |
+| Formato de pesos | no disponible (se distribuye código fuente Ada, no pesos) |
 
 ## Arquitectura y entrenamiento
 
-El proyecto implementa una pila de computación completa en Ada. La arquitectura se organiza en capas: un sistema de tipos (`Core_Types`) que define registros, tamaños de palabra y anchos de bus; una ALU con detección de desbordamiento y aritmética saturada (`Math_Utils`); una memoria de capacidad fija con comprobación de límites (`Memory_Structures`); registros de configuración estilo BIOS/UEFI (`Config`); validación de fallos de hardware (`Validation`); protección de integridad con CRC/ECC (`Integrity`); serialización de protocolo de bus (`Serialization`); un decodificador de instrucciones (`Parser`); una máquina de estados que implementa el ciclo fetch-decode-execute (`State_Machine`); un despachador de ejecución (`Dispatcher`); manejo de errores con trampa fail-closed (`Errors`); autopruebas POST (`Self_Test`); y una suite de benchmarks (`Benchmark`). Además, incluye un motor de tensores de 256 dimensiones (`RTX_Sovereign_Driver`), una CNN para pasada directa (`CNN_Engine`) y un optimizador de márgenes SVM (`SVM_Margin`).
+La arquitectura descrita en la model card es una recreación de un procesador determinista organizada en capas: `Core_Types` (registros y bus), `Math_Utils` (ALU con aritmética saturante), `Memory_Structures` (RAM de capacidad fija), `Config` (registros tipo BIOS/UEFI), `Validation` (detección de fallos), `Integrity` (CRC/ECC), `Serialization` (protocolo binario de bus), `Parser` (decodificador de opcodes), `State_Machine` (unidad de control), `Dispatcher` (motor de ejecución), `Errors` (excepción de machine check con parada fail-closed), `Self_Test` (POST de 40 pruebas) y `Benchmark` (9 pruebas). Sobre esa base se añaden tres componentes de cómputo neural: `RTX_Sovereign_Driver` (procesador tensorial de 256 dimensiones), `CNN_Engine` (pasada forward de convolución 2D) y `SVM_Margin` (optimizador de margen de máquina de vectores soporte).
 
-No existe un proceso de entrenamiento en el sentido de machine learning: no hay datos de entrenamiento, ni pesos aprendidos, ni fases de RLHF o DPO. Todo el comportamiento está definido estáticamente en el código Ada. La innovación técnica reside en el diseño determinista y fail-closed: cada función tiene un comportamiento conocido y acotado, sin asignaciones ocultas, sin alias de punteros, sin condiciones de carrera y sin comportamiento indefinido, garantizado por el compilador en tiempo de compilación.
+No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni fases de RLHF o DPO. El proyecto no entrena un modelo: implementa primitivas de cómputo en Ada con comportamiento acotado y verificado en tiempo de compilación. La innovación declarada es el enfoque fail-closed sin asignaciones ocultas, sin aliasing de punteros, sin condiciones de carrera y sin comportamiento indefinido, apoyado en el sistema de tipos de Ada 2022 y en el compilador como mecanismo de garantía. La model card menciona además un calculador de dimensión VC en Python y aserciones formales en SystemVerilog, aunque no se detalla su alcance.
 
 ## Capacidades
 
-- Ejecución de un ciclo completo de procesador: fetch, decode, execute, con máquina de estados explícita.
-- Unidad aritmético-lógica con detección de desbordamiento y aritmética saturada.
-- Memoria RAM de capacidad fija con comprobación de límites en cada acceso.
-- Protección de integridad de memoria mediante CRC y ECC.
-- Serialización de datos en un protocolo de bus binario definido.
-- Motor de tensores de 256 dimensiones (RTX) que implementa operaciones de redes neuronales, incluyendo una CNN para pasada directa y un optimizador de márgenes SVM.
-- Autopruebas POST (Power-On Self-Test) con 40 tests y suite de 9 benchmarks.
-- REPL de arranque en frío (`main.adb`) que permite interactuar con el sistema.
-- Sin dependencias de sistema operativo, sin asignación dinámica de memoria, sin bibliotecas externas.
+- Ejecución de un REPL de arranque en frío (`main.adb`) que inicializa la máquina, ejecuta el POST y queda a la espera de entrada.
+- Autodiagnóstico de encendido con 40 pruebas (POST) y suite de 9 benchmarks de rendimiento.
+- Aritmética entera con detección de desbordamiento y matemáticas saturantes.
+- Gestión de memoria de capacidad fija con comprobación de límites en tiempo de ejecución.
+- Detección y clasificación de fallos de hardware mediante registros de estado y traps fail-closed.
+- Protección de integridad de memoria mediante CRC/ECC.
+- Serialización binaria con protocolo de bus definido.
+- Decodificación y despacho de instrucciones (ciclo fetch-decode-execute).
+- Cómputo tensorial de 256 dimensiones, convolución 2D forward y optimización de margen SVM.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, capacidades multilingües ni modos de pensamiento.
 
 ## Casos de uso
 
-- Sistemas embebidos de seguridad crítica: el diseño fail-closed y sin comportamiento indefinido lo hace adecuado para controladores en aviónica, automoción o equipos médicos donde un fallo puede tener consecuencias graves.
-- Verificación formal y enseñanza de arquitectura de computadores: al estar implementado en un lenguaje con semántica estricta, puede usarse como modelo didáctico para explicar ciclos de instrucción, gestión de memoria y manejo de excepciones.
-- Prototipado de procesadores personalizados: el código Ada puede adaptarse para simular conjuntos de instrucciones específicos antes de implementarlos en hardware.
-- Investigación en computación determinista: sirve como banco de pruebas para estudiar sistemas sin nondeterminismo, útil en aplicaciones donde la reproducibilidad exacta es obligatoria.
-- Entrenamiento de ingenieros en Ada para sistemas críticos: el código fuente es un ejemplo completo y autocontenido de buenas prácticas en Ada 2022, con tests y benchmarks.
-- Integración en pipelines de CI/CD para validación de compiladores Ada: los 40 tests y 9 benchmarks pueden ejecutarse para verificar que un compilador produce código correcto.
+- Docencia de arquitectura de computadores: el código Ada sirve como material de estudio reproducible para ilustrar registros, ALU, decodificador y unidad de control sin depender de un simulador externo.
+- Verificación formal y sistemas críticos: el enfoque fail-closed y la ausencia de asignación dinámica lo hacen útil como referencia para diseñar componentes con comportamiento acotado en entornos air-gapped.
+- Prototipado de motores tensoriales embebidos: el driver RTX de 256 dimensiones y el motor CNN permiten experimentar con primitivas de cómputo neural en un entorno sin recolector de basura.
+- Evaluación de técnicas de integridad de memoria: los módulos de CRC/ECC y de validación de rangos sirven para comparar estrategias de detección de corrupción en memoria de capacidad fija.
+- Formación en Ada 2022: el repositorio es un ejemplo extenso de uso de tipos, subtipos y comprobaciones en tiempo de compilación en un proyecto de 21 paquetes.
+- Pruebas de concepto de arranque y POST: el REPL y las 40 pruebas permiten reproducir un ciclo de encendido y diagnóstico en un entorno controlado.
+- No se recomienda su uso para generación de texto, atención al cliente, generación de código en producción ni ninguna tarea propia de un modelo de lenguaje, porque no es un modelo de lenguaje.
 
 ## Benchmarks y rendimiento
 
-La model card menciona una "benchmark suite" con 9 benchmarks y 40 tests de autoprueba, pero no se proporcionan resultados numéricos concretos en la información disponible. No hay datos de rendimiento comparativos con otros sistemas. Se indica que el proyecto puede compilarse con `gnatmake`, el compilador GNAT de Ada.
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona una suite de 9 benchmarks y 40 pruebas de autodiagnóstico, pero no incluye cifras de rendimiento, latencia ni throughput.
 
 ## Requisitos de hardware
 
-- Compilador Ada 2022 (GNAT recomendado, ya que el badge indica `gnatmake`).
-- Sin requisitos específicos de GPU: el motor RTX es puramente software y se ejecuta en CPU.
-- Memoria: el sistema usa memoria de capacidad fija definida en el código; los requisitos exactos no se especifican, pero al ser código Ada sin asignación dinámica, el consumo es predecible y bajo (el repositorio ocupa 132 KB de código fuente).
-- No se requieren bibliotecas externas ni sistema operativo en tiempo de ejecución.
-- Opciones de despliegue: compilación nativa para cualquier plataforma con un compilador Ada; también puede usarse en entornos embebidos si se adapta el código.
+- VRAM estimada para inferencia: no aplica; no hay pesos de modelo que cargar en GPU.
+- GPU recomendadas: no aplica; el proyecto se compila y ejecuta como binario Ada nativo.
+- Cabe en GPU consumer: no aplica.
+- Opciones de despliegue: compilación con `gnatmake` y ejecución del binario resultante; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No existe una categoría de "modelos" comparable, ya que esto no es un modelo de IA. Como proyecto de software, podría compararse con otros procesadores implementados en lenguajes de alto nivel (por ejemplo, simuladores de CPU en C o Rust), pero no se dispone de datos concretos de proyectos equivalentes en la información proporcionada. La comparativa no está disponible.
+| Proyecto | Naturaleza | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sovereign Ada RTX | Pila de computación determinista en Ada 2022 | no disponible | no disponible | sovereign-source-license | Repositorio de 0.0 GB, 0 descargas |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se identifican en la información proporcionada modelos o proyectos comparables de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, no razona, no procesa lenguaje natural ni imágenes de forma autónoma. Su "RTX" es un motor de tensores fijo, no un modelo entrenado.
-- El repositorio tiene cero descargas y cero me gusta en Hugging Face, lo que sugiere una adopción nula o muy reciente.
-- La licencia SSv1.0 aparece en un badge de la model card, pero no se detallan sus términos; se debe contactar al autor para conocer las restricciones de uso comercial.
-- No se proporcionan instrucciones de compilación detalladas más allá de la mención a `gnatmake`.
-- No hay documentación sobre el conjunto de instrucciones soportado ni sobre cómo interactuar con el REPL.
-- La fecha de creación (2026-09-03) es posterior a la fecha actual, lo que sugiere que el repositorio puede estar en un estado muy temprano o que la fecha es incorrecta.
-- No se garantiza que el código compile sin modificaciones en todas las plataformas; se recomienda probar en un entorno controlado antes de usarlo en producción.
+- No es un modelo de lenguaje: no genera texto, no razona, no responde preguntas y no puede usarse como sustituto de un LLM.
+- El repositorio tiene 0.0 GB y 0 descargas, lo que sugiere que el contenido publicado puede ser incompleto o meramente descriptivo.
+- No se declaran idiomas soportados ni pipeline de Hugging Face, por lo que las herramientas estándar del ecosistema no podrán cargarlo.
+- La licencia "sovereign-source-license" es propietaria y no estándar; debe revisarse el fichero LICENSE antes de cualquier uso comercial o redistribución.
+- No hay información sobre sesgos, alucinación o limitaciones de contexto porque el artefacto no es un modelo entrenado.
+- La model card está truncada en la información disponible, por lo que pueden existir componentes o advertencias no recogidos aquí.
+- El término "RTX" en el nombre puede inducir a confusión con las GPU de NVIDIA; no guarda relación con ellas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Snapkitty/sovereign-ada-rtx
-- Página de descargas del ecosistema Sovereign OS: https://collectivekitty.com/downloads (menciona el proyecto y su autoría por "one human + AI")
+- Licencia: https://huggingface.co/Snapkitty/sovereign-ada-rtx/blob/main/LICENSE
+- Ada 2022 (AdaIC): https://www.adaic.org/

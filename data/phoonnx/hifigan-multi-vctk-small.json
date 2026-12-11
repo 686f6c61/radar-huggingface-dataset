@@ -59,5 +59,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Bridge Crypto: What It Is, How It Works and the Best Cross-Chain ...",
+      "url": "https://learn.backpack.exchange/articles/how-to-bridge-crypto",
+      "snippet": "As crypto becomes increasingly multi-chain, users often need to move assets between networks. This is where the ability to bridge …"
+    }
+  ]
 }

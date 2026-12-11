@@ -2,117 +2,107 @@
 
 ## Resumen
 
-Halogen Swift 1.5 Qwen3.8-Flash-Next v2 abliterated es un checkpoint derivado del modelo Qwen/Qwen3.8-Flash-Next, un transformer de tipo mezcla de expertos (MoE) de 125.000 millones de parametros, 48 capas y 512 expertos enrutados por capa. Sobre esa base, UkisAI publico un ajuste fino denominado Swift 1.5, y el autor Quat3rnion ha aplicado sobre el una edicion de la direccion de rechazo (abliteration) y lo ha empaquetado en el checkpoint v2 de peonist, en formato `.hgn`.
+Halogen Swift1.5 Qwen3.8 Flash Next v2 abliterated es un checkpoint experimental publicado por el usuario Quat3rnion en Hugging Face. Se trata de una composicion por reemplazo directo de tensores: parte del modelo base ukisai/Swift1.5-Qwen3.8-Flash-Next en BF16 y sustituye exactamente 149 tensores seleccionados por los valores BF16 originales del donante orcarouter/Qwen3.8-Flash-Next-Uncensored, antes de convertirlo al formato nativo Halogen HGN v2. El resultado se distribuye como un unico fichero `.hgn` de 66.687.678.432 bytes (unos 62,1 GiB).
 
-El objetivo declarado es doble: eliminar las negativas del modelo afinado (responde las seis pruebas de rechazo del autor, frente a las seis negativas de Swift 1.5 sin editar) y reducir de forma drastica el coste de razonamiento. En 14 preguntas de MMLU-Pro el modelo emplea una media de 905 tokens de pensamiento, un 72 % menos que los 3.271 del modelo base abliterado, con un coste de calidad medido como perplejidad en WikiText-2 de 3,229 frente a 3,134 del build abliterado del base y 3,144 del v2 sin modificar.
+El modelo hereda la arquitectura del linaje Qwen3.8-Flash-Next, que el autor etiqueta como MoE, aunque la model card no detalla numero de parametros totales ni activos. La composicion incluye tensores de embeddings, proyecciones down de expertos enrutados y compartidos, writers de salida de atencion, writers MTP y la proyeccion de valores PLE. El tokenizer, la plantilla de chat, la configuracion y los activos de vision se conservan del modelo objetivo Swift.
 
-Su relevancia practica esta condicionada por dos factores poco habituales: solo se ejecuta en el motor halogen-flash-server 0.15.1, de codigo cerrado, y solo sobre hardware AMD Strix Halo (gfx1151) con memoria unificada de 128 GB. No existe version en safetensors, GGUF ni ningun otro formato, por lo que queda fuera de transformers, vLLM, llama.cpp, Ollama y LM Studio. Es, en la practica, un artefacto para un unico perfil de maquina.
+La relevancia de esta ficha es limitada y conviene subrayarla: el propio autor declara explicitamente que no se han realizado pruebas de carga ni de calidad de inferencia sobre este fichero, que el comportamiento de rechazo, la longitud de razonamiento, la perplejidad, MTP, vision, tool use, contexto largo, throughput y memoria en tiempo de ejecucion estan sin probar, y que no se ha desplegado en ningun entorno. El nombre historico del repositorio se mantiene por compatibilidad, pero no certifica la eliminacion de rechazos ni la calidad del nuevo artefacto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), 48 capas, 512 expertos enrutados por capa |
-| Parametros totales | 125.000 millones (modelo base Qwen/Qwen3.8-Flash-Next) |
+| Arquitectura | Transformer tipo MoE (segun tags del autor; detalles no disponibles) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 posiciones por peticion |
-| Tipos de cuantizacion | Mayoritariamente 4 bits; rejillas nativas HT e I4R del checkpoint v2 con redondeo consciente de calibracion |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | conversion nativa HGN v2 con codecs HT/I4R (no es HT43); cuantizacion de 4 bits segun tags |
 | Idiomas soportados | no disponible |
-| Licencia | swift-open-license-1.0 (etiquetada como `license: other`) |
-| Formato de pesos | `.hgn` (formato propio de Halogen); sin safetensors ni GGUF |
-| Tamano del checkpoint | 89.775.868.032 bytes (unos 89,8 GB); pesos residentes en memoria de aproximadamente 62 GiB |
-| Decodificacion especulativa | Cabecera MTP integrada en el checkpoint |
-| Vision | Si, mediante la torre de vision opcional de peonist (0,84 GiB) |
-| Motor de inferencia | halogen-flash-server 0.15.1 (codigo cerrado) |
-| Hardware objetivo | AMD Strix Halo (gfx1151), 128 GB de memoria unificada |
-| API | Compatible con OpenAI: `/v1/chat/completions`, `/v1/completions`, `/v1/responses`, `/v1/messages`, `/v1/models` |
-| SHA-256 del peso | `19b0898842d779da98ae7fa9b78f391e33f3e02cd8f148dca01d87dd3262040b` |
+| Licencia | swift-open-license-1.0 (license: other) |
+| Formato de pesos | `.hgn` nativo de Halogen (no safetensors, no GGUF) |
+| Tamano del fichero principal | 66.687.678.432 bytes |
+| SHA-256 del fichero | a32b3c26380947864783242bbdebbb6e0f5dddb5cae3d1f89d1e2abfe12fce7a |
+| Modelos base | ukisai/Swift1.5-Qwen3.8-Flash-Next, orcarouter/Qwen3.8-Flash-Next-Uncensored, Qwen/Qwen3.8-Flash-Next |
+| Tensores reemplazados | 149 nombres seleccionados del donante |
+| Tensores de origen | 1.658 tensores fuente, 2.349 tensores de salida |
+| Tamano del repo | 223,2 GB |
+| Libreria | halogen |
+| Descargas / likes | 0 / 20 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es el modelo Qwen3.8-Flash-Next en su revision `de4b8e4d43b917e7706784d8bb445c9af86a3540`: una mezcla de expertos de 125.000 millones de parametros con 48 capas y 512 expertos enrutados por capa. Sobre esa base, UkisAI aplico un ajuste fino en BF16 (revision `0bd4fe22431372cdad1979267d3ab45aa7e6150a`) que da lugar a Swift 1.5. El presente checkpoint no reentrena el modelo: parte del empaquetado v2 de peonist (`5cc17cea1a10b502b4a5db41d8d2b1a0f22dba26`) y sustituye 353 tensores.
+La model card no describe la arquitectura interna del modelo base mas alla de los tags (`moe`, `qwen`, `swift`). No se especifican capas, dimensiones ocultas, numero de expertos, tamano de vocabulario ni longitud de contexto nativa. Tampoco se detalla el dataset de entrenamiento del modelo original, el numero de tokens, ni si hubo fases de RLHF o DPO.
 
-La edicion de la direccion de rechazo se estimo restando el modelo base al checkpoint orcarouter/Qwen3.8-Flash-Next-Uncensored (revision `8336e613ea508b13c2159bd0f68965d97a606b95`); no se incluye ningun peso de orcarouter. La proyeccion se realizo en BF16 con el script `tooling/swift_bf16_abliterate.py` (Apache-2.0, SHA-256 `4c40488df48f586b1f8a270bd33189b9c91ed401edbf5a51835c8acdb9519428`), y los tensores modificados se recodificaron en las rejillas nativas de 4 bits del v2 con redondeo consciente de calibracion. El archivo final es 23 GB mayor que el v2 original porque conserva los payloads antiguos sin referenciar y anade los reemplazos al final; el motor carga unicamente los referenciados.
+Lo que si se documenta con precision es el procedimiento de composicion. Se partio del checkpoint BF16 de Swift1.5-Qwen3.8-Flash-Next fijado en el commit `0bd4fe22431372cdad1979267d3ab45aa7e6150a` y del checkpoint BF16 de Qwen3.8-Flash-Next-Uncensored fijado en `8336e613ea508b13c2159bd0f68965d97a606b95`. Se reemplazaron 149 tensores del donante sobre el objetivo, incluyendo embeddings seleccionados, proyecciones down de expertos enrutados, proyecciones down de expertos compartidos, writers de salida de atencion, writers MTP y la proyeccion de valores PLE. El resto de tensores permanece intacto del origen Swift. La lista de nombres seleccionados tiene SHA-256 `edae870c34e575ca07e00a389e647884993f05bab73295fa25d2607785549e2c`.
 
-La decodificacion especulativa se apoya en una cabecera MTP ya presente en el checkpoint v2, modificada solo en tres escritores afectados por la abliteracion. Se desconoce el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO y cualquier detalle del pipeline del ajuste fino Swift 1.5; esa informacion no aparece en la model card.
+La conversion se ejecuto el 2026-10-14 con la herramienta `bf16-to-hgn` en perfil v2, backend HIP para HT e I4R y CPU para Q4CP, semilla 0, 2 hilos y beam 128. La verificacion completa con `verify --decode-backend hip` valido el esquema de manifiesto 2, la procedencia atestiguada, los 1.658 tensores fuente, los 2.349 tensores de salida y 118.785.459.868 bytes de payload. Los 131 recibos de hash de shards objetivo y los 149 hashes de tensores donantes coincidieron con los metadatos fijados. El SHA-256 del encoder es `b44f94ea6f9e76899102aa125526436558cfe58b2b4047c5bc3eda43f3eb29df` y el del manifiesto `706986f4a9cd6e3e0c8dc89f14275629fd126eb8b1286da265d83a9724d5ca6d`. Estas comprobaciones acreditan fidelidad de origen y conversion, no calidad de inferencia.
+
+No se empleo proyeccion de direccion de rechazo, delta aditivo, hessianos de calibracion ni reutilizacion de payload HGN de stock. Los sidecars generados localmente (n-gram, vision, tokenizer/config y manifiesto) no se han subido en este commit.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento explicito, con niveles de `reasoning_effort` configurables (`xhigh` por defecto, `medium`, `low`) heredados de la plantilla de chat del modelo base.
-- Razonamiento eficiente: en la prueba del autor sobre 14 preguntas de MMLU-Pro consume una media de 905 tokens de pensamiento, frente a 3.271 del base abliterado.
-- Respuestas sin rechazo: respondio las seis pruebas de rechazo del autor, donde Swift 1.5 sin editar rechazo las seis.
-- Contexto largo de hasta 262.144 posiciones por peticion.
-- Entrada de imagenes mediante la torre de vision opcional de peonist.
-- Servicio mediante API compatible con OpenAI, lo que habilita integracion directa con clientes que hablan ese esquema.
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, uso agentico, ejecucion de codigo ni cobertura multilingue concreta.
+- Generacion de texto: el pipeline declarado es `text-generation`, aunque no hay pruebas de calidad publicadas para este checkpoint.
+- Razonamiento y modo thinking: el modelo base Qwen3.8-Flash-Next suele incorporar etiquetas think, pero el autor no ha validado el comportamiento en este artefacto.
+- Codigo y matematicas: no disponible; sin benchmarks ni pruebas publicadas.
+- Vision: el modelo objetivo conserva activos de vision, pero el autor declara que vision esta sin probar en este fichero.
+- Tool calling / function calling: no probado; el autor lo lista explicitamente como no validado.
+- Agentes y razonamiento multi-paso: no probado.
+- Capacidades multilingues: no disponibles; la model card no declara idiomas.
+- MTP (multi-token prediction): los writers MTP se incluyen en la composicion, pero su funcionamiento no se ha validado.
+- Comportamiento de rechazo: el nombre incluye "abliterated", pero el autor advierte que el nombre historico no establece eliminacion de rechazos para este nuevo artefacto.
 
 ## Casos de uso
 
-- Analisis de documentos tecnicos extensos: con 262.144 posiciones de contexto puede ingerir manuales, expedientes o bases de codigo completas en una sola peticion, sin fragmentacion ni recuperacion externa.
-- Procesamiento de imagenes en el mismo flujo de texto: la torre de vision opcional permite pasar capturas, diagramas o paginas escaneadas y pedir extraccion o resumen estructurado en la misma conversacion.
-- Sustitucion de un endpoint compatible con OpenAI en una maqueta local: al exponer `/v1/chat/completions` y `/v1/responses`, se puede apuntar un cliente existente a este servidor sin reescribir la capa de integracion.
-- Tareas de redaccion y analisis que requieren respuestas sin negativas por diseno: al haberse eliminado la direccion de rechazo, resulta util en entornos internos de investigación donde el modelo base bloquea peticiones legitimas.
-- Razonamiento con presupuesto de tokens ajustado: los niveles `low` y `medium` de `reasoning_effort` permiten reducir el coste por consulta cuando la latencia importa mas que la profundidad de la cadena de pensamiento.
-- Laboratorio de investigacion sobre abliteration: el repositorio incluye `writers.txt` con los 353 tensores reemplazados y `abliteration/manifest.json` con la direccion de rechazo y las metricas por escritor, lo que permite reproducir y auditar la edicion.
-- Evaluacion comparada de derivados: al existir tres builds sobre el mismo checkpoint v2 evaluados en la misma sesion, sirve para estudiar el compromiso entre supresion de rechazos, coste de pensamiento y perplejidad.
+- Investigacion sobre composicion de tensores: el artefacto sirve como caso de estudio reproducible de reemplazo directo de 149 tensores entre dos checkpoints BF16, con hashes y manifiesto verificables, para estudiar el efecto de intervenciones quirurgicas en modelos MoE.
+- Auditoria de procedencia de pesos: los recibos de hash de los 131 shards objetivo y los 149 tensores donantes permiten validar la cadena de custodia en pipelines de publicacion de modelos.
+- Desarrollo de tooling Halogen: el fichero `.hgn` v2 y su manifiesto son utiles para probar el encoder, el verificador y los codecs HT/I4R en un caso real de 66,7 GB.
+- Pruebas de carga en motores Halogen: aunque el autor no las ha realizado, el checkpoint puede emplearse para validar compatibilidad de motores con HGN v2 y backend HIP.
+- Estudio de formatos propietarios frente a estandares: comparar el coste de adopcion de `.hgn` frente a safetensors/GGUF en terminos de ecosistema y portabilidad.
+- Referencia negativa en evaluaciones de calidad: al no existir pruebas de inferencia, el modelo puede usarse como ejemplo de publicacion que separa fidelidad de conversion de calidad funcional.
+- Docencia sobre riesgos de nombres historicos: ilustra como un nombre de repositorio puede inducir a error sobre las capacidades reales del artefacto.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de exactitud en benchmarks estandar como MMLU, HumanEval o GSM8K. Los unicos datos cuantitativos disponibles son los siguientes:
-
-| Metrica | Este build | base abliterado (r2) | Swift 1.5 sin abliterar | v2 sin modificar |
-|---|---:|---:|---:|---:|
-| Tokens de pensamiento medios (MMLU-Pro, 14 preguntas) | 905 | 3.271 | 1.360 | no disponible |
-| Perplejidad WikiText-2 | 3,229 | 3,134 | 3,181 | 3,144 |
-| Pruebas de rechazo superadas | 6 de 6 | 6 de 6 (rechazos eliminados) | 0 de 6 (rechazos mantenidos) | no disponible |
-| Velocidad greedy | 53-57 tok/s | no disponible | no disponible | 53-57 tok/s (misma) |
-
-No se han publicado resultados de benchmarks adicionales en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica expresamente que no se realizaron pruebas de carga ni de calidad de inferencia, y que los resultados historicos del artefacto anterior (proyeccion de direccion de rechazo, transplante calibrado de 353 writers, compactacion y benchmarks medidos) no deben atribuirse a este checkpoint.
 
 ## Requisitos de hardware
 
-- Memoria: maquina AMD Strix Halo con 128 GB de memoria unificada, dedicada en exclusiva a este modelo. El propio autor advierte de que otros procesos grandes compiten por la memoria restante y pueden bloquear el servidor.
-- Almacenamiento: aproximadamente 141 GB en disco, correspondientes al archivo `.hgn` de 89,8 GB mas la tabla de n-gramas de 51,2 GB. Hay que anadir la torre de vision si se requiere entrada de imagenes.
-- Pesos residentes: alrededor de 62 GiB una vez cargado, equivalente al v2 original, ya que el motor ignora los payloads no referenciados.
-- GPU: no es compatible con A100, H100 ni RTX 4090. El destino es exclusivamente la iGPU de Strix Halo (gfx1151) sobre ROCm.
-- Cabe en GPU de consumo: no. No existe version cuantizada a 4 bits para GPU de escritorio, ni GGUF, ni safetensors.
-- Opciones de despliegue: unicamente halogen-flash-server 0.15.1, software de codigo cerrado con sus propios terminos. No funciona en vLLM, llama.cpp, Ollama, LM Studio ni transformers.
-- Latencia y throughput: aproximadamente 53-57 tok/s en modo greedy sobre un Ryzen AI Max+ 395, con decodificacion especulativa activa mediante la cabecera MTP integrada. No se publican cifras de latencia por peticion ni de throughput en lote.
+- VRAM estimada para inferencia: no disponible; el fichero principal ocupa 66,7 GB y el repo completo 223,2 GB, por lo que se requiere al menos un dispositivo con memoria suficiente para el payload y los sidecars, pero no hay cifras oficiales.
+- GPU recomendadas: no disponibles; los tags mencionan `gfx1151` y `rocm`, lo que apunta a hardware AMD con ROCm, pero el autor no cualifica ninguna configuracion.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue: transformers, vLLM, llama.cpp, Ollama y LM Studio no pueden cargar el formato `.hgn`. Se requiere un motor Halogen compatible y activos externos coincidentes; el autor declara que no ha cualificado ninguna configuracion de runtime.
+- Latencia y throughput: no disponibles; sin pruebas de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tokens de pensamiento (MMLU-Pro, 14 preguntas) | PPL WikiText-2 | Rechazos | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---|---|---|
-| halogen-swift1.5-qwen3.8-flash-next-v2-abliterated (este) | 125B MoE | 262.144 | 905 | 3,229 | Eliminados | swift-open-license-1.0 | Solo `.hgn` en halogen-flash-server |
-| halogen-swift1.5-qwen3.8-flash-next-v2 | 125B MoE | 262.144 | 1.360 | 3,181 | Mantenidos | swift-open-license-1.0 | Solo `.hgn` en halogen-flash-server |
-| halogen-qwen3.8-flash-next-v2-abliterated (r2) | 125B MoE | 262.144 | 3.271 | 3,134 | Eliminados | swift-open-license-1.0 | Solo `.hgn` en halogen-flash-server |
-| ukisai/Swift1.5-Qwen3.8-Flash-Next (sin abliterar) | 125B MoE | no disponible | no disponible | no disponible | Mantenidos (6 de 6) | no disponible | Pesos BF16 |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| halogen-swift1.5-qwen3.8-flash-next-v2-abliterated | no disponible | no disponible | `.hgn` | swift-open-license-1.0 | Hugging Face, 0 descargas |
+| ukisai/Swift1.5-Qwen3.8-Flash-Next (base) | no disponible | no disponible | BF16 (safetensors presumiblemente) | no disponible | Hugging Face |
+| orcarouter/Qwen3.8-Flash-Next-Uncensored (donante) | no disponible | no disponible | BF16 | no disponible | Hugging Face |
+| Qwen/Qwen3.8-Flash-Next (original) | no disponible | no disponible | safetensors presumiblemente | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento de modelos alternativos de la misma categoria en la informacion proporcionada, por lo que la comparacion se limita a los tres builds derivados del mismo checkpoint y al ajuste fino de origen.
+No hay datos de rendimiento comparables publicados para este checkpoint. Las diferencias principales frente a sus bases son el formato propietario `.hgn`, la composicion de 149 tensores y la ausencia de validacion funcional.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina deliberadamente la direccion de rechazo. Esto implica que el modelo puede responder a peticiones que el modelo original declinaria; es responsabilidad del operador establecer filtros externos antes de exponerlo a usuarios finales.
-- La calidad medida empeora ligeramente respecto a los otros builds: perplejidad de 3,229 en WikiText-2 frente a 3,134 del base abliterado y 3,144 del v2 sin modificar.
-- Riesgo de alucinacion no cuantificado. No hay evaluaciones de veracidad, robustez ni sesgos en la informacion disponible.
-- Compatibilidad practicamente nula: requiere halogen-flash-server, que es de codigo cerrado, y hardware AMD Strix Halo. No se puede desplegar en infraestructura en nube convencional, ni en GPU NVIDIA, ni en Apple Silicon.
-- Un unico formato de pesos (`.hgn`), sin safetensors ni GGUF. Esto impide auditoria del modelo con herramientas estandar y complica la portabilidad a medio plazo.
-- Requisitos de disco elevados y poco habituales: 89,8 GB del peso mas 51,2 GB de tabla de n-gramas, en una maquina que debe dedicarse por completo al modelo.
-- La licencia es `swift-open-license-1.0`, etiquetada como `other`. No se ha verificado en la informacion disponible si permite uso comercial, por lo que debe revisarse el archivo `LICENSE` antes de cualquier despliegue productivo. Se anaden `LICENSE-QWEN` y `LICENSE-APACHE`, lo que sugiere condiciones combinadas.
-- El modelo es un derivado no oficial y no esta respaldado ni fabricado por UkisAI, Peonist, orcarouter ni Qwen.
-- Idiomas soportados: no disponible. No se documenta cobertura multilingue, ni calidad por idioma.
-- Arquitectura, parametros activos y detalles del entrenamiento de Swift 1.5: no disponibles. No se puede estimar el coste computacional real por token ni el regimen de enrutamiento de expertos.
-- El autor no publica evaluaciones de seguridad, sesgo ni toxicidad. Al tratarse de un modelo sin rechazos, estas evaluaciones son especialmente relevantes antes de cualquier uso con publico.
+- Sin pruebas de inferencia: el autor declara que no se realizaron pruebas de carga, calidad, rechazo, razonamiento, perplejidad, MTP, vision, tool use, contexto largo, throughput ni memoria.
+- Sin despliegue: no se ha ejecutado en ningun entorno de produccion.
+- Formato incompatible con el ecosistema estandar: transformers, vLLM, llama.cpp, Ollama y LM Studio no pueden cargarlo; requiere motor Halogen y activos externos coincidentes no incluidos en el commit.
+- Sidecars no subidos: los activos n-gram, vision, tokenizer/config y manifiesto generados localmente no estan en el repositorio; la compatibilidad con sidecars historicos no se ha validado en runtime.
+- Nombre enganoso: "abliterated" figura en el nombre y en el tag, pero el autor advierte que el nombre historico no establece eliminacion de rechazos para este artefacto.
+- Resultados historicos no aplicables: los benchmarks del artefacto anterior (353 writers, proyeccion de rechazo) no deben atribuirse a este checkpoint.
+- Riesgo de alucinacion y sesgos: no evaluados; sin datos.
+- Idiomas: no declarados; sin garantias multilingues.
+- Licencia: swift-open-license-1.0 con `license: other`; conviene revisar el fichero LICENSE antes de cualquier uso comercial, ya que las condiciones no se detallan en la informacion disponible.
+- Repositorio de gran tamano (223,2 GB) con 0 descargas: senal de falta de validacion por parte de la comunidad.
+- Fecha de creacion futura (2026-09-30) y actualizacion (2026-10-14): verificar coherencia temporal si se integra en pipelines automatizados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Quat3rnion/halogen-swift1.5-qwen3.8-flash-next-v2-abliterated
-- Build hermano sin abliterar: https://huggingface.co/Quat3rnion/halogen-swift1.5-qwen3.8-flash-next-v2
-- Build abliterado del modelo base (r2): https://huggingface.co/Quat3rnion/halogen-qwen3.8-flash-next-v2-abliterated
-- Checkpoint v2 de peonist (ficheros auxiliares requeridos): https://huggingface.co/peonist-ai/halogen-qwen3.8-flash-next
-- Ajuste fino de origen Swift 1.5: https://huggingface.co/ukisai/Swift1.5-Qwen3.8-Flash-Next
-- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Checkpoint usado para estimar la direccion de rechazo: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored
-- Motor de inferencia halogen-flash-server: https://github.com/peonist-ai/halogen-flash-server
-
-Nota: la busqueda web realizada no devolvio ningun resultado relacionado con este modelo; los unicos enlaces disponibles son los incluidos en la model card y en los metadatos de Hugging Face.
+- Licencia: https://huggingface.co/Quat3rnion/halogen-swift1.5-qwen3.8-flash-next-v2-abliterated/blob/main/LICENSE
+- Model card historica (commit 69a85db): https://huggingface.co/Quat3rnion/halogen-swift1.5-qwen3.8-flash-next-v2-abliterated/blob/69a85db2628c7444642e10aae4fed75943eebde3/README.md
+- Modelo base objetivo: https://huggingface.co/ukisai/Swift1.5-Qwen3.8-Flash-Next/tree/0bd4fe22431372cdad1979267d3ab45aa7e6150a
+- Modelo donante: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored/tree/8336e613ea508b13c2159bd0f68965d97a606b95
+- Modelo original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next

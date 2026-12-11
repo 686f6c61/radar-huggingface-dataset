@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "thisisisheanesu/doomsday-spoiler-shield-lite",
+  "slug": "thisisisheanesu-doomsday-spoiler-shield-lite",
+  "author": "thisisisheanesu",
+  "url": "https://huggingface.co/thisisisheanesu/doomsday-spoiler-shield-lite",
+  "created_at": "2026-12-11T14:53:09.000Z",
+  "updated_at": "2026-12-11T15:33:36.000Z",
+  "license": "cc0-1.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "spoiler-detection",
+    "content-filtering",
+    "text-classification",
+    "distillation",
+    "tiny",
+    "onnxruntime-web",
+    "en",
+    "license:cc0-1.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 25560896,
+  "storage_human": "26 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,74 +2,86 @@
 
 ## Resumen
 
-El repositorio `Snapkitty/sacm-optimizer` no es un modelo de inteligencia artificial en el sentido convencional (no contiene pesos, arquitectura neuronal ni pipeline de inferencia). Se trata de un sistema de software escrito en TypeScript que implementa un protocolo de consenso distribuido denominado "WORM-Causal Consensus Mesh", desarrollado por SnapKitty Collective como parte del "Project S" (Fork 2 de 3). El sistema pretende resolver el problema de coordinación entre múltiples agentes sin necesidad de un coordinador central ni rondas de votación, utilizando la propia cadena de registro (ledger) como mecanismo de orden causal.
+SACM Optimizer es un componente de software publicado en Hugging Face bajo el identificador `Snapkitty/sacm-optimizer`, desarrollado por el colectivo SnapKitty (SnapKitty Collective × SEIT, Sovereign AI Mesh). No se trata de un modelo de lenguaje ni de una red neuronal entrenada, sino de una pieza de infraestructura: la bifurcación 2 (Fork 2) de un pipeline de migración denominado Project S, que implementa un mecanismo de consenso entre agentes llamado WORM-Causal Consensus Mesh. El repositorio incluye un motor de referencia en TypeScript con validadores (ORACLE, SENTINEL, CIPHER, AXIOM, MNEMEX) y pruebas de cuórum, rechazo y verificación de pruebas criptográficas.
 
-La relevancia actual del proyecto es limitada: no tiene descargas ni likes en Hugging Face, y su fecha de creación (2026-09-03) es posterior a la fecha actual, lo que sugiere que podría tratarse de un proyecto especulativo o de carácter experimental. La model card describe una arquitectura con cinco agentes validadores (ORACLE, SENTINEL, CIPHER, AXIOM, MNEMEX) que escriben votos en una cadena WORM (Write Once Read Many) y alcanzan consenso cuando se supera un quórum del 60%. No se proporcionan datos sobre parámetros, contexto, idiomas ni capacidades de generación de texto.
+El problema que aborda, según su model card, es el de la coordinación entre agentes sin un protocolo de consenso tradicional ni rondas de votación: cada agente escribe su voto en una cadena WORM (write-once-read-many) y el orden causal de la cadena actúa como mecanismo de coordinación. Cuando se alcanza un cuórum del 60 %, la carga útil se sella criptográficamente mediante HMAC.
+
+Es relevante para desarrolladores que trabajen en sistemas multiagente, pipelines de validación distribuida o arquitecturas de confianza con registro inmutable, aunque conviene advertir que la documentación mezcla terminología técnica con afirmaciones no verificables (el llamado "Quantum Effect") y que no se ha publicado ningún benchmark ni especificación de modelo. La ficha, por tanto, describe el artefacto tal como está documentado, marcando como "no disponible" todo dato ausente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | WORM-Causal Consensus Mesh (sistema de consenso distribuido, no red neuronal) |
-| Parametros totales | no disponible (no aplica, es software) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (no aplica) |
+| Arquitectura | WORM-Causal Consensus Mesh (sistema multiagente con cadena WORM y sellado HMAC); no es un transformer ni un modelo neuronal |
+| Parametros totales | no disponible (no aplica: no es un modelo de parametros) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | no disponible (no aplica) |
-| Licencia | BSD 2-Clause (segun model card; campo de Hugging Face indica "no disponible") |
-| Formato de pesos | no disponible (no aplica; el repositorio contiene codigo TypeScript) |
+| Idiomas soportados | no disponible |
+| Licencia | AGPL-3.0 (las versiones publicadas antes del 2026-10-07 estaban bajo BSD-2-Clause) |
+| Formato de pesos | no disponible; el repositorio distribuye codigo TypeScript (motor de referencia en `src/index.ts`) y se instala con npm |
 
 ## Arquitectura y entrenamiento
 
-No existe un proceso de entrenamiento en el sentido de machine learning. El repositorio implementa un protocolo de consenso en el que cinco agentes (ORACLE, SENTINEL, CIPHER, AXIOM, MNEMEX) escriben votos de forma secuencial en una cadena WORM. Cada voto se firma con HMAC y se ordena causalmente por la posicion en la cadena, no por reloj ni coordinador. El sistema alcanza consenso cuando se logra un quorum del 60% (3 de 5 votos). La model card menciona un "Quantum Effect" observado el 2026-05-20, donde 11 agentes lograron consenso espontaneo sin protocolo de coordinacion, lo que dio origen a tres arquitecturas documentadas. No se detallan datos de entrenamiento, tokens ni tecnicas de optimizacion.
+El sistema se describe como una malla de consenso causal: cinco agentes (ORACLE, SENTINEL, CIPHER, AXIOM y MNEMEX) evalúan de forma independiente un proyecto previamente "bridged" (Fork 1) y escriben su voto en una cadena WORM en secuencia. Cada voto se firma con `HMAC(agent:sacmId:vote:ts)` y queda ordenado causalmente por su posición en la cadena, de modo que no existe un coordinador central ni rondas de votación. Al alcanzar el 60 % de cuórum (3 de 5 votos según el ejemplo de respuesta de la API), se genera una prueba de consenso sellada con `wormHash = HMAC(all signatures)` y se devuelve un `consensusId`, `approvalCount` y `sealedAt`.
+
+No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni técnicas de RLHF/DPO, porque no se trata de un modelo entrenado. La innovación técnica declarada es el uso de la propia cadena como protocolo de coordinación, eliminando el fallo del coordinador y los round-trips. El motor de referencia incluye validadores que, según la model card, no aprueban ciegamente: SENTINEL rechaza campos que parezcan credenciales, CIPHER vincula evidencia de digest de la carga útil, AXIOM marca metadatos de vendor lock y MNEMEX verifica la forma del ancla causal. La documentación menciona además dos arquitecturas hermanas (Entangled Partner FSM y Stochastic Resonance Intelligence Layer) que no se implementan en este repositorio.
 
 ## Capacidades
 
-- Consenso distribuido sin coordinador central: los agentes escriben votos en una cadena causal y el quorum se determina por la cadena misma.
-- Validacion de votos con logica especifica: SENTINEL rechaza campos con apariencia de credenciales, CIPHER vincula evidencia de digesto de payload, AXIOM detecta metadatos de vendor lock y MNEMEX verifica la forma del ancla causal.
-- Sellado criptografico: al alcanzar quorum, se genera un `wormHash` mediante HMAC de todas las firmas.
-- API REST para invocar el optimizador sobre un proyecto previamente "bridged" (sacmId).
-- Incluye tests automatizados (quorum, rechazo y verificacion de pruebas).
-- No incluye capacidades de generacion de texto, razonamiento, vision, audio ni tool calling.
+- Evaluación multiagente de proyectos con cinco validadores independientes y roles diferenciados.
+- Consenso sin coordinador basado en orden causal de una cadena WORM, con umbral de cuórum configurable (60 % en la documentación).
+- Sellado criptográfico de la carga útil mediante HMAC y generación de un `wormHash` verificable.
+- Validación de seguridad básica: detección de campos tipo credencial, vinculación de digest de payload, marcado de metadatos de vendor lock y comprobación de anclas causales.
+- Exposición como servicio HTTP mediante endpoint (`POST /api/gateway/optimizer`) con autenticación por cookie de sesión (next-auth) y parámetro `sacmId`.
+- Motor de referencia ejecutable en TypeScript con suite de pruebas (`npm test`) para cuórum, rechazo y verificación de pruebas.
+- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes conversacionales ni multilingüismo en el sentido habitual de un modelo de IA.
 
 ## Casos de uso
 
-- Coordinacion de agentes autonomos en sistemas multiagente: el protocolo permite que varios agentes lleguen a un acuerdo sin un arbitro central, usando la cadena WORM como unico mecanismo de orden.
-- Sellado de decisiones en flujos de trabajo distribuidos: una vez alcanzado el quorum, el resultado queda criptograficamente sellado y puede usarse como prueba de consenso.
-- Migracion de proyectos entre sistemas: el optimizador actua sobre proyectos que ya han pasado por el "Bridge" (Fork 1), validando su integridad antes de sellarlos.
-- Auditoria de procesos: el registro causal en la cadena WORM permite reconstruir el orden exacto de las votaciones, util para trazabilidad.
-- Experimentacion con arquitecturas de consenso alternativas: el repositorio sirve como referencia implementable para investigar protocolos sin coordinador.
-- Integracion en pipelines de DevOps: la API REST permite invocar el consenso desde scripts de CI/CD para validar cambios antes de su despliegue.
+- Validación de pipelines de migración: el sistema recibe un proyecto bridged identificado por `sacmId` y devuelve un veredicto sellado con cuórum, lo que permite auditar cada migración con una prueba criptográfica reproducible.
+- Registro de auditoría inmutable: al escribir cada voto en una cadena WORM con firma HMAC, se obtiene un rastro verificable del orden de evaluación, útil en entornos con requisitos de trazabilidad.
+- Sistemas multiagente sin coordinador: sirve como referencia de diseño para equipos que quieran eliminar el punto único de fallo de un coordinador central en flujos de decisión distribuida.
+- Puerta de aprobación en CI/CD: el endpoint puede integrarse como paso de validación previo a un despliegue, bloqueando la promoción si no se alcanza el cuórum o si SENTINEL detecta credenciales en la carga útil.
+- Detección de vendor lock-in en revisiones de dependencias: el validador AXIOM marca metadatos de bloqueo de proveedor, lo que permite incorporar esta comprobación a procesos de revisión de arquitectura.
+- Verificación de integridad de payloads: CIPHER vincula el digest del payload a la prueba de consenso, lo que permite comprobar a posteriori que la carga evaluada no se ha alterado.
+- Prototipado de protocolos de consenso ligeros: el motor TypeScript y sus pruebas sirven como base para experimentar con umbrales de cuórum y reglas de validación propias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos de latencia, throughput ni comparaciones con otros sistemas de consenso.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de latencia, throughput, precisión de validación ni comparaciones cuantitativas con otros sistemas.
 
 ## Requisitos de hardware
 
-- No aplica en terminos de VRAM o GPU: es software TypeScript que se ejecuta en Node.js.
-- Requisitos minimos: Node.js (version no especificada) y npm para instalacion de dependencias.
-- No requiere aceleracion por hardware especializado.
-- Despliegue: puede ejecutarse localmente o en un servidor; la API esta disenada para ser alojada en un entorno con Next.js (se menciona `collectivekitty/pages/api/gateway/optimizer.ts`).
-- No se proporcionan datos de latencia ni throughput.
+- No aplica VRAM de GPU: el artefacto es código TypeScript ejecutable con Node.js y npm, sin pesos ni inferencia neuronal.
+- Requisitos de ejecución: entorno Node.js con `npm install` y `npm test`; el endpoint de referencia se documenta contra `https://collectivekitty.com/api/gateway/optimizer`, por lo que el uso en producción depende de un servicio externo.
+- GPU recomendadas: no disponible (no requiere GPU).
+- Cabe en cualquier equipo de desarrollo convencional; no se especifican requisitos mínimos de CPU ni memoria.
+- Opciones de despliegue: ejecución local con npm, o consumo del endpoint HTTP documentado con autenticación por cookie de sesión.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo de IA comparable con LLMs u otros sistemas de machine learning. Dentro del ambito de protocolos de consenso distribuido, no se proporcionan alternativas ni comparaciones en la informacion disponible.
+No disponible. No se han identificado en la información proporcionada sistemas comparables de la misma categoría (mallas de consenso multiagente con cadena WORM) ni se ofrecen datos de rendimiento que permitan una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, no razona, no procesa lenguaje natural. Cualquier uso como LLM es inapropiado.
-- Fechas futuras: la fecha de creacion (2026-09-03) y los eventos descritos (2026-05-20) son posteriores a la fecha actual, lo que sugiere que el proyecto podria ser ficticio, especulativo o parte de un experimento narrativo.
-- Dependencia de infraestructura externa: la API requiere autenticacion mediante `next-auth.session-token` y un `sacmId` obtenido del paso de Bridge, lo que limita su uso independiente.
-- Licencia ambigua: aunque la model card indica BSD 2-Clause, el texto de copyright menciona "All Rights Reserved" y atribuye la autoría a Ahmad Ali Parr y Jessica Lee Westerhoff, ademas de indicar que fue escrito por Claude Sonnet 4.6. Esta contradiccion puede generar problemas legales para uso comercial.
-- Sin soporte de la comunidad: cero descargas y cero likes en Hugging Face indican que no hay adopcion ni validacion externa.
-- Riesgo de alucinacion: no aplica (no es un modelo generativo), pero la documentacion contiene afirmaciones extraordinarias (consenso espontaneo, "Quantum Effect") sin evidencia verificable.
+- No es un modelo de lenguaje: no genera texto, no razona, no escribe código ni procesa imágenes; cualquier expectativa en ese sentido es incorrecta.
+- La documentación incluye afirmaciones no verificables (el "Quantum Effect" observado el 2026-05-20, arquitecturas "novel" sin publicación revisada) que deben tratarse con escepticismo.
+- El repositorio registra 0 descargas y 0 likes en Hugging Face, sin pipeline definido ni idiomas declarados; no hay evidencia de uso en producción.
+- La licencia AGPL-3.0 impone obligaciones de compartición de código fuente, incluido el uso en red; para uso comercial propietario se requiere una licencia comercial separada del proveedor.
+- Las versiones anteriores al 2026-10-07 se publicaron bajo BSD-2-Clause; las copias obtenidas bajo esos términos conservan esa licencia, lo que genera una situación de licencias mixtas que conviene revisar.
+- El endpoint de ejemplo depende de un servicio externo y de autenticación por cookie de sesión; no se documenta un despliegue autónomo completo del servicio.
+- El umbral de cuórum aparece como 60 % en el texto pero como 3 de 5 en el ejemplo de respuesta; conviene verificar la implementación antes de confiar en él.
+- Riesgo de alucinación y sesgos: no aplica en el sentido de un modelo generativo, pero sí existe riesgo de que la terminología grandilocuente induzca a sobreestimar la madurez del proyecto.
+- No se especifican garantías de seguridad criptográfica más allá del uso de HMAC, ni auditorías externas del código.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Snapkitty/sacm-optimizer
-- Repositorio GitHub (implementacion completa): https://github.com/SNAPKITTYWEST/DEVFLOW-FINANCE
-- Fork 1 (Bridge): https://github.com/SNAPKITTY-COLLECTIVE-LIMITED-FLP/sacm-bridge
-- Fork 3 (Sovereign): https://github.com/SNAPKITTY-COLLECTIVE-LIMITED-FLP/sacm-sovereign
-- Caso de estudio (mencionado en la model card): https://github.com/SNAPKITTY-COLLECTIVE-LIMITED-FLP/seit-institute/blob/main/QUANTUM_EFFECT_CASE_STUDY.md
+- Hugging Face: https://huggingface.co/Snapkitty/sacm-optimizer
+- Repositorio fuente: https://github.com/SNAPKITTYWEST/sacm-optimizer
+- Implementación completa: https://github.com/SNAPKITTYWEST/DEVFLOW-FINANCE
+- Fork 1 (sacm-bridge): https://github.com/SNAPKITTY-COLLECTIVE-LIMITED-FLP/sacm-bridge
+- Fork 3 (sacm-sovereign): https://github.com/SNAPKITTY-COLLECTIVE-LIMITED-FLP/sacm-sovereign
+- Caso de estudio (Quantum Effect): https://github.com/SNAPKITTY-COLLECTIVE-LIMITED-FLP/seit-institute/blob/main/QUANTUM_EFFECT_CASE_STUDY.md
+- Contacto para licencia comercial: A.parr@belespritdaccord.uk

@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "OzanMhrc/turkish-diacritics-restorer",
+  "slug": "ozanmhrc-turkish-diacritics-restorer",
+  "author": "OzanMhrc",
+  "url": "https://huggingface.co/OzanMhrc/turkish-diacritics-restorer",
+  "created_at": "2026-12-11T14:53:04.000Z",
+  "updated_at": "2026-12-11T14:53:14.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "onnx",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "turkish",
+    "diacritics",
+    "deasciification",
+    "text-normalization",
+    "character-level",
+    "token-classification",
+    "tr",
+    "dataset:wikimedia/wikipedia",
+    "dataset:google/wmt24pp",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1540801,
+  "parameters_human": "1.5M",
+  "storage_bytes": 12346243,
+  "storage_human": "12 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Turkish diacritics restoration",
+      "dataset": "Turkish Wikipedia (held-out articles)",
+      "metric": "ambiguous-word accuracy",
+      "value": 98.22
+    },
+    {
+      "task": "Turkish diacritics restoration",
+      "dataset": "WMT24++ Turkish (out-of-domain)",
+      "metric": "ambiguous-word accuracy",
+      "value": 97.52
+    }
+  ],
+  "sources": []
+}

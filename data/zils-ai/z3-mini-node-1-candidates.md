@@ -2,101 +2,91 @@
 
 ## Resumen
 
-zils-ai/z3-mini-node-1-candidates es un repositorio de pesos publicado por el usuario zils-ai en Hugging Face, con un total de 4.539.265.536 parámetros (aproximadamente 4,54 mil millones) verificados en los ficheros safetensors. El nombre del repositorio y la etiqueta `qwen3_5` sugieren que se trata de un conjunto de checkpoints candidatos ("candidates") derivados de la familia Qwen3.5, probablemente el resultado intermedio de un proceso de selección, fusión o entrenamiento distribuido ("node-1"). Ninguna de estas inferencias está confirmada por el autor, ya que el repositorio no incluye model card.
+z3-mini-node-1-candidates es un archivo público de cuerpos candidatos (candidate bodies) que un minero temprano de la red Zils entrenó y envió a evaluación en octubre de 2026. Cada carpeta del repositorio corresponde a un envío tal y como lo recibieron los validadores de la red. El autor, la organización zils-ai, advierte explícitamente de que ninguno de estos artefactos es una release oficial de z3 y de que ninguno se sirve a través de la API de Zils.
 
-El repositorio presenta etiquetas `safetensors`, `custom_code` y `region:us`. La presencia de `custom_code` implica que la carga del modelo requiere ejecutar código propio del repositorio (habitualmente mediante `trust_remote_code=True`), lo que añade un requisito de revisión de seguridad antes de usarlo en producción.
+El repositorio tiene un carácter marcadamente histórico y de auditoría: sirve para inspeccionar cómo se comportaban los primeros envíos de minería, no para desplegar un modelo en producción. Los pesos suman 4.539.265.536 parámetros en formato safetensors y el repositorio ocupa 163,4 GB, un tamaño desproporcionado respecto al número de parámetros que sugiere la presencia de múltiples checkpoints o artefactos auxiliares empaquetados en el mismo espacio.
 
-Su relevancia actual es limitada y de carácter exploratorio: acumula 43 descargas y 0 likes, no declara licencia, idiomas soportados ni pipeline, y no se ha publicado ninguna evaluación de rendimiento. Es un artefacto interesante para inspección técnica, no una base recomendable para despliegues sin una validación previa exhaustiva. El tamaño del repositorio (109,0 GB) para 4,54 mil millones de parámetros indica que contiene múltiples copias de los pesos, no un único checkpoint.
+La etiqueta de arquitectura declarada es qwen3_5, con código personalizado (custom_code) y la etiqueta decision-model, lo que apunta a un modelo orientado a la toma de decisiones dentro del mecanismo de minería de Zils más que a un modelo conversacional de propósito general. La licencia es Apache 2.0, pero la documentación disponible es mínima y no detalla datos de entrenamiento, contexto ni idiomas.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la etiqueta `qwen3_5` apunta a la familia Qwen3.5; no confirmado por el autor) |
-| Parámetros totales | 4.539.265.536 (4,54 B, dato real de safetensors) |
-| Parámetros activos | no disponible (no hay evidencia de que sea un modelo MoE) |
+| Arquitectura | qwen3_5 (según tag del repositorio), con custom_code |
+| Parametros totales | 4.539.265.536 (~4,54 mil millones) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio solo publica safetensors; no incluye GGUF ni GPTQ/AWQ) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (no declarada en el repositorio) |
-| Formato de pesos | safetensors, con código de modelado propio (`custom_code`) |
-| Pipeline declarado | no disponible |
-| Tamano del repositorio | 109,0 GB |
-| Descargas / likes | 43 / 0 |
-| Fecha de creación / actualización | 2026-10-23 / 2026-10-24 |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 163,4 GB |
+| Uso previsto | decision-model (minería Zils), archivo de candidatos |
+| Descargas | 32 |
+| Fecha de creacion | 2026-10-23 |
+| Ultima actualizacion | 2026-12-08 |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura interna, el proceso de entrenamiento, el volumen de tokens, la composición del dataset ni las técnicas de alineación (RLHF, DPO u otras). La única evidencia disponible es indirecta: la etiqueta `qwen3_5` sugiere una arquitectura transformer decoder-only heredada de la familia Qwen3.5, y la etiqueta `custom_code` indica que el repositorio incluye módulos Python propios que se ejecutan al instanciar el modelo, lo que suele corresponder a arquitecturas modificadas, cabezales auxiliares o variantes no integradas en `transformers`.
+La única información arquitectónica disponible es la etiqueta qwen3_5, que sugiere una base derivada de la familia Qwen 3.5, junto con la marca custom_code, que implica que la carga del modelo requiere código propio del autor y no funciona con un transformers estándar sin revisar ese código. No se especifica si se trata de un transformer denso, de una mezcla de expertos o de una variante híbrida; el recuento de 4,54 mil millones de parámetros totales es el único dato cuantitativo fiable.
 
-Una observación relevante es la relación entre el tamaño del repositorio y el número de parámetros: 109,0 GB para 4,54 B de parámetros equivale a unos 24 bytes por parámetro, muy por encima de los 2 bytes por parámetro de un checkpoint en bf16. Esto es consistente con la presencia de aproximadamente una docena de copias completas de los pesos en bf16 (unos 9,08 GB cada una) o de varias copias en fp32 (unos 18,16 GB cada una), lo que encaja con el sufijo "candidates" del nombre: el repositorio contendría varios checkpoints candidatos de un mismo proceso, y no un modelo único. Esta interpretación es una deducción a partir de los tamaños y no está confirmada por el autor.
+No hay información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. La model card se limita a describir el propósito del archivo (envíos de minería de octubre de 2026) y a remitir a la documentación de Zils para entender el proceso de minería. No debe asumirse ningún detalle de entrenamiento más allá de lo aquí indicado.
 
 ## Capacidades
 
-- Generación de texto: esperable en un modelo decoder-only de 4,54 B, pero no confirmada documentalmente.
-- Razonamiento y matemáticas: no disponible; no hay benchmarks ni ejemplos publicados.
-- Generación de código: no disponible.
-- Tool calling / function calling: no disponible (depende de la plantilla de chat, que no está documentada).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; no se declara ningún idioma.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Requisito técnico confirmado: la carga requiere ejecutar código del repositorio (`custom_code`), por lo que la compatibilidad con `transformers` estándar no está garantizada.
+- No se documentan capacidades funcionales concretas en la información disponible.
+- La etiqueta decision-model sugiere un uso orientado a la toma de decisiones dentro del protocolo de minería de Zils, no a generación de texto libre.
+- No hay evidencia de soporte de tool calling ni function calling.
+- No hay evidencia de capacidades de agente ni de razonamiento multi-paso.
+- No se declaran capacidades multilingües ni idiomas soportados.
+- No se declaran capacidades especiales como modo thinking, visión o audio.
 
 ## Casos de uso
 
-Los siguientes escenarios son aplicables únicamente después de validar el checkpoint de forma local, dado que no existe model card ni evaluación pública.
-
-- Inspección y auditoría de checkpoints: dado que el repositorio parece contener varios candidatos de 4,54 B en un solo artefacto de 109 GB, puede utilizarse para comparar variantes intermedias de un mismo entrenamiento y decidir cuál promover a producción.
-- Base para fine-tuning supervisado: con 4,54 B de parámetros, un ajuste con LoRA cabe en una GPU de 24 GB en bf16 con cuantización de 4 bits, lo que permite adaptar el modelo a dominios verticales con presupuestos reducidos.
-- Experimentación académica en eficiencia: el tamaño (4,54 B) y la ventana de contexto (no disponible) permiten usarlo como referencia en estudios de cuantización, destilación o decodificación especulativa con hardware de consumo.
-- Generación de texto asistida en local: un checkpoint en 4 bits ocupa del orden de 2,3 a 2,7 GB, por lo que puede desplegarse en estaciones de trabajo sin GPU dedicada de gama alta para tareas de resumen y redacción por lotes.
-- Evaluación comparativa interna: útil como línea base en pruebas A/B frente a modelos de tamaño similar (Qwen3-4B, Llama 3.2 3B, Gemma 3 4B) antes de comprometerse con una arquitectura.
-- Sustitución en pipelines de investigación: si el código propio del repositorio resulta compatible con la API de `transformers`, puede integrarse en pipelines existentes de generación por lotes sin cambiar la infraestructura de serving.
-- Prototipado de asistentes conversacionales: solo tras verificar la plantilla de chat y el comportamiento multi-turno, ya que ninguno de los dos está documentado.
+- Auditoría de envíos de minería: el repositorio permite reconstruir exactamente qué cuerpos candidatos recibieron los validadores en octubre de 2026 y compararlos con las evaluaciones registradas, útil para investigación sobre incentivos en redes de minería de modelos.
+- Análisis forense de checkpoints: al conservar cada envío en su carpeta original, se puede estudiar la evolución de los pesos entre candidatos y detectar patrones de sobreajuste a la función de recompensa.
+- Reproducción de evaluaciones: un investigador puede cargar un candidato concreto con el custom_code del autor y replicar el proceso de grading para validar la metodología de los validadores.
+- Estudio de arquitecturas derivadas de Qwen 3.5: los checkpoints permiten inspeccionar cómo un minero adaptó una base de 4,54 mil millones de parámetros a una tarea de decisión específica.
+- Docencia y divulgación: como ejemplo real de cómo se estructura un archivo de candidatos en un sistema de minería descentralizada, con carpetas por envío y metadatos asociados.
+- Referencia para mineros actuales: consultar qué configuración y tamaño de cuerpo se enviaron en la primera hornada sirve de línea base para comparar con los soups semanales actuales de zils-ai.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye model card, no declara métricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación, y la búsqueda web realizada no devolvió resultados técnicos utilizables sobre este modelo.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 9,08 GB en bf16/fp16 (2 bytes por parámetro), unos 18,16 GB en fp32, unos 4,54 GB en int8 y aproximadamente 2,3-2,7 GB en cuantización de 4 bits, sin contar el espacio de caché KV, que depende de una longitud de contexto no documentada.
-- GPU recomendadas: A100 40/80 GB o H100 para servir varias réplicas o contextos largos; RTX 4090 (24 GB) y L40S (48 GB) suficientes para un único checkpoint en bf16.
-- Cabe en GPU de consumo: sí. En bf16 cabe en RTX 3090/4090 (24 GB VRAM) y en tarjetas de 16 GB con margen ajustado; en 4 bits cabe en GPU de 8 GB, como RTX 3060 Ti o RTX 4060.
-- Almacenamiento: el clon completo del repositorio requiere 109,0 GB de disco, aunque solo se vaya a usar un subconjunto de los ficheros.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la vía más directa; llama.cpp, Ollama y TGI requieren conversión previa a GGUF o a un formato compatible, no incluida en el repositorio. vLLM solo funcionará si la arquitectura propia es compatible con su registro de modelos.
+- VRAM estimada para inferencia en FP16: aproximadamente 9 GB solo para pesos (4,54 mil millones de parámetros × 2 bytes), más overhead de activaciones y KV cache.
+- VRAM estimada en cuantización de 8 bits: en torno a 4,5-5 GB; en 4 bits, en torno a 2,5-3 GB, aunque no se confirman cuantizaciones publicadas para este repositorio.
+- GPU recomendadas: una RTX 4090 (24 GB) o RTX 3090 (24 GB) cubren con holgura la inferencia en FP16; una A100 o H100 es innecesaria para este tamaño salvo para procesamiento por lotes.
+- Cabe en GPU de consumo: sí, en tarjetas con 12 GB o más en FP16 y en tarjetas de 8 GB con cuantización, siempre que el custom_code sea compatible.
+- Opciones de despliegue: al requerir custom_code, no se garantiza compatibilidad con vLLM, llama.cpp, Ollama o TGI sin adaptación previa; la vía más segura es cargar con transformers y trust_remote_code habilitado tras revisar el código.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-Los datos de los modelos alternativos provienen de su documentación pública habitual y no se han verificado contra las fuentes primarias en esta ficha; deben confirmarse antes de tomar decisiones.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| zils-ai/z3-mini-node-1-candidates | 4,54 B | no disponible | no disponible | Hugging Face, requiere `custom_code` |
-| Qwen3-4B | 4,0 B | 32.768 tokens nativos (131.072 con YaRN) | Apache 2.0 | Hugging Face, integrado en `transformers`, vLLM y llama.cpp |
-| Llama 3.2 3B | 3,2 B | 128.000 tokens | Llama 3.2 Community License | Hugging Face, ecosistema amplio de cuantizaciones |
-| Gemma 3 4B | 4,0 B aprox. | 128.000 tokens | Gemma Terms of Use | Hugging Face, pesos en múltiples formatos |
-| Phi-4-mini | 3,8 B | 128.000 tokens | MIT | Hugging Face, integrado en `transformers` |
+| z3-mini-node-1-candidates | ~4,54 mil millones | no disponible | Apache 2.0 | Hugging Face, archivo histórico |
+| Qwen 2.5 3B / 7B (referencia de familia) | 3B / 7B | 32K-128K según variante | Apache 2.0 | Hugging Face, ampliamente soportado |
+| zils-ai/z3-mini-weekly | no disponible | no disponible | no disponible | Hugging Face, release semanal activa |
 
-Frente a estas alternativas, la diferencia principal no es de tamaño sino de trazabilidad: los cuatro modelos de referencia declaran licencia, contexto e idiomas, publican evaluaciones y disponen de cuantizaciones GGUF de terceros. El repositorio analizado no ofrece ninguna de estas garantías.
+La comparación con Qwen 2.5 es solo orientativa por familia arquitectónica declarada; no hay datos de rendimiento que permitan establecer equivalencias reales. Frente a z3-mini-weekly, este repositorio es un archivo congelado y no recibe mantenimiento.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripción, plantilla de chat, instrucciones de uso ni información sobre el dataset de entrenamiento.
-- Licencia no declarada: sin licencia explícita no se puede asumir permiso de uso comercial; en la práctica, el modelo debe tratarse como no licenciado hasta que el autor se pronuncie.
-- Ejecución de código no auditado: la etiqueta `custom_code` implica que cargar el modelo ejecuta Python del repositorio. Es un riesgo de seguridad que debe evaluarse en un entorno aislado antes de cualquier despliegue.
-- Sesgos desconocidos: al no documentarse la composición del corpus, no es posible caracterizar sesgos de género, etnia, idioma o dominio.
-- Riesgo de alucinación no evaluado: no existen pruebas de fidelidad factual ni de tasas de error en dominios sensibles.
-- Idiomas no declarados: se desconoce si el modelo tiene competencia real en castellano; la etiqueta `qwen3_5` apunta a un sesgo hacia inglés y chino, pero no está confirmado.
-- Contexto desconocido: no se puede planificar el uso en documentos largos ni en conversaciones multi-turno sin medir empíricamente la ventana efectiva.
-- Ambigüedad del artefacto: el repositorio parece contener varios checkpoints candidatos en lugar de un modelo final; usar un fichero sin identificar su procedencia puede dar resultados inconsistentes.
-- Adopción marginal: 43 descargas y 0 likes implican ausencia de validación por parte de la comunidad; no hay informes de terceros sobre su comportamiento.
-- Fechas del repositorio en 2026: conviene verificar la integridad y la procedencia de los ficheros antes de confiar en ellos.
-- La búsqueda web realizada no devolvió ningún resultado técnico relevante sobre este modelo; los resultados obtenidos eran contenido no relacionado y se han descartado por completo como fuente.
+- No es una release oficial: el propio autor indica que ninguno de estos artefactos es un z3 release ni se sirve por la API de Zils.
+- Requiere custom_code: la carga exige confiar en código del autor, con el riesgo de seguridad que ello implica; conviene auditar el código antes de ejecutarlo.
+- Documentación mínima: sin datos de entrenamiento, contexto, idiomas ni sesgos, es imposible evaluar su comportamiento fuera del propósito de minería.
+- Riesgo de alucinación: no evaluado ni documentado.
+- Sesgos conocidos: no documentados.
+- Licencia Apache 2.0 permite uso comercial, pero al tratarse de un archivo histórico sin garantías, no se recomienda su uso en producción.
+- Tamaño del repositorio (163,4 GB) muy superior al esperado para 4,54 mil millones de parámetros, lo que sugiere múltiples checkpoints o artefactos adicionales; hay que revisar el contenido antes de descargarlo completo.
+- Sin mantenimiento: la última actualización es de diciembre de 2026 y el contenido corresponde a envíos de octubre de 2026.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/zils-ai/z3-mini-node-1-candidates
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados a este modelo en la información disponible.
-- No se ha localizado la ficha de la familia Qwen3.5 referenciada por la etiqueta del repositorio; se recomienda consultar la documentación oficial de Qwen para confirmar la arquitectura base.
+- Modelos semanales actuales: https://huggingface.co/zils-ai/z3-mini-weekly
+- Organización Zils: https://huggingface.co/zils-ai
+- Documentación sobre minería: https://docs.zils.ai

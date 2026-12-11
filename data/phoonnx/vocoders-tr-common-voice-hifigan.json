@@ -41,5 +41,11 @@
   "renamed_to": "Phoonnx/hifigan-tr_tr-common",
   "renamed_at": "2026-11-16T03:58:24.842Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Wikipédia, l'encyclopédie libre",
+      "url": "https://fr.wikipedia.org/wiki/Wikip%C3%A9dia:Accueil_principal",
+      "snippet": "Images de qualité sur Wikimédia Commons"
+    }
+  ]
 }

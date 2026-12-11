@@ -2,50 +2,55 @@
 
 ## Resumen
 
-`Phoonnx/moss-audio-tokenizer-nano-onnx` es un componente de tokenización de audio en formato ONNX publicado por el usuario Phoonnx dentro del ecosistema del proyecto `phoonnx`, una herramienta de síntesis de voz. No se trata de un modelo de lenguaje ni de un sistema TTS completo, sino de una pieza auxiliar (un tokenizador de audio) extraída del repositorio agregado `Phoonnx/phoonnx-moss`, en la carpeta `audio-tokenizer-nano-onnx`. Su función es convertir audio en representaciones discretas o latentes que otros modelos del ecosistema consumen.
+`Phoonnx/moss-audio-tokenizer-nano-onnx` es un paquete de conversion a ONNX del tokenizador de audio MOSS-Audio-Tokenizer-Nano, desarrollado originalmente por OpenMOSS y redistribuido por el usuario Phoonnx para su uso con la libreria de sintesis de voz phoonnx. El modelo upstream pertenece a la familia MOSS-TTS y su funcion es convertir audio en representaciones discretas (tokens) y viceversa, un componente esencial en pipelines de text-to-speech y de modelado de audio basado en tokens.
 
-El repositorio es extremadamente ligero (0,1 GB) y está etiquetado con el pipeline `text-to-speech`, aunque por su naturaleza de tokenizador no genera voz por sí mismo. La model card es mínima y no aporta detalles sobre arquitectura, datos de entrenamiento ni rendimiento; se limita a indicar la licencia Apache 2.0 heredada del repositorio matriz y a señalar que no define identificadores de voz propios.
+El repositorio no contiene pesos de un modelo de lenguaje ni de un sintetizador completo, sino el tokenizador de audio empaquetado en formato ONNX para inferencia portable. El tamano del repositorio es de aproximadamente 0,1 GB, lo que es coherente con un tokenizador ligero (sufijo "nano") en lugar de un modelo generativo de gran escala.
 
-Su relevancia es acotada: interesa a quien integre el stack `phoonnx` y necesite el paso de tokenización de audio en ONNX para despliegue sin dependencias de frameworks pesados. Para el resto de casos, la ausencia de documentación técnica y de benchmarks limita seriamente su evaluación.
+La relevancia de esta ficha es limitada en terminos de evaluacion de capacidades: se trata de un artefacto de infraestructura mas que de un modelo de proposito general. No se dispone de informacion publica sobre arquitectura interna, parametros, contexto ni rendimiento, y el propio autor indica que el indice de voces de phoonnx no lista ninguna voz para este modelo, por lo que no es directamente utilizable como TTS de extremo a extremo sin componentes adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (tokenizador de audio; detalles no publicados) |
+| Arquitectura | MOSS-TTS (tokenizador de audio, segun la model card) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en ONNX; el autor no detalla precisiones) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
+| Tamano del repositorio | ~0,1 GB |
+| Libreria de inferencia | phoonnx |
+| Pipeline declarado | text-to-speech |
+| Upstream | OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano |
+| Conversion ONNX | OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del tokenizador. Por su nombre y función dentro del ecosistema `phoonnx`, se trata de un codificador de audio que transforma la señal en unidades discretas o latentes, presumiblemente derivado del stack MOSS referenciado en las etiquetas. El repositorio contiene únicamente los artefactos exportados a ONNX, conservando las rutas de directorios del repositorio original `Phoonnx/phoonnx-moss`.
+La model card identifica la arquitectura como MOSS-TTS y remite al modelo upstream `OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano` y a su conversion ONNX oficial `OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX`. No se proporcionan detalles sobre el tipo de red (transformer, convolutional, codec neuronal con cuantizacion vectorial, etc.), el numero de parametros, el vocabulario de tokens de audio, la tasa de muestreo soportada ni la composicion del dataset de entrenamiento.
 
-No hay datos disponibles sobre el conjunto de entrenamiento, el número de tokens procesados, la composición del corpus, ni sobre si se aplicaron técnicas de ajuste fino, RLHF o DPO. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. Cualquier afirmación al respecto sería especulativa.
+Tampoco se documenta si hubo fases de ajuste fino, RLHF/DPO ni innovaciones tecnicas concretas (por ejemplo, decodificacion especulativa o atencion lineal). Toda la informacion disponible se limita a la procedencia del artefacto y a su empaquetado para phoonnx, por lo que cualquier afirmacion sobre el entrenamiento seria especulativa.
 
 ## Capacidades
 
-- Tokenización de audio: convierte señal de audio en representaciones discretas o latentes consumibles por otros modelos del stack `phoonnx`.
-- Integración en pipelines TTS: actúa como componente intermedio dentro de una cadena de síntesis de voz, no como generador final.
-- Ejecución mediante runtime ONNX: permite inferencia sin depender de PyTorch u otros frameworks de aprendizaje profundo en producción.
-- Sin identificadores de voz propios: la model card indica explícitamente que las voces de otros repositorios utilizan estos archivos.
+- Tokenizacion de audio: el modelo upstream esta disenado para convertir senales de audio en tokens discretos y reconstruirlas, segun su denominacion como audio tokenizer.
+- Integracion en pipelines TTS: el pipeline declarado es text-to-speech, aunque el paquete es un componente intermedio y no un sintetizador completo.
+- Inferencia ONNX portable: al estar en formato ONNX, puede ejecutarse con runtimes compatibles sin depender de PyTorch.
+- Integracion con phoonnx y OVOS: la model card indica compatibilidad con la libreria phoonnx en Python y en el ecosistema OVOS.
 - Soporte de tool calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no aplica.
-- Capacidades multilingües: no documentadas.
-- Capacidades especiales (visión, audio generativo, modo thinking): no disponibles.
+- Soporte de agentes y razonamiento multi-paso: no aplica; no es un modelo de lenguaje.
+- Capacidades multilingues: no disponible; no se declaran idiomas.
+- Capacidades especiales (modo thinking, vision, audio generativo): no disponibles.
 
 ## Casos de uso
 
-- Integración en el stack phoonnx: usar el tokenizador como paso previo en una cadena de síntesis de voz gestionada por la librería `phoonnx`, aprovechando que los archivos conservan las rutas del repositorio matriz.
-- Despliegue en entornos sin PyTorch: al estar exportado a ONNX, permite ejecutar la tokenización de audio en infraestructura donde instalar frameworks de deep learning completos no es viable, reduciendo el tamaño de la imagen de contenedor.
-- Prototipado de pipelines TTS: sirve para construir y validar rápidamente una cadena de conversión audio a unidades discretas antes de sustituir componentes por alternativas más pesadas.
-- Inferencia en el borde: el tamaño reducido del repositorio (0,1 GB) facilita su empaquetado en dispositivos con almacenamiento limitado, siempre que el runtime ONNX esté disponible.
-- Investigación sobre tokenización de audio: útil como referencia de exportación ONNX de un tokenizador para comparar latencias y fidelidad de reconstrucción frente a otras implementaciones.
-- Reutilización de voces externas: según la model card, las voces de otros repositorios consumen estos archivos, por lo que sirve como dependencia para proyectos de terceros que ya definen sus propios identificadores de voz.
+- Investigacion en codecs neuronales de audio: usar el tokenizador para analizar como se representan senales de voz en tokens discretos y evaluar la calidad de reconstruccion en experimentos academicos.
+- Componente en pipelines de TTS basados en tokens: integrar el tokenizador como etapa de codificacion/decodificacion de audio dentro de un sistema mayor que incluya un modelo de lenguaje de audio y un vocoder.
+- Prototipado con phoonnx: desplegar el modelo en Python o en OVOS como parte de pruebas de infraestructura de sintesis de voz, teniendo en cuenta que no hay voz listada en el indice.
+- Despliegue en entornos con runtime ONNX: ejecutar el tokenizador en plataformas donde PyTorch no esta disponible o donde se prefiere un runtime ligero, gracias al formato ONNX y al tamano reducido del repositorio (~0,1 GB).
+- Evaluacion comparativa de tokenizadores: contrastar este modelo "nano" con tokenizadores de mayor tamano de la familia MOSS-TTS para medir compromisos entre calidad y coste computacional.
+- Base para conversiones y empaquetados: servir como referencia para desarrolladores que quieran empaquetar otros modelos de la coleccion MOSS-TTS para phoonnx, siguiendo el mismo esquema de publicacion.
 
 ## Benchmarks y rendimiento
 
@@ -53,33 +58,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el tamaño del repositorio (0,1 GB) sugiere un consumo bajo, pero el autor no publica cifras de memoria en inferencia.
-- GPU recomendadas: no disponibles; al ejecutarse vía ONNX Runtime puede correr en CPU y en GPU compatibles con los execution providers de ONNX (CUDA, DirectML, CoreML), sin que el autor especifique modelos.
-- Compatibilidad con GPU de consumo: probable por el tamaño del artefacto, pero no confirmada por el autor.
-- Opciones de despliegue: ONNX Runtime (CPU y GPU), potencialmente a través de la librería `phoonnx`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un tokenizador de audio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa ~0,1 GB, lo que sugiere un modelo muy ligero, pero no se confirma el consumo real en ejecucion.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: probablemente si, dado el tamano reducido del artefacto, aunque no hay datos oficiales que lo confirmen.
+- Opciones de despliegue: runtime ONNX (ONNX Runtime) a traves de phoonnx; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de componente.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Phoonnx/moss-audio-tokenizer-nano-onnx | Tokenizador de audio ONNX | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Codec/tokenizadores de audio alternativos (p. ej. EnCodec, SoundStream, DAC) | Tokenizadores neuronales de audio | no disponible en esta ficha | no aplica | variable según implementación | Repositorios públicos |
+| Phoonnx/moss-audio-tokenizer-nano-onnx | Tokenizador de audio ONNX | no disponible | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
+| OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano | Tokenizador de audio original | no disponible | no disponible | Apache 2.0 (segun la model card) | Hugging Face |
+| OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX | Conversion ONNX oficial | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento del modelo analizado que permitan una comparación cuantitativa con alternativas. La comparación se limita a la categoría funcional y al formato de distribución.
+No se dispone de datos de rendimiento que permitan una comparacion cuantitativa entre estas variantes ni con tokenizadores de audio de otros autores.
 
 ## Limitaciones y advertencias
 
-- Documentación insuficiente: la model card no describe arquitectura, datos de entrenamiento, idiomas ni métricas, lo que impide una evaluación técnica rigurosa.
-- No es un modelo TTS autónomo: no genera voz por sí mismo; requiere otros componentes del stack `phoonnx` y voces definidas en repositorios externos.
-- Idiomas no documentados: se desconoce qué lenguas cubre la tokenización y si el rendimiento es homogéneo entre ellas.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad de reconstrucción de audio ni de latencia.
-- Repositorio sin tracción: cero descargas y cero likes en el momento de la consulta, lo que reduce la validación comunitaria y el soporte disponible.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene verificar la procedencia de los datos de entrenamiento originales del repositorio matriz `phoonnx-moss`, no detallada en la card.
-- Riesgo de deriva respecto al repositorio matriz: al ser una extracción de una carpeta concreta, futuras actualizaciones del proyecto original pueden no reflejarse en este repositorio.
+- No es un modelo de sintesis de voz completo: es un tokenizador de audio empaquetado; requiere componentes adicionales para generar voz.
+- Ausencia de voz en el indice de phoonnx: la propia model card advierte de que el indice de voces no lista ninguna voz para este modelo, lo que limita su uso directo.
+- Documentacion muy escasa: no se detallan parametros, contexto, idiomas, cuantizaciones ni datos de entrenamiento.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad de reconstruccion o de rendimiento.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero existe riesgo de artefactos en la reconstruccion de audio que no se puede evaluar sin datos.
+- Sesgos: no disponibles; no hay informacion sobre la composicion del dataset de entrenamiento ni sobre sesgos de idioma o acento.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo upstream y de la conversion ONNX oficial, ya que la model card solo la declara de forma indirecta.
+- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
+- Fecha de creacion futura en los metadatos (2026), lo que sugiere posibles inconsistencias en el registro del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Phoonnx/moss-audio-tokenizer-nano-onnx
-- Repositorio matriz: https://huggingface.co/Phoonnx/phoonnx-moss
-- Proyecto phoonnx: https://github.com/TigreGotico/phoonnx
+- Modelo upstream: https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano
+- Conversion ONNX oficial: https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion MOSS-TTS para phoonnx: https://huggingface.co/collections/Phoonnx/moss-tts-6af8ecba663438f590ae4f4e

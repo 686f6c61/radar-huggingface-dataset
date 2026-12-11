@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "abishek-aiml/ada-stt-tamil-74m",
+  "slug": "abishek-aiml-ada-stt-tamil-74m",
+  "author": "abishek-aiml",
+  "url": "https://huggingface.co/abishek-aiml/ada-stt-tamil-74m",
+  "created_at": "2026-12-09T06:29:52.000Z",
+  "updated_at": "2026-12-11T15:52:13.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "ctranslate2",
+  "languages": [
+    "ta"
+  ],
+  "tags": [
+    "ctranslate2",
+    "whisper",
+    "tamil",
+    "speech-recognition",
+    "faster-whisper",
+    "cpu",
+    "automatic-speech-recognition",
+    "ta",
+    "dataset:mozilla-foundation/common_voice",
+    "dataset:ai4bharat/kathbath",
+    "arxiv:2207.13331",
+    "arxiv:2207.13333",
+    "base_model:openai/whisper-base",
+    "base_model:finetune:openai/whisper-base",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 40,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 76888255,
+  "storage_human": "77 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-base",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Abhisheka - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Abhisheka",
+      "snippet": "Abhishek (Tamil: அபிஷேகம், Sanskrit: अभिषेक, romanized: Abhiṣeka) is a religious rite or method of prayer in which a devotee …Read more"
+    }
+  ]
+}

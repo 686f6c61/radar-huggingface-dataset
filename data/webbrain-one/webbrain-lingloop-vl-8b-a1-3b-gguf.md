@@ -2,110 +2,104 @@
 
 ## Resumen
 
-WebBrain-LingLoop-VL-8B-A1.3B-GGUF es una distribucion en formato GGUF, para llama.cpp, del modelo multimodal WebBrain-LingLoop-VL-8B-A1.3B, publicado por el usuario webbrain-one. Combina un backbone de lenguaje de tipo MoE con bucle (looped transformer) derivado de inclusionAI/Ling-3.0-tiny, de aproximadamente 8.000 millones de parametros totales y 1.300 millones activos, con una torre de vision congelada procedente de inclusionAI/Ling-3.0-flash-VL. El resultado es un modelo image-text-to-text que acepta imagenes y texto y genera respuestas conversacionales.
+WebBrain-LingLoop-VL-8B-A1.3B-GGUF es la distribucion cuantizada en formato GGUF del modelo multimodal LingLoop-VL, publicado por webbrain-one. Combina un backbone de texto Ling-3.0-tiny (aproximadamente 8.000 millones de parametros totales y 1.300 millones activos, arquitectura MoE con lazos) con una torre de vision congelada procedente de Ling-3.0-flash-VL, unida mediante un proyector de 18,88 millones de parametros. El resultado es un modelo image-text-to-text ejecutable en llama.cpp que acepta capturas de pantalla, graficos y documentos ademas de prompts de texto.
 
-La particularidad tecnica del modelo es el esquema de dos pasadas: las capas centrales del transformer (de la 4 a la 19) se ejecutan dos veces mediante un adaptador de bucle con compuertas de inicializacion a cero, lo que incrementa la profundidad efectiva sin aumentar el numero de parametros. Sobre esa base se anadio un proyector de 18,88 millones de parametros que conecta la salida de la torre de vision (4608 dimensiones tras el merge 2x2) con el espacio de embeddings del LLM (1536 dimensiones).
+La propuesta principal es llevar capacidades de lectura visual a un modelo compacto y de bajo coste de inferencia, pensado para ejecucion local. El backbone de texto es un transformer con mezcla de expertos y bloques de atencion hibridos (KDA y MLA) en el que las capas centrales se aplican dos veces, lo que da nombre a la familia "looped". La torre de vision permanece congelada y solo se entrena el proyector y adaptadores LoRA de bajo rango, lo que reduce drasticamente el coste de entrenamiento.
 
-El interes practico del artefacto es que empaqueta todo el stack multimodal en ficheros GGUF listos para llama.cpp, con cuantizaciones Q4_K_M y Q6_K para el modelo de lenguaje y variantes BF16 y F16 del mmproj para la torre de vision. Esta pensado para despliegues locales en GPU de consumo, con soporte de las extensiones bailingmoe3_loop y libmtmd (ling3vl) del runtime. La licencia es MIT.
+Es relevante ahora porque ofrece vision multimodal en un paquete de menos de 5 GiB en cuantizacion Q4_K_M, apto para GPU de consumo, y con licencia MIT. La ficha se centra en la build GGUF; los pesos originales en safetensors estan publicados en un repositorio separado del mismo autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con bucle (bailingmoe3_loop): 24 capas [3 KDA + 1 MLA] x 6, capas 4-19 ejecutadas dos veces |
-| Parametros totales | 7.906.024.864 (aprox. 7,9 B) |
-| Parametros activos | aprox. 1,3 B (MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (los ejemplos de uso emplean -c 4096 y -c 8192) |
-| Tipos de cuantizacion | Q4_K_M (aprox. 4,6 GiB), Q6_K (aprox. 6,1 GiB); mmproj en BF16 (aprox. 839 MiB) y F16 (aprox. 836 MiB) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE con lazos (bailingmoe3_loop) mas torre de vision qwen3_moe_vit congelada y proyector MLP |
+| Parametros totales | 7.906.024.864 (aproximadamente 7,9B) |
+| Parametros activos | Aproximadamente 1.300 millones (1,3B) |
+| Longitud de contexto | No disponible de forma explicita; los ejemplos de la model card usan `-c 4096` y `-c 8192` |
+| Tipos de cuantizacion | Q4_K_M (aproximadamente 4,6 GiB) y Q6_K (aproximadamente 6,1 GiB); mmproj en BF16 y F16 |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp) |
-| Modelo base | inclusionAI/Ling-3.0-tiny (texto) e inclusionAI/Ling-3.0-flash-VL (vision) |
-| Torre de vision | qwen3_moe_vit congelada, 27 capas, 329 tensores, disable_merger_proj=true, 1152 -> merge 2x2 -> 4608 |
-| Proyector | Linear(4608, 3072) -> GELU -> Linear(3072, 1536), 18,88 M parametros |
-| Adaptador de bucle | 12,63 M parametros en FP32, compuertas rank-64 con inicializacion a cero |
-| LoRA de entrenamiento | 144 adaptadores rank-32 sobre las 24 proyecciones de atencion MLA + KDA (15,65 M), fusionados en el modelo base BF16 antes de exportar a GGUF |
-| Tamano del repositorio | 13,2 GB |
+| Formato de pesos | GGUF (llama.cpp), con archivo mmproj separado para la parte visual |
 
 ## Arquitectura y entrenamiento
 
-El backbone de texto es Ling-3.0-tiny, un MoE de 24 capas que alterna atencion KDA y MLA en un patron [3 KDA + 1 MLA] repetido seis veces. Sobre el se aplica un esquema de bucle: las capas centrales 4 a 19 se recorren dos veces, con lectores de atencion de profundidad (12,63 M parametros en FP32) y compuertas rank-64 inicializadas a cero que modulan la contribucion de la segunda pasada. Los 128 expertos del MoE permanecen congelados durante todo el entrenamiento; solo se ajustan el proyector, los adaptadores LoRA y el adaptador de bucle.
+El backbone de texto es Ling-3.0-tiny, con unos 8.000 millones de parametros totales y 1.300 millones activos, organizado en 24 capas agrupadas en seis bloques de tipo `[3 KDA + 1 MLA]`. Las capas centrales, de la 4 a la 19, se aplican dos veces (pasada en lazo), lo que incrementa la profundidad efectiva sin aumentar el numero de parametros. Los expertos MoE (128 en total) permanecen congelados durante todo el entrenamiento. La torre de vision es un `qwen3_moe_vit` congelado de 27 capas, 1152 dimensiones ocultas fusionadas a 4608, procedente de Ling-3.0-flash-VL. El proyector tiene la forma `Linear(4608, 3072)`, activacion GELU y `Linear(3072, 1536)`, con 18,88 millones de parametros.
 
-El entrenamiento consta de dos etapas con un total de 113.920 ejemplos. La etapa 1 (49.920 ejemplos) entrena unicamente el proyector de 18,88 M parametros, con el LLM y el adaptador de bucle congelados, sobre 12 dominios en streaming: pies de foto, OCR, graficos, interfaces de usuario y dashboards sinteticos. La etapa 2 (64.000 ejemplos) entrena de forma conjunta el proyector, 144 adaptadores LoRA rank-32 sobre todas las proyecciones de atencion (15,65 M) y el adaptador de bucle, con una mezcla del 85 % de datos multimodales y un 15 % de replay de texto. Los pesos LoRA se fusionaron limpiamente en el modelo base BF16 antes de la exportacion a GGUF.
-
-La torre de vision es una qwen3_moe_vit congelada de 27 capas que recibe parches de 1152 dimensiones, aplica un merge 2x2 y emite 4608 dimensiones, que el proyector reduce a 1536 para alinearlas con el espacio de embeddings del LLM. El modelo requiere una compilacion de llama.cpp con soporte de bailingmoe3_loop y de libmtmd (ling3vl).
+El entrenamiento se realizo en dos etapas. La primera entreno solo el proyector, con el LLM y el adaptador de lazo congelados, sobre 49.920 ejemplos de leyendas, OCR, graficos, pantallas de interfaz y paneles sinteticos. La segunda entreno el proyector junto con 144 adaptadores LoRA de rango 32 sobre las proyecciones MLA y KDA (15,65 millones de parametros) y el adaptador de lazo (12,63 millones), sobre 64.000 ejemplos, de los cuales el 85% fueron multimodales y el 15% texto de repeticion. Los pesos LoRA se fusionaron en la base BF16 antes de exportar a GGUF. El total de datos de entrenamiento asciende a 113.920 ejemplos.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno sobre el backbone Ling-3.0-tiny.
-- Comprension de imagenes: descripcion de escenas naturales, lectura de capturas de pantalla e interfaces.
-- OCR exacto sobre imagenes no vistas (la model card reporta lecturas correctas de cadenas como "HELLO 2026" y "David Macaulay.").
-- Lectura de dashboards y UI: extraccion de etiquetas y valores (por ejemplo "WebBrain Analytics", "Export CSV", "$482K").
-- Preguntas y respuestas sobre graficos (chart QA).
-- Procesamiento de documentos con estructura visual: tablas, formularios y paneles sinteticos, segun los dominios de entrenamiento.
-- Razonamiento de texto con dos modos de verificacion reportados: directo (nocot) y breve (shortcot192).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Generacion de texto y respuesta a prompts puramente textuales, con calidad mantenida tras el entrenamiento visual.
+- Comprension de imagenes: lectura de capturas de pantalla, graficos, documentos y paneles de interfaz.
+- OCR de texto exacto en imagenes, incluyendo cadenas concretas y valores numericos.
+- Descripcion de escenas y respuesta a preguntas sobre el contenido de una imagen.
+- Extraccion de valores de paneles de analitica (etiquetas, botones, cifras).
+- Razonamiento aritmetico basico en texto (la model card cita 17 x 23 = 391 como comprobacion).
+- Conversacion multi-turno en formato chat.
+- Soporte de tool calling y de agentes: no disponible en la informacion proporcionada.
 - Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades de audio o thinking mode explicito: no disponibles en la informacion proporcionada.
+- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Digitalizacion de documentos con OCR: el modelo puede recibir una imagen de factura, ticket o formulario y extraer texto y campos clave, gracias a la torre de vision entrenada especificamente en dominios de OCR y a la verificacion reportada sobre cadenas exactas.
-- Auditoria de interfaces y QA visual: util para equipos de producto que necesitan describir una pantalla, localizar botones ("Export CSV") o leer indicadores ("$482K") en capturas automaticas dentro de un pipeline de pruebas.
-- Analisis de dashboards y graficos: responder preguntas sobre series y valores representados en una imagen, adecuado para informes automatizados donde el dato de origen es una captura de panel.
-- Asistente local de accesibilidad: generar descripciones de imagenes en castellano o en el idioma que soporte el backbone para lectores de pantalla, ejecutandose en una GPU de consumo con la cuantizacion Q4_K_M.
-- Servidor multimodal compatible con OpenAI: desplegar con llama-server y exponer un endpoint /v1 que acepte image_url y texto, integrandolo en aplicaciones existentes que ya hablan el protocolo OpenAI sin cambiar el cliente.
-- Procesamiento por lotes en estaciones de trabajo: con 4,6 GiB para Q4_K_M mas 0,84 GiB de mmproj, cabe en GPUs de 8 GB y permite clasificar y etiquetar grandes volumenes de imagenes en local sin coste por token.
-- Moderacion y revision de contenido visual: describir y extraer texto de imagenes enviadas por usuarios para detectar contenido no deseado, con la ventaja de que todo el procesamiento ocurre en la infraestructura propia.
+- Automatizacion de navegador y agentes web: el modelo lee capturas de pantalla de paginas y paneles, identifica botones y valores, y permite a un agente decidir la siguiente accion. Es adecuado por su lectura de UI y OCR y por su tamano reducido para ejecucion local.
+- Extraccion de datos de documentos escaneados: procesa facturas, formularios y PDFs renderizados como imagen para recuperar texto y cifras clave mediante OCR, sin depender de servicios en la nube.
+- Analisis de graficos y paneles de analitica: dado un grafico o dashboard, responde preguntas sobre tendencias y valores concretos, util para informes automatizados.
+- Asistente de accesibilidad: describe el contenido de imagenes y pantallas a usuarios con discapacidad visual, con capacidad de leer texto y elementos de interfaz.
+- Soporte tecnico con capturas: el usuario envia una captura de error o de configuracion y el modelo la interpreta y responde en texto, aprovechando la ventana de contexto configurable (4096-8192 tokens en los ejemplos).
+- Procesamiento por lotes en local: al caber en GPU de consumo en Q4_K_M, permite clasificar y describir grandes volumenes de imagenes en estaciones de trabajo sin coste de API.
+- Moderacion o revision de contenido visual: descripcion y lectura de imagenes para tareas de etiquetado y verificacion en pipelines internos.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son de retencion de texto (dev_80, modelo fusionado frente al modelo solo texto WebBrain-LingLoop-8B-A1.3B):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo aporta comprobaciones cualitativas y comparativas internas:
 
-| Modo | Resultado | Baseline solo texto | Diferencia |
-|---|---:|---:|---:|
-| Directo (nocot) | 38,75 % | 38,75 % | 0,00 pp |
-| Breve (shortcot192) | 51,25 % | 50,00 % | +1,25 pp |
-
-Ademas se reporta un recuento bruto de GGUF de 17 x 23 = 391. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, MMMU, DocVQA) en la informacion disponible.
+| Prueba | Resultado |
+|---|---|
+| Coincidencia de respuestas directas frente a LingLoop solo texto (`dev_80`) | 38,75% |
+| Respuestas breves frente a LingLoop solo texto (`dev_80`) | 51,25% (sube desde 50,00%) |
+| Comprobacion aritmetica en GGUF (17 x 23) | 391 |
+| OCR en imagenes no vistas | Correcto ("HELLO 2026", "David Macaulay.") |
+| Lectura de panel de interfaz | Correcto ("WebBrain Analytics", "Export CSV", "$482K") |
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q4_K_M requiere unos 4,6 GiB para el LLM mas 0,84 GiB del mmproj BF16 (o 0,82 GiB en F16), en torno a 5,4-5,5 GiB en total. Q6_K sube a unos 6,1 GiB mas el mmproj, alrededor de 7 GiB.
-- GPU de consumo: cabe en tarjetas de 8 GB (RTX 3060 Ti, RTX 4060, RTX 3070) con Q4_K_M y contexto moderado; en 12 GB (RTX 3060 12 GB, RTX 4070) se puede usar Q6_K con holgura.
-- GPU profesionales: A100, H100 y L40S sobran para este modelo; su interes esta en el despliegue local, no en centros de datos.
-- Despliegue: llama.cpp mediante llama-mtmd-cli (CLI) o llama-server (servidor compatible con OpenAI). Requiere una compilacion con soporte de bailingmoe3_loop y libmtmd (ling3vl).
-- Parametros de ejecucion recomendados en la model card: -ngl 99 para descargar todas las capas en GPU, -c 4096 para CLI y -c 8192 para servidor, --temp 0 para tareas deterministas de OCR y lectura de UI.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Al tener solo 1,3 B parametros activos por token, el coste por token es bajo en comparacion con un denso de 8 B, pero no se aportan cifras medidas.
+- VRAM estimada: aproximadamente 5-6 GiB para Q4_K_M mas el mmproj BF16 (unos 839 MiB); alrededor de 7-8 GiB para Q6_K mas mmproj.
+- GPU recomendadas: cualquier GPU con 8 GiB o mas de VRAM; RTX 3060 12 GB, RTX 4070, RTX 4090, A100 y H100 funcionan con holgura.
+- Cabe en GPU de consumo: si, en modelos con 8 GiB o mas; con Q4_K_M y mmproj BF16 es viable en tarjetas de 8 GiB.
+- Opciones de despliegue: llama.cpp mediante `llama-mtmd-cli` y `llama-server`; requiere una build con soporte de `bailingmoe3_loop` y `libmtmd` (`ling3vl`).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Vision | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| WebBrain-LingLoop-VL-8B-A1.3B | 7,9 B | 1,3 B | no disponible | Si (qwen3_moe_vit) | MIT | GGUF |
-| inclusionAI/Ling-3.0-flash-VL (base) | no disponible | no disponible | no disponible | Si | no disponible | safetensors |
-| inclusionAI/Ling-3.0-tiny (base texto) | aprox. 8 B | 1,3 B | no disponible | No | no disponible | safetensors |
-| WebBrain-LingLoop-8B-A1.3B (sin vision) | aprox. 8 B | 1,3 B | no disponible | No | MIT | GGUF |
+| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
+|---|---|---|---|---|---|
+| WebBrain-LingLoop-VL-8B-A1.3B | 7,9B totales / 1,3B activos | No disponible (ejemplos 4096-8192) | Si | MIT | GGUF |
+| WebBrain-LingLoop-8B-A1.3B (solo texto) | 7,9B totales / 1,3B activos | No disponible | No | MIT | GGUF |
+| WebBrain-LingLoop-2-8B-A1.3B | No disponible | No disponible | Si | MIT | GGUF |
+| Ling-3.0-flash-VL (modelo base de la torre) | No disponible | No disponible | Si | MIT | Safetensors |
 
-La comparacion con alternativas multimodales de tamano similar (por ejemplo Qwen2.5-VL-7B, InternVL2.5-8B o MiniCPM-V) no puede completarse con datos verificados de la informacion proporcionada; sus cifras de parametros, contexto y benchmarks no se han facilitado, por lo que se indica "no disponible".
+La comparativa se limita a los modelos de la misma familia citados en la model card; no se dispone de datos de rendimiento de terceros para una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Modelo derivado y experimental: el autor no reporta benchmarks estandar de capacidad multimodal (MMMU, DocVQA, ChartQA), solo pruebas cualitativas y de retencion de texto.
-- Retencion de texto limitada: la precision directa (nocot) es del 38,75 % en dev_80, lo que sugiere que el razonamiento de texto puro es debil y conviene usar el modo breve (shortcot192) o combinar con otro modelo para tareas linguisticas exigentes.
-- Entrenamiento acotado: solo 113.920 ejemplos y 128 expertos congelados; el ajuste se limita al proyector, LoRA y adaptador de bucle, lo que puede limitar la generalizacion fuera de los dominios entrenados (OCR, UI, graficos, dashboards).
-- Riesgo de alucinacion en lectura de imagenes: como en cualquier modelo vision-lenguaje, puede inventar texto o valores en capturas de baja resolucion; la model card no documenta tasas de error.
-- Idiomas soportados no documentados: no hay lista oficial de idiomas ni evaluacion multilingue; el uso en castellano no esta verificado.
-- Dependencia de un fork o build especifico de llama.cpp: necesita soporte de bailingmoe3_loop y libmtmd (ling3vl); las builds estandar pueden no cargar el modelo.
-- Contexto no documentado: la model card no especifica la ventana nativa; los ejemplos usan 4096 y 8192 tokens, por lo que no se debe asumir un contexto mayor.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
-- Licencia MIT: permite uso comercial y modificacion, pero el modelo base Ling-3.0-tiny y la torre de vision de Ling-3.0-flash-VL tienen sus propias condiciones que conviene revisar antes de un despliegue comercial.
+- Los benchmarks publicados son internos y cualitativos; no hay evaluaciones estandar que permitan comparar de forma objetiva con otros modelos.
+- La coincidencia de respuestas directas frente al modelo solo texto es del 38,75%, lo que indica que la incorporacion de vision altera parte del comportamiento textual.
+- El backbone de texto y los 128 expertos MoE estan congelados; las capacidades de razonamiento y conocimiento dependen de Ling-3.0-tiny y no se mejoran con el entrenamiento visual.
+- El entrenamiento se centro en capturas de pantalla, OCR, graficos y paneles; el rendimiento en otros dominios visuales (fotografia natural, imagenes medicas, etc.) no esta documentado.
+- Idiomas soportados no disponibles; no se puede garantizar calidad fuera del idioma o idiomas de entrenamiento.
+- Riesgo de alucinacion en OCR y lectura de cifras no cuantificado; se recomienda validacion en produccion.
+- Requiere una build especifica de llama.cpp con soporte de `bailingmoe3_loop` y `ling3vl`; las builds estandar pueden no cargar el modelo.
+- Licencia MIT, que permite uso comercial, pero conviene revisar las condiciones de los modelos base (Ling-3.0-tiny y Ling-3.0-flash-VL) por si imponen restricciones adicionales.
+- El repositorio tiene 0 likes y unas 1.323 descargas, lo que sugiere una adopcion todavia limitada y poca validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/webbrain-one/WebBrain-LingLoop-VL-8B-A1.3B-GGUF
-- Modelo de texto base del proyecto: https://huggingface.co/webbrain-one/WebBrain-LingLoop-8B-A1.3B
-- Modelo base de lenguaje: https://huggingface.co/inclusionAI/Ling-3.0-tiny
+- Pesos safetensors: https://huggingface.co/webbrain-one/WebBrain-LingLoop-VL-8B-A1.3B
+- Version solo texto GGUF: https://huggingface.co/webbrain-one/WebBrain-LingLoop-8B-A1.3B-GGUF
+- Version posterior con vision: https://huggingface.co/webbrain-one/WebBrain-LingLoop-2-8B-A1.3B-GGUF
+- Modelo base de texto: https://huggingface.co/inclusionAI/Ling-3.0-tiny
 - Modelo base de vision: https://huggingface.co/inclusionAI/Ling-3.0-flash-VL
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Sitio del autor: https://webbrain.one/
+- Repositorio del agente WebBrain: https://github.com/webbrain-one/webbrain

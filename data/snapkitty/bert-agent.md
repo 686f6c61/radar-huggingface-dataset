@@ -2,95 +2,92 @@
 
 ## Resumen
 
-El modelo `Snapkitty/bert-agent` es un agente de verificación de implicación (entailment) diseñado para actuar como capa de validación en pipelines de generación aumentada por recuperación (RAG). Desarrollado por Ahmad Ali Parr y Jessica L. Williams bajo el sello SNAPKITTYWEST, el sistema toma un fragmento de fuente recuperado y una afirmación generada por un LLM, y devuelve una puntuación de implicación acotada matemáticamente, un veredicto y una atestación criptográfica BLAKE3 sellada en una cadena de auditoría WORM (write-once-read-many). No es un chatbot ni un sistema NLI genérico, sino un demonio de producción que se coloca al final de cualquier pipeline RAG para impedir la propagación de afirmaciones no implicadas por la fuente.
+Snapkitty/bert-agent es un agente de verificacion de entailment (NLI) orientado a produccion, publicado por SNAPKITTYWEST (Ahmad Ali Parr y Jessica L. Williams). No es un modelo generativo: es una capa de verificacion que recibe un fragmento de fuente recuperado por un pipeline RAG y una afirmacion generada por un LLM, y determina si la afirmacion queda implicada por la fuente. El objetivo es detectar alucinaciones antes de que se propaguen aguas abajo.
 
-La arquitectura se basa en un cross-encoder DeBERTa-v3-base, que concatena premisa e hipótesis en una única pasada hacia adelante, permitiendo atención conjunta sobre los tokens de ambas secuencias. El modelo se entrena con un conjunto de datos triple (ANLI + TrueTeacher + MNLI) y una pérdida de entropía cruzada ponderada, con pesos de 2.0 para contradicción, 1.5 para neutral y 1.0 para implicación. El sistema completo incluye exportación a ONNX, optimización de gráfico con ORT y compilación a TensorRT FP16, además de un demonio de inferencia en Rust con batching de doble activación y un protocolo de cinco puertas ERE (P1-P5) antes de emitir la respuesta. La relevancia actual radica en la necesidad de verificación rigurosa contra alucinaciones en sistemas RAG, donde las afirmaciones plausibles pero incorrectas pueden pasar desapercibidas sin una capa de control dedicada.
+La base es un cross-encoder DeBERTa-v3-base con una cabeza de clasificacion de tres etiquetas (contradiccion, neutral, entailment), exportado a ONNX y compilado a un motor TensorRT en FP16. La inferencia la sirve un daemon escrito en Rust sobre Tokio, con batching continuo de doble disparador (tamano maximo de lote o temporizador de 5 ms). Cada inferencia se sella con un hash BLAKE3 y se anexa a un ledger WORM de solo adicion, y la respuesta pasa por un protocolo de cinco puertas denominado ERE P1-P5.
+
+Su relevancia actual reside en el enfoque de verificacion criptograficamente auditable para RAG: frente a un BERT bi-encoder clasico, que embebe premisa e hipotesis por separado, el cross-encoder concatena ambas y aplica self-attention conjunta, lo que permite detectar contradicciones finas como fechas invertidas o negaciones. La informacion disponible no incluye datos de contexto, idiomas soportados ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en DeBERTa-v3-base |
+| Arquitectura | Cross-encoder transformer (DeBERTa-v3-base) con cabeza de 3 etiquetas |
 | Parametros totales | no disponible (modelo base DeBERTa-v3-base) |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP16 (TensorRT) |
-| Idiomas soportados | no disponible (probablemente ingles, no especificado) |
-| Licencia | AGPL-3.0 (segun Hugging Face); la model card menciona triple licencia AGPL / BSL 1.1 / MIT |
-| Formato de pesos | ONNX, TensorRT engine (no se menciona safetensors) |
+| Tipos de cuantizacion | FP16 (TensorRT); no se documentan otras |
+| Idiomas soportados | no disponible |
+| Licencia | snapkitty-tri-license (AGPL / BSL 1.1 / MIT) |
+| Formato de pesos | ONNX optimizado y motor TensorRT (.plan); no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un cross-encoder, a diferencia de los bi-encoders tradicionales. En lugar de codificar premisa e hipótesis por separado y comparar sus embeddings con similitud coseno, concatena ambas secuencias en una única entrada: `[CLS] retrieved_chunk [SEP] generated_claim [SEP]`. Esto permite que la atención conjunta compare directamente entidades a través del límite premisa-hipótesis en cada capa, lo que resulta crítico para detectar contradicciones sutiles como fechas invertidas (1962 vs 1926), sujetos intercambiados (X derrotó a Y vs Y derrotó a X) o negaciones (el voto pasó vs el voto no pasó). El modelo base es DeBERTa-v3-base, sobre el cual se añade una cabeza de clasificación de tres etiquetas (contradicción, neutral, implicación).
+El modelo parte de DeBERTa-v3-base y se entrena como cross-encoder con la entrada `[CLS] retrieved_chunk [SEP] generated_claim [SEP]`. La cabeza de clasificacion produce tres etiquetas con una CrossEntropyLoss ponderada: contradiccion con peso 2.0, neutral con 1.5 y entailment con 1.0, lo que prioriza la deteccion de contradicciones sobre la confirmacion. El entrenamiento combina tres fuentes de datos NLI: ANLI, TrueTeacher y MNLI.
 
-El entrenamiento se realiza sobre una combinación de tres conjuntos de datos: ANLI (Adversarial NLI), TrueTeacher (generado sintéticamente) y MNLI (Multi-Genre NLI). La función de pérdida es una entropía cruzada ponderada con pesos de 2.0 para contradicción, 1.5 para neutral y 1.0 para implicación, lo que enfatiza la detección de contradicciones sobre las otras clases. Después del entrenamiento, el modelo se exporta a ONNX con ejes dinámicos, se optimiza con ONNX Runtime (ORT) y se convierte a un motor TensorRT con precisión FP16. El sistema de inferencia es un demonio en Rust que utiliza batching de doble activación (por tamaño máximo de lote o por temporizador de 5 ms), padding dinámico y una pasada hacia adelante en GPU. Cada inferencia genera una atestación BLAKE3 que se sella en una cadena de auditoría WORM (write-once-read-many) y se pasa por el protocolo ERE de cinco puertas (P1-P5) antes de devolver la respuesta. Se mencionan invariantes formales demostrados en Lean 4 sin "sorry", lo que sugiere un esfuerzo de verificación formal en el sistema.
+Tras el entrenamiento, el modelo se exporta a ONNX con ejes dinamicos, se somete a optimizacion de grafo con ORT y conversion a FP16, y se compila a un motor TensorRT cacheado en disco. El daemon de inferencia en Rust implementa batching continuo con doble disparador (lote maximo o temporizador de 5 ms), padding dinamico y paso forward en GPU. Cada resultado se sella con BLAKE3 y se registra en una cadena WORM; la respuesta final atraviesa las cinco puertas ERE. El repositorio incluye invariantes formalizadas en Lean 4, segun la model card.
 
 ## Capacidades
 
-- Verificación de implicación (entailment) entre un fragmento de fuente recuperado y una afirmación generada por un LLM, devolviendo una puntuación, un veredicto y un hash criptográfico.
-- Detección de alucinaciones específica para pipelines RAG, con capacidad de detectar contradicciones sutiles como fechas invertidas, sujetos intercambiados y negaciones.
-- Atestación criptográfica BLAKE3 de cada inferencia, sellada en una cadena de auditoría WORM para trazabilidad inmutable.
-- Protocolo de seguridad ERE de cinco puertas (P1-P5) que actúa como filtro adicional antes de emitir la respuesta, pudiendo detener la propagación si alguna puerta falla (`ere_halt`).
-- Batching continuo de doble activación (por tamaño de lote o temporizador) para alta concurrencia.
-- Inferencia de baja latencia (menos de 5 ms por lote en TensorRT FP16 según la model card).
-- No es un modelo generativo: no produce texto libre, sino una clasificación de tres clases con puntuación de softmax.
+- Clasificacion de entailment en tres clases (entailment, neutral, contradiccion) sobre pares fuente-afirmacion.
+- Deteccion de alucinaciones en pipelines RAG como objetivo principal.
+- Deteccion de negaciones, sujetos intercambiados y fechas o numeros invertidos gracias a la self-attention conjunta del cross-encoder.
+- Servicio HTTP `POST /verify` que devuelve `score`, `verdict` y `hash`.
+- Attestacion criptografica por inferencia mediante BLAKE3 y ledger WORM de solo adicion.
+- Aplicacion de un protocolo de cinco puertas (ERE P1-P5) antes de emitir la respuesta; puede devolver `ere_halt: true`.
+- Batching continuo de alto rendimiento sobre TensorRT FP16.
+- No es un chatbot ni un sistema NLI de proposito general; no se documentan capacidades generativas, de codigo, matematicas, vision, audio ni tool calling.
 
 ## Casos de uso
 
-- Verificación de respuestas en sistemas RAG: antes de devolver una respuesta generada por un LLM al usuario final, el agente comprueba si la afirmación está implicada por el fragmento de contexto recuperado. Si no lo está, bloquea la respuesta o la marca como no verificada.
-- Auditoría de alucinaciones en entornos empresariales: en sectores regulados (finanzas, salud, legal), cada afirmación generada debe ir acompañada de una prueba criptográfica de que se deriva de una fuente aprobada. El agente proporciona ese sello BLAKE3 y el registro WORM.
-- Control de calidad en pipelines de generación de informes: cuando un LLM redacta resúmenes o informes basados en documentos, el agente valida cada afirmación contra el documento original, detectando inconsistencias como fechas erróneas o sujetos cambiados.
-- Detección de contradicciones en sistemas de diálogo: en asistentes virtuales que consultan bases de conocimiento, el agente asegura que las respuestas no contradigan la información recuperada, incluso en casos de negación o cambios de sujeto.
-- Trazabilidad regulatoria: cada verificación genera un hash y una entrada en la cadena WORM, lo que permite auditar posteriormente qué afirmación se validó, contra qué fuente y con qué resultado.
-- Integración como servicio de verificación independiente: el demonio Rust expone un endpoint HTTP POST `/verify` que puede ser consumido por cualquier pipeline RAG, independientemente del framework de generación utilizado.
+- Verificacion de respuestas en RAG: colocar el agente al final del pipeline para validar cada afirmacion generada contra el fragmento recuperado antes de mostrarla al usuario, con latencia inferior a 5 ms por lote.
+- Moderacion de contenido factual en atencion al cliente: comprobar que las respuestas automaticas sobre productos, fechas o condiciones no contradicen la documentacion interna.
+- Auditoria de resumenes automaticos: verificar que cada frase de un resumen queda implicada por el documento original y registrar el hash BLAKE3 como prueba de la comprobacion.
+- Cumplimiento normativo en sectores regulados: el ledger WORM aporta un rastro inmutable de cada verificacion, util para auditorias internas y externas.
+- Control de calidad en generacion de informes financieros o medicos: bloquear afirmaciones con contradicciones detectadas (cifras, fechas, negaciones) antes de su publicacion.
+- Filtrado previo en pipelines de agentes: actuar como puerta de validacion entre la recuperacion de contexto y la respuesta final, interrumpiendo la cadena cuando una puerta ERE falla.
+- Evaluacion offline de modelos generativos: medir la tasa de contradiccion de un LLM contra un corpus de referencia usando el cross-encoder como juez.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas cuantitativas como exactitud, F1 o comparaciones numéricas con otros modelos. Solo se mencionan características cualitativas (latencia <5 ms, throughput con batching dual) y una comparación conceptual con Google BERT, pero sin cifras concretas de rendimiento en tareas NLI o de detección de alucinaciones.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente declara una latencia inferior a 5 ms en modo batched con TensorRT y un estado de tests de 11/11 superados, sin cifras de MMLU, HumanEval, GSM8K ni de tareas NLI como MNLI o ANLI.
 
 ## Requisitos de hardware
 
-- Requiere GPU NVIDIA con soporte para TensorRT (serie Turing o superior, por ejemplo RTX 20xx, 30xx, 40xx, A100, H100).
-- La inferencia se ejecuta en GPU con precisión FP16; no se especifica VRAM mínima, pero al tratarse de DeBERTa-v3-base (~86M parámetros) y FP16, se estima que cabría en GPUs de consumo con al menos 4-6 GB de VRAM, aunque no se confirma en la información disponible.
-- El demonio de inferencia está escrito en Rust y requiere un entorno con CUDA y TensorRT instalados.
-- Opciones de despliegue: el sistema se presenta como un daemon con endpoint HTTP, no como una librería estándar. No se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI, ya que está diseñado específicamente para esta tarea de verificación, no para generación.
-- Latencia: se afirma <5 ms por lote en TensorRT FP16, pero no se especifica el tamaño de lote ni el hardware concreto.
+- GPU con soporte TensorRT y FP16; el motor se compila para el hardware destino y se cachea como `.plan`.
+- VRAM estimada: no disponible. Un DeBERTa-v3-base en FP16 ocupa del orden de cientos de MB, pero la cifra exacta no se documenta.
+- GPU recomendadas: no especificadas en la informacion disponible; por el backend TensorRT se orienta a GPUs NVIDIA (familia A100, H100 o RTX).
+- Compatibilidad con GPU de consumo: probable en GPUs NVIDIA con TensorRT, pero no confirmada en la documentacion.
+- Despliegue: daemon Rust/Tokio con endpoint HTTP; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un cross-encoder de clasificacion.
+- Latencia declarada: inferior a 5 ms en modo batched con TensorRT FP16. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-La model card compara explícitamente este agente con Google BERT (2018) en una tabla cualitativa. No se dispone de datos numéricos de benchmarks para otros modelos de verificación de implicación. La comparación se centra en diferencias arquitectónicas y funcionales:
+| Modelo | Tipo | Parametros | Contexto | Tarea | Licencia |
+|---|---|---|---|---|---|
+| Snapkitty/bert-agent | Cross-encoder DeBERTa-v3-base | no disponible | no disponible | Entailment y deteccion de alucinaciones | Tri-licencia (AGPL / BSL 1.1 / MIT) |
+| google-bert/bert-base-uncased | Bi-encoder BERT | 110 M | 512 tokens | NLI generico (fine-tune MNLI) | Apache 2.0 |
+| microsoft/deberta-v3-base | Encoder base | no disponible | no disponible | Base para fine-tuning NLI | MIT |
+| NLI cross-encoders genericos (p. ej. MoritzLaurer) | Cross-encoder | variable | 512 tokens | Entailment de proposito general | MIT |
 
-| Propiedad | Google BERT (2018) | Snapkitty/bert-agent |
-|-----------|-------------------|----------------------|
-| Arquitectura | Bi-directional encoder | Cross-encoder (premisa ++ hipótesis) |
-| Tarea NLI | Fine-tuned en MNLI solamente | ANLI + TrueTeacher + MNLI (3 fuentes) |
-| Detección de alucinaciones | No diseñado para ello | Objetivo primario |
-| Detección de negación | Débil (embeddings simétricos) | Fuerte (atención conjunta) |
-| Detección de cambios de fecha/número | Falla | Detecta (ej. 1962 → 1926) |
-| Runtime | Python / TF / PyTorch | Demonio Rust, TensorRT FP16, GPU |
-| Latencia | ~100-300 ms (Python) | <5 ms por lote (TRT) |
-| Throughput | Solicitud única | Batching continuo de doble activación |
-| Auditoría | Ninguna | BLAKE3 + cadena WORM por inferencia |
-| Puertas de seguridad | Ninguna | ERE P1-P5 (protocolo de cinco puertas) |
-| Invariantes formales | Ninguno | Lean 4, sin sorry |
-| Licencia | Apache 2.0 | Triple licencia (AGPL / BSL 1.1 / MIT) |
-
-No se dispone de comparaciones con otros cross-encoders modernos (como RoBERTa-large o DeBERTa-v3-large) ni con sistemas de verificación RAG específicos (como RAGAS o TruLens), ya que no se mencionan en la información proporcionada.
+La diferencia principal frente a BERT es arquitectonica: el bi-encoder compara embeddings separados con similitud coseno y falla ante fechas invertidas o negaciones, mientras que el cross-encoder compara ambos textos en una sola pasada. Frente a los cross-encoders NLI genericos, este agente anade el daemon Rust, TensorRT FP16, la attestacion BLAKE3, el ledger WORM y las puertas ERE, a costa de una licencia mas restrictiva.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado: no es un chatbot ni un generador de texto; solo realiza clasificación de implicación en tres clases. Intentar usarlo para otras tareas puede dar resultados sin sentido.
-- Licencia AGPL-3.0 en Hugging Face (aunque la model card menciona triple licencia AGPL/BSL 1.1/MIT). La AGPL impone obligaciones de copyleft sobre servicios de red, lo que puede afectar a despliegues comerciales que expongan el servicio a usuarios externos. Se debe verificar qué licencia se aplica realmente en cada caso.
-- La longitud de contexto no está especificada; DeBERTa-v3-base tiene un límite típico de 512 tokens, pero no se confirma. Fragmentos de fuente muy largos podrían truncarse, afectando a la precisión de la verificación.
-- No se han publicado benchmarks cuantitativos; la afirmación de latencia <5 ms proviene de la model card y no ha sido verificada de forma independiente.
-- El sistema depende de TensorRT y CUDA, lo que limita el despliegue a entornos NVIDIA. No se menciona soporte para CPU u otras aceleradoras.
-- La cadena de auditoría WORM y el protocolo ERE añaden complejidad operativa; no se documentan los requisitos de almacenamiento ni la gestión de claves.
-- Riesgo de sesgo en el entrenamiento: al combinar ANLI, TrueTeacher y MNLI, el modelo puede heredar sesgos de esos conjuntos de datos, aunque no se detallan evaluaciones de sesgo.
-- Alucinaciones residuales: ningún sistema de verificación es perfecto; el agente reduce el riesgo pero no lo elimina por completo. Las afirmaciones que pasan la verificación pueden seguir siendo incorrectas si la fuente recuperada es errónea.
+- La licencia tri-licencia (AGPL / BSL 1.1 / MIT) impone condiciones que deben revisarse antes de uso comercial; la opcion BSL 1.1 puede restringir el uso en produccion hasta una fecha de cambio.
+- Es un verificador de entailment, no un modelo generativo: no responde preguntas ni mantiene conversaciones.
+- La deteccion de alucinaciones depende de la calidad del fragmento recuperado; si la fuente es irrelevante o incompleta, la verificacion no es fiable.
+- No se documentan sesgos conocidos, pero al entrenarse con ANLI, TrueTeacher y MNLI hereda los sesgos de esos corpus.
+- Riesgo de falsos positivos y negativos en dominios alejados de los datos de entrenamiento; no hay benchmarks publicados que lo cuantifiquen.
+- Idiomas soportados no disponibles; el rendimiento fuera del ingles no esta garantizado.
+- Longitud de contexto no documentada; fragmentos largos pueden requerir truncado.
+- La latencia inferior a 5 ms depende de TensorRT, de la GPU y del batching; en despliegues sin GPU NVIDIA no esta garantizada.
+- La attestacion BLAKE3 y el ledger WORM aportan integridad, no veracidad: certifican que la verificacion se ejecuto, no que el veredicto sea correcto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Snapkitty/bert-agent
+- Repositorio GitHub: https://github.com/SNAPKITTYWEST/bert-agent
+- Licencia: https://huggingface.co/Snapkitty/bert-agent/blob/main/LICENSE
 - Modelo base DeBERTa-v3: https://huggingface.co/microsoft/deberta-v3-base
-- TensorRT (NVIDIA): https://developer.nvidia.com/tensorrt
-- No se proporcionan otros enlaces (papers, repositorios, demos) en la información disponible.
+- TensorRT: https://developer.nvidia.com/tensorrt

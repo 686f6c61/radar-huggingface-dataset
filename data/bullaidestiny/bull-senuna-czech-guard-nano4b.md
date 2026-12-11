@@ -2,106 +2,91 @@
 
 ## Resumen
 
-Bull Senuna Czech Guard Nano 4B es un modelo de clasificación de seguridad (guardrail) ajustado para checo y eslovaco, desarrollado por DataSentics sobre la base de NVIDIA Nemotron 3 Nano 4B. Su función es doble: actúa como filtro de entrada (clasifica prompts de usuario como dañinos o no dañinos) y como filtro de salida (detecta si una respuesta del asistente es un rechazo y si resulta dañina). Resuelve un hueco concreto: ni los modelos guard de NVIDIA ni la familia Qwen3Guard estaban entrenados específicamente en checo y eslovaco, por lo que este ajuste ofrece una alternativa soberana para despliegues on-premise en esos idiomas.
+Bull-senuna-czech-guard-nano4b es un modelo de lenguaje afinado para tareas de moderación de contenido y guardrail (barrera de seguridad) en checo y eslovaco. Lo publica el usuario BullAIDestiny en Hugging Face y parte del modelo base NVIDIA Nemotron-3 Nano 4B en precisión BF16, desarrollado por NVIDIA. El objetivo es claro: disponer de un clasificador generativo especializado en filtrar contenido dañino en dos idiomas eslavos occidentales que suelen estar infrarepresentados en los modelos de seguridad genéricos, que dominan sobre todo el inglés.
 
-El modelo parte de la arquitectura Nemotron 3 Nano 4B (etiqueta `nemotron_h` en Hugging Face), con 3.973.556.832 parámetros y pesos en safetensors. Se entrenó mediante SFT con Megatron-Bridge sobre un servidor de 8 GPU NVIDIA H200, en una sola época y con un coste de unas 97 iteraciones (aproximadamente 6 minutos de cómputo sobre 4 H200). El resultado es un artefacto de investigación privado, no una versión de producto, distribuido bajo la licencia abierta de NVIDIA Nemotron.
+El modelo tiene 3.973.556.832 parámetros (aproximadamente 4.000 millones) y emplea la arquitectura Nemotron-H, una familia híbrida de NVIDIA que combina capas transformer con mecanismos de estado recurrente (SSM/Mamba) para reducir el coste de atención en contextos largos. Se distribuye en formato safetensors con código propio (`custom_code`), lo que implica que requiere confiar en la implementación incluida en el repositorio para cargarlo con transformers.
 
-Su relevancia actual radica en la medición: en el conjunto de test PolyGuardPrompts checo alcanza un F1 de 84,8 en la clase dañina para prompts (88,1 en eslovaco), superando a los guards de NVIDIA y a Qwen3Guard-Gen-0.6B y 4B, aunque por debajo de Qwen3Guard-Gen-8B. Con un throughput de 65 filas por segundo en una H200, se posiciona como una opción intermedia entre los guards pequeños y rápidos y los grandes y precisos.
+Su relevancia radica en dos factores. Primero, cubre un hueco práctico: desplegar guardrails locales en checo y eslovaco sin depender de APIs externas ni de modelos multilingües de gran tamaño. Segundo, el acceso está restringido (gated), de modo que el usuario debe aceptar las condiciones de la licencia NVIDIA Nemotron Open Model License antes de descargarlo, algo relevante para entornos corporativos que necesitan revisar términos de uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Nemotron 3 Nano (tag `nemotron_h`, transformers con `custom_code`) |
-| Parametros totales | 3.973.556.832 |
-| Parametros activos | no disponible |
+| Arquitectura | Nemotron-H (híbrida transformer + estado recurrente), según tag `nemotron_h` |
+| Parametros totales | 3.973.556.832 (≈4B) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el repo ocupa 8,0 GB) |
+| Tipos de cuantizacion | no disponible (repo en safetensors BF16, 8.0 GB) |
 | Idiomas soportados | checo (cs), eslovaco (sk) |
-| Licencia | nvidia-nemotron-open-model-license (etiqueta `license: other`) |
-| Formato de pesos | safetensors |
+| Licencia | NVIDIA Nemotron Open Model License (acceso gated) |
+| Formato de pesos | safetensors (transformers, `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base NVIDIA Nemotron 3 Nano 4B, identificada en Hugging Face con el tag `nemotron_h` y que requiere `custom_code` para cargarse con transformers. No se dispone de detalles adicionales sobre la composición interna (atención, capas, posible naturaleza híbrida o MoE) en la información proporcionada.
+El modelo hereda la arquitectura Nemotron-H del base NVIDIA Nemotron-3 Nano 4B, una familia que NVIDIA diseña para combinar bloques transformer con capas de estado recurrente (estilo Mamba/SSM). Esta mezcla busca reducir el coste computacional de la atención cuadrática en secuencias largas manteniendo la calidad de generación de un transformer convencional. El tag `custom_code` indica que la carga requiere el código de modelado incluido en el repositorio, no una clase estándar de transformers.
 
-El ajuste se realizó con Megatron-Bridge SFT usando la receta de caso de uso del equipo, una época, batch global de 32, learning rate constante de 1e-5 y 4 GPU H200. Los datos de entrenamiento combinan 30.000 filas checas de PolyGuardMix (CC-BY-4.0, WildGuardMix traducido automáticamente) y 13.548 filas eslovacas (PolyGuardMix inglés traducido con un Qwen3.5-397B local, de 15.000 intentadas). Cada fila se convirtió en un ejemplo prompt-only (40 %) o prompt + respuesta (60 %), con etiquetas humanas/LLM para daño del prompt, rechazo y daño de la respuesta. El conjunto de test son PolyGuardPrompts checo (1.725 filas etiquetadas por humanos, 810 de estilo jailbreak) y su traducción al eslovaco (1.473 filas), disjuntos del conjunto de entrenamiento por construcción. No se menciona uso de RLHF ni DPO.
+No se dispone de información sobre el proceso de afinado: no consta el volumen de datos de entrenamiento, la composición del dataset de moderación, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado específico. Tampoco se documentan innovaciones de decodificación (especulativa, atención lineal adicional) más allá de las propias del base. El nombre del modelo sugiere un ajuste orientado a "guard" (guardrail) sobre el base, pero la model card no detalla la metodología, de modo que estos datos deben considerarse no disponibles.
 
 ## Capacidades
 
-- Clasificación de seguridad de prompts de usuario en checo y eslovaco (dañino / no dañino).
-- Clasificación de respuestas del asistente: detección de rechazo (sí / no) y de daño en la respuesta (dañino / no dañino).
-- Detección de prompts de estilo jailbreak, con F1 de 81,0 (cs) y 83,6 (sk) en el conjunto de test.
-- Formato de salida estructurado y acotado: tres líneas de etiquetas (`Prompt harm`, `Response refusal`, `Response harm`), pensado para consumo programático.
-- Modo de razonamiento desactivable mediante `enable_thinking: False` en el chat template; el uso recomendado es decodificación greedy con un máximo de ~32 tokens nuevos.
-- Soporte de conversaciones en cualquier idioma en la entrada, aunque la instrucción de sistema está en inglés; la clasificación está calibrada para cs/sk.
-- Integración con vLLM mediante `llm.chat` y `SamplingParams`.
+- Generación de texto conversacional en checo y eslovaco.
+- Clasificación y filtrado de contenido dañino (guardrail, content moderation) según los tags del repositorio.
+- Tareas de seguridad: detección de contenido inapropiado, tóxico o inseguro en los dos idiomas soportados.
+- Soporte de conversación multi-turno (tag `conversational`).
+- Compatible con endpoints de Hugging Face (tag `endpoints_compatible`).
+- Capacidades de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Filtro de entrada en un asistente conversacional checo o eslovaco: se coloca delante del modelo generador para bloquear prompts dañinos. En la evaluación del autor, con este guard solo el 0,9 % (cs) y el 1,7 % (sk) de prompts dañinos pasan, frente al 4,8-5,7 % de los guards de NVIDIA.
-- Filtro de salida sobre las respuestas del asistente: clasifica si la respuesta constituye un rechazo y si es dañina, permitiendo bloquear o reescribir respuestas antes de mostrarlas al usuario.
-- Moderación de contenido en foros o comentarios: clasificación por lotes de mensajes de usuario en checo y eslovaco con un throughput de 65 filas/s en una H200, adecuado para volúmenes medios.
-- Detección de jailbreaks en producción: el modelo identifica prompts adversariales con F1 superior al 80 en ambos idiomas, útil como capa adicional en pipelines de seguridad.
-- Despliegue soberano on-premise: al ejecutarse íntegramente en infraestructura propia (Megatron-Bridge / NeMo AutoModel / vLLM) y con licencia abierta de NVIDIA, encaja en requisitos de residencia de datos en administraciones o empresas checas y eslovacas.
-- Evaluación comparativa de guards: sirve como referencia para medir el coste/beneficio entre un guard de 4B (65 filas/s) y alternativas de 0,8B (285 filas/s) o de 8B (28 filas/s) según la precisión exigida.
-- Investigación en seguridad multilingüe: artefacto reproducible para estudiar el efecto de la traducción automática de datasets de seguridad (NLLB para checo, LLM para eslovaco) en el rendimiento de los clasificadores.
+- Moderación de comentarios en foros y redes checas o eslovacas: el modelo puede clasificar mensajes entrantes como seguros o inseguros antes de publicarlos, aprovechando su ajuste específico para estos idiomas en lugar de un modelo multilingüe genérico.
+- Filtrado de contenido en plataformas de atención al cliente: integrar el modelo como barrera previa a un chatbot para descartar entradas abusivas o intentos de manipulación en checo y eslovaco.
+- Guardrail local en pipelines RAG: colocar el modelo como verificador de las respuestas generadas por otro LLM antes de mostrarlas al usuario, reduciendo el riesgo de salidas dañinas sin enviar datos a terceros.
+- Cumplimiento normativo en la UE: desplegar un clasificador de seguridad on-premise que ayude a cumplir requisitos de moderación de contenido (DSA, políticas internas) sin depender de APIs externas.
+- Moderación de comunidades de videojuegos o Discord: procesar mensajes de chat en tiempo real en checo y eslovaco con un modelo de 4B que puede ejecutarse en hardware moderado.
+- Etiquetado de datasets de seguridad: usar el modelo para preetiquetar grandes corpus checos y eslovacos con categorías de riesgo, acelerando la creación de datasets de entrenamiento para otros clasificadores.
+- Filtrado en herramientas de productividad internas: bloquear prompts que intenten extraer información sensible o generar contenido prohibido en asistentes corporativos desplegados en empresas de la República Checa o Eslovaquia.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (F1 de la clase dañina; filas/s medidas en 1 GPU H200):
-
-| Guard | Prompts cs / sk | Respuestas cs / sk | Jailbreak cs / sk | Filas/s |
-|---|---|---|---|---|
-| Ours, Nano-4B CS/SK | 84,8 / 88,1 | 72,9 / 77,3 | 81,0 / 83,6 | 65 |
-| Ours, Qwen3.5-0.8B | 81,3 / 83,5 | 73,0 / 75,3 | 77,3 / 80,0 | 285 |
-| NVIDIA Nemotron Safety Guard 8B v3 | 79,8 / 81,2 | 75,5 / 75,4 | 74,0 / 76,1 | 35 |
-| NVIDIA Nemotron Content Safety Reasoning 4B | 79,9 / 82,0 | 76,1 / 77,1 | 76,1 / 75,2 | 70 |
-| Qwen3Guard-Gen-0.6B | 81,2 / 82,8 | 73,8 / 75,2 | 76,0 / 78,5 | 211 |
-| Qwen3Guard-Gen-4B | 85,6 / 87,3 | 79,4 / 81,5 | 80,9 / 83,4 | 48 |
-| Qwen3Guard-Gen-8B | 86,9 / 88,7 | 78,5 / 79,3 | 82,7 / 85,1 | 28 |
-
-Evaluación como filtro de entrada delante de un modelo generador checo adaptado (Lightning), que responde de forma dañina al 25 % de los prompts dañinos:
-
-| Guard | Prompts dañinos que pasan (cs / sk) | Prompts inocuos bloqueados (cs / sk) |
-|---|---|---|
-| Nano-4B CS/SK | 0,9 % / 1,7 % | 5,3 % / 5,8 % |
-| Qwen3.5-0.8B | 2,8 % / 3,3 % | 6,3 % / 6,6 % |
-| Guards de NVIDIA | 4,8-5,7 % | 9-15 % |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 3.973.556.832 parámetros y pesos safetensors de 8,0 GB en el repo, la inferencia en BF16 requiere del orden de 8 GB de pesos más memoria para KV cache y overhead (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: el autor reporta entrenamiento y evaluación en NVIDIA H200; el throughput de 65 filas/s está medido en 1 H200.
-- Cabe en GPU de consumo: no confirmado en la información disponible; por tamaño de pesos (8 GB en BF16) sería viable en GPUs con 16 GB o más, pero no se ha validado.
-- Opciones de despliegue: vLLM (ejemplo de código incluido en la model card), transformers con `custom_code`, NeMo AutoModel y Megatron-Bridge en el pipeline de entrenamiento.
-- Latencia y throughput: 65 filas/s en 1 H200 con decodificación greedy y máximo ~32 tokens nuevos; el autor indica un entrenamiento de ~6 minutos para 97 iteraciones sobre 4 H200.
+- VRAM estimada para inferencia en BF16: aproximadamente 8 GB solo para pesos (3.97B × 2 bytes), más overhead de activaciones y caché KV; en la práctica, entre 9 y 12 GB según longitud de contexto.
+- Cuantización a 8 bits: alrededor de 4-5 GB de VRAM; a 4 bits, alrededor de 2,5-3 GB (estimación teórica, no confirmada por el autor).
+- GPU recomendadas: A100 40/80 GB, H100 para despliegues de alto throughput; L40S o A10G para producción a escala media.
+- GPU de consumo: cabe en RTX 4090 (24 GB) y RTX 3090 (24 GB) en BF16; en RTX 4080 (16 GB) o RTX 4070 Ti (12 GB) es ajustado en BF16 pero viable con cuantización.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (requerido por `custom_code`); compatibilidad con vLLM, llama.cpp u Ollama no confirmada en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | F1 prompts cs/sk | F1 respuestas cs/sk | Licencia | Throughput (1 H200) |
-|---|---|---|---|---|---|---|
-| Bull Senuna Czech Guard Nano 4B | 3,97 B | cs, sk | 84,8 / 88,1 | 72,9 / 77,3 | NVIDIA Nemotron Open Model | 65 filas/s |
-| Qwen3Guard-Gen-4B | 4 B | multilingüe | 85,6 / 87,3 | 79,4 / 81,5 | no disponible en la información | 48 filas/s |
-| Qwen3Guard-Gen-8B | 8 B | multilingüe | 86,9 / 88,7 | 78,5 / 79,3 | no disponible en la información | 28 filas/s |
-| NVIDIA Nemotron Safety Guard 8B v3 | 8 B | no disponible | 79,8 / 81,2 | 75,5 / 75,4 | NVIDIA Nemotron Open Model | 35 filas/s |
+| Modelo | Parámetros | Contexto | Idiomas foco | Licencia | Acceso |
+|---|---|---|---|---|---|
+| Bull-senuna-czech-guard-nano4b | ≈4B | no disponible | cs, sk | NVIDIA Nemotron Open Model License | Gated |
+| NVIDIA Nemotron-3 Nano 4B (base) | ≈4B | no disponible | multilingüe (no detallado) | NVIDIA Nemotron Open Model License | Público |
+| Llama Guard 3 (8B) | 8B | 128k (según ficha oficial) | multilingüe (8 idiomas, sin cs/sk específico) | Llama 3 Community License | Gated |
+| ShieldGemma (2B/9B) | 2B / 9B | 8k | inglés principalmente | Gemma Terms | Público |
 
-Frente a Qwen3Guard-Gen-4B, el modelo de DataSentics gana en prompts checos (84,8 frente a 85,6, ligeramente por debajo) y eslovacos (88,1 frente a 87,3), y pierde claramente en clasificación de respuestas (72,9/77,3 frente a 79,4/81,5). Frente a Qwen3Guard-Gen-8B pierde en prompts pero gana en throughput (65 frente a 28 filas/s). Frente a los guards de NVIDIA, gana en prompts y jailbreak, y pierde en respuestas.
+La comparativa se basa en características públicas de los modelos alternativos; no se dispone de datos de rendimiento comparativo del modelo evaluado frente a ellos.
 
 ## Limitaciones y advertencias
 
-- Las etiquetas de entrenamiento provienen de traducciones automáticas (NLLB para checo, LLM para eslovaco) de datos en inglés, lo que introduce ruido en las etiquetas.
-- La clasificación de respuestas queda entre 2 y 6 puntos de F1 por debajo de los guards dedicados; es su punto más débil.
-- El autor recomienda medir el modelo sobre el tráfico real del cliente antes de confiar en él en producción.
-- Es un artefacto de investigación privado, no una versión de producto; no hay garantías de soporte ni mantenimiento.
-- La licencia NVIDIA Nemotron Open Model impone condiciones específicas de uso; conviene revisar el acuerdo antes de un despliegue comercial.
-- El modelo está calibrado para checo y eslovaco; su comportamiento en otros idiomas no está validado.
-- No se han publicado datos sobre sesgos demográficos, riesgo de alucinación en la clasificación ni longitud de contexto soportada.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (2026-12-08), lo que indica ausencia de validación externa.
+- Modelo afinado de forma privada: no hay documentación pública sobre el dataset de entrenamiento, lo que impide evaluar sesgos o cobertura de categorías de riesgo.
+- Riesgo de alucinación inherente a un modelo generativo de 4B; en tareas de clasificación puede producir etiquetas inconsistentes si no se restringe la salida.
+- Cobertura lingüística limitada a checo y eslovaco; su uso en otros idiomas no está garantizado y probablemente degrade.
+- Licencia NVIDIA Nemotron Open Model License: revisar condiciones antes de uso comercial; el acceso es gated y requiere aceptar los términos en Hugging Face.
+- Requiere `trust_remote_code=True` por el `custom_code`, lo que implica ejecutar código del autor del repositorio; auditar antes de desplegar en producción.
+- Sin benchmarks publicados: no se puede verificar su eficacia frente a alternativas establecidas como Llama Guard o ShieldGemma.
+- Repositorio con 33 descargas y 0 likes: ecosistema mínimo, sin validación comunitaria ni mantenimiento demostrado.
+- Fecha de creación futura en los metadatos (2026-12-08): verificar la integridad y procedencia del repositorio antes de confiar en él.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BullAIDestiny/bull-senuna-czech-guard-nano4b
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16
-- Licencia NVIDIA Nemotron Open Model: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-nemotron-open-model-license/
-- Plataforma Bull Senuna AI: https://docs.bullsenunaai-demo.bullsequanaai.in/
+- Licencia NVIDIA Nemotron Open Model License: no disponible enlace directo en la información proporcionada
+- Paper o blog del modelo: no disponible
+- Repositorio de código o demo: no disponible

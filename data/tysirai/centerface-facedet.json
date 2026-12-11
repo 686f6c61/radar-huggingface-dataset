@@ -5,10 +5,10 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/CenterFace-FaceDet",
   "created_at": "2026-12-07T20:04:04.000Z",
-  "updated_at": "2026-12-07T20:04:46.000Z",
+  "updated_at": "2026-12-10T18:15:07.000Z",
   "license": "mit",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "object-detection",
   "library": "tysirai",
   "languages": [],
   "tags": [
@@ -16,13 +16,15 @@
     "safetensors",
     "hosted",
     "face/detection",
+    "object-detection",
     "dataset:CUHK-CSE/wider_face",
     "arxiv:1911.03599",
     "license:mit",
+    "model-index",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 151,
+  "downloads_30d": 232,
   "trending_score": 0,
   "parameters": 0,
   "parameters_human": null,
@@ -41,6 +43,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "WIDER-FACE",
+      "metric": "ap@easy",
+      "value": 92.26
+    },
+    {
+      "task": null,
+      "dataset": "WIDER-FACE",
+      "metric": "ap@medium",
+      "value": 91.05
+    },
+    {
+      "task": null,
+      "dataset": "WIDER-FACE",
+      "metric": "ap@hard",
+      "value": 79.05
+    },
+    {
+      "task": null,
+      "dataset": "face/wider@v1 average",
+      "metric": "ap@easy, average",
+      "value": 92.26
+    },
+    {
+      "task": null,
+      "dataset": "face/wider@v1 average",
+      "metric": "ap@hard, average",
+      "value": 79.05
+    },
+    {
+      "task": null,
+      "dataset": "face/wider@v1 average",
+      "metric": "ap@medium, average",
+      "value": 91.05
+    }
+  ],
   "sources": []
 }

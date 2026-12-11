@@ -2,86 +2,93 @@
 
 ## Resumen
 
-ReceiptAgent-Nano es un artefacto publicado por SZL Holdings que no constituye un modelo de lenguaje grande, sino un componente de gobernanza para sistemas de IA agéntica. Según su model card, se trata de una "silhouette" de pocos miles de floats entrenada con numpy, que actúa como clasificador asesor de una puerta de decisión de cuatro vías (ALLOW, WARN, BLOCKED, ESCALATE). El kernel de reglas (`rule_check` / `deny_by_default`) es la fuente de verdad; el modelo solo propone y nunca ejecuta ni anula la decisión del kernel.
+ReceiptAgent-Nano es un artefacto de referencia publicado por SZLHOLDINGS en Hugging Face bajo el identificador `SZLHOLDINGS/ReceiptAgent-Nano`. No es un modelo de lenguaje en el sentido convencional, sino un archivo de pesos NumPy (`receipt_agent.npz`, 6.014 bytes) que contiene un perceptrón multicapa de cuatro clases. Su función declarada es proponer una de cuatro etiquetas de política (ALLOW, WARN, BLOCKED o ESCALATE) a partir de 24 características sintéticas de recibos, como cabecera auxiliar de un sistema de admisión gobernado.
 
-El modelo forma parte del proyecto szl-khipu, cuyo objetivo es construir un "gate" formalmente verificado para controlar las acciones de agentes de IA. ReceiptAgent-Nano se presenta explícitamente como un componente de investigación y propuesta, no como un sustituto del kernel ni como un sistema autónomo. La model card insiste en que no es un LLM de 1.5B, no es Qwen, no usa CUDA y no tiene capacidades de ejecución de herramientas.
+El propio autor lo etiqueta explícitamente como "SOFTWARE / REFERENCE / TEST FIXTURE" y advierte de que no es un modelo de producción. La decisión de admisión real recae en un comprobador determinista (`rule_check`), y las predicciones de esta red son únicamente consultivas. El repositorio no incluye `config.json`, ni loader empaquetado, ni endpoint servido: la implementación de carga y forward pass vive en el paquete externo `szl_khipu`.
 
-La relevancia de este artefacto radica en su enfoque de "seguridad por diseño": separar la decisión de gobernanza (kernel) de la aproximación estadística (MLP), manteniendo una política de denegación por defecto. Es un ejemplo de cómo integrar capas de control formal en sistemas agénticos, aunque su utilidad práctica fuera de ese contexto específico es limitada.
+La relevancia de esta ficha es, por tanto, documental y de gobernanza: ilustra un patrón de publicación de artefactos sintéticos con declaraciones de honestidad explícitas (etiquetas SYNTHETIC, UNAVAILABLE, etc.) y con trazabilidad mediante digests SHA-256 y revisiones inmutables. Resulta útil como banco de pruebas para esquemas de salida de políticas, no como componente de inferencia de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLP silhouette (numpy) |
-| Parametros totales | no disponible (pocos miles de floats segun model card) |
+| Arquitectura | MLP denso 24-16-8-4 (tres capas ocultas, activación no documentada) |
+| Parametros totales | 6.014 bytes de pesos en `float64`; recuento de parametros no disponible de forma explícita (W1 16x24, b1 16, W2 8x16, b2 8, W3 4x8, b3 4) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos en numpy, no cuantizados) |
+| Longitud de contexto | no disponible (no aplica: entrada de 24 características fijas) |
+| Tipos de cuantizacion | no disponible (pesos `float64` en archivo NumPy) |
 | Idiomas soportados | no disponible (no procesa texto) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | numpy (no safetensors, no GGUF) |
+| Formato de pesos | NumPy `.npz` (`receipt_agent.npz`); no se distribuye GGUF ni safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que ReceiptAgent-Nano es un "silhouette" entrenado con numpy, es decir, una red neuronal pequeña (probablemente un MLP) que aproxima la salida de un kernel de reglas. El kernel `rule_check` y `deny_by_default` implementan una logica determinista de cuatro etiquetas (ALLOW, WARN, BLOCKED, ESCALATE) basada en condiciones explicitas. El MLP se entrena para imitar esa decision, pero nunca la reemplaza: la funcion `decide()` siempre devuelve la etiqueta del kernel.
+La arquitectura es un perceptrón multicapa totalmente conectado con dimensiones 24-16-8-4. La entrada son 24 características sintéticas de recibos; la salida son cuatro logits correspondientes a las clases `0=ALLOW`, `1=WARN`, `2=BLOCKED` y `3=ESCALATE`, según la implementación revisada en `szl_khipu/train/receipt_agent.py`. Los pesos se almacenan como arrays `float64` en un único archivo `.npz` de 6.014 bytes, con los tensores `W1`, `b1`, `W2`, `b2`, `W3` y `b3`. No se documenta la función de activación, la función de pérdida ni el optimizador empleado.
 
-No se especifican detalles del dataset de entrenamiento, numero de epochs, funcion de perdida ni arquitectura exacta. La model card menciona que el entrenamiento se realiza con una semilla (`seed=20260721`) y que el resultado es un conjunto de pesos de "pocos miles de floats". No hay informacion sobre tecnicas como RLHF, DPO o decodificacion especulativa, ya que no es un modelo generativo.
+El entrenamiento se realizó sobre datos sintéticos con semilla `20260721`, según el `TRAINING_RECEIPT.json` compartido. El autor reporta un acuerdo del 0,905 frente al comprobador determinista `rule_check`, pero lo etiqueta como resultado sintético reportado, no como precisión de producción auditada independientemente. El recibo de entrenamiento no vincula una revisión exacta de código fuente, un mapeo de clases, un recuento de muestras de validación ni un digest de partición al archivo publicado. No se documenta uso de RLHF, DPO ni ninguna técnica de alineación.
 
 ## Capacidades
 
-- Clasificacion de decisiones en cuatro categorias: ALLOW, WARN, BLOCKED, ESCALATE.
-- Funciona como asesor del kernel de reglas: propone una etiqueta pero no la impone.
-- Integracion con el sistema de gobernanza szl-khipu mediante la funcion `receipt_agent.train()`.
-- Ejecucion en CPU con numpy (sin dependencia de CUDA).
-- Politica de denegacion por defecto: el kernel aplica `deny_by_default` como fallo seguro.
-- No es un modelo de lenguaje: no genera texto, no razona, no procesa lenguaje natural.
-- No soporta tool calling, agentes ni multi-step reasoning.
-- No tiene capacidades multimodales (vision, audio, etc.).
+- Clasificación de cuatro clases (ALLOW, WARN, BLOCKED, ESCALATE) a partir de un vector fijo de 24 características numéricas.
+- Salida consultiva para esquemas de política: no sustituye al comprobador determinista `rule_check`, que mantiene la autoridad de admisión.
+- Uso como fixture de pruebas para validar contratos de inferencia, loaders y mapeos de etiquetas.
+- No soporta generación de texto, razonamiento, código, matemáticas, visión ni audio.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso; la clase ESCALATE es una etiqueta de salida, no un bucle de reintento en tiempo de ejecución.
+- No tiene capacidades multilingües: no procesa lenguaje natural.
 
 ## Casos de uso
 
-- Control de permisos en sistemas agénticos: como capa de asesoramiento para decidir si una accion propuesta por un agente debe ser permitida, advertida, bloqueada o escalada, siempre bajo la autoridad del kernel.
-- Auditoria y trazabilidad de decisiones: al ser un clasificador deterministico aproximado, puede servir para generar registros de decisiones y comparar con el kernel en entornos de prueba.
-- Entrenamiento y validacion de politicas de gobernanza: permite experimentar con diferentes pesos del MLP para estudiar como se comporta la aproximacion frente al kernel, sin afectar la seguridad real.
-- Despliegue en entornos sin GPU: al ser un modelo numpy de pocos miles de floats, puede ejecutarse en cualquier maquina con Python, incluso en dispositivos embebidos o servidores minimos.
-- Investigacion sobre "silhouette" y aproximacion de kernels: util para academicos o desarrolladores interesados en tecnicas de destilacion de reglas en redes pequenas.
-- Integracion en pipelines de MCP (Model Context Protocol) como componente de decision auxiliar, segun la documentacion de SZL Holdings.
+- Validación de esquemas de salida de políticas: el artefacto sirve para comprobar que un pipeline downstream interpreta correctamente las cuatro etiquetas (ALLOW, WARN, BLOCKED, ESCALATE) antes de integrar un modelo real.
+- Pruebas de integración de loaders NumPy: permite verificar que `numpy.load(..., allow_pickle=False)` recupera arrays numéricos finitos con las formas esperadas (`W1` 16x24, `W2` 8x16, `W3` 4x8).
+- Verificación de contratos de artefactos: útil para testear herramientas internas que comparan digests SHA-256, revisan recibos de entrenamiento o comprueban revisiones inmutables de Hugging Face.
+- Docencia y demostración de gobernanza de IA: ejemplifica cómo declarar etiquetas de honestidad (SYNTHETIC, UNAVAILABLE) y separar la autoridad determinista de la predicción aprendida.
+- Regresión de mapeo de etiquetas: sirve para detectar sustituciones accidentales del conjunto de clases, un problema que el propio autor señala en la model card.
+- Pruebas de humo en CI: al ser un archivo de 6 KB, se puede incluir en suites de integración continua para validar rutas de carga y serialización sin coste de GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no proporciona metricas de precision, recall, F1 ni comparaciones con otros modelos. El unico dato de rendimiento mencionado es que el kernel gana siempre (`kernel_wins = 1.0`), lo cual es esperable porque el kernel es la fuente de verdad y el MLP no decide.
+| Metrica | Valor | Naturaleza |
+|---|---|---|
+| Acuerdo frente a `rule_check` | 0,905 | Reportado por el autor sobre datos sintéticos; no auditado de forma independiente |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato numérico es el acuerdo sintético del 0,905, que el autor etiqueta explícitamente como REPORTED y no como precisión de producción.
 
 ## Requisitos de hardware
 
-- Ejecucion en CPU sin GPU: el modelo usa numpy y no requiere CUDA.
-- VRAM: 0 GB (no usa GPU).
-- RAM: minima (menos de 100 MB para cargar los pesos y ejecutar la inferencia).
-- GPU recomendada: ninguna.
-- Opciones de despliegue: cualquier entorno con Python y numpy; no requiere vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: despreciable (inferencia de un MLP de pocos miles de floats en microsegundos o menos).
-- Throughput: no aplicable en el sentido tradicional; puede ejecutarse millones de veces por segundo en CPU.
+- VRAM estimada para inferencia: inferior a 1 MB; los pesos ocupan 6.014 bytes en `float64` y el cómputo es un forward pass trivial de un MLP 24-16-8-4.
+- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente. No requiere GPU dedicada.
+- Cabe en cualquier GPU consumer y en entornos sin GPU (Raspberry Pi, contenedores ligeros).
+- Opciones de despliegue: no hay loader empaquetado en el Hub. La carga debe implementarse a mano con `numpy.load(..., allow_pickle=False)` o mediante el paquete `szl_khipu`. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles de forma medida; por la naturaleza del artefacto, el coste computacional es despreciable (microsegundos por inferencia en CPU).
 
 ## Comparativa con modelos similares
 
-No hay modelos comparables conocidos en el ecosistema de Hugging Face, ya que ReceiptAgent-Nano no es un LLM ni un modelo generativo. Su funcion se asemeja a un clasificador de politicas de seguridad, pero no existe una categoria estandar para comparar. La model card menciona otros artefactos de SZL Holdings (SZL-Forge-1.5B-ReceiptAgent, szl-receiptagent-qwen35-0.8b-v2) pero los descarta explícitamente como no equivalentes a este artefacto. Por tanto, la comparativa no esta disponible.
+No disponible. No se conocen modelos comparables en la información proporcionada. El artefacto no es equiparable a modelos de lenguaje de la misma categoría; los únicos elementos relacionados mencionados por el autor son el "Atelier four-feature MLP" y el "1.5B agent", de los que no se aportan especificaciones ni enlaces directos más allá de la referencia al paquete `szl_khipu`.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona ni entiende lenguaje natural.
-- No es autonomo: nunca ejecuta acciones ni toma decisiones finales; depende del kernel.
-- No sustituye al kernel de reglas: el MLP es solo una aproximacion asesora y no tiene autoridad real.
-- `proven_trust` es falso: no hay garantia formal de que el modelo sea correcto o seguro.
-- No tiene capacidades de tool calling ni de agentes.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo no ofrece ninguna funcionalidad util fuera del ecosistema szl-khipu.
-- La model card advierte que no es un reemplazo de HARD_SECURITY ni de medidas de seguridad reales.
-- No hay informacion sobre sesgos, alucinaciones (no aplica) ni limitaciones de contexto (no aplica).
-- El tamaño del repo es 0.0 GB, lo que sugiere que el modelo puede no estar realmente publicado o que los pesos se generan en tiempo de ejecucion con `receipt_agent.train()`. Esto debe verificarse antes de considerar su uso.
+- El autor declara explícitamente que el artefacto es un "TEST FIXTURE" y no un modelo de producción.
+- Las predicciones son consultivas; la autoridad de admisión recae en el comprobador determinista `rule_check`.
+- El acuerdo del 0,905 es un resultado sintético reportado, no una precisión de producción auditada de forma independiente.
+- El recibo de entrenamiento no vincula revisión de código, mapeo de clases, recuento de muestras ni digest de partición al archivo publicado.
+- El repositorio no incluye `config.json` ni loader empaquetado; la implementación de inferencia vive en un paquete externo.
+- Riesgo de sustitución de etiquetas: el autor advierte de que un resumen anterior del paquete nombraba un conjunto de clases distinto, que no debe sustituirse.
+- El digest SHA-256 reportado (`8aca4d24...`) no fue recalculado en la revisión de la model card; un digest sin firmar no autentica autoría ni medición.
+- No procesa texto ni lenguaje natural, por lo que no aplican sesgos lingüísticos, pero tampoco capacidades multilingües.
+- Licencia Apache-2.0 permite uso comercial del artefacto, pero su naturaleza de fixture desaconseja cualquier uso en producción.
+- La afirmación de unicidad de Λ se etiqueta como conjetura abierta, no como teorema.
+- La etiqueta "GGUF como objeto firmado" se declara FALSA en la propia model card.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SZLHOLDINGS/ReceiptAgent-Nano
-- Repositorio canonico: https://github.com/szl-holdings/szl-khipu
-- Sibling card: https://huggingface.co/SZLHOLDINGS/szl-khipu
-- Repositorio szl-forge (contiene el runbook de ReceiptAgent): https://github.com/szl-holdings/szl-forge/tree/main/receiptagent
-- Runbook de ReceiptAgent: https://github.com/szl-holdings/szl-forge/blob/main/receiptagent/RUNBOOK-RECEIPTAGENT.md
-- Developer Hub de SZL Holdings: https://holdings.a-11-oy.com/docs-site/developers/
+- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/ReceiptAgent-Nano
+- Snapshot inmutable revisado de la model card: https://huggingface.co/SZLHOLDINGS/ReceiptAgent-Nano/blob/463df555fee339b776b938846238327100f573ab/README.md
+- Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/ReceiptAgent-Nano/blob/4
+- Fuente canónica del paquete: https://github.com/szl-holdings/szl-khipu
+- Implementación revisada del agente: https://github.com/szl-holdings/szl-khipu/blob/e53e3d24b22e356eb986c373aee27b3b3e7947ec/szl_khipu/train/receipt_agent.py
+- README de origen en el repositorio: https://github.com/szl-holdings/szl-khipu/blob/e53e3d24b22e356eb986c373aee27b3b3e7947ec/hf/ReceiptAgent-Nano/README.md
+- Evidencia revisada: https://github.com/szl-holdings/szl-khipu/blob/8d06c9333b636a86a27d88feb49097906833af30/hf/ReceiptAgent-Nano/README.md
+- Demo Command Lab: https://huggingface.co/spaces/SZLHOLDINGS/szl-command-lab
+- Perfil del autor: https://huggingface.co/SZLHOLDINGS
+- ORCID del autor: https://orcid.org/0009-0001-0110-4173

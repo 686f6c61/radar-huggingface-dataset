@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Abdulxodiy/kamol-aka-uzbek-ai-v1",
+  "slug": "abdulxodiy-kamol-aka-uzbek-ai-v1",
+  "author": "Abdulxodiy",
+  "url": "https://huggingface.co/Abdulxodiy/kamol-aka-uzbek-ai-v1",
+  "created_at": "2026-12-11T05:01:12.000Z",
+  "updated_at": "2026-12-11T11:36:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "uz"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "uzbek",
+    "uzbek-dialects",
+    "kamol-aka",
+    "speech-to-text",
+    "uz",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 808878080,
+  "parameters_human": "808.9M",
+  "storage_bytes": 7295638185,
+  "storage_human": "7.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

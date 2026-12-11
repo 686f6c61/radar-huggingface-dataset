@@ -2,72 +2,89 @@
 
 ## Resumen
 
-SnapKitty Sovereign Chat Harness es un sistema de verificación formal (harness) que envuelve un modelo de lenguaje local para filtrar cada respuesta a través de cinco puertas de control (P1-P5) antes de mostrarla al usuario. Desarrollado por Snapkitty, su objetivo declarado es reducir las alucinaciones mediante comprobaciones de coherencia, recuperación de respuestas de baja señal y sellado de auditoría con hash WORM. El modelo subyacente es un GGUF cuantizado Q4_K_M denominado `snapkitty-merged`, que se ejecuta localmente con Ollama o en la nube mediante Hugging Face Inference. No se especifican la arquitectura, el número de parámetros ni la longitud de contexto del modelo base, por lo que estos datos no están disponibles. El proyecto se presenta como una solución de "IA soberana" con énfasis en la reproducibilidad y la auditoría, aunque la documentación pública es escasa y mezcla terminología técnica con conceptos no estándar.
+SnapKitty Sovereign Chat Harness es un *harness* de verificacion y guardrails para agentes conversacionales, publicado en Hugging Face por el usuario Snapkitty. No es un modelo de lenguaje en sentido estricto: es una capa de software (aplicacion Gradio en Python) que envuelve a un LLM subyacente —Ollama en local o HF Inference en la nube— y filtra cada respuesta antes de mostrarla al usuario. Su propuesta central es que ninguna salida se entrega sin superar cinco puertas deterministas (P1-P5) y sin quedar sellada con un recibo SHA-256 para auditoria.
 
-## Especificaciones técnicas
+El diseno se apoya en un pipeline secuencial: verificacion de coherencia del prompt, generacion por el LLM, verificacion de coherencia de la respuesta, una etapa de recuperacion ("Dream Cycle") para salidas de baja senal, una comprobacion de un invariante de entropia (H ≤ 0.20) y, finalmente, el sellado WORM del resultado. Las respuestas que no pasan se bloquean y se explican, en lugar de devolverse silenciosamente.
+
+Es relevante para desarrolladores que necesitan trazabilidad y control de alucinaciones en despliegues locales, especialmente en entornos con requisitos de auditoria. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la documentacion mezcla terminologia propia (MetaSum, ERE, SovMonster, SoulVM) con etiquetas externas estandar, lo que exige una lectura cuidadosa antes de adoptarlo en produccion.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base no especificado) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica si es MoE) |
+| Arquitectura | No es un modelo: harness de verificacion sobre un LLM externo (Ollama local o HF Inference) |
+| Parametros totales | no disponible (depende del modelo subyacente; por defecto `snapkitty-merged` Q4_K_M) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Tipos de cuantizacion | Q4_K_M GGUF para el modelo por defecto en Ollama |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (segun metadatos de Hugging Face); la model card menciona BSL-1.1 / AGPL-3.0 / MPL-2.0 con "Patent Pending" |
-| Formato de pesos | GGUF (para Ollama), safetensors (para HF Inference, no confirmado) |
+| Licencia | AGPL-3.0 para uso open source; licencia comercial propietaria disponible bajo peticion (se mencionan tambien BSL-1.1 y MPL-2.0 en la model card) |
+| Formato de pesos | GGUF (modelo por defecto via Ollama); el harness en si es codigo Python |
 
 ## Arquitectura y entrenamiento
 
-El sistema no es un modelo de lenguaje entrenado desde cero, sino un "harness" de verificación que se acopla a un LLM externo (cualquier modelo compatible con Ollama o Hugging Face Inference). El flujo de procesamiento aplica cinco puertas secuenciales: P1 verifica la coherencia del prompt mediante una métrica denominada MetaSum; P2 verifica la coherencia de la respuesta generada; P3 aplica un mecanismo de recuperación llamado "Dream Cycle" para respuestas con baja señal; P4 comprueba una invariante de entropía conjunta (H ≤ 0.20) basada en un límite de Weyl; y P5 genera un recibo WORM SHA-256 para auditoría. No se proporcionan detalles sobre el entrenamiento del modelo base, el número de tokens, la composición del dataset ni el uso de RLHF/DPO. La documentación menciona "SovMonster / Lean proof" como verificación formal, pero no se aportan especificaciones técnicas concretas.
+El componente es una aplicacion Gradio 4.40.0 con `app.py` como punto de entrada, pensada para ejecutarse en local o en Docker. El flujo de inferencia encadena cinco puertas: P1 `verify(prompt)` aplica una comprobacion de coherencia MetaSum sobre la entrada; tras la generacion del LLM, P2 `verify(response)` repite la comprobacion sobre la salida; P3 `curate(response)` activa el llamado Dream Cycle para recuperar respuestas con baja coherencia; P4 `prove(joint)` exige que la entropia conjunta sea menor o igual a 0.20, presentado como invariante derivado de la cota de Weil; y P5 `seal()` genera un recibo SHA-256 WORM para la cadena de auditoria.
+
+Segun la model card, el umbral de coherencia es τ = N/2 = 512, de modo que la magnitud MetaSum de cualquier respuesta debe superar la cota de Weil √(N·log Q) ≈ 89. Las respuestas por debajo de ese limite se intentan recuperar mediante Dream Cycle o se bloquean. La entropia posterior al Dream Cycle se situa en torno a 0.07, dentro de la zona considerada segura. No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF o DPO para el harness; la etiqueta `rlhf` aparece en los tags, pero sin desarrollo en el texto disponible.
 
 ## Capacidades
 
-- Verificación formal de respuestas mediante cinco puertas de control (P1-P5) que bloquean o explican respuestas que no superan los umbrales de coherencia.
-- Detección de alucinaciones basada en una métrica de coherencia (MetaSum) y un invariante de entropía.
-- Recuperación de respuestas de baja señal mediante el mecanismo "Dream Cycle".
-- Auditoría reproducible: cada respuesta genera un recibo WORM SHA-256 para trazabilidad.
-- Ejecución local con Ollama (cualquier modelo GGUF) o en la nube con Hugging Face Inference.
-- Interfaz Gradio para interacción (app.py).
-- Soporte para despliegue en Docker con GPU (RTX 3080, 8 GB VRAM).
+- Verificacion determinista de prompts y respuestas mediante puertas ERE P1-P5.
+- Bloqueo explicado de respuestas que no superan los umbrales de coherencia y entropia.
+- Recuperacion de respuestas de baja senal mediante el mecanismo Dream Cycle.
+- Sellado SHA-256 de cada respuesta para trazabilidad y auditoria (cadena WORM).
+- Integracion con modelos locales via Ollama (por defecto `snapkitty-merged` Q4_K_M) y con HF Inference en la nube.
+- Interfaz web Gradio con panel de prueba que muestra el resultado de las puertas.
+- Despliegue en Docker con soporte GPU (`--gpus device=0`).
+- Compatibilidad con cualquier modelo Ollama intercambiable mediante la variable de entorno `OLLAMA_MODEL`.
+- No se documentan capacidades propias de generacion, vision, audio, tool calling ni razonamiento multi-paso; estas dependen del modelo subyacente.
 
 ## Casos de uso
 
-- Chat corporativo con auditoría: el harness puede integrarse en un asistente interno donde cada respuesta quede registrada con un hash WORM, útil para cumplimiento normativo o revisión legal.
-- Investigación en detección de alucinaciones: el sistema permite estudiar cómo las métricas de coherencia (MetaSum, entropía) se comportan ante distintos modelos y prompts, sirviendo como banco de pruebas.
-- Despliegue local en entornos con requisitos de privacidad: al ejecutarse con Ollama y un GGUF local, no se envían datos a la nube, adecuado para organizaciones con políticas estrictas de datos.
-- Evaluación de modelos: se puede conectar cualquier modelo compatible con Ollama y comparar sus respuestas bajo las mismas puertas de verificación, generando un informe de coherencia.
-- Prototipado de sistemas de guardrails: el diseño modular de las puertas P1-P5 puede servir como referencia para implementar filtros de seguridad en otros pipelines de LLM.
-- Documentación de decisiones automatizadas: el recibo WORM permite reconstruir el historial de respuestas y sus verificaciones, útil para auditorías externas o depuración de fallos.
+- Auditoria de respuestas en entornos regulados: cada salida queda sellada con un hash SHA-256, lo que permite reconstruir la cadena de respuestas entregadas y demostrar que las bloqueadas no se mostraron.
+- Despliegue local con requisitos de soberania de datos: el stack corre sobre Ollama en una RTX 3080 con 8 GB de VRAM, sin enviar prompts a servicios externos.
+- Filtrado de alucinaciones en asistentes internos: las puertas P2 y P4 descartan o recuperan salidas con baja coherencia antes de que lleguen al usuario final.
+- Prototipado de guardrails para agentes: el harness sirve como capa intermedia evaluable entre el LLM y la aplicacion, con etiquetas externas estandar (`verification`, `guardrails`, `hallucination-detection`).
+- Reproducibilidad de experimentos: el recibo WORM facilita comparar ejecuciones y verificar que una respuesta concreta paso las mismas puertas en distintas sesiones.
+- Integracion en pipelines de CI/CD para pruebas de regresion conversacional: al ser Python y ejecutable en Docker, puede levantarse en un job y comprobar que las respuestas de un modelo candidato superan los umbrales configurados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos. El único dato de rendimiento mencionado es que el sistema funciona en una RTX 3080 con 8 GB de VRAM, pero no se especifican latencias ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta valores internos de las puertas (τ = 512, cota de Weil ≈ 89, entropia posterior al Dream Cycle ≈ 0.07, limite H ≤ 0.20), que no son comparables con metricas estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 8 GB (según la documentación, funciona en una RTX 3080 con 8 GB).
-- GPU recomendada: RTX 3080 o similar con al menos 8 GB de VRAM para el modelo GGUF Q4_K_M.
-- Compatible con GPUs de consumo: sí, siempre que tengan al menos 8 GB de VRAM.
-- Opciones de despliegue: Ollama (local), Hugging Face Inference (nube), Docker con soporte GPU.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 8 GB para el modelo por defecto `snapkitty-merged` en Q4_K_M sobre Ollama, segun la propia documentacion.
+- GPU recomendadas: RTX 3080 (referencia explicita del autor); no se detallan A100, H100 ni otras GPU de datacenter.
+- Cabe en GPU de consumo: si, al menos en RTX 3080 con 8 GB; no se confirman otros modelos.
+- Opciones de despliegue: Ollama (recomendado), HF Inference como alternativa en nube, Docker con soporte GPU y ejecucion directa con `python app.py` en el puerto 7860.
+- Latencia y throughput: no disponibles. El coste adicional de las cinco puertas y del sellado SHA-256 no se cuantifica en la documentacion.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado sistemas comparables en la información proporcionada. El harness no es un modelo de lenguaje en sí, sino un sistema de verificación que envuelve a un LLM, por lo que no se puede comparar directamente con modelos como Llama, Mistral o Qwen.
+| Herramienta | Tipo | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| SnapKitty Sovereign Chat Harness | Harness de verificacion sobre LLM externo | Puertas ERE P1-P5, sellado SHA-256, Dream Cycle | AGPL-3.0 + licencia comercial | Hugging Face, GitHub |
+| Guardrails AI | Framework de validacion de salidas | Validadores declarativos sobre LLM | Apache 2.0 | Open source |
+| NeMo Guardrails (NVIDIA) | Framework de guardrails conversacionales | Rails programables y dialogos | Apache 2.0 | Open source |
+| LangChain callbacks / validators | Utilidades de validacion | Validacion ad hoc en cadenas | MIT | Open source |
+
+La comparacion es orientativa: no se dispone de datos de rendimiento del harness de Snapkitty frente a estas alternativas, y su licencia AGPL-3.0 con opcion comercial es mas restrictiva que las licencias permisivas habituales en el ecosistema de guardrails.
 
 ## Limitaciones y advertencias
 
-- La documentación es confusa y mezcla conceptos técnicos no estándar (MetaSum, Dream Cycle, Weyl bound) sin definiciones rigurosas ni referencias académicas.
-- No se especifica la arquitectura, el tamaño ni el entrenamiento del modelo base, lo que impide evaluar su calidad real.
-- La licencia es contradictoria: los metadatos de Hugging Face indican apache-2.0, pero la model card menciona BSL-1.1 / AGPL-3.0 / MPL-2.0 con "Patent Pending". Esto genera incertidumbre legal para uso comercial.
-- No hay evidencia empírica de que el sistema "no alucine" como afirma el lema. Los umbrales de coherencia (τ = 512, H ≤ 0.20) no están validados con benchmarks públicos.
-- El proyecto parece estar en una fase temprana (0 descargas, 0 likes, creado en septiembre de 2026) y no hay comunidad ni soporte documentado.
-- La dependencia de Ollama y de un modelo GGUF específico (`snapkitty-merged`) limita la portabilidad; no se indica si este modelo está disponible públicamente.
-- Riesgo de alucinación: aunque el harness filtra respuestas, no se ha demostrado que las métricas de coherencia sean eficaces contra todo tipo de alucinaciones.
+- No es un modelo de lenguaje: cualquier evaluacion de calidad de generacion depende del LLM subyacente, no del harness.
+- La model card mezcla terminos internos (MetaSum, ERE, SovMonster, SoulVM, Dream Cycle) con etiquetas externas; la terminologia no esta estandarizada ni validada de forma independiente en la informacion disponible.
+- El autor afirma que el modelo "no alucina" y que "NVIDIA no puede ofrecer esto"; son afirmaciones de marketing sin benchmarks publicados que las respalden.
+- La licencia presenta ambiguedad: se citan AGPL-3.0, BSL-1.1 y MPL-2.0 en distintos puntos, ademas de "Patent Pending" y una licencia comercial de pago. Es imprescindible aclarar los terminos antes de un uso comercial.
+- El uso en red bajo AGPL-3.0 puede activar obligaciones de compartir el codigo fuente; la licencia comercial propietaria es la via indicada por el autor para evitarlo.
+- Cero descargas y cero likes en Hugging Face: no hay evidencia de adopcion ni de validacion por terceros.
+- No se documentan idiomas soportados, sesgos conocidos ni comportamiento del harness ante prompts adversarios.
+- El repositorio apunta a un GitHub (`SNAPKITTYWEST/sovereign-chat-harness`) y a un modelo (`Snapkitty/snapkitty-merged`) que no se han podido verificar en la informacion proporcionada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Snapkitty/sovereign-chat-harness
-- GitHub (repositorio del proyecto): https://github.com/SNAPKITTYWEST/sovereign-harness
-- Sitio web del proyecto: https://snapkittywest.github.io/sovereign-harness/
+- Repositorio GitHub: https://github.com/SNAPKITTYWEST/sovereign-chat-harness
+- Modelo por defecto en HF: https://huggingface.co/Snapkitty/snapkitty-merged
+- Contacto para licencia comercial: mailto:A.parr@belespritdaccord.uk

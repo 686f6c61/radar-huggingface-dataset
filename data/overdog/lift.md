@@ -2,57 +2,50 @@
 
 ## Resumen
 
-Overdog/LIFT es un repositorio de modelo publicado en Hugging Face por el autor Overdog (Shengxiang Ji), una practica independiente de investigacion e ingenieria centrada en medir el comportamiento emergente de sistemas de IA que usan herramientas a lo largo de interacciones multi-paso. El repositorio se distribuye bajo licencia Apache 2.0 y, en el momento de la consulta, no registra descargas ni "likes", por lo que se trata de una publicacion reciente y sin adopcion documentada.
+LIFT (Layout-In-Future) es un framework de generacion de video imagen-a-video desarrollado por un equipo academico encabezado por Shengxiang Ji y Zezhou Cheng, y publicado en el repositorio de Hugging Face bajo la organizacion Overdog. El modelo resuelve un problema concreto: la generacion de trayectorias de camara con cambios de punto de vista grandes, donde el modelo debe anticipar que elementos apareceran en la vista final y donde deben situarse. Para ello combina control de camara con control de layout en el ultimo fotograma, de modo que el usuario especifica cajas delimitadoras y prompts de texto locales para la vista futura.
 
-La informacion publica disponible sobre este modelo es practicamente nula: la model card unicamente contiene la declaracion de licencia y no incluye descripcion, arquitectura, tamano, contexto, idiomas ni datos de entrenamiento. El campo `pipeline` no esta declarado y los idiomas soportados no se especifican. Esto impide caracterizar tecnicamente el modelo con rigor y obliga a marcar como "no disponible" la practica totalidad de las especificaciones.
+Tecnicamente, LIFT se construye sobre el checkpoint Wan2.1-Fun-V1.1-1.3B-Control-Camera de Alibaba PAI, un transformer de difusion de 1.300 millones de parametros especializado en control de camara. El repositorio incluye dos variantes: un estudiante de layout de ultimo fotograma entrenado mediante autodestilacion on-policy de doble modo, y un profesor de layout denso afinado con layout por fotograma. La innovacion principal es el uso de autodestilacion on-policy (OPSD) para transferir el conocimiento del profesor denso al estudiante, que solo necesita layout en el ultimo fotograma en inferencia.
 
-Es importante advertir que el nombre "LIFT" aparece asociado en la web a proyectos distintos y sin relacion entre si: el framework de robotica humanoide LIFT (bigai-ai/LIFT-humanoid) y el modelo de vision de 9B de Datalab tambien llamado Lift, orientado a extraer JSON valido a partir de PDFs. Ninguno de ellos debe confundirse con Overdog/LIFT, que es el objeto de esta ficha.
+El modelo es relevante ahora porque aborda una de las limitaciones mas persistentes en generacion de video condicionada por camara: la incoherencia geometrica cuando la camara realiza giros amplios que revelan contenido no visible en el primer fotograma. LIFT permite un control composicional explicito sobre esa vista futura, lo que lo hace util para previsualizacion cinematografica, sintesis de datos y edicion de video. El repo ocupa 6,5 GB y se distribuye con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea MoE) |
+| Arquitectura | Transformer de difusion para video (basado en Wan2.1-Fun-V1.1-1.3B-Control-Camera) |
+| Parametros totales | 1.300 millones (1.3B) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
-
-Otros metadatos del repositorio: identificador `Overdog/LIFT`, autor Overdog, etiquetas `license:apache-2.0` y `region:us`, fecha de creacion y de ultima actualizacion 2026-09-29 (sin cambios posteriores registrados).
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria diffusers) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los resultados de busqueda disponibles. Se desconoce si se trata de un transformer denso, una arquitectura de mezcla de expertos (MoE), un modelo de espacio de estados (SSM) o un diseno hibrido, asi como el numero de parametros y la longitud de contexto.
+LIFT parte del modelo Wan2.1-Fun-V1.1-1.3B-Control-Camera, un transformer de difusion para generacion de video con control de trayectoria de camara. Sobre esa base, el equipo entrena dos componentes. El primero es un profesor de layout denso, afinado con layout por fotograma (dense per-frame layout), que dispone de informacion geometrica en cada instante del video. El segundo es un estudiante de layout de ultimo fotograma, entrenado mediante autodestilacion on-policy de doble modo (dual-mode on-policy self-distillation, OPSD) a partir del profesor.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, la posible aplicacion de RLHF, DPO u otras tecnicas de alineamiento, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta seccion queda marcada como no disponible.
+La innovacion tecnica central es el esquema OPSD: el estudiante aprende a predecir la evolucion del layout a lo largo de la trayectoria de camara sin recibir layout denso en inferencia, solo el layout del ultimo fotograma. El modo dual de destilacion on-policy permite al estudiante generar sus propias trayectorias durante el entrenamiento y corregirlas con la senal del profesor, lo que reduce el desajuste entre distribuciones de entrenamiento e inferencia. No se detallan en la informacion disponible el numero de tokens de video, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada en la informacion disponible.
-- Razonamiento, codigo y matematicas: no confirmados.
-- Vision o audio: no confirmados.
-- Soporte de tool calling / function calling: no confirmado.
-- Soporte de agentes y razonamiento multi-paso: no confirmado.
-- Capacidades multilingues: no disponibles; el repositorio no declara idiomas.
-- Modo de razonamiento explicito ("thinking mode"): no confirmado.
-
-Dado el foco declarado del autor (medicion del comportamiento de sistemas que usan herramientas en interacciones multi-paso), es plausible que el modelo se relacione con ese ambito de investigacion, pero no existe documentacion publica que lo confirme y no debe asumirse ninguna capacidad concreta.
+- Generacion de video condicionada por imagen inicial (image-to-video) con trayectoria de camara prescrita.
+- Control de layout en el ultimo fotograma mediante cajas delimitadoras y prompts de texto locales.
+- Navegacion desde la vista del primer fotograma a lo largo de una ruta de camara definida por el usuario.
+- Generacion de tomas con cambios de punto de vista grandes, anticipando contenido no visible en la imagen de entrada.
+- Composicion multiobjeto en la vista futura mediante layout explicito.
+- No se documenta soporte de tool calling, function calling, agentes ni modo thinking (no es un modelo de lenguaje).
+- Capacidades multilingues: no disponibles (la entrada textual son prompts locales, sin lista de idiomas declarada).
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos y realistas sin conocer las capacidades, el tamano y el contexto del modelo. Cualquier escenario que se propusiera seria especulativo y podria inducir a error a quien evalue el modelo para produccion. Por tanto:
-
-- Atencion al cliente automatizada: no evaluable, se desconoce la ventana de contexto y el soporte multi-turno.
-- Generacion de codigo en produccion: no evaluable, no se confirma soporte de tool calling ni calidad en codigo.
-- Extraccion de informacion estructurada: no evaluable, no se confirma modalidad de entrada (texto, vision) ni formato de salida.
-- Agentes autonomos multi-paso: no evaluable, no se confirma razonamiento multi-paso ni integracion con herramientas.
-- Analisis de documentos largos: no evaluable, se desconoce la longitud de contexto.
-- Traduccion o procesamiento multilingue: no evaluable, no se declaran idiomas soportados.
-
-Se recomienda contactar con el autor o consultar futuras actualizaciones del repositorio antes de plantear cualquier integracion.
+- Previsualizacion cinematografica: el modelo genera un plano que transita desde un fotograma de referencia hasta un layout definido por el director, con la trayectoria de camara especificada. Es adecuado porque combina control de camara y control composicional en la vista final.
+- Sintesis de datos para conduccion autonoma: a partir de una imagen de escena se generan vistas futuras con peatones o vehiculos colocados en posiciones concretas mediante cajas, utiles para aumentar datasets de percepcion con cambios de punto de vista controlados.
+- Edicion de video y postproduccion: insertar o reubicar elementos en la vista final de un plano manteniendo coherencia con la trayectoria de camara, usando el layout de ultimo fotograma como especificacion.
+- Animatica y storyboarding: convertir un frame clave y un boceto de layout en un plano animado con movimiento de camara, acelerando la iteracion creativa antes del rodaje.
+- Robatica y simulacion: generar trayectorias visuales plausibles de un entorno desde un punto de vista inicial hacia una vista objetivo, para entrenar politicas de navegacion o evaluar modelos de percepcion.
+- Investigacion en generacion de video: servir como base para estudiar control geometrico, autodestilacion on-policy y coherencia de layout en modelos de difusion de video.
+- Prototipado de experiencias inmersivas: generar transiciones de camara amplias entre dos vistas de una escena para demos de realidad virtual o recorridos virtuales.
 
 ## Benchmarks y rendimiento
 
@@ -60,38 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; sin conocer el numero de parametros no es posible estimar requisitos de memoria.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: no disponibles; al no conocerse el formato de pesos no puede confirmarse compatibilidad con vLLM, llama.cpp, Ollama, TGI u otros motores.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 1.300 millones de parametros en precision completa (fp16/bf16) los pesos ocupan aproximadamente 2,6 GB, mas el overhead de activaciones y del VAE de video; se estima un rango de 8-16 GB segun resolucion y numero de fotogramas, aunque este dato no esta confirmado en la informacion proporcionada.
+- GPU recomendadas: no disponible. Por tamano, una GPU con 16 GB o mas (RTX 4080/4090, A100, H100) seria el entorno natural, pero no hay recomendacion oficial.
+- Cabe en GPU de consumo: probablemente en RTX 4090 y modelos con 16 GB o mas, sujeto a verificacion; no confirmado.
+- Opciones de despliegue: libreria diffusers (pipeline image-to-video). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion de video).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa tecnica fiable porque se desconocen parametros, contexto, rendimiento y formato del modelo. A modo de desambiguacion de nombres, se listan otros proyectos homonimos que no guardan relacion con Overdog/LIFT:
-
-| Proyecto | Categoria | Parametros | Contexto | Licencia | Relacion con Overdog/LIFT |
+| Modelo | Parametros | Contexto / duracion | Control | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Overdog/LIFT | no disponible | no disponible | no disponible | apache-2.0 | objeto de esta ficha |
-| LIFT-humanoid (bigai-ai) | robotica / control humanoide | no aplica | no aplica | no disponible en la informacion recogida | ninguno; proyecto distinto |
-| Datalab Lift | vision para extraccion de JSON desde PDF | 9B | no disponible | open weights (terminos no detallados) | ninguno; proyecto distinto |
+| LIFT | 1.3B | no disponible | Camara + layout de ultimo fotograma | Apache 2.0 | Hugging Face (diffusers) |
+| Wan2.1-Fun-V1.1-1.3B-Control-Camera | 1.3B | no disponible | Control de camara | no disponible en la informacion | Hugging Face (alibaba-pai) |
+| Modelos image-to-video genericos de la familia Wan2.1 | 1.3B y superiores | no disponible | Sin control de layout explicito | no disponible en la informacion | Hugging Face |
+
+La comparativa se limita al modelo base declarado por los autores y a la familia Wan2.1, ya que no se proporcionan datos de benchmarks ni de otros sistemas comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia casi total de documentacion: la model card solo contiene la licencia, lo que impide verificar cualquier afirmacion sobre el modelo.
-- Riesgo de confusion de identidad: existen al menos otros dos proyectos llamados "LIFT" (robotica humanoide y vision para PDF) sin relacion con este repositorio.
-- Sesgos conocidos: no disponibles; no hay informacion sobre datos de entrenamiento ni evaluaciones de sesgo.
-- Riesgo de alucinacion: no evaluado ni documentado.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia: Apache 2.0 permite uso comercial y modificacion, pero se recomienda conservar el aviso de licencia y verificar que no existan terminos adicionales no reflejados en la model card.
-- Idoneidad para produccion: no acreditada; sin benchmarks, sin especificaciones y con cero descargas registradas, no deberia desplegarse en entornos productivos sin una evaluacion propia previa.
-- Metadatos inusuales: la fecha de creacion y actualizacion indicada (2026-09-29) es posterior a la fecha habitual de consulta, lo que conviene verificar directamente en el repositorio.
+- No se han publicado resultados de benchmarks, por lo que el rendimiento cuantitativo frente a alternativas no puede verificarse.
+- El modelo hereda las limitaciones del checkpoint base Wan2.1-Fun-V1.1-1.3B-Control-Camera, incluidas posibles inconsistencias en escenas complejas o con oclusiones severas.
+- El control de layout se limita al ultimo fotograma en la variante estudiante; el profesor denso requiere layout por fotograma, lo que complica su uso practico.
+- Riesgo de alucinacion visual: el modelo puede generar contenido geometricamente plausible pero incorrecto en la vista futura cuando el cambio de punto de vista es extremo.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse sobre datos de video, puede reproducir sesgos de los datasets de origen.
+- Idiomas soportados: no declarados; los prompts de texto locales podrian tener cobertura limitada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Wan2.1 y de los datasets empleados.
+- El repositorio tiene 0 descargas y 4 likes en el momento de la consulta, lo que sugiere poca validacion comunitaria; no se recomienda para produccion sin evaluacion propia.
+- No se documentan requisitos de hardware ni latencias, lo que dificulta la planificacion de despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Overdog/LIFT
-- Perfil del autor en Hugging Face: https://huggingface.co/Overdog
-- Coleccion "Generation" del autor: https://huggingface.co/collections/Overdog/generation
-- Sitio de Overdog (practica de investigacion): https://overdog.ai/
-- Proyecto homonimo de robotica (no relacionado): https://github.com/bigai-ai/LIFT-humanoid
-- Analisis del modelo Lift de Datalab (no relacionado): https://www.talan.tech/insights/datalabs-lift-9b-vision-model-for-schema-valid-json-from-pdfs
+- Pagina del proyecto: https://jsxzs.github.io/LIFT
+- Paper en arXiv: https://arxiv.org/abs/2609.38146
+- Repositorio de codigo: https://github.com/jsxzs/LIFT
+- Dataset LIFT-Vista: https://huggingface.co/datasets/Overdog/LIFT-Vista
+- Modelo base: https://huggingface.co/alibaba-pai/Wan2.1-Fun-V1.1-1.3B-Control-Camera

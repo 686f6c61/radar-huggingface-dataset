@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "CS2RED - Main Page",
-      "url": "https://cs2red.ru/",
-      "snippet": "The main page of the site allows you to choose your preferred mode or navigate to the desired resource."
-    },
-    {
-      "title": "CS2RED - Servers",
-      "url": "https://cs2red.ru/servers/0",
-      "snippet": "CS2RED — проект игровых серверов в игре Counter Strike 2. У нас доступны режимы: PUBLIC, AWP, MINIGAME, ARENA, …"
-    },
-    {
-      "title": "CS2RED - Сервера CS2 :: Официальный Сайт - Главная страница",
-      "url": "https://cs2red.com/",
-      "snippet": "CS2RED — проект игровых серверов в игре Counter Strike 2. У нас доступны режимы: PUBLIC, AWP, MINIGAME, ARENA, …"
-    },
-    {
-      "title": "CS2RED - Официальный Сайт Серверов CS2 (CS:GO) - Главная …",
-      "url": "https://cs2red.net/",
-      "snippet": "CS2RED — проект игровых серверов в игре Counter Strike 2. У нас доступны режимы: PUBLIC, AWP, MINIGAME, ARENA, …"
-    },
-    {
-      "title": "КС2РЕД · cs2red.ru – Telegram",
-      "url": "https://t.me/s/cs2red?before=60",
-      "snippet": "🔥 Время летних скидок на CS2RED! 🔥 В честь июля у нас потрясающая акция - скидка 50% на все услуги нашего проекта! Это …"
-    }
-  ]
+  "sources": []
 }

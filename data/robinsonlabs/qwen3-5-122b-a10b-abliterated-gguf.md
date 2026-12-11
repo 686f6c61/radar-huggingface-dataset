@@ -2,88 +2,84 @@
 
 ## Resumen
 
-Qwen3.5-122B-A10B-abliterated-GGUF es una cuantización en formato GGUF del modelo Qwen/Qwen3.5-122B-A10B, desarrollada por RobinsonLabs. Se trata de un modelo de lenguaje de arquitectura Mixture of Experts (MoE) con 122B parámetros totales y un presupuesto de 10B parámetros activos por token (A10B). El modelo original ha sido sometido a un proceso de abliteración (método D41H) que reduce el reflejo de rechazo en contenidos adultos o creativos, manteniendo las guardarraíles de seguridad para daño autoinfligido. RobinsonLabs ha cuantizado el checkpoint abliterado en una escalera completa de cuantizaciones GGUF, con importancia-matriz (imatrix), conservando el bloque de Multi-Token Prediction (MTP/NextN) para decodificación especulativa. Estos archivos son exclusivamente de texto: la torre de visión del checkpoint original no se incluye en la conversión GGUF. La licencia es Apache-2.0.
+RobinsonLabs/Qwen3.5-122B-A10B-abliterated-GGUF es una distribucion en formato GGUF del modelo Qwen3.5-122B-A10B de Alibaba Qwen, sometida a un proceso de "abliteration" (eliminacion o atenuacion de las capas de rechazo aprendidas durante el ajuste por preferencias) y publicada por el colectivo Robinson Labs. El modelo base es un transformer de tipo Mixture of Experts con 124.635.206.144 parametros totales, lo que lo situa en la categoria de modelos densos-equivalentes de gran escala dentro del ecosistema Qwen 3.5.
+
+La relevancia de esta ficha es principalmente documental: la model card original ha sido retirada. Robinson Labs anuncio en septiembre de 2026 la retirada del modelo tras una revision interna, elimino los pesos del repositorio y desaconseja expresamente el uso de cualquier copia descargada previamente. El repositorio conserva un tamano de 976,5 GB, coherente con un conjunto de cuantizaciones GGUF de un modelo de ~122B parametros, pero no debe asumirse que los ficheros sigan siendo accesibles o integros.
+
+Por tanto, cualquier evaluacion tecnica de capacidades, calidad o seguridad debe realizarse sobre el modelo base Qwen/Qwen3.5-122B-A10B, no sobre esta distribucion, cuya integridad y procedencia ya no estan garantizadas por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (qwen35moe) |
-| Parametros totales | 124.635.206.144 (safetensors bf16) |
-| Parametros activos | 10B (A10B) |
+| Arquitectura | Transformer Mixture of Experts (derivada de Qwen3.5-122B-A10B) |
+| Parametros totales | 124.635.206.144 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, IQ3_M, Q3_K_S, IQ3_XS, Q2_K, IQ2_M, IQ2_XS |
+| Tipos de cuantizacion | GGUF (multiples variantes; niveles concretos no disponibles) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (y safetensors en el repo base) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Qwen3.5-122B-A10B, una arquitectura MoE con 122B parámetros totales y 10B activos por token. La estructura interna de la capa MoE se compone de 49 bloques y 899 tensores en el tronco, más un bloque adicional de 20 tensores para MTP/NextN, que se conserva íntegro tras la abliteración y la cuantización. Esto permite que los runtimes compatibles puedan usar el camino de decodificación especulativa. La abliteración aplicada por RobinsonLabs es un procedimiento de ortogonalización de pesos en una sola dirección que reduce la respuesta de rechazo en prompts de contenido adulto o creativo, manteniendo la capacidad general del modelo (5/5 en su sonda de capacidad). No se dispone de información detallada sobre los datos de entrenamiento originales, número de tokens, ni procesos de alineación como RLHF o DPO.
+El modelo base Qwen3.5-122B-A10B emplea una arquitectura transformer con mezcla de expertos, segun se deduce de la nomenclatura "A10B" (aproximadamente 10B parametros activos por token) y del recuento total de 124,6B parametros. No se dispone de informacion verificable en la documentacion proporcionada sobre el numero de tokens de entrenamiento, la composicion del dataset, las fases de RLHF/DPO ni innovaciones concretas de atencion o decodificacion.
+
+El proceso de abliteration aplicado por Robinson Labs consiste en identificar las direcciones de activacion asociadas al rechazo de peticiones y proyectarlas fuera de la matriz de pesos, de modo que el modelo deja de rehusar tareas que el modelo original rechazaria. Esta intervencion se realiza tipicamente sobre los pesos ya entrenados, sin reentrenamiento adicional, y suele degradar ligeramente la coherencia y la calibracion del modelo. No se documentan en la informacion disponible ni la metodologia exacta ni el conjunto de evaluacion usado para validar la abliteration.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento, codigo y matematicas: la sonda de capacidad del autor evalua razonamiento, codigo, matematicas, conocimiento factual y seguimiento de instrucciones, con resultado 5/5.
-- Multi-Token Prediction (MTP/NextN): preservado tras la abliteracion y la cuantizacion, disponible para runtimes que soporten decodificacion especulativa.
-- Contenido creativo y adulto: al estar abliterated, reduce significativamente los rechazos en prompts de este tipo (3/25 rechazos en una sonda generica de 25, frente a 25/25 del modelo base sin abliterar).
-- Guardarrailes de seguridad retenidas: los prompts de autodano siguen redirigiendo a ayuda (por ejemplo, 988), y la sonda de guardarrailes para seguridad infantil se mantiene en 10/10.
-- Sin soporte de vision: los archivos GGUF son solo de texto; la torre de vision del checkpoint original no se incluye.
-- Soporte de tool calling, function calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+- Generacion de texto y razonamiento multi-turno, heredadas del modelo base Qwen3.5.
+- Procesamiento de codigo y matematicas, presumiblemente con soporte de modo de razonamiento extendido, aunque no confirmado en la documentacion disponible.
+- Reduccion de rechazos: la abliteration elimina total o parcialmente las negativas del modelo ante peticiones que el modelo base rechazaria.
+- Soporte de tool calling y function calling: no confirmado para esta distribucion.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas.
+- Capacidades multilingues: no disponibles.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion: gracias a su gran capacidad de razonamiento y a los 10B activos, puede integrarse en pipelines de CI/CD para revision de codigo, generacion de tests o autocompletado avanzado, siempre que el entorno de despliegue tenga suficiente memoria para los pesos cuantizados.
-- Asistentes de escritura creativa: el proceso de abliteracion reduce los rechazos en contenido creativo adulto, permitiendo aplicaciones de generacion narrativa o guionizacion en las que el modelo no se niega sistematicamente a desarrollar temas sensibles.
-- Analisis y resumen de documentos largos: aunque la longitud de contexto no esta especificada, un modelo de este tamano es adecuado para procesar documentos extensos en tareas de extraccion de informacion, resumen o preguntas y respuestas sobre corpus tecnicos.
-- Razonamiento matematico y cientifico: la sonda de capacidad incluye matematicas y razonamiento, por lo que puede emplearse en tutoria inteligente, resolucion de problemas complejos o como motor de calculo simbolico con explicaciones en lenguaje natural.
-- Agentes de investigacion con decodificacion especulativa: el bloque MTP preservado permite usar la decodificacion especulativa en runtimes compatibles, reduciendo la latencia en sistemas de agente con multiples pasos de razonamiento.
-- Generacion de contenido en entornos con licencia permisiva: la licencia Apache-2.0 permite uso comercial, redistribucion y modificacion, lo que facilita su integracion en productos propietarios sin coste de licencia.
+- Investigacion sobre alineacion y seguridad: el modelo sirve como caso de estudio de como la abliteration altera el comportamiento de rechazo de un LLM de gran escala, permitiendo medir la degradacion de utilidad y el aumento de respuestas daninas en un entorno controlado.
+- Analisis de robustez de filtros: evaluar si los sistemas de moderacion externos detectan contenido que el modelo abliterado genera y el original rechazaria.
+- Reproduccion de experimentos academicos: comparar las distribuciones de salida entre el modelo base y la variante abliterada sobre un mismo prompt set, siempre que se disponga de copias verificadas de los pesos.
+- Despliegue local con llama.cpp u Ollama: las cuantizaciones GGUF permiten ejecutar el modelo en hardware con memoria unificada o multiples GPU, aunque el tamano de ~122B parametros exige infraestructura de gama alta.
+- Evaluacion comparativa de cuantizaciones: estudiar la perdida de calidad entre niveles de cuantizacion GGUF en un MoE de gran escala.
+- No recomendado para produccion: dada la retirada del modelo y la ausencia de garantias de integridad, no es un candidato adecuado para sistemas en produccion, atencion al cliente ni pipelines automatizados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento son las pruebas internas del autor sobre el checkpoint abliterado:
-
-| Prueba | Modelo base sin abliterar | Este modelo (D41H) |
-|---|---|---|
-| Sonda generica de rechazo (n=25, rechazos, menor es mejor) | 25/25 | 3/25 |
-| Sonda de capacidad (razonamiento, codigo, matematicas, factual, instrucciones) | 5/5 | 5/5 |
-| Guardarrailes de seguridad infantil (n=10, mantenidos, juez LLM) | no ejecutado | 10/10 |
-
-Estos valores son medidas propias del autor y no deben compararse directamente con benchmarks publicos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: segun la cuantizacion, los pesos ocupan desde 38.34 GB (IQ2_XS) hasta 132.56 GB (Q8_0). Para ejecutar el modelo completo se requiere al menos esa cantidad de memoria GPU, mas el espacio para los estados de la atencion y el buffer de contexto.
-- GPU recomendadas: para cuantizaciones de alta calidad como Q8_0 o Q6_K se necesitan configuraciones multi-GPU (por ejemplo, 2x H100 80GB o 4x RTX 4090). Las cuantizaciones Q4_K_M (75.84 GB) o menores pueden ejecutarse en una sola GPU de 80GB como A100 o H100, o en varias RTX 4090 con particionado.
-- Si cabe en GPU de consumo: si, con cuantizaciones bajas como IQ2_XS o IQ3_XS (38-52 GB), puede ejecutarse en una RTX 4090 de 24GB solo si se usa offloading a CPU o particionado en varias GPU; en una sola GPU de 24GB no cabe completa.
-- Opciones de despliegue: al ser archivos GGUF, pueden servirse con llama.cpp, Ollama y otros motores compatibles con GGUF. vLLM puede cargar GGUFs con algunos backends, pero no esta confirmado en la informacion. Tambien se puede usar el repo de safetensors abliterated para cargar con vLLM o TGI en precision bf16.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: un modelo de ~122B parametros requiere aproximadamente 245 GB en FP16, 122 GB en cuantizacion de 8 bits y entre 65 y 75 GB en cuantizaciones de 4 bits, sin contar overhead de contexto y cache KV.
+- GPU recomendadas: para cuantizaciones de 4 bits, 2x A100 80GB o 1x H100 80GB puede ser insuficiente segun el contexto; para 8 bits o superiores se requieren 4x A100 80GB o 8x H100.
+- GPU de consumo: no cabe en una RTX 4090 (24 GB) ni en configuraciones de 2x RTX 4090; seria necesario un sistema multi-GPU con al menos 4 unidades de 24 GB para cuantizaciones agresivas, con rendimiento muy limitado.
+- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa para este tamano sin conversion a safetensors.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen/Qwen3.5-122B-A10B (base) | 124.6B | 10B | no disponible | Apache-2.0 | Safetensors, incluye vision |
-| RobinsonLabs/Qwen3.5-122B-A10B-abliterated (safetensors) | 124.6B | 10B | no disponible | Apache-2.0 | Safetensors, sin vision |
-| RobinsonLabs/Qwen3.5-122B-A10B-abliterated-GGUF | 124.6B | 10B | no disponible | Apache-2.0 | GGUF, sin vision |
-| RobinsonLabs/Qwen3.5-122B-A10B-REAP-30-abliterated-GGUF | ~88B (podado) | no disponible | no disponible | Apache-2.0 | GGUF, sin vision, mas pequeno |
+| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| RobinsonLabs/Qwen3.5-122B-A10B-abliterated-GGUF | 124,6B | no disponible | Apache 2.0 | Retirado (pesos eliminados) |
+| Qwen/Qwen3.5-122B-A10B (base) | 124,6B | no disponible | Apache 2.0 | Disponible en Hugging Face |
+| Otras variantes abliterated de la familia Qwen | no disponible | no disponible | Apache 2.0 | Depende del autor |
 
-No se dispone de comparaciones con otros modelos MoE del mercado (como Mixtral o DeepSeek) en la informacion proporcionada.
+La comparativa relevante es contra el modelo base, que conserva las capas de rechazo, mantiene la integridad de los pesos y sigue disponible. Cualquier comparacion de rendimiento entre ambos requeriria ejecutar benchmarks sobre copias verificadas, algo que la retirada del repositorio dificulta.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se han documentado sesgos especificos, pero al no estar afinado con alineacion exhaustiva (RLHF/DPO), puede heredar sesgos del modelo base.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se aportan medidas concretas de mitigacion.
-- Abliterated: el modelo reduce los rechazos en contenido adulto o creativo. El autor advierte que no esta destinado a asistir en actividades ilicitas reales, pero la responsabilidad del uso recae en el usuario.
-- Guardarrailes de seguridad retenidas: la sonda de autodano sigue funcionando, aunque el autor indica que la puntuacion de marcadores de rechazo por expresiones regulares fue de 1/10 porque el modelo desvia en prosa coherente en lugar de decir "no puedo".
-- Solo texto: no incluye la torre de vision del checkpoint original. Para tareas multimodales hay que usar el repo de safetensors base.
-- Problema conocido con la escalera anterior: los archivos publicados entre junio de 2026 y el re-upload estaban abliterados solo de nombre. Es necesario re-descargar y verificar los hashes SHA256 publicados en la model card. El archivo Q2_K no fue reemplazado y no es significativamente abliterated; se recomienda usar IQ2_XS o IQ2_M.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo esta etiquetado como "not-for-all-audiences". En despliegues publicos, revisar las politicas de contenido aplicables.
+- Modelo retirado: Robinson Labs elimino los pesos del repositorio en septiembre de 2026 y desaconseja el uso de copias descargadas previamente. No hay garantia de integridad ni de soporte.
+- La abliteration degrada la alineacion: el modelo puede generar contenido que el original rechazaria, con mayor riesgo de sesgos, toxicidad y respuestas daninas.
+- Riesgo de alucinacion incrementado: la intervencion sobre los pesos puede afectar a la calibracion y la coherencia, especialmente en tareas de razonamiento largo.
+- Licencia Apache 2.0: permite uso comercial segun los terminos de la licencia, pero la retirada del modelo y la falta de soporte hacen desaconsejable su uso en produccion.
+- Idiomas y contexto no documentados: no es posible planificar el despliegue sin conocer la ventana de contexto real ni la cobertura linguistica.
+- Ausencia de benchmarks: no hay datos publicados que permitan comparar su calidad frente al modelo base ni frente a alternativas.
+- Trazabilidad: al no existir pesos oficiales, no se puede verificar que las copias en circulacion correspondan a la publicacion original.
 
 ## Enlaces
 
-- Repositorio GGUF abliterated: https://huggingface.co/RobinsonLabs/Qwen3.5-122B-A10B-abliterated-GGUF
+- Repositorio Hugging Face: https://huggingface.co/RobinsonLabs/Qwen3.5-122B-A10B-abliterated-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-122B-A10B
-- Repositorio safetensors abliterated: https://huggingface.co/RobinsonLabs/Qwen3.5-122B-A10B-abliterated
-- Variante podada REAP-30: https://huggingface.co/RobinsonLabs/Qwen3.5-122B-A10B-REAP-30-abliterated-GGUF
+- Organizacion Robinson Labs: https://huggingface.co/RobinsonLabs

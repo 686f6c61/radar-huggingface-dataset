@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "datumsteve/Qwen4-35B-A3B-Unbound-MLX-8bit",
+  "slug": "datumsteve-qwen4-35b-a3b-unbound-mlx-8bit",
+  "author": "datumsteve",
+  "url": "https://huggingface.co/datumsteve/Qwen4-35B-A3B-Unbound-MLX-8bit",
+  "created_at": "2026-12-11T19:45:47.000Z",
+  "updated_at": "2026-12-11T19:51:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen4_moe",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 36342803091,
+  "parameters_human": "36.34B",
+  "storage_bytes": 60834076946,
+  "storage_human": "60.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

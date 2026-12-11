@@ -2,99 +2,88 @@
 
 ## Resumen
 
-`Qualzz20/afv_fiber_9um` es un modelo de segmentación semántica 3D construido con nnU-Net y publicado en Hugging Face por el usuario Qualzz20 (Zechosen). Se trata de un ajuste fino (*fine-tuning*) del modelo `scrollprize/fiber_hz_vt`, desarrollado en el contexto del Vesuvius Challenge, la iniciativa que busca leer los papiros carbonizados de Herculano a partir de tomografías de rayos X sin abrirlos físicamente.
+AFV Fiber 9um es un modelo de segmentación 3D de fibras de papiro, desarrollado por el usuario Qualzz20 y afinado a partir de scrollprize/fiber_hz_vt. No es un modelo de lenguaje: es una red de segmentación volumétrica basada en nnU-Net, entrenada en el contexto del Vesuvius Challenge para detectar la estructura de fibras (verticales y horizontales) en tomografías de rollos de papiro carbonizados. El modelo se distribuye con licencia Apache 2.0 y un tamaño de repositorio de 0,6 GB, lo que corresponde únicamente al backbone de segmentación exportado.
 
-El modelo resuelve un problema muy concreto dentro de ese flujo de trabajo: identificar y clasificar las fibras del papiro (verticales, horizontales y sus intersecciones) en volúmenes de tomografía. Conocer la orientación de las fibras es un paso previo imprescindible para aplanar (*unwrap*) virtualmente el rollo de papiro y poder reconstruir su superficie para la lectura posterior del texto.
+La relevancia del modelo radica en su especialización a resolución nativa de aproximadamente 8,64 o 9,362 µm por vóxel, combinando CT original y CT Volcomp q8 en rejilla nativa. Incorpora pérdidas auxiliares de línea central (centreline) y afinidad, junto con aumento geométrico por compresión, para mejorar la detección de fibras en volúmenes deformados. El autor declara explícitamente que no se reclama precisión sobre un conjunto de test independiente, y que la validación con pseudo-etiquetas de profesor ancestral no constituye verdad de referencia.
 
-La aportación específica de este repositorio es el ajuste sobre escaneos nativos a resolución de aproximadamente 9 µm (8,64 µm y 9,362 µm), frente a la resolución para la que fue entrenado el modelo base. Mantiene la misma arquitectura, las mismas cuatro clases de salida y el mismo diseño de archivos, de modo que las herramientas que cargan `fiber_hz_vt` pueden cargar este repositorio sin cambios. El repositorio ocupa 0,6 GB, no registra descargas ni valoraciones, y se distribuye bajo licencia Apache-2.0.
+El modelo se publica como pesos finales V6 (EMA en el paso 7624), no como el mejor EMA de la ejecución (paso 2624). Su uso previsto es la inferencia sobre volúmenes CT con ventanas de 128³ y solapamiento, orientada a pipelines de investigación arqueológica digital y reconstrucción de textos en rollos de Herculano.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | nnU-Net (red U-Net 3D de segmentación semántica, arquitectura heredada de `scrollprize/fiber_hz_vt`) |
+| Arquitectura | nnU-Net (backbone de segmentación 3D); solo se exporta el backbone |
 | Parametros totales | no disponible |
-| Parametros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no aplicable (modelo de segmentación de volúmenes, no generativo) |
-| Tipos de cuantizacion | no disponible (no se publican pesos cuantizados) |
-| Idiomas soportados | no aplicable (la entrada son volúmenes de tomografía, no texto) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible; el autor indica que mantiene "misma arquitectura, clases y diseño de archivos" que `scrollprize/fiber_hz_vt` |
-| Modelo base | `scrollprize/fiber_hz_vt` (fine-tuning) |
-| Clases de salida | 0 = fondo, 1 = fibra vertical, 2 = fibra horizontal, 3 = intersección |
-| Resolución de entrenamiento | 8,64 µm y 9,362 µm (escaneos nativos de rollo completo) |
-| Resolución de evaluación | solo ~9 µm nativos |
-| Test-time augmentation | *Mirroring* activado por defecto (aprox. 8× más lento); desactivable con `--disable_tta` |
-| Tamano del repositorio | 0,6 GB |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-09-30 (según Hugging Face) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; ventana de inferencia de 128³ vóxeles |
+| Tipos de cuantizacion | no disponible; inferencia en BF16 según la comparación publicada |
+| Idiomas soportados | no aplica (modelo de visión/segmentación, sin capacidades lingüísticas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (repositorio de 0,6 GB; formato concreto no especificado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el esquema de nnU-Net, un *pipeline* de segmentación que configura automáticamente la topología de la red, el preprocesado y las estrategias de entrenamiento a partir de las propiedades del dataset. La arquitectura subyacente es una U-Net 3D con conexiones residuales entre codificador y decodificador, adecuada para segmentación voxel a voxel de volúmenes de imagen médica o, en este caso, de tomografía de papiros. El autor no publica el recuento de parámetros, el número de tokens de entrenamiento (concepto no aplicable) ni detalles de la función de pérdida o del número de épocas.
+El modelo es un nnU-Net adaptado a segmentación volumétrica de fibras, afinado desde scrollprize/fiber_hz_vt. La salida conserva el diseño del modelo base con cuatro clases: fondo, fibra vertical, fibra horizontal e intersección. La clase 3 (intersección) no recibió objetivos positivos de fine-tuning y fue penalizada en vóxeles conocidos de clases 0, 1 y 2, por lo que el autor advierte que no debe usarse como detector de intersecciones validado.
 
-El ajuste fino se realizó sobre escaneos nativos de rollo completo a dos resoluciones: 9,362 µm (papiros PHerc0125, PHerc0191, PHerc0211, PHerc0257 y PHerc0358) y 8,64 µm (PHerc0175A, PHerc0268, PHerc0306B, PHerc0800 y PHerc1447). El papiro PHerc0813 se reservó exclusivamente para validación y PHerc0343 no se utilizó en ningún momento. Un punto crítico para interpretar los resultados es que las etiquetas de entrenamiento son *pseudo-etiquetas* automáticas, no verificadas por anotadores humanos, y que las regiones de intersección se ignoraron durante el entrenamiento. La *test-time augmentation* por espejo está activada por defecto y, según el autor, mejora visiblemente las predicciones a costa de multiplicar por aproximadamente 8 el tiempo de inferencia; para priorizar la velocidad puede desactivarse con `--disable_tta` en `nnUNetv2_predict` o en `vesuvius.predict`.
+El entrenamiento sigue una linaje explícito: inicial, expanded-01, PHerc0358 completo (V3), multirrollo (V4), corpus expandido (V5) y aumento centrado en centro/vacío (V6). Se emplearon pseudo-etiquetas parciales automáticas, pérdidas auxiliares de línea central y afinidad, y aumento geométrico por compresión, que es distinto del códec de almacenamiento de la fuente. Los escaneos de entrenamiento abarcan los papiros PHerc0125, 0175A, 0191, 0211, 0257, 0268, 0306B, 0358, 0800 y 1447. El corpus final V5/V6 contiene 356 regiones de entrenamiento, de las cuales PHerc0125 aporta 25 (7,02%) y 7,863 de 99,526 metros de fibras pseudo-etiquetadas (7,90%). El muestreador V6 selecciona uniformemente entre nueve rollos, con una cuota esperada del 11,11% para PHerc0125. PHerc0813 y regiones separadas de PHerc1447 se usan como validación de pseudo-etiquetas de profesor ancestral, no como verdad de referencia independiente.
 
 ## Capacidades
 
-- Segmentación semántica 3D de volúmenes de tomografía de papiros de Herculano, voxel a voxel, en cuatro clases: fondo, fibra vertical, fibra horizontal e intersección.
-- Detección de la orientación de las fibras del papiro, información necesaria para el aplanado virtual del rollo.
-- Compatibilidad directa con el ecosistema de `scrollprize/fiber_hz_vt`: mismos *checkpoints* de nnU-Net, mismas clases y mismo diseño de archivos.
-- Inferencia con *test-time augmentation* por espejo configurable (activada por defecto, desactivable para acelerar).
-- Ejecución mediante las herramientas del ecosistema nnU-Net (`nnUNetv2_predict`) y mediante `vesuvius.predict`.
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión general, *tool calling*, capacidades de agente, soporte multilingüe ni ninguna capacidad multimodal fuera del dominio de imagen volumétrica para el que fue entrenado.
+- Segmentación 3D de fibras verticales y horizontales en tomografías de papiros carbonizados.
+- Detección de estructura de fibras a resolución nativa de 8,64 o 9,362 µm por vóxel.
+- Inferencia por ventanas de 128³ vóxeles con solapamiento y mezcla gaussiana de probabilidades.
+- Soporte de espejado (mirroring) en tiempo de test, con compromiso entre velocidad y predicciones no cuantificado.
+- Compatibilidad con normalización de cargador, precisión y espejado configurables en inferencia.
+- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No dispone de modo thinking, visión general, audio ni generación de texto.
 
 ## Casos de uso
 
-- Segmentación de fibras en escaneos nativos de ~9 µm: es el caso de uso principal y el único evaluado por el autor. Se aplica directamente sobre volúmenes de tomografía de rollo completo para obtener una máscara con las cuatro clases de fibras.
-- Preprocesado para el *unwrapping* de papiros: la máscara de fibras verticales y horizontales alimenta los algoritmos de aplanado que reconstruyen la superficie del rollo; sin una detección fiable de fibras, la reconstrucción geométrica es inviable.
-- Sustitución directa del modelo base `fiber_hz_vt` en *pipelines* existentes: al mantener el mismo diseño de archivos y las mismas clases, un equipo que ya use `fiber_hz_vt` puede apuntar sus scripts a este repositorio sin reescribir código, siempre que trabaje con escaneos de ~9 µm.
-- Procesamiento por lotes a escala de rollo completo: dado que la inferencia con TTA es unas 8× más lenta, en campañas de segmentación masiva puede ejecutarse con `--disable_tta` para reducir el coste computacional, aceptando la pérdida de calidad descrita por el autor.
-- Detección de intersecciones de fibras: el modelo emite una clase específica para intersecciones (clase 3). Conviene tratarla con cautela porque esas regiones se ignoraron en el entrenamiento, pero la salida puede usarse como señal preliminar para inspección manual.
-- Investigación en el Vesuvius Challenge: como componente reproducible de experimentos de segmentación a resolución intermedia, permite comparar el efecto del ajuste fino frente al modelo base sobre un mismo conjunto de escaneos.
-- Control de calidad y validación cruzada entre escaneos de distinta resolución: al haberse entrenado con dos resoluciones nativas (8,64 µm y 9,362 µm), puede emplearse para comprobar la coherencia de las máscaras generadas por otros modelos sobre los mismos rollos.
+- Reconstrucción de textos en rollos de Herculano: el modelo segmenta las fibras del papiro en volúmenes CT para que las capas puedan aplanarse y virtualmente desenrollarse, paso previo a la lectura de la tinta.
+- Investigación arqueológica digital: permite generar mapas de fibras verticales y horizontales sobre escaneos de múltiples papiros (PHerc0125, 0175A, 0191, etc.) para comparar estructura entre rollos.
+- Validación de pipelines de segmentación: sirve como referencia afinada frente al modelo base scrollprize/fiber_hz_vt en experimentos con ventanas de 128³ y distintas estrategias de solapamiento.
+- Preprocesado para modelos de detección de tinta: las predicciones de fibras pueden alimentar etapas posteriores de alineación de capas y detección de escritura.
+- Análisis de deformaciones por compresión: el aumento geométrico por compresión usado en entrenamiento hace al modelo adecuado para volúmenes con papiro deformado, aunque sin métrica de precisión declarada.
+- Docencia y reproducción científica: el repositorio de entrenamiento documenta configuraciones y procedencia, lo que facilita reproducir el flujo con entradas congeladas y checkpoints padre.
+- Evaluación comparativa cualitativa: la comparación 3D publicada sobre un cubo de 256³ en PHerc0125 permite contrastar visualmente el modelo frente al HZ/VT original con umbral de confianza del 60%.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La *model card* indica únicamente que el modelo se evaluó sobre escaneos nativos de ~9 µm y que PHerc0813 se reservó para validación, pero no incluye métricas cuantitativas (Dice, IoU, precisión por clase, etc.) ni comparaciones numéricas con el modelo base. El autor sí afirma cualitativamente que la *test-time augmentation* por espejo produce predicciones "visiblemente mejores" con un coste aproximado de 8× en tiempo de inferencia.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no se reclama precisión sobre un test independiente y que la comparación visual sobre PHerc0125 es cualitativa, no un benchmark de exactitud en datos reservados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se publican requisitos de memoria ni el tamaño de *patch* empleado.
-- GPU recomendadas: no disponible. Al ser un modelo nnU-Net 3D, en la práctica se beneficia de GPUs con memoria suficiente para el volumen de inferencia por teselas; el autor no especifica modelos concretos.
-- Viabilidad en GPU de consumo: no disponible. Depende del tamaño de *patch* y de la estrategia de teselado configurada, que no se documenta.
-- Opciones de despliegue: `nnUNetv2_predict` (desactivando TTA con `--disable_tta` si se necesita velocidad) y `vesuvius.predict`, tal y como indica la *model card*. No aplican vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput estimados: no disponible. El único dato cuantitativo aportado es la penalización relativa de la TTA (aproximadamente 8× más lenta con *mirroring* activado que desactivado).
-- Tamano en disco: el repositorio ocupa 0,6 GB, por lo que el almacenamiento no supone una restricción relevante.
+- VRAM estimada para inferencia: no disponible; el repositorio pesa 0,6 GB y la comparación publicada usa precisión BF16 con ventanas de 128³.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño del backbone (0,6 GB) sugiere que podría caber en GPU de consumo, pero no hay dato verificado.
+- Opciones de despliegue: no disponible; el modelo es un backbone nnU-Net, por lo que el despliegue habitual sería mediante el framework nnU-Net, no mediante vLLM, llama.cpp u Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Resolucion objetivo | Clases | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `Qualzz20/afv_fiber_9um` | nnU-Net (fine-tuning) | ~9 µm (8,64 y 9,362 µm) | 4 (fondo, fibra vertical, fibra horizontal, intersección) | Apache-2.0 | Hugging Face, 0 descargas |
-| `scrollprize/fiber_hz_vt` | nnU-Net | resolución original del modelo base, no especificada | 4 (mismas clases) | no disponible | Hugging Face (modelo base) |
-| Otros modelos de segmentación de fibras para Vesuvius | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Arquitectura | Contexto/ventana | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| AFV Fiber 9um (este) | nnU-Net 3D afinado | 128³ vóxeles | Apache 2.0 | Hugging Face, 0 descargas |
+| scrollprize/fiber_hz_vt | nnU-Net 3D (modelo base) | no disponible | no disponible | Hugging Face (modelo base) |
+| Otros modelos del Vesuvius Challenge | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre alternativas adicionales de la misma categoría (segmentación de fibras en tomografía de papiros) en la información proporcionada, ni de métricas que permitan comparar rendimiento entre el modelo base y este ajuste fino.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Etiquetas de baja garantía: el entrenamiento usa *pseudo-etiquetas* automáticas, no verificadas por personas, lo que introduce ruido en el objetivo de aprendizaje y limita el techo de calidad alcanzable.
-- Clase de intersección poco fiable: las regiones de intersección se ignoraron durante el entrenamiento, por lo que las predicciones de la clase 3 deben tratarse con especial cautela.
-- Dominio de evaluación muy restringido: el autor indica explícitamente que el modelo solo se ha evaluado en escaneos nativos de ~9 µm. No hay evidencia de comportamiento correcto en otras resoluciones o modalidades.
-- Generalización no verificada: los datos de entrenamiento proceden de un conjunto concreto de papiros de la colección de Herculano. No se documenta su comportamiento en rollos de otras colecciones ni en papiros no vistos; PHerc0343 no se utilizó nunca y PHerc0813 se reservó solo para validación.
-- Coste de inferencia elevado por defecto: la *test-time augmentation* por espejo multiplica por ~8 el tiempo de cómputo, lo que puede ser prohibitivo en procesamiento a gran escala si no se desactiva.
-- Ausencia de métricas publicadas: no hay cifras de Dice, IoU ni precisión por clase, lo que impide estimar objetivamente la calidad frente al modelo base.
-- Sin validación por la comunidad: el repositorio acumula 0 descargas y 0 valoraciones, por lo que no existe retroalimentación externa sobre su comportamiento real.
-- Licencia: Apache-2.0 permite uso comercial y modificación, con obligación de conservar los avisos de licencia y de atribución correspondientes. Conviene verificar, no obstante, las condiciones del modelo base y de los datos de origen del Vesuvius Challenge.
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta *tool calling* ni agentes, y no debe evaluarse con benchmarks tipo MMLU, HumanEval o GSM8K.
+- La clase 3 (intersección) no fue validada: no recibió objetivos positivos de fine-tuning y fue penalizada en vóxeles de clases 0, 1 y 2; no debe usarse como detector de intersecciones.
+- No se declara precisión sobre un test independiente; la validación con pseudo-etiquetas de profesor ancestral (PHerc0813 y PHerc1447) no es verdad de referencia.
+- La comparación visual sobre PHerc0125 es cualitativa y el cubo mostrado pertenece a un rollo presente en el corpus de entrenamiento, aunque sin solapamiento con cajas de regiones de entrenamiento V4–V6; no establece independencia respecto al preentrenamiento del modelo base.
+- El espejado en inferencia es opcional y su desactivación intercambia velocidad por predicciones sin una afirmación cuantificada de precisión.
+- Los planes de inferencia pueden diferir del entrenamiento en normalización del cargador, precisión y espejado.
+- El archivo de entrenamiento excluye la caché de CT y la infraestructura de orquestación; la reconstrucción exacta requiere entradas congeladas y checkpoints padre no incluidos.
+- Solo se exporta el backbone de segmentación, no el pipeline completo.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías de exactitud para producción.
+- No es un modelo de lenguaje: no admite prompts textuales, tool calling ni razonamiento; cualquier uso fuera de segmentación volumétrica es inadecuado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Qualzz20/afv_fiber_9um
+- Hugging Face: https://huggingface.co/Qualzz20/afv_fiber_9um
 - Modelo base: https://huggingface.co/scrollprize/fiber_hz_vt
-- Perfil del autor en Hugging Face: https://huggingface.co/Qualzz20
-- Repositorio GitHub del Edge AI Model Zoo (Texas Instruments): https://github.com/TexasInstruments/edgeai-modelzoo (resultado de búsqueda no relacionado con este modelo)
-- GGUF Model Discovery: https://local-ai-zone.github.io/ (resultado de búsqueda no relacionado con este modelo)
-- Hugging Face Viewer: https://hfviewer.com/ (resultado de búsqueda no relacionado con este modelo)
-- OpenModelDB: https://openmodeldb.info/ (resultado de búsqueda no relacionado con este modelo)
+- Repositorio de entrenamiento: https://github.com/Qualzz/afv-fiber-9um-training
+- Procedencia de la comparación: https://github.com/Qualzz/afv-fiber-9um-training/blob/main/docs/COMPARISON.md

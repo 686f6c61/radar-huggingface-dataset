@@ -2,94 +2,92 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantizacion GGUF del modelo Mistral-Small-3.2-24B-Instruct-2506-SOM-heretic, una variante "abliterated" (tambien etiquetada como "heretic" y "uncensored") del Mistral Small 3.2 24B Instruct de Mistral AI, publicada por el usuario richardyoung. El modelo original es un transformer denso de 24B parametros con capacidad de vision y una ventana de contexto de 128.000 tokens; esta version ha sido modificada mediante tecnicas de abliteration para eliminar los mecanismos de rechazo, de ahi las etiquetas uncensored y heretic.
+Mistral-Small-3.2-24B-Instruct-2506-SOM-heretic-GGUF es una cuantizacion en formato GGUF del modelo richardyoung/Mistral-Small-3.2-24B-Instruct-2506-SOM-heretic, un derivado del Mistral Small 3.2 24B Instruct de Mistral AI publicado en junio de 2025. El autor, richardyoung, ha aplicado tecnicas de "abliteration" (eliminacion de direcciones de rechazo en el espacio de activaciones) y ha generado cuantizaciones con imatrix para su uso con llama.cpp y Ollama. El modelo resultante es una variante sin censura ("uncensored") orientada a investigacion sobre alineamiento y seguridad.
 
-La relevancia de esta ficha es doble: por un lado documenta un modelo de la familia Mistral Small 3.x, que es una de las opciones densas de 24B mas eficientes para despliegue en una sola GPU; por otro, advierte de que se trata de una modificacion no oficial con fines de investigacion, distribuida unicamente en formato GGUF para llama.cpp y Ollama, con acceso restringido (gated) y sin datos de benchmarks publicados en la informacion disponible.
+La relevancia de esta ficha reside en que documenta un caso de modelo derivado con licencia Apache 2.0 pero con acceso restringido en Hugging Face, lo que anade una capa de friccion practica. El modelo base Mistral Small 3.2 incorpora vision (un encoder de imagenes sobre el transformer de texto) y una ventana de contexto de 128.000 tokens, aunque en esta variante GGUF la informacion disponible no detalla si la torre de vision se preserva o se elimina durante la cuantizacion.
 
-El autor no proporciona model card detallada en la informacion disponible: los datos tecnicos que se recogen a continuacion provienen de las etiquetas del repositorio, del modelo base declarado y de las caracteristicas conocidas de la familia Mistral Small 3.x. Cualquier dato no confirmado se marca explicitamente como "no disponible".
+Con 23.572.403.200 parametros (23,57 mil millones) y un tamano de repositorio de 75,5 GB, el modelo esta pensado para despliegue local en GPU de consumo alta o estaciones de trabajo con multiples GPU. La licencia Apache 2.0 del modelo base permite uso comercial, pero la naturaleza "abliterated" y la ausencia de evaluaciones de seguridad publicadas en la informacion disponible son factores criticos a considerar antes de un despliegue en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Mistral Small 3.x), con vision; detalles exactos de capas y atencion no disponibles |
-| Parametros totales | 23.572.403.200 (23,57B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 128.000 tokens (heredado del Mistral Small 3.2 base; no confirmado en esta cuantizacion) |
-| Tipos de cuantizacion | GGUF con imatrix; niveles concretos no disponibles en la informacion proporcionada |
-| Idiomas soportados | en (segun etiqueta del repo); el modelo base es multilingue, pero esta ficha solo declara ingles |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp, Ollama); repo de 56,2 GB |
-| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
-| Modelo base | richardyoung/Mistral-Small-3.2-24B-Instruct-2506-SOM-heretic |
-| Descargas / likes | 202 descargas, 0 likes |
+| Arquitectura | Transformer decoder-only (derivado de Mistral Small 3.2, con torre de vision en el modelo base; no confirmado en la variante GGUF) |
+| Parametros totales | 23.572.403.200 (23,57 B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Mistral Small 3.2 declara 128.000 tokens) |
+| Tipos de cuantizacion | GGUF con imatrix (variantes Q2 a Q8 y posiblemente F16, segun convencion del autor; no se detalla la lista exacta) |
+| Idiomas soportados | Ingles (segun la model card); el modelo base declara multilingue pero esta ficha no lo confirma |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp, Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente pertenece a la familia Mistral Small 3.x: un transformer denso de aproximadamente 24.000 millones de parametros, disenado para inferencia de baja latencia en una sola GPU, con soporte de entrada de imagen (vision) y una ventana de contexto de 128.000 tokens. Sobre esa base, el autor ha aplicado un proceso de abliteration (eliminacion de direcciones de activacion asociadas al rechazo) que da lugar a la variante "heretic", y posteriormente ha generado cuantizaciones GGUF con imatrix, el metodo de cuantizacion con matriz de importancia de llama.cpp que reduce la perdida de calidad en bits bajos.
+El modelo base es Mistral Small 3.2 24B Instruct (2506), un transformer decoder-only denso de 23,57 mil millones de parametros entrenado por Mistral AI. Mistral Small 3.2 incorpora un encoder de vision para entrada de imagenes y esta disenado para tareas de instruccion con contexto largo. Sobre esa base, el autor richardyoung aplico una tecnica de abliteration (eliminacion de la direccion de rechazo en las activaciones residuales) para producir la variante "heretic", que elimina los mecanismos de rechazo aprendidos durante el alineamiento. El sufijo "SOM" en el nombre no se explica en la informacion disponible.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO en esta variante concreta. Tampoco se documenta el procedimiento exacto de abliteration (capas intervenidas, magnitud de la proyeccion, calibracion). El modelo base Mistral Small 3.2 Instruct si incorpora un post-entrenamiento orientado a instrucciones y function calling por parte de Mistral AI, pero las modificaciones posteriores del autor no estan descritas en la informacion disponible.
+La cuantizacion se realizo con imatrix (importance matrix), una tecnica que calibra los pesos de cuantizacion usando un dataset de calibracion para minimizar la perdida de calidad en precisiones bajas. No se dispone de informacion sobre el dataset de calibracion empleado, el numero de tokens de entrenamiento del modelo base ni los detalles del proceso de abliteration (capas afectadas, magnitud de la proyeccion). Tampoco se confirma si la torre de vision del modelo base se conserva tras la conversion a GGUF, lo cual es relevante porque llama.cpp ha ido incorporando soporte multimodal de forma progresiva pero no todas las variantes lo preservan.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con plantilla de chat compatible con el formato Mistral Instruct.
-- Razonamiento y matematicas de nivel medio-alto, heredados del modelo base de 24B.
-- Generacion de codigo y soporte de function calling / tool calling (capacidad del base; no verificada tras la modificacion).
-- Capacidad de vision en el modelo base (Mistral Small 3.2 es multimodal); la preservacion de esta capacidad en la cuantizacion GGUF no esta confirmada en la informacion disponible.
-- Multilingue en el modelo original; este repo declara solo ingles en sus etiquetas.
-- Modo "uncensored": la abliteration elimina parte de los rechazos del modelo original, lo que cambia el perfil de respuesta en temas sensibles.
-- No se documenta modo thinking explicito ni etiquetas think en este repositorio.
+- Generacion de texto conversacional multi-turno en ingles.
+- Razonamiento y respuesta a instrucciones heredadas del modelo base Mistral Small 3.2 Instruct.
+- Generacion de codigo y matematicas (capacidad del modelo base, no verificada en esta variante).
+- Posible soporte de vision si la torre multimodal se preserva en el GGUF (no confirmado).
+- Tool calling y function calling: el modelo base lo soporta; esta variante no documenta si lo mantiene tras la abliteration.
+- Modo "uncensored": responde a peticiones que el modelo base rechazaria, por diseno de la abliteration.
+- Capacidades multilingues: no confirmadas en esta variante; la model card solo declara ingles.
+- No se documentan capacidades de agente, razonamiento multi-paso explicito ni modo thinking.
 
 ## Casos de uso
 
-- Investigacion sobre abliteration y alineacion: permite estudiar como cambia el comportamiento del modelo al eliminar direcciones de rechazo, comparando respuestas con el Mistral Small 3.2 Instruct original en el mismo conjunto de prompts.
-- Evaluacion de robustez y red teaming: util para medir la eficacia de filtros de seguridad externos, ya que el modelo genera contenido que el base rechazaria; debe desplegarse en entornos aislados.
-- Despliegue local en una sola GPU consumer o workstation: al estar en GGUF, se puede ejecutar con llama.cpp u Ollama en equipos con 24-48 GB de VRAM segun cuantizacion, sin necesidad de infraestructura de datacenter.
-- Generacion de texto creativo sin restricciones editoriales: escritura de ficcion, guiones o narrativa con temas adultos, donde los rechazos del modelo alineado resultan un obstaculo.
-- Prototipado rapido de asistentes conversacionales: la ventana de 128.000 tokens del base permite mantener historiales largos en pruebas de concepto locales.
-- Analisis de documentos extensos en local: si se confirma la ventana de contexto completa, se pueden procesar contratos o informes largos en un portatil con GPU dedicada, sin enviar datos a la nube.
-- Fine-tuning ligero y experimentacion con LoRA sobre la base GGUF/transformers del autor, para adaptar el estilo de respuesta a dominios concretos.
+- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como la abliteration altera las respuestas ante prompts sensibles, comparando con el modelo base original en experimentos controlados.
+- Evaluacion de robustez de filtros: util para probar sistemas de moderacion y clasificadores de contenido frente a un modelo que no rechaza peticiones por defecto.
+- Despliegue local en estaciones de trabajo: al estar en GGUF, se ejecuta con llama.cpp u Ollama en GPUs de consumo alta (por ejemplo, RTX 4090 con cuantizaciones Q4), sin depender de APIs externas.
+- Generacion de texto creativo sin restricciones editoriales: escritura de ficcion o guiones donde el autor necesita evitar rechazos del modelo por tematicas adultas o controvertidas, asumiendo la responsabilidad editorial.
+- Prototipado de asistentes conversacionales en ingles: con 23,57 B de parametros y contexto potencialmente largo, sirve para probar flujos multi-turno antes de pasar a un modelo en produccion.
+- Red teaming interno: equipo de seguridad que necesita un modelo "permisivo" para generar casos adversarios y entrenar defensas en sus propios sistemas.
+- Experimentos de cuantizacion: comparar la calidad de distintas variantes imatrix GGUF frente al modelo en precision completa para estudiar el impacto de la cuantizacion en un modelo abliterated.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no incluye tablas de MMLU, HumanEval, GSM8K ni evaluaciones de seguridad, y tampoco se aportan mediciones de perplejidad tras la cuantizacion o la abliteration.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 14-16 GB en cuantizacion Q4_K_M, 18-20 GB en Q5_K_M, 24-26 GB en Q8_0 y en torno a 48 GB en FP16 (pesos de 23,57B parametros).
-- GPU recomendadas: RTX 4090 (24 GB) para Q4/Q5, RTX 3090 (24 GB) para Q4, A6000 (48 GB) o A100 40/80 GB para Q8 o FP16; H100 para despliegues con alto throughput.
-- Cabe en GPU consumer: si, en RTX 4090, RTX 3090, RTX 4080 Super (16 GB, solo cuantizaciones bajas tipo Q3/Q4 con contexto reducido) y en Mac con memoria unificada de 32 GB o mas.
-- Opciones de despliegue: llama.cpp, Ollama (etiqueta explicita del repo), y servidores compatibles con endpoints (etiqueta endpoints_compatible); vLLM y TGI requeririan los pesos en safetensors del modelo base, no incluidos aqui.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Como referencia cualitativa, un denso de 24B en Q4 en una RTX 4090 suele quedar en decenas de tokens por segundo, pero no hay medicion publicada para esta cuantizacion.
+- VRAM estimada: en Q4_K_M, aproximadamente 14-16 GB; en Q5_K_M, 17-19 GB; en Q8_0, 25-27 GB; en F16, unos 47 GB. Estimaciones basadas en el numero de parametros y la sobrecarga habitual de llama.cpp, no confirmadas por el autor.
+- GPU recomendadas: RTX 4090 (24 GB) para Q4 y Q5; A100 40 GB o H100 para Q8 y F16; configuracion multi-GPU para precision completa.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 (24 GB) y GPUs con 16 GB o mas usando cuantizaciones Q4. En GPUs de 12 GB requeriria cuantizaciones muy agresivas (Q2/Q3) con perdida notable de calidad.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con la API de OpenAI mediante llama.cpp server. vLLM y TGI no consumen GGUF de forma nativa, por lo que requeririan el modelo en safetensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Este modelo (Mistral Small 3.2 24B heretic GGUF) | 23,57B | 128k (heredado, no confirmado) | Si en el base, no confirmado | Apache 2.0 | GGUF | Abliterated, acceso gated, solo ingles declarado |
-| Mistral Small 3.2 24B Instruct (oficial) | 23,57B | 128k | Si | Apache 2.0 | Safetensors, GGUF | Alineado, con rechazos, benchmarks publicados por Mistral |
-| Mistral Small 3.1 24B Instruct | 23,57B | 128k | Si | Apache 2.0 | Safetensors, GGUF | Version anterior, sin algunas mejoras de 3.2 |
-| Gemma 3 27B Instruct | 27B | 128k | Si | Gemma license | Safetensors, GGUF | Alternativa densa de tamano similar, licencia mas restrictiva |
-| Qwen2.5 32B Instruct | 32,5B | 128k | No | Apache 2.0 | Safetensors, GGUF | Algo mas grande, sin vision |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Mistral-Small-3.2-24B-Instruct-2506-SOM-heretic-GGUF (este) | 23,57 B | No disponible (base: 128k) | Apache 2.0 | GGUF | Abliterated, acceso restringido, solo ingles declarado |
+| Mistral Small 3.2 24B Instruct (original) | 23,57 B | 128.000 tokens | Apache 2.0 | Safetensors | Alineado, con vision, multilingue, acceso abierto |
+| Mistral Small 3.1 24B Instruct | 23,57 B | 128.000 tokens | Apache 2.0 | Safetensors, GGUF de terceros | Predecesor directo, sin vision |
+| Gemma 3 27B Instruct | 27 B | 128.000 tokens | Gemma license | Safetensors, GGUF | Alternativa densa con vision, licencia no Apache |
 
-Los datos de rendimiento comparado no estan disponibles para esta variante; las cifras oficiales del Mistral Small 3.2 Instruct no son extrapolables a una version abliterated y cuantizada.
+La comparacion directa con el modelo base es la mas informativa: este GGUF hereda el tamano y la licencia, pero pierde la garantia de alineamiento y no documenta la preservacion de vision ni del multilingue. Frente a Gemma 3 27B, la licencia Apache 2.0 es una ventaja clara para uso comercial, aunque la falta de benchmarks en esta variante impide comparar calidad.
 
 ## Limitaciones y advertencias
 
-- La abliteration degrada la alineacion de seguridad: el modelo puede generar contenido que el original rechazaria, incluido material sensible, y no debe exponerse directamente a usuarios finales sin filtros externos.
-- Riesgo de alucinacion inherente a los modelos de 24B, agravado por la cuantizacion y por la posible perdida de calidad tras la modificacion; no hay evaluaciones publicadas que lo cuantifiquen.
-- Solo se declara ingles en las etiquetas del repositorio; el multilingue del base puede estar degradado o no garantizado.
-- La capacidad de vision y la ventana completa de 128.000 tokens no estan confirmadas en esta cuantizacion GGUF.
-- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que anade friccion para uso en produccion y para la redistribucion.
-- Aunque la licencia declarada es Apache 2.0, la modificacion no es oficial de Mistral AI; conviene revisar las condiciones del modelo base y del acceso gated antes de un uso comercial.
-- No hay benchmarks, model card detallada ni garantias de soporte; es un artefacto de investigacion con 202 descargas y 0 likes, sin validacion comunitaria.
-- El uso de contenido generado sin censura puede incumplir politicas de plataformas y legislacion aplicable; la responsabilidad recae en el desplegador.
+- La abliteration elimina los rechazos por diseno: el modelo puede generar contenido danino, ilegal o sexual sin filtro, lo que exige moderacion externa en cualquier despliegue publico.
+- No hay evaluaciones de seguridad publicadas: se desconoce el impacto real de la abliteration en la calidad general, la coherencia y la tendencia a la alucinacion.
+- Sesgos conocidos del modelo base (Mistral Small 3.2) no documentados en esta variante; la abliteration no elimina sesgos sociales, solo direcciones de rechazo.
+- Riesgo de alucinacion: sin benchmarks ni evaluaciones, no se puede cuantificar; en un modelo de 23,57 B es esperable un comportamiento similar al base, pero no verificado.
+- Idioma: la model card solo declara ingles; el multilingue del modelo base no esta confirmado tras la conversion.
+- Contexto: no se documenta la longitud efectiva en el GGUF; aunque el base soporte 128k, la cuantizacion y el backend pueden reducirla.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que complica la automatizacion de descargas en pipelines.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario asume la responsabilidad legal del contenido generado por un modelo sin alineamiento.
+- Vision: no confirmada en el GGUF; si se necesita multimodalidad, conviene verificar antes de disenar el sistema.
+- Fecha de creacion futura (2026-11-11) en los metadatos: inconsistencia que sugiere revisar la procedencia y el estado del repositorio antes de confiar en el.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/richardyoung/Mistral-Small-3.2-24B-Instruct-2506-SOM-heretic-GGUF
-- Modelo base (variante heretic): https://huggingface.co/richardyoung/Mistral-Small-3.2-24B-Instruct-2506-SOM-heretic
-- Mistral Small 3.2 oficial (referencia de la familia): https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506
+- Modelo base (safetensors): https://huggingface.co/richardyoung/Mistral-Small-3.2-24B-Instruct-2506-SOM-heretic
+- Mistral Small 3.2 original: https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506
 - llama.cpp: https://github.com/ggml-org/llama.cpp
 - Ollama: https://ollama.com
-- No se han encontrado en la informacion proporcionada papers, blogs ni demos adicionales especificos de esta cuantizacion.

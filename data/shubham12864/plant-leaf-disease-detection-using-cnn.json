@@ -49,28 +49,46 @@
   "benchmarks": [
     {
       "task": "Agricultural Leaf Pathology Diagnosis",
-      "dataset": "PlantDoc Field Benchmark",
-      "metric": "Field Disease Accuracy (10-Epoch Extended)",
-      "value": 85.59
+      "dataset": "PlantDoc Zero-Leakage Blind Test (n=236, 27 classes)",
+      "metric": "Field Joint Pathology Accuracy (PlantDoc/test)",
+      "value": 68.22
     },
     {
       "task": "Agricultural Leaf Pathology Diagnosis",
-      "dataset": "PlantDoc Field Benchmark",
-      "metric": "Field Crop Family Accuracy",
-      "value": 91.04
+      "dataset": "PlantDoc Zero-Leakage Blind Test (n=236, 27 classes)",
+      "metric": "Field Joint Macro-F1 (PlantDoc/test)",
+      "value": 67.95
     },
     {
       "task": "Agricultural Leaf Pathology Diagnosis",
-      "dataset": "PlantDoc Field Benchmark",
-      "metric": "Biological Taxonomic Consistency",
-      "value": 93.83
+      "dataset": "PlantDoc Zero-Leakage Blind Test (n=236, 27 classes)",
+      "metric": "Field Crop Species Accuracy (PlantDoc/test)",
+      "value": 85.17
+    },
+    {
+      "task": "Agricultural Leaf Pathology Diagnosis",
+      "dataset": "PlantDoc Zero-Leakage Blind Test (n=236, 27 classes)",
+      "metric": "Joint Taxonomic Consistency (PlantDoc/test)",
+      "value": 98.73
+    },
+    {
+      "task": "Lab Leaf Pathology Diagnosis",
+      "dataset": "PlantVillage Blind Test (n=10,709, 38 classes)",
+      "metric": "Lab Joint Pathology Accuracy (PlantVillage/test)",
+      "value": 99.37
+    },
+    {
+      "task": "Lab Leaf Pathology Diagnosis",
+      "dataset": "PlantVillage Blind Test (n=10,709, 38 classes)",
+      "metric": "Lab Joint Macro-F1 (PlantVillage/test)",
+      "value": 99.19
+    },
+    {
+      "task": "Lab Leaf Pathology Diagnosis",
+      "dataset": "PlantVillage Blind Test (n=10,709, 38 classes)",
+      "metric": "Joint Taxonomic Consistency (PlantVillage/test)",
+      "value": 99.95
     }
   ],
-  "sources": [
-    {
-      "title": "Malware Detection | Aikido Intel",
-      "url": "https://intel.aikido.dev/malware",
-      "snippet": "3 days ago · Your earliest warning for supply chain threats Aikido Intel is the real-time supply chain intelligence feed. We detect …"
-    }
-  ]
+  "sources": []
 }

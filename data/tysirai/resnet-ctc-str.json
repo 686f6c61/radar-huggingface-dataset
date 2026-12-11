@@ -5,10 +5,10 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/ResNet-CTC-STR",
   "created_at": "2026-12-02T22:24:42.000Z",
-  "updated_at": "2026-12-05T18:27:08.000Z",
+  "updated_at": "2026-12-10T18:08:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "image-to-text",
   "library": "tysirai",
   "languages": [],
   "tags": [
@@ -16,6 +16,7 @@
     "safetensors",
     "hosted",
     "str/recognition",
+    "image-to-text",
     "dataset:MJSynth",
     "dataset:SynthText",
     "arxiv:1904.01906",
@@ -24,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 77,
+  "downloads_30d": 87,
   "trending_score": 0,
   "parameters": 44307653,
   "parameters_human": "44.3M",
@@ -263,14 +264,14 @@
     {
       "task": null,
       "dataset": "str/benchmark@v1 average",
-      "metric": "Word accuracy, average",
-      "value": 54.63
+      "metric": "1 - NED, average",
+      "value": 74.91
     },
     {
       "task": null,
       "dataset": "str/benchmark@v1 average",
-      "metric": "1 - NED, average",
-      "value": 74.91
+      "metric": "Word accuracy, average",
+      "value": 54.63
     }
   ],
   "sources": []

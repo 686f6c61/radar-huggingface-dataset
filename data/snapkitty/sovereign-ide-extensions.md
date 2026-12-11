@@ -2,75 +2,84 @@
 
 ## Resumen
 
-El repositorio `Snapkitty/sovereign-ide-extensions` no contiene un modelo de inteligencia artificial, sino un conjunto de extensiones para Visual Studio Code desarrolladas por SnapKitty Collective. Estas extensiones integran el protocolo de gobernanza MAGMA y el estado en vivo de la cadena WORM (LEDGE) directamente en el editor, permitiendo sellar código, anclar decisiones y enrutar instrucciones de agentes sin salir de VS Code.
+El repositorio `Snapkitty/sovereign-ide-extensions` no contiene un modelo de inteligencia artificial, sino un conjunto de dos extensiones para Visual Studio Code (`magma-protocol` y `sovereign-status`) escritas en TypeScript. Su funcion es conectar el editor con una instancia local de SnapKitty Sovereign OS, un supuesto sistema operativo de IA que expone una cadena WORM (write-once-read-many) denominada LEDGE y un protocolo de gobernanza llamado MAGMA. Las extensiones permiten sellar codigo y decisiones (hashes SHA-256) en esa cadena y consultar su estado en la barra de estado del editor.
 
-El proyecto se compone de dos extensiones principales: `magma-protocol`, que actúa como bus de comandos para sellar y anclar contenido a la cadena, y `sovereign-status`, que muestra el estado de la cadena en la barra de estado. Requiere una instancia de SnapKitty OS ejecutándose en `http://localhost:3000`. No se trata de un modelo de lenguaje, por lo que las especificaciones técnicas habituales de un LLM no son aplicables.
+El componente "inteligente" no reside en este repositorio: las extensiones son clientes que realizan peticiones HTTP a endpoints como `/api/labs/ledge/seal` y `/api/merkle/root` en `http://localhost:3000`. Por tanto, no hay pesos, tokenizador, arquitectura de red neuronal ni proceso de entrenamiento que describir. Cualquier capacidad de generacion de texto o razonamiento depende de un servicio externo no incluido ni documentado en la informacion disponible.
+
+La relevancia de esta ficha es principalmente aclaratoria: el repositorio aparece etiquetado en Hugging Face junto a modelos, pero su naturaleza es la de una herramienta de desarrollo (developer-tools) bajo una licencia propietaria denominada Sovereign Source License. No debe confundirse con un modelo de lenguaje desplegable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (interfaz en ingles) |
-| Licencia | MIT (segun el README) |
-| Formato de pesos | no disponible (codigo fuente TypeScript/JavaScript) |
+| Arquitectura | No aplica (extensiones de VS Code en TypeScript; no es un modelo neuronal) |
+| Parametros totales | No disponible (no es un modelo) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible (no aplica) |
+| Tipos de cuantizacion | No disponible (no aplica) |
+| Idiomas soportados | No disponible |
+| Licencia | Sovereign Source License (propietaria; la model card menciona tambien "MIT License" de forma contradictoria) |
+| Formato de pesos | No disponible (no hay pesos; el codigo se distribuye como extension VS Code en TypeScript) |
 
 ## Arquitectura y entrenamiento
 
-No aplica. Este repositorio no contiene un modelo entrenado. Se trata de extensiones de VS Code escritas en TypeScript que se comunican con una API REST local de SnapKitty OS. La arquitectura del proyecto se describe en el README: las extensiones envían peticiones a endpoints como `/api/labs/ledge/seal` y `/api/merkle/root` para sellar hashes SHA-256 de archivos o selecciones, y para consultar el estado de la cadena WORM. No hay datos de entrenamiento, pesos ni proceso de aprendizaje.
+No existe arquitectura de modelo ni entrenamiento. El repositorio contiene dos extensiones de VS Code: `magma-protocol`, que actua como bus de comandos e interfaz para sellar selecciones o ficheros en la cadena WORM, y `sovereign-status`, que sondea cada 30 segundos el estado de la cadena y lo muestra en la barra de estado. La comunicacion se realiza por HTTP contra una instancia local de SnapKitty OS, configurable mediante el ajuste `magma.osUrl`.
+
+El protocolo MAGMA define prefijos de nivel (SEAL, ANCHOR, FLUX, SENTINEL, VAULT, ORACLE, FORGE, NOVA, LOC) y atajos con `$` (`$seal`, `$anchor`, `$flux`, `$watch`, `$vault`, `$query`, `$forge`, `$ask`). Las extensiones ofrecen autocompletado de estos atajos, sellado automatico al guardar (opcional, desactivado por defecto) y sellado del hash de cada commit de git (activado por defecto). No se documenta ningun proceso de entrenamiento, dataset ni tecnica de optimizacion.
 
 ## Capacidades
 
-- Sellado criptografico de selecciones de codigo o archivos completos mediante SHA-256, registrando el hash en la cadena WORM.
-- Anclaje de decisiones y comandos de agentes a traves del protocolo MAGMA, con prefijos de nivel (SEAL, ANCHOR, FLUX, SENTINEL, VAULT, ORACLE, FORGE, NOVA, LOC).
-- Autocompletado en el editor para comandos `§` y `$` con sugerencias de nivel y abreviaturas.
-- Sellado automatico opcional al guardar archivos (`magma.sealOnSave`) y sellado de hashes de commits de git al hacer commit (`magma.sealOnCommit`).
-- Visualizacion en la barra de estado del estado de la cadena (hash de cabeza, numero de bloque, agentes activos) con polling cada 30 segundos.
-- Integracion con el runtime de agentes de SnapKitty OS (hasta 24 agentes) para enrutar instrucciones.
+- Sellar selecciones de codigo o ficheros completos (hash SHA-256) en una cadena WORM remota mediante `Ctrl+Shift+S` y `Ctrl+Shift+L`.
+- Abrir un panel de terminal MAGMA dentro de VS Code para introducir instrucciones con prefijos `§` o `$`.
+- Autocompletado en linea de niveles y atajos del protocolo MAGMA.
+- Sellado automatico del hash de fichero al guardar (configurable, por defecto desactivado).
+- Sellado del hash de cada commit de git en LEDGE (configurable, por defecto activado).
+- Visualizacion del estado de la cadena (head y numero de agentes) en la barra de estado, con sondeo cada 30 segundos.
+- Enrutado de instrucciones a agentes (por defecto `FORGE`) a traves del bus de comandos.
+- No incluye generacion de texto, razonamiento, codigo, vision ni tool calling propios: depende del servicio SnapKitty OS externo.
 
 ## Casos de uso
 
-- Auditoria de codigo fuente: sellar cada version de un archivo en la cadena WORM permite verificar la integridad y trazabilidad de los cambios a lo largo del tiempo.
-- Gobernanza de decisiones tecnicas: anclar decisiones de diseno o arquitectura mediante el comando `$anchor` para que queden registradas de forma inmutable.
-- Automatizacion de despliegues: usar el nivel FORGE para enviar acciones de build o deploy desde el editor, integrando el flujo de trabajo en la cadena.
-- Seguimiento de agentes de IA: monitorizar en la barra de estado el numero de agentes activos y el estado de la cadena, util para equipos que dependen de agentes autonomos.
-- Registro de commits: sellar automaticamente cada hash de commit en LEDGE, creando un historial verificable de la actividad de desarrollo.
-- Cumplimiento normativo: mantener un registro inmutable de que archivos fueron modificados, cuando y por quien, para auditorias externas.
+- Trazabilidad de decisiones de desarrollo: sellar cada fichero guardado o cada commit en una cadena WORM para disponer de un registro inmutable de cambios, util en entornos con requisitos de auditoria.
+- Gobernanza de codigo en equipos: usar el panel MAGMA para enrutar instrucciones a agentes (`FORGE`, `ORACLE`, etc.) y dejar constancia del sellado de la decision en la cadena.
+- Monitorizacion de estado en tiempo real: la extension `sovereign-status` permite ver el head de la cadena y el numero de agentes activos sin salir del editor, adecuado para operadores de un nodo SnapKitty OS.
+- Integracion en pipelines de cumplimiento: el sellado automatico al hacer commit encaja en flujos que exigen pruebas de integridad criptografica del historial de git.
+- Desarrollo y extension del ecosistema: el codigo TypeScript es clonable y compilable (`npm install && npm run compile`), lo que permite adaptar los comandos o los endpoints a otras cadenas WORM.
+- Entornos de seguridad y honeypots: la referencia a un feed en vivo de Sentinel sugiere su uso en monitorizacion de seguridad, aunque la extension en si solo muestra estado y enruta comandos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Este proyecto no es un modelo de IA y no tiene metricas de rendimiento como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible. Al no tratarse de un modelo de lenguaje, no existen metricas como MMLU, HumanEval o GSM8K aplicables. El unico dato de rendimiento operativo documentado es el intervalo de sondeo de la barra de estado (30 segundos, configurable).
 
 ## Requisitos de hardware
 
-- No requiere GPU ni hardware especializado: son extensiones de VS Code que se ejecutan en el proceso del editor.
-- Requiere una instancia de SnapKitty OS accesible en `http://localhost:3000` (configurable via `magma.osUrl`).
-- Necesita Node.js y npm para compilar las extensiones desde el codigo fuente.
-- El consumo de recursos es minimo: polling de estado cada 30 segundos y envio de peticiones HTTP locales.
+- No requiere GPU ni VRAM: es una extension de VS Code escrita en TypeScript.
+- Requiere Node.js y npm para compilar (`npm install && npm run compile`) y VS Code para ejecutar en modo Extension Development Host (F5).
+- Requiere una instancia de SnapKitty OS accesible en `http://localhost:3000` (configurable mediante `magma.osUrl`); sin ese servicio las funciones de sellado y estado no operan.
+- No se documentan requisitos de CPU, memoria ni latencia del lado del cliente.
+- Despliegue: instalacion como extension de VS Code; no aplican vLLM, llama.cpp, Ollama ni TGI.
 
 ## Comparativa con modelos similares
 
-No disponible. No existen modelos de IA comparables porque este repositorio no contiene un modelo. Podria compararse con otras extensiones de VS Code para blockchain o gobernanza, pero no se dispone de datos de alternativas en la informacion proporcionada.
+No disponible. No existen modelos comparables porque el repositorio no es un modelo de IA, sino un conjunto de extensiones de editor. Como referencia de categoria, podria compararse con otras extensiones de VS Code para trazabilidad o integracion con servicios de IA, pero la informacion proporcionada no incluye alternativas ni datos de rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, codigo ni realiza razonamiento. Cualquier expectativa de capacidades de LLM es incorrecta.
-- Depende de una infraestructura externa: requiere SnapKitty OS ejecutandose localmente; sin el, las extensiones no funcionan.
-- La cadena WORM y el protocolo MAGMA son proyectos de un colectivo especifico (SnapKitty Collective) y pueden no tener soporte amplio o estabilidad garantizada.
-- El sellado automatico en cada commit puede generar una gran cantidad de transacciones en la cadena, lo que podria saturar el almacenamiento local.
-- La licencia MIT permite uso comercial, pero el software depende de servicios y protocolos propietarios del colectivo.
-- No hay informacion sobre seguridad de los endpoints locales ni sobre proteccion de datos sellados.
+- No es un modelo de lenguaje: no genera texto, codigo ni respuestas; cualquier capacidad de IA reside en el servicio SnapKitty OS externo, no descrito en la informacion disponible.
+- Dependencia total de un servicio local (`localhost:3000`); si no esta en ejecucion, las extensiones no funcionan.
+- Contradiccion de licencia en la propia model card: el campo `license` indica "other" con licencia "Sovereign Source License", el pie menciona "MIT License" y el apartado final remite a Sovereign Source License. Debe verificarse el fichero LICENSE antes de cualquier uso comercial.
+- El repositorio no incluye pesos, tokenizador ni artefactos de modelo; las descargas y likes son cero y no hay pipeline definido.
+- No se documentan idiomas soportados, sesgos ni tasas de alucinacion porque no aplica a una extension de editor.
+- La model card incluye una imagen de analitica remota (`sovereign-analytics...workers.dev/canary/...`) que puede generar peticiones externas al visualizarse; conviene revisarlo en entornos restringidos.
+- El proyecto parece de muy reciente creacion y sin adopcion (0 descargas, 0 likes); no hay evidencia de mantenimiento ni de pruebas en produccion.
+- Riesgo de seguridad: la extension envia hashes de codigo y commits a un servicio local; debe auditarse el codigo antes de usarlo en repositorios sensibles.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Snapkitty/sovereign-ide-extensions
-- Repositorio GitHub: https://github.com/SNAPKITTYWEST/sovereign-ide-extensions
-- Repositorio sovereign-ide (kit completo): https://github.com/SNAPKITTYWEST/sovereign-ide
-- LEDGE (cadena WORM): https://github.com/snapkittywest/ledge
+- Repositorio en Hugging Face: https://huggingface.co/Snapkitty/sovereign-ide-extensions
+- Licencia: https://huggingface.co/Snapkitty/sovereign-ide-extensions/blob/main/LICENSE
 - SnapKitty OS: https://collectivekitty.com
-- Explorador de cadena: https://collectivekitty.com/labs/ledge
-- Feed de honeypot: https://collectivekitty.com/labs/sentinel
+- Repositorio git de las extensiones: https://github.com/snapkittywest/sovereign-ide-extensions
+- LEDGE (cadena WORM en Rust + WASM): https://github.com/snapkittywest/ledge
+- Explorador de cadena en vivo: https://collectivekitty.com/labs/ledge
+- Feed en vivo de Sentinel: https://collectivekitty.com/labs/sentinel

@@ -2,98 +2,97 @@
 
 ## Resumen
 
-`SketchyAI/tintin-flux3-klein-LoRA` es un adaptador LoRA de estilo para generación de imágenes, no un modelo completo. Lo publica el usuario SketchyAI y está diseñado para cargarse junto a `black-forest-labs/flux-3-image-klein-base`, el modelo de difusión de Black Forest Labs. El adaptador desplaza el estilo de salida hacia la estética de cómic de línea clara asociada a Tintín, mediante un prompt de activación (`tintin_comic`) y una leyenda descriptiva detallada de la escena.
+Tintin Comic · FLUX 3 Klein · LoRA es un adaptador LoRA de rango 64 entrenado por SketchyAI sobre el modelo base black-forest-labs/flux-3-image-klein-base, un modelo de difusion texto-a-imagen de la familia FLUX 3 de Black Forest Labs. El adaptador esta disenado para reproducir un estilo de ilustracion de comic europeo de linea clara: contornos negros precisos, colores planos y caras expresivas y simplificadas, inspirado en el universo de Tintin. No es un modelo completo, sino un adaptador que debe cargarse junto al modelo base y sus componentes auxiliares (text encoder y VAE).
 
-El repositorio ocupa 0,3 GB y contiene únicamente las matrices LoRA en safetensors (rango 64, alpha 64). El transformer del modelo base, de aproximadamente 5.600 millones de parámetros, el codificador de texto Qwen3-VL-4B y el VAE permanecieron congelados durante el entrenamiento, que se realizó con `ostris/ai-toolkit` sobre 949 imágenes de viñetas de cómic anotadas en inglés.
+El adaptador se entreno con 3.000 actualizaciones del optimizador usando el trainer ostris/ai-toolkit, con una prompt de activacion concreta (`tintin_comic`) que debe preceder a la descripcion de la escena. El repositorio incluye unicamente el fichero de pesos del adaptador (unos 321,3 MB, 160.628.736 parametros entrenables), no los pesos del modelo base. El autor publica tambien una version fusionada en BF16 y exportaciones GGUF en Q8_0, Q6_K y Q4_K.
 
-Su relevancia es acotada: se publicó el 25 de octubre de 2026 sin descargas ni valoraciones, sin evaluación cuantitativa y con un único backend de inferencia verificado por el autor. Resulta útil como ejemplo reproducible de entrenamiento de adaptadores de estilo sobre FLUX 3 Klein y como pieza de prototipado creativo, no como componente listo para producción.
+La relevancia de esta ficha es doble: por un lado, documenta un adaptador de estilo de nicho con instrucciones de prompting y parametros de generacion reproducibles; por otro, sirve como ejemplo de como se estructura hoy la distribucion de adaptadores sobre modelos de difusion de gran tamano, con licencia comunitaria y separacion entre adaptador, transformer, text encoder y VAE.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA de bajo rango (rank 64, alpha 64) sobre el transformer de difusión de FLUX 3 Image Klein Base; codificador de texto Qwen3-VL-4B y VAE del modelo base, congelados |
-| Parametros totales | Adaptador: no disponible (repo de 0,3 GB en safetensors); modelo base: ~5,6 B en el transformer, más Qwen3-VL-4B en el codificador de texto y el VAE |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo texto-a-imagen; el autor no publica límite de tokens para el codificador de texto) |
-| Tipos de cuantizacion | El adaptador se entrenó y publica en bf16; no se documentan cuantizaciones del adaptador. El modelo base admite los formatos que soporte cada loader, sin verificación por parte del autor |
-| Idiomas soportados | no disponible; las leyendas de entrenamiento están en inglés |
-| Licencia | `other` (FLUX Kommunity License, según `LICENSE.md` y `NOTICE.md` del repo) |
-| Formato de pesos | `safetensors` (`tintin-flux3-klein-lora.safetensors`) |
-| Rango / alpha de LoRA | 64 / 64 |
-| Resolucion de entrenamiento | 512 px (configuración `[512]`) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el diffusion transformer de FLUX 3 Image Klein Base |
+| Parametros totales | 160.628.736 parametros entrenables en el adaptador (el modelo base no se incluye) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de imagen; no aplica ventana de contexto de texto) |
+| Tipos de cuantizacion | Adaptador en BF16; el autor publica exportaciones GGUF del transformer en Q8_0, Q6_K y Q4_K |
+| Idiomas soportados | en, fr (segun metadatos de la model card) |
+| Licencia | flux-kommunity-license (licencia comunitaria de FLUX) |
+| Formato de pesos | safetensors (`tintin-flux3-klein-lora.safetensors`), exportacion nativa de AI Toolkit para FLUX 3; GGUF en el repo hermano |
+| Rango / alpha LoRA | 64 / 64 |
+| Precisión de entrenamiento | BF16 |
+| Actualizaciones de entrenamiento | 3.000 |
 | Prompt de activacion | `tintin_comic` |
-| Paso de checkpoint publicado | 3000 (de 3000 updates planificados) |
+| SHA-256 del adaptador | 57b133b79123dde1171141e040edd2cf1acfa63ea2c4344beb6c5f71cd00185c |
+| Tamano del repo | 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena sobre la arquitectura del modelo base: un transformer de difusión de ~5,6 B de parámetros para la generación de latentes, un codificador de texto Qwen3-VL-4B y un VAE. Solo se optimizaron las matrices LoRA de rango 64 con alpha 64; el resto de pesos quedó congelado. El entrenamiento se ejecutó con `ostris/ai-toolkit` (commit `73ebae13a468942ded8b47991b5d56eeeea25c36`), en precisión bf16, optimizador AdamW, tasa de aprendizaje 5e-05, micro-lote de 1 con acumulación de 4 (lote efectivo de 4) y resolución de 512 px, durante 3000 updates.
+El adaptador se aplica sobre FLUX 3 Image Klein Base, un modelo de difusion con transformer (diffusion transformer) para generacion de imagenes a partir de texto. La LoRA tiene rango 64 y alpha 64, con 160.628.736 parametros entrenables en BF16. Se entreno con el trainer ostris/ai-toolkit (commit 73ebae13a468942ded8b47991b5d56eeeea25c36) durante 3.000 actualizaciones del optimizador; el checkpoint publicado corresponde a esas 3.000 actualizaciones. La model card no detalla la composicion del dataset de entrenamiento, el numero de imagenes ni si hubo tecnicas de regularizacion o aumento de datos.
 
-El conjunto de datos lo componen 949 imágenes de viñetas de cómic con leyendas en inglés aportadas por el autor, más 51 imágenes de validación (holdout). El checkpoint publicado corresponde a 3000 pasos, equivalentes a unas 12,64 pasadas sobre el conjunto de entrenamiento. El autor no publica métricas de validación, curvas de pérdida ni comparación entre checkpoints, ni indica si hubo aumento de datos, recorte de las imágenes o regularización de clase. Las imágenes del dataset no se distribuyen en el repositorio.
+El adaptador no incluye el text encoder ni el VAE, que son componentes separados y deben cargarse desde el modelo base. El autor indica que el fichero no es un directorio PEFT generico, sino una exportacion nativa de AI Toolkit para FLUX 3, por lo que requiere un loader compatible. La fuerza recomendada de partida es 0,85, coincidente con la version fusionada publicada por separado. El autor advierte explicitamente que este es el checkpoint Klein Base, no el checkpoint destilado por pasos, lo que condiciona los parametros de muestreo.
 
 ## Capacidades
 
-- Generación de imágenes de viñeta de cómic con estética de línea clara, condicionada por una leyenda descriptiva detallada.
-- Aplicación de estilo mediante el prompt de activación `tintin_comic`, combinable con la descripción de escena, personajes y encuadre.
-- Producción de ilustraciones de panel único aptas para maquetas, storyboards y pruebas de concepto visuales.
-- Control de composición y contenido a través del texto: el adaptador no aporta capacidades de control estructural (pose, profundidad, segmentación) por sí mismo.
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un adaptador de difusión, no un modelo de lenguaje.
-- No genera texto, código ni matemáticas; el lettering y los rótulos dentro de la imagen pueden aparecer imperfectos, según advierte el propio autor.
-- Capacidades multilingües: no documentadas; las leyendas de entrenamiento son en inglés, lo que hace esperable un mejor ajuste al prompt en ese idioma.
-- Requiere el modelo base completo (transformer, codificador Qwen3-VL-4B y VAE); el adaptador por sí solo no es funcional.
+- Generacion de imagenes texto-a-imagen con estilo de comic de linea clara: contornos negros precisos, colores planos y rostros expresivos simplificados.
+- Generalizacion de personajes: la model card muestra una hoja de personajes con distintas edades, tonos de piel, peinados, vestimentas y profesiones, manteniendo el estilo aprendido.
+- Prompting basado en escenas: funciona mejor con descripciones completas de sujeto, accion, ropa, entorno, composicion e iluminacion.
+- Composicion de retrato y escena: el autor recomienda 768x768 para formato cuadrado y 768x1024 para retrato.
+- Soporte de multiples semillas: el autor sugiere comparar semillas y fuerzas del adaptador para cada prompt.
+- Idiomas de prompting: ingles y frances segun los metadatos.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada, audio ni modo thinking; es un modelo generativo de imagen, no un LLM.
 
 ## Casos de uso
 
-- **Storyboard y preproducción audiovisual**: generar viñetas rápidas de una secuencia a partir de descripciones de plano (encuadre, acción, personajes), usando `tintin_comic` para mantener coherencia estética entre paneles y acelerar la revisión con dirección antes de producir arte final.
-- **Prototipado de estilo editorial**: evaluar una estética de línea clara para una publicación antes de encargar ilustración definitiva, ajustando fuerza del LoRA (0,85 como punto de partida) y CFG (3,5) para explorar variantes.
-- **Maquetación de páginas de cómic**: producir paneles sueltos que se recortan y recomponen en una herramienta de maquetación, con el modelo como generador de material de relleno en pruebas de ritmo y paginación.
-- **Investigación sobre adaptadores de estilo**: caso de estudio reproducible de LoRA de rango 64 sobre FLUX 3 Klein con configuración de entrenamiento documentada (`training_config.json`, `training_info.json`), útil para comparar recetas de ajuste fino y detectar sobreajuste.
-- **Evaluación comparativa de checkpoints**: al estar documentado el paso 3000 sobre 3000 planificados, sirve como referencia para estudiar cómo evoluciona fidelidad al estilo y adherencia al prompt en el último tramo del entrenamiento.
-- **Docencia y talleres de difusión**: ejemplo práctico de sustitución de estilo en modelos texto-a-imagen, con hiperparámetros y prompt de activación explícitos para que el alumnado replique el flujo en ai-toolkit.
-- **Generación de material conceptual para fanzines y pruebas internas**: borradores de ilustración para validar dirección creativa, teniendo en cuenta las restricciones de licencia y de derechos sobre el personaje antes de cualquier uso público.
+- Ilustracion editorial de estilo comic: usar `tintin_comic` al inicio del prompt para generar viñetas o ilustraciones con linea clara y color plano destinadas a articulos, fanzines o material divulgativo, ajustando la fuerza del adaptador entre 0,7 y 0,9 para controlar la intensidad del estilo.
+- Creacion de hojas de personajes: describir directamente la apariencia de cada personaje (edad, tono de piel, peinado, vestuario, profesion) sin mencionar a Tintin como sujeto, para obtener un elenco coherente estilisticamente en una misma sesion.
+- Prototipado de storyboards: generar escenas completas con composicion e iluminacion descritas, utiles para previsualizar secuencias antes de produccion, con 50 pasos y CFG 3,5 como punto de partida.
+- Pruebas de generalizacion de estilo: evaluar como un estilo aprendido se transfiere a sujetos diversos, comparando semillas y fuerzas del adaptador para estudiar sesgos de representacion.
+- Material educativo sobre modelos de difusion: usar el adaptador como ejemplo practico de LoRA de rango 64 sobre un diffusion transformer, con configuracion de entrenamiento documentada y SHA-256 verificable.
+- Integracion en pipelines de generacion por lotes: cargar el adaptador junto al modelo base en un runtime compatible con FLUX 3 y automatizar la generacion de variaciones con semillas registradas para reproducibilidad.
+- Experimentacion con cuantizacion: usar las exportaciones GGUF (Q8_0, Q6_K, Q4_K) del repo hermano para comparar calidad y consumo de memoria en distintos runtimes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que los ejemplos mostrados son ilustraciones cualitativas y no una evaluación comparativa, y no aporta métricas de fidelidad al prompt, FID, CLIP score ni comparaciones con otros adaptadores.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FID, CLIP score, comparativas humanas) ni comparaciones numericas con otros adaptadores o modelos. Los parametros de generacion indicados (768x768, 50 pasos, CFG 3,5) son puntos de partida, no un optimo establecido por benchmark, segun el propio autor.
 
 ## Requisitos de hardware
 
-- **Espacio en disco**: 0,3 GB para el adaptador; a ello se suma el modelo base completo, que debe descargarse aparte.
-- **VRAM estimada (cálculo a partir del número de parámetros, no verificado por el autor)**: en bf16, transformer de ~5,6 B (~11,2 GB) más codificador Qwen3-VL-4B (~8 GB) más VAE, lo que sitúa los pesos en torno a 20 GB antes de activaciones; en fp8 los pesos bajarían a unos 10-11 GB, con margen para activaciones según resolución.
-- **GPU de datacenter**: A100 40/80 GB y H100 son suficientes con holgura en bf16 a resoluciones moderadas; la serie L40S o A6000 de 48 GB también encaja.
-- **GPU de consumo**: en bf16, una RTX 3090 o RTX 4090 de 24 GB queda justa y probablemente exige descarga parcial del codificador de texto; con cuantización del modelo base a fp8 o GGUF es razonable esperar que quepa en 16-24 GB, aunque el autor no lo verifica.
-- **Despliegue**: el único backend verificado por el autor es el nativo `flux3` de `ostris/ai-toolkit`. No hay garantía de compatibilidad con ComfyUI, diffusers, vLLM, llama.cpp, Ollama ni TGI; estos entornos no son aplicables o no están comprobados para este adaptador.
-- **Parámetros de inferencia recomendados por el autor**: 50 pasos de muestreo, CFG 3,5, fuerza de LoRA 0,85 sobre Klein Base. Las previsualizaciones durante el entrenamiento usaron 28 pasos, cifra independiente del número de updates.
-- **Latencia y throughput**: no disponibles. A 50 pasos por imagen, el coste es sensiblemente mayor que el de configuraciones de 20-30 pasos habituales en difusión, pero no se publican tiempos medidos.
+- VRAM estimada: no disponible de forma explicita. El adaptador pesa unos 321,3 MB, pero requiere cargar el diffusion transformer de FLUX 3 Image Klein Base, el text encoder y el VAE, cuyo consumo conjunto no se detalla en la informacion proporcionada.
+- GPU recomendadas: no disponible. El autor no especifica GPU objetivo ni minimos.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; depende del modelo base y de la cuantizacion elegida (las exportaciones GGUF Q4_K reducen el peso del transformer frente a BF16).
+- Opciones de despliegue: loader compatible con la exportacion nativa de AI Toolkit para FLUX 3; el repo hermano GGUF esta pensado para runtimes compatibles con FLUX 3 image. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo de difusion.
+- Latencia y throughput: no disponibles. Dependen del runtime, scheduler, text encoder, cuantizacion y hardware; el autor advierte que cambiar cualquiera de estos factores altera el resultado incluso con la misma semilla.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `SketchyAI/tintin-flux3-klein-LoRA` | Adaptador LoRA r64 sobre base de ~5,6 B; repo 0,3 GB | No disponible | Sin métricas publicadas; validación solo cualitativa | `other` (FLUX Kommunity License) | Hugging Face, 0 descargas, 0 likes |
-| `black-forest-labs/flux-3-image-klein-base` (sin adaptador) | ~5,6 B en transformer + Qwen3-VL-4B + VAE | No disponible | No disponible en la información proporcionada | FLUX Kommunity License (modelo base) | Modelo oficial de Black Forest Labs |
-| Otros LoRA de estilo para FLUX 3 Klein | No disponible | No disponible | No disponible | Variable según autor | No identificados en la búsqueda realizada |
+| SketchyAI/tintin-flux3-klein-LoRA | LoRA de estilo sobre FLUX 3 Klein Base | 160,6 M entrenables (adaptador) | no aplica | flux-kommunity-license | Hugging Face; repo de 0,3 GB; versiones merged BF16 y GGUF |
+| SketchyAI/tintin-flux3-klein-merged | Transformer con adaptador fusionado a 0,85 | no disponible | no aplica | flux-kommunity-license | Hugging Face (repo hermano) |
+| SketchyAI/tintin-flux3-klein-GGUF | Exportaciones GGUF del transformer (Q8_0, Q6_K, Q4_K) | no disponible | no aplica | flux-kommunity-license | Hugging Face (repo hermano) |
+| black-forest-labs/flux-3-image-klein-base | Modelo base de difusion texto-a-imagen | no disponible | no aplica | licencia de FLUX (segun repo base) | Hugging Face |
 
-No se dispone de datos verificables de adaptadores alternativos de la misma categoría (LoRA de estilo de cómic sobre FLUX 3 Klein) en la información consultada, por lo que la comparación cuantitativa no es posible.
+No se dispone de datos de rendimiento comparativo entre estas variantes ni con adaptadores de estilo alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Anatomía y lettering**: el autor advierte que la anatomía de los personajes, los rótulos y la adherencia al prompt pueden ser imperfectos; no hay métricas que cuantifiquen el fallo.
-- **Riesgo de sobreajuste**: el checkpoint publicado es el paso final (3000 de 3000) y no se reportan métricas sobre las 51 imágenes de validación, por lo que no puede descartarse sobreajuste al conjunto de 949 imágenes.
-- **Resolución de entrenamiento baja**: el ajuste se hizo a 512 px, lo que puede degradar la coherencia a resoluciones superiores.
-- **Idioma**: las leyendas son en inglés; el comportamiento con prompts en castellano no está documentado y es esperable un rendimiento inferior.
-- **Derechos sobre el personaje**: el adaptador reproduce el universo gráfico de Tintín, obra protegida. La licencia del repositorio no concede derechos sobre la propiedad intelectual del personaje ni autoriza su explotación comercial; cualquier uso público requiere evaluación legal independiente.
-- **Licencia FLUX Kommunity License**: se trata de una licencia `other` con condiciones propias (recogidas en `LICENSE.md` y `NOTICE.md`), no una licencia de código abierto estándar; conviene revisar restricciones de uso comercial y de redistribución antes de integrarla en un producto.
-- **No es un producto oficial**: el autor declara que es un modelo modificado de forma independiente y no respaldado por Black Forest Labs.
-- **Compatibilidad de carga limitada**: solo se verificó con el backend `flux3` de ai-toolkit; otros loaders pueden fallar o producir resultados distintos.
-- **Ausencia de validación comunitaria**: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de terceros sobre calidad o estabilidad.
-- **Alucinación visual**: como todo modelo de difusión, puede inventar detalles inexistentes en el prompt (texto ilegible, elementos fuera de lugar) sin señal de incertidumbre.
+- El adaptador no es un modelo autonomo: requiere el modelo base FLUX 3 Image Klein Base, su text encoder y su VAE, y un loader compatible con la exportacion nativa de AI Toolkit.
+- La licencia flux-kommunity-license impone restricciones que deben revisarse antes de cualquier uso comercial; el autor no concede derechos sobre el universo Tintin ni representa un producto oficial de los titulares de derechos.
+- Riesgo de alucinacion visual y de artefactos: como todo modelo de difusion, puede generar detalles incoherentes, texto ilegible o anatomias incorrectas; el autor recomienda evitar lettering y bocadillos en el prompt.
+- Sesgos de representacion: aunque la model card muestra diversidad de personajes, no se documenta la composicion del dataset ni se han publicado evaluaciones de sesgo.
+- El estilo aprendido puede dominar en exceso con fuerzas altas; el autor sugiere 0,85 como punto de partida y comparar fuerzas y semillas.
+- Sensibilidad al runtime: cambiar scheduler, text encoder o cuantizacion altera el resultado incluso con la misma semilla, lo que complica la reproducibilidad entre entornos.
+- No es el checkpoint destilado por pasos: los parametros de muestreo recomendados (50 pasos) corresponden al checkpoint Klein Base.
+- Idiomas de prompting limitados a ingles y frances segun los metadatos; el rendimiento en otros idiomas no esta documentado.
+- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de robustez en produccion.
 
 ## Enlaces
 
 - Hugging Face del adaptador: https://huggingface.co/SketchyAI/tintin-flux3-klein-LoRA
+- Version fusionada BF16: https://huggingface.co/SketchyAI/tintin-flux3-klein-merged
+- Exportaciones GGUF: https://huggingface.co/SketchyAI/tintin-flux3-klein-GGUF
 - Modelo base: https://huggingface.co/black-forest-labs/flux-3-image-klein-base
-- Repositorio del entrenador (ostris/ai-toolkit): https://github.com/ostris/ai-toolkit
-- Ficheros de licencia y atribución del repo: `LICENSE.md` y `NOTICE.md` en https://huggingface.co/SketchyAI/tintin-flux3-klein-LoRA
-- Configuración y metadatos de entrenamiento: `training_config.json` y `training_info.json` en https://huggingface.co/SketchyAI/tintin-flux3-klein-LoRA
-- Paper, blog o demo adicionales: no disponibles. La búsqueda web realizada no devolvió resultados relevantes sobre este modelo.
+- Trainer AI Toolkit (commit usado): https://github.com/ostris/ai-toolkit/tree/73ebae13a468942ded8b47991b5d56eeeea25c36
+- Descarga directa del adaptador: `hf download SketchyAI/tintin-flux3-klein-LoRA tintin-flux3-klein-lora.safetensors --local-dir ./tintin-lora`

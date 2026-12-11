@@ -2,87 +2,88 @@
 
 ## Resumen
 
-`affordable-frontier-architectures` es un repositorio de investigación alojado en Hugging Face por el usuario ScAGI, mantenido por el mismo autor que la cuenta MarxistLeninist. No se trata de un modelo conversacional ni de un modelo listo para producción: es un espejo (mirror) de los artefactos de un repositorio de investigación que compara dos arquitecturas en un experimento controlado de pequeño escala. Concretamente, contiene la copia completa del release público del piloto `nat_transformer_mamba_20261111`, que enfrenta un Transformer NAT (non-autoregressive) de paso único contra una Mamba-1 bidireccional, con 800 actualizaciones de entrenamiento.
+`ScAGI/affordable-frontier-architectures` es un espejo en Hugging Face de un repositorio de investigación sobre arquitecturas de modelos de lenguaje de bajo coste. No es un modelo conversacional ni un modelo listo para producción: se trata de un conjunto de artefactos de investigación (checkpoints, código, protocolos y métricas) que documentan un experimento comparativo entre un Transformer no autorregresivo (NAT) de un solo paso y una referencia Mamba-1 bidireccional. El autor mantiene dos cuentas en Hugging Face (`ScAGI` y `MarxistLeninist`) y esta segunda actúa como espejo porque la cuota de almacenamiento pública de la primera está agotada.
 
-Los checkpoints incluidos son deliberadamente minúsculos: 94.416 parámetros para el Transformer y 94.320 para la referencia Mamba, en FP32 y almacenados como state dicts planos de PyTorch. El autor es explícito al señalar que no son modelos útiles para conversación, sino artefactos de investigación para reproducir métricas y auditorías. El repositorio no define licencia para el código ni para los checkpoints, y no declara idiomas soportados ni pipeline.
+El contenido principal es el experimento `nat_transformer_mamba_20261111`, una réplica exacta (byte a byte) de la release pública del repositorio GitHub, con 16 checkpoints pequeños en FP32. Los modelos son deliberadamente diminutos: 94.416 parámetros para el Transformer y 94.320 para la referencia Mamba. No son útiles para conversación, generación de texto ni ninguna tarea práctica de NLP; su valor es metodológico y reproducible.
 
-Su relevancia es metodológica más que de producto: ofrece un conjunto reproducible (con manifiesto SHA256 de todos los ficheros) para estudiar el comportamiento de arquitecturas no autoregresivas frente a modelos de espacio de estados en un régimen de cómputo muy limitado. El mirror existe porque la cuota de almacenamiento público de la cuenta principal está agotada, lo que impide subir ficheros grandes allí.
+La relevancia actual es acotada y de nicho: sirve a investigadores interesados en arquitecturas no autorregresivas, en la comparación NAT frente a SSM (Mamba) y en prácticas de auditoría y reproducción de experimentos. Incluye además un segundo directorio (`gallery_cpu120_20261110`) con un cribado histórico de 105 registros y seis checkpoints de aproximadamente 350.000 parámetros, así como un informe de verificación independiente que documenta limitaciones de portabilidad entre versiones de PyTorch y CPU.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer NAT (non-autoregressive) y Mamba-1 bidireccional (dos modelos separados en el piloto) |
-| Parametros totales | 94.416 (Transformer) / 94.320 (Mamba de referencia) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer no autorregresivo (NAT) de un solo paso; referencia bidireccional Mamba-1 |
+| Parámetros totales | 94.416 (Transformer) / 94.320 (Mamba de referencia) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoints en FP32) |
+| Tipos de cuantización | no disponible (checkpoints en FP32) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (el mirror no asigna licencia) |
-| Formato de pesos | PyTorch state dict plano (cargable con `torch.load(..., weights_only=True)`) |
+| Licencia | no disponible (el espejo no asigna licencia; ver `THIRD_PARTY_NOTICES.md`) |
+| Formato de pesos | PyTorch state dict (no safetensors, pese al tag del repo) |
 
 ## Arquitectura y entrenamiento
 
-El experimento compara dos familias de arquitectura. Por un lado, un Transformer NAT (non-autoregressive transformer) de paso único, es decir, que genera la secuencia completa en una sola pasada en lugar de token a token. Por otro, una Mamba-1 bidireccional como referencia, basada en modelos de espacio de estados (SSM). Ambos se entrenaron durante 800 actualizaciones en un régimen de cómputo muy reducido, con el objetivo declarado de medir y auditar diferencias de comportamiento, no de alcanzar calidad de producción.
+El experimento principal compara un Transformer no autorregresivo de un solo paso (NAT) frente a una Mamba-1 bidireccional como referencia. Se trata de un piloto de 800 actualizaciones (updates) sobre modelos muy pequeños, con checkpoints en FP32. El repositorio incluye código, protocolos, métricas y auditorías, y cada archivo del directorio `experiments/nat_transformer_mamba_20261111/` es idéntico byte a byte al commit `1acf25d54bdcbf532ade1ff827b60b9a5583e138` del repositorio GitHub de origen. El manifiesto `FILE_MANIFEST.json` lista el SHA256 de cada archivo, incluidos los 16 checkpoints.
 
-El repositorio incluye código, protocolos, métricas, auditorías y los 16 checkpoints pequeños en FP32, todos byte a byte idénticos al commit `1acf25d54bdcbf532ade1ff827b60b9a5583e138` del repositorio en GitHub. El fichero `FILE_MANIFEST.json` lista el SHA256 de cada archivo, lo que permite verificar la integridad de la réplica. No se dispone de información sobre el dataset de entrenamiento, el número de tokens procesados ni sobre si se aplicaron técnicas de RLHF o DPO; el autor remite a `REPORT.md` para conocer qué se midió y los límites del resultado.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO. El segundo directorio (`gallery_cpu120_20261110`) contiene un cribado histórico de 105 registros con 146 archivos de resultados y seis checkpoints retenidos, descrito por el autor como un experimento adaptado de aproximadamente 350.000 parámetros y 120 segundos de CPU, no como un ganador de arquitectura a escala completa. El informe de reproducción documenta que ninguna de las seis recargas de checkpoint cumple la tolerancia de pérdida estricta original en una CPU o versión de PyTorch distintas, y preserva explícitamente esa limitación de portabilidad.
 
 ## Capacidades
 
-- No es un modelo de generación de texto utilizable: los checkpoints son artefactos de investigación de ~94.000 parámetros.
-- El Transformer NAT implementa generación no autoregresiva de paso único en el marco del experimento.
-- La Mamba-1 bidireccional sirve como referencia arquitectónica en la comparación.
-- No hay soporte declarado de tool calling ni function calling.
-- No hay soporte declarado de agentes ni razonamiento multi-paso.
-- No hay capacidades multilingües declaradas.
-- No hay modo thinking, visión ni audio.
-- El valor práctico es la reproducibilidad: carga de state dicts con la clase `NAT` de `nat_compare_20261111/models.py` y verificación de integridad mediante SHA256.
+- No es un modelo generativo utilizable: no hay evidencia de generación de texto, razonamiento, código, matemáticas ni visión.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingües.
+- No se documenta modo thinking, visión ni audio.
+- La única capacidad verificable es la de servir como artefacto reproducible: cargar un state dict con `torch.load(path, weights_only=True, map_location="cpu")` y la clase `NAT` de `nat_compare_20261111/models.py`.
+- Los checkpoints son "tiny research artifacts", en palabras del autor, no modelos conversacionales.
 
 ## Casos de uso
 
-- Reproducción de experimentos: cargar los 16 checkpoints y el código del release para replicar las métricas del piloto NAT Transformer frente a Mamba-1, verificando previamente la integridad con `FILE_MANIFEST.json`.
-- Estudio de arquitecturas no autoregresivas: usar el Transformer NAT de paso único como banco de pruebas didáctico para analizar el comportamiento de la decodificación no autoregresiva en un entorno de cómputo mínimo.
-- Comparación SSM frente a attention: emplear la Mamba-1 bidireccional de referencia para contrastar curvas de entrenamiento y métricas con el Transformer bajo el mismo protocolo de 800 actualizaciones.
-- Auditoría de resultados de investigación: revisar los informes y auditorías incluidos (`REPORT.md`, protocolos) para evaluar la solidez metodológica de las conclusiones del autor antes de citarlas.
-- Docencia y formación: utilizar los checkpoints minúsculos como ejemplo práctico de carga de state dicts en PyTorch con `weights_only=True` y `map_location="cpu"`, sin necesidad de GPU.
-- Infraestructura de espejos (mirroring): servir como caso de estudio de replicación de artefactos entre GitHub y Hugging Face cuando la cuota de almacenamiento de una cuenta está agotada, con verificación criptográfica de ficheros.
+- Reproducción de experimentos de investigación: cargar los 16 checkpoints y ejecutar los protocolos incluidos para verificar las métricas del piloto NAT frente a Mamba-1.
+- Estudio de arquitecturas no autorregresivas: analizar el código y los resultados del NAT de un solo paso para entender su comportamiento frente a una SSM bidireccional.
+- Auditoría de reproducibilidad: usar `FILE_MANIFEST.json` y los SHA256 para verificar la integridad de los archivos y comparar con el commit de GitHub.
+- Docencia sobre prácticas de release científico: el repositorio ejemplifica cómo publicar código, métricas, auditorías y checkpoints con trazabilidad byte a byte.
+- Investigación sobre portabilidad de checkpoints: el informe de reproducción documenta cómo la tolerancia de pérdida se degrada al cambiar de CPU o versión de PyTorch, un caso de estudio útil para quienes diseñan pipelines de validación.
+- Análisis del cribado ASI-Arch: el directorio `gallery_cpu120_20261110` permite examinar 105 registros históricos y seis checkpoints de aproximadamente 350.000 parámetros en un presupuesto de 120 segundos de CPU.
+- Base para experimentos propios a pequeña escala: el código y los protocolos pueden adaptarse para pilotos de bajo coste, siempre que se respete la ausencia de licencia y se consulte `THIRD_PARTY_NOTICES.md`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio remite a `nat_compare_20261111/REPORT.md` para consultar qué se midió y los límites del resultado, pero los valores concretos no forman parte de la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye métricas y auditorías del piloto, pero no se proporcionan valores numéricos en la información accesible; deben consultarse `nat_compare_20261111/REPORT.md` y los archivos de resultados del repositorio de origen.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 MB para cada checkpoint (94.416 y 94.320 parámetros en FP32, aproximadamente 0,38 MB por modelo).
-- GPU recomendadas: no se requiere GPU; los checkpoints se cargan en CPU con `map_location="cpu"`.
-- Cabe en cualquier GPU consumer y en cualquier CPU convencional.
-- Opciones de despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI; el único camino documentado es PyTorch con `torch.load` y la clase `NAT` de `models.py`.
-- Latencia y throughput: no disponibles, y sin significado práctico para modelos de este tamaño en tareas conversacionales.
+- VRAM estimada para inferencia: insignificante; los modelos tienen menos de 100.000 parámetros en FP32 (menos de 1 MB por checkpoint).
+- GPU recomendadas: no se requiere GPU; el entrenamiento y la evaluación del piloto se describen en CPU.
+- Cabe en cualquier GPU consumer y en CPU convencional.
+- Opciones de despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI; la carga se hace con PyTorch (`torch.load`) y la clase `NAT` del repositorio.
+- Latencia y throughput: no disponibles; el segundo experimento se describe con un presupuesto de 120 segundos de CPU, pero no se detallan métricas de rendimiento en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| affordable-frontier-architectures (NAT Transformer) | 94.416 | no disponible | Transformer NAT de investigación | no disponible | Hugging Face (mirror) y GitHub |
-| affordable-frontier-architectures (Mamba-1 bidireccional) | 94.320 | no disponible | SSM de referencia | no disponible | Hugging Face (mirror) y GitHub |
-| Modelos conversacionales de producción | miles de millones | decenas de miles de tokens | Transformer/MoE | variable | Hugging Face, APIs |
+| `ScAGI/affordable-frontier-architectures` (NAT) | 94.416 | no disponible | NAT de un solo paso, investigación | no disponible | Hugging Face (espejo) y GitHub |
+| `ScAGI/affordable-frontier-architectures` (Mamba-1 ref.) | 94.320 | no disponible | SSM bidireccional, referencia | no disponible | Hugging Face (espejo) y GitHub |
+| Modelos conversacionales de propósito general | miles de millones | miles de tokens | Transformer autorregresivo | variable | Hugging Face |
 
-No se dispone de modelos comparables de la misma categoría (pilotos de investigación de ~94.000 parámetros con protocolo documentado) en la información proporcionada. La comparación con modelos conversacionales de producción no es significativa por diferencia de escala de tres a cinco órdenes de magnitud.
+No se dispone de modelos comparables de la misma categoría (pilotos de investigación de ~100.000 parámetros) en la información proporcionada; la comparación con modelos conversacionales no es significativa por diferencia de escala y finalidad.
 
 ## Limitaciones y advertencias
 
-- No es un modelo conversacional: el propio autor lo califica de artefacto de investigación, no de modelo útil para diálogo.
-- Escala mínima: ~94.000 parámetros, insuficiente para cualquier tarea de lenguaje real.
-- Sin licencia asignada: el mirror no define licencia para código ni checkpoints, lo que impide determinar condiciones de uso comercial o redistribución.
-- Sin información de sesgos, alucinación o limitaciones idiomáticas porque no se declaran idiomas ni evaluación de calidad.
-- Entrenamiento muy corto (800 actualizaciones), lo que limita la validez de cualquier generalización de los resultados.
-- Dependencia de artefactos externos: el código y los informes viven en GitHub y en la cuenta MarxistLeninist; la réplica en ScAGI solo cubre los checkpoints y el release del experimento.
-- El repositorio tiene 0 descargas y 0 likes, sin señales de adopción ni revisión por terceros.
-- Antes de citar resultados, conviene leer `REPORT.md` y las auditorías para conocer los límites declarados por el autor.
+- No es un modelo utilizable en producción: son artefactos de investigación de menos de 100.000 parámetros, sin capacidad conversacional demostrada.
+- Ausencia de licencia: el espejo no asigna licencia al código ni a los checkpoints; el uso comercial queda sin marco legal claro y requiere consultar `THIRD_PARTY_NOTICES.md` y el repositorio de origen.
+- Limitación de portabilidad documentada: ninguna de las seis recargas del segundo experimento cumple la tolerancia de pérdida estricta original en una CPU o versión de PyTorch distintas.
+- El tag `safetensors` del repositorio no se corresponde con el formato real de los pesos, que son state dicts de PyTorch.
+- No hay información sobre sesgos, alucinación, idiomas ni contexto porque no se trata de un modelo de lenguaje entrenado para esas tareas.
+- El cribado `gallery_cpu120_20261110` se describe explícitamente como un experimento adaptado, no como un ganador de arquitectura a escala completa.
+- La cuenta `MarxistLeninist` tiene la cuota de almacenamiento agotada, lo que motivó el espejo; la fuente de verdad es el repositorio GitHub.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ScAGI/affordable-frontier-architectures
-- Repositorio fuente en GitHub: https://github.com/Marxist-Leninist/affordable-frontier-architectures
-- Commit de referencia del release: https://github.com/Marxist-Leninist/affordable-frontier-architectures/tree/1acf25d54bdcbf532ade1ff827b60b9a5583e138/experiments/nat_transformer_mamba_20261111
-- Informes y resultados en Hugging Face: https://huggingface.co/MarxistLeninist/affordable-frontier-architectures
+- Hugging Face (espejo): https://huggingface.co/ScAGI/affordable-frontier-architectures
+- Hugging Face (cuenta principal, informes y resultados): https://huggingface.co/MarxistLeninist/affordable-frontier-architectures
+- GitHub (fuente de verdad): https://github.com/Marxist-Leninist/affordable-frontier-architectures
+- Commit de referencia: https://github.com/Marxist-Leninist/affordable-frontier-architectures/tree/1acf25d54bdcbf532ade1ff827b60b9a5583e138/experiments/nat_transformer_mamba_20261111
+- Pull request de reparación: https://github.com/Marxist-Leninist/affordable-frontier-architectures/pull/1
+- Estado del catálogo público: https://zqx.lat/asi-arch/catalog-status/

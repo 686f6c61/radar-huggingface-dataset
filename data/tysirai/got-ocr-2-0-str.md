@@ -2,17 +2,17 @@
 
 ## Resumen
 
-GOT-OCR-2.0-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR) publicado en Hugging Face por el usuario tysirai bajo el identificador `tysirai/GOT-OCR-2.0-STR`. Se trata de un modelo de visión-lenguaje (VLM) orientado a la transcripción de texto presente en imagenes, derivado del trabajo GOT-OCR 2.0 referenciado en el paper arXiv:2409.01704. El repositorio se distribuye como un modelo alojado ("hosted") dentro de la infraestructura de tysirai, con licencia Apache-2.0 tanto para codigo como para pesos.
+GOT-OCR-2.0-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR) derivado del modelo multimodal GOT-OCR 2.0 (arxiv:2409.01704). Lo publica el usuario tysirai en Hugging Face como un modelo alojado ("hosted") bajo la etiqueta `str/recognition`, con licencia Apache-2.0 tanto para el codigo como para los pesos. El modelo resuelve la tarea de image-to-text aplicada a la transcripcion de texto presente en imagenes: letreros, senalizacion, documentos fotografiados y texto en escenas naturales.
 
-La relevancia de esta ficha radica en que el modelo declara resultados de reconocimiento de texto sobre un conjunto amplio de benchmarks clasicos de STR (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, SVHN, COCO-Text-V2, TextZoom y los subconjuntos de Union14M-L), lo que permite evaluar su comportamiento en dominios muy distintos: texto recortado, texto en escena natural, texto curvado, artistico y multi-orientado.
+La relevancia del modelo radica en su especializacion: frente a un OCR de documento clasico, un VLM de reconocimiento de escena debe manejar variaciones de perspectiva, iluminacion, orientacion y tipografias. GOT-OCR-2.0-STR se evalua en el banco de pruebas propio del autor (TysirAI STR board 2026.6) sobre conjuntos estandar de STR como IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, SVHN, COCO-Text-V2, TextZoom y los benchmarks de Union14M-L.
 
-No obstante, la informacion disponible es limitada: el repositorio ocupa 0.0 GB, la libreria declarada es `tysirai`, no se especifican parametros, longitud de contexto ni idiomas soportados, y todos los resultados de benchmarks aparecen marcados como no verificados (`verified: false`). El modelo debe evaluarse con cautela y validarse de forma independiente antes de usarlo en produccion.
+La informacion publica disponible es limitada: el repositorio ocupa 0.0 GB, no se declaran idiomas soportados, no se detalla la composicion del dataset de entrenamiento y no se publican especificaciones de arquitectura mas alla de la referencia al paper de GOT-OCR 2.0. Los pesos se distribuyen en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM (vision-lenguaje) segun tags; detalles no disponibles |
+| Arquitectura | no disponible (derivado de GOT-OCR 2.0, VLM image-to-text) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
@@ -23,78 +23,82 @@ No obstante, la informacion disponible es limitada: el repositorio ocupa 0.0 GB,
 
 ## Arquitectura y entrenamiento
 
-El modelo se etiqueta como `vlm` (vision-lenguaje) y se asocia al paper arXiv:2409.01704, correspondiente a GOT-OCR 2.0. La model card no detalla la arquitectura interna (encoder visual, proyector y decodificador de lenguaje), el numero de parametros, la composicion del dataset de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se especifica el numero de tokens de entrenamiento ni la estrategia de alineacion vision-texto.
+No se detalla en la model card la arquitectura concreta del modelo mas alla de su naturaleza de VLM para image-to-text y su vinculacion con GOT-OCR 2.0 (paper arXiv:2409.01704). GOT-OCR 2.0 es un modelo multimodal orientado a OCR general que combina un codificador visual con un decodificador de lenguaje; la variante STR aqui presentada parece estar ajustada especificamente para reconocimiento de texto en escena.
 
-La unica informacion tecnica concreta es que el modelo se distribuye en formato safetensors y que su tarea declarada es `str/recognition` (reconocimiento de texto en escena). El campo `training_data: undisclosed` en la metadata confirma que la composicion del corpus de entrenamiento no se hace publica, lo que impide auditar sesgos o cobertura linguistica.
+Tampoco se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card declara explicitamente `training_data: undisclosed`, por lo que no es posible verificar que datos se usaron para el ajuste. La unica innovacion documentada de forma indirecta es su evaluacion estandarizada en el banco TysirAI STR board 2026.6, que aplica metricas homogeneas de word accuracy y 1 - NED sobre multiples conjuntos de test.
 
 ## Capacidades
 
-- Reconocimiento de texto en escena (STR): transcripcion de texto presente en imagenes, incluyendo texto recortado y texto en escena natural.
-- Manejo de texto curvado y multi-orientado, segun los subconjuntos de Union14M-L evaluados (`curve`, `multi-oriented`, `artistic`).
-- Reconocimiento de texto artistico y estilizado (subconjunto `artistic` de Union14M-L).
-- Procesamiento de texto en imagenes de documentos y escenas naturales (COCO-Text-V2, TextZoom).
-- Reconocimiento de digitos y texto numerico (SVHN).
-- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento explicito.
-- Capacidades multilingues: no disponibles (no se declaran idiomas).
+- Reconocimiento de texto en escena (STR): transcripcion de texto presente en imagenes de escenas naturales a texto plano.
+- Tarea image-to-text: el modelo recibe una imagen y devuelve la cadena de texto reconocida.
+- Evaluado sobre texto regular (IIIT5K, SVT, IC03, IC13), texto irregular (IC15, SVTP, CUTE80), texto en escenas urbanas (SVHN, COCO-Text-V2) y texto con zoom (TextZoom).
+- Evaluado sobre los benchmarks de dificultad de Union14M-L: curve, multi-oriented y artistic.
+- No se documentan capacidades de tool calling, function calling ni razonamiento multi-paso.
+- No se documentan capacidades multilingues explicitas; el campo de idiomas no esta disponible.
+- No se documentan modos especiales (thinking, vision adicional, audio).
 
 ## Casos de uso
 
-- Digitalizacion de documentos escaneados: el modelo puede transcribir texto en imagenes de documentos, adecuado por sus resultados en TextZoom (91,4 % de word accuracy) y COCO-Text-V2 (72,28 %).
-- Lectura de matriculas y senalizacion: el reconocimiento de texto en escenas naturales (SVT 93,2 %, IC13 95,62 %) lo hace util para tareas de lectura de carteles y rotulos en imagenes capturadas en exterior.
-- Procesamiento de tickets y recibos: la capacidad de reconocer texto impreso en recortes (IIIT5K 96,73 %) permite integrarlo en pipelines de extraccion de datos de facturas y tickets.
-- Analisis de imagenes de redes sociales: el reconocimiento de texto artistico y estilizado (subconjunto `artistic` 60,78 %) sirve para extraer texto de memes, carteles y publicaciones con tipografias no estandar.
-- Reconocimiento de texto en imagenes aereas o de satelite: el subconjunto `multi-oriented` (40,69 %) sugiere utilidad limitada pero aprovechable en escenarios de texto rotado, siempre con validacion previa.
-- Moderacion de contenido basada en texto en imagen: permite detectar texto ofensivo incrustado en imagenes, aunque el rendimiento en escenas complejas (IC15 84,4 %) exige umbrales conservadores.
-- Automatizacion de accesibilidad: transcripcion de texto en imagenes para lectores de pantalla, apoyandose en los buenos resultados en texto recortado y en escena controlada.
+- Digitalizacion de letreros y senalizacion: el modelo transcribe texto en fotografias de carteles y senales, adecuado por su evaluacion especifica en SVT y SVTP.
+- Extraccion de texto en documentos fotografiados: util para capturar texto de facturas, tickets o formularios capturados con movil, apoyandose en su rendimiento en IC13 e IIIT5K.
+- Lectura de matriculas y texto en escenas urbanas: su evaluacion en SVHN y COCO-Text-V2 lo hace candidato para pipelines de lectura de texto en imagenes de calle.
+- Procesamiento de texto curvo o artistico: los benchmarks curve y artistic de Union14M-L permiten estimar su comportamiento en logotipos y rotulacion estilizada.
+- Indexacion y busqueda de imagenes: extraer el texto de un corpus de imagenes para alimentar un motor de busqueda o un sistema de catalogacion.
+- Preprocesado para pipelines de documentos: usar el modelo como primer paso de OCR en escenas antes de un modelo de comprension de documentos.
+- Moderacion y analisis de contenido visual: detectar y transcribir texto incrustado en imagenes de redes sociales para revision de contenido.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (todos marcados como `verified: false`; fuente: TysirAI STR board 2026.3, run `64f9b1c7cf42c9e5`):
+Resultados declarados por el autor en la model card (no verificados, `verified: false`), sobre el banco TysirAI STR board 2026.6:
 
-| Dataset | Word accuracy (%) | 1 - NED (%) |
+| Dataset | Word accuracy | 1 - NED |
 |---|---|---|
-| IIIT5K | 96,73 | 98,71 |
-| SVT | 93,20 | 97,71 |
-| IC03 | 94,95 | 97,31 |
-| IC13 | 95,62 | 98,13 |
-| IC15 | 84,40 | 93,30 |
-| SVTP | 87,44 | 94,32 |
-| CUTE80 | 92,71 | 96,72 |
-| SVHN | 80,00 | 80,42 |
-| COCO-Text-V2 (valid) | 72,28 | 84,27 |
-| TextZoom | 91,40 | 95,11 |
-| Union14M-L curve | 72,84 | 89,67 |
-| Union14M-L multi-oriented | 40,69 | 60,89 |
-| Union14M-L artistic | 60,78 | 84,03 |
+| IIIT5K | 96.73 | 98.71 |
+| SVT | 93.20 | 97.71 |
+| IC03 | 94.95 | 97.31 |
+| IC13 | 95.62 | 98.13 |
+| IC15 | 84.40 | 93.30 |
+| SVTP | 87.44 | 94.32 |
+| CUTE80 | 92.71 | 96.72 |
+| SVHN | 80.00 | 80.42 |
+| COCO-Text-V2 (valid) | 72.28 | 84.27 |
+| TextZoom | 91.40 | 95.11 |
+| Union14M-L curve | 72.84 | 89.67 |
+| Union14M-L multi-oriented | 40.69 | 60.89 |
+| Union14M-L artistic | 60.78 | 84.03 |
 
-No se han publicado en la informacion disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K) ni comparaciones con otros modelos en la model card.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo es de reconocimiento de texto y no de lenguaje general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se declaran parametros ni tamano del modelo; el repositorio ocupa 0.0 GB, lo que sugiere pesos no incluidos o muy ligeros, pero no permite estimar VRAM).
+- VRAM estimada para inferencia: no disponible (no se declaran parametros del modelo).
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (la libreria declarada es `tysirai`, sin soporte documentado en vLLM, llama.cpp, Ollama o TGI).
-- Latencia y throughput: no disponibles.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el modelo usa la libreria `tysirai` y se distribuye como modelo alojado.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros modelos de STR o VLM, ni datos de parametros, contexto o licencia de alternativas que permitan una tabla comparativa fiable.
+No se dispone de datos de comparacion con otros modelos STR en la informacion proporcionada. Como referencia de categoria, el modelo se situa en la familia de OCR multimodal derivada de GOT-OCR 2.0, pero no se han publicado en esta ficha resultados de alternativas como PaddleOCR, TrOCR o los OCR integrados en VLMs generales, por lo que la comparativa cuantitativa no esta disponible.
+
+| Modelo | Parametros | Contexto | Word accuracy (IIIT5K) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GOT-OCR-2.0-STR | no disponible | no disponible | 96.73 | Apache-2.0 | Hugging Face |
+| Alternativas STR | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Todos los resultados de benchmarks estan marcados como no verificados (`verified: false`); deben validarse de forma independiente antes de usarlos como referencia.
-- El rendimiento cae drasticamente en escenarios complejos: 40,69 % en Union14M-L multi-oriented y 60,78 % en artistic, frente a mas del 90 % en texto recortado.
-- El rendimiento en SVHN (80,00 %) y COCO-Text-V2 (72,28 %) indica limitaciones en texto numerico y en escenas naturales densas.
-- La composicion del dataset de entrenamiento no se revela (`training_data: undisclosed`), lo que impide evaluar sesgos y cobertura linguistica.
-- No se declaran idiomas soportados; el uso multilingue no esta garantizado.
-- No se documentan parametros, contexto ni cuantizaciones, lo que dificulta planificar el despliegue.
-- Licencia Apache-2.0 permite uso comercial, pero la falta de transparencia sobre datos de entrenamiento puede implicar riesgos legales no evaluados.
-- El repositorio ocupa 0.0 GB, lo que sugiere que los pesos podrian no estar incluidos o distribuirse por otra via; conviene verificar la disponibilidad real de los artefactos.
-- Riesgo de alucinacion en la transcripcion de texto inexistente o degradado, especialmente en imagenes de baja calidad.
+- Los resultados de benchmarks son declarados por el autor y estan marcados como no verificados (`verified: false`); deben tomarse con cautela.
+- El rendimiento cae de forma notable en texto multi-orientado (40.69 de word accuracy) y en texto artistico (60.78), lo que limita su uso en escenas muy rotadas o tipografias decorativas.
+- El rendimiento en SVHN (80.00) y COCO-Text-V2 (72.28) es claramente inferior al de conjuntos de texto regular, lo que sugiere dificultades con texto en escenas no controladas.
+- No se declaran idiomas soportados, por lo que no hay garantia de cobertura multilingue.
+- El dataset de entrenamiento no esta revelado (`undisclosed`), lo que impide evaluar sesgos y procedencia de los datos.
+- El repositorio ocupa 0.0 GB y no se detallan los pesos mas alla del formato safetensors; conviene verificar la integridad de los ficheros antes de desplegar.
+- Aunque la licencia es Apache-2.0, la opacidad sobre los datos de entrenamiento puede plantear dudas en entornos con requisitos estrictos de trazabilidad.
+- Riesgo de alucinacion en la transcripcion: como modelo generativo image-to-text, puede producir texto plausible no presente en la imagen, especialmente en regiones de bajo contraste.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/GOT-OCR-2.0-STR
-- Paper GOT-OCR 2.0: https://arxiv.org/abs/2409.01704
-- Resultados del leaderboard STR (fuente de benchmarks): https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.3
+- Paper de referencia GOT-OCR 2.0: https://arxiv.org/abs/2409.01704
+- Resultados del banco TysirAI STR board 2026.6: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.6

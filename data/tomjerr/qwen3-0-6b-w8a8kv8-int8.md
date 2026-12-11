@@ -2,87 +2,94 @@
 
 ## Resumen
 
-tomjerr/Qwen3-0.6B-W8A8KV8-INT8 es una version cuantizada del modelo Qwen3-0.6B, el modelo mas pequeno de la familia Qwen3 desarrollada por Alibaba. Esta publicacion concreta, subida por el usuario tomjerr, aplica cuantizacion INT8 en pesos, activaciones y cache KV (de ahi la nomenclatura W8A8KV8), lo que reduce de forma notable los requisitos de memoria frente a los pesos originales en precision completa.
+Qwen3-0.6B-W8A8KV8-INT8 es un checkpoint cuantizado del modelo Qwen3-0.6B de Alibaba Qwen, publicado por el usuario tomjerr mediante su toolkit QuanTools. No se trata de un modelo nuevo, sino de una version comprimida del modelo base que reduce el peso de los pesos, las activaciones y la cache KV a INT8, manteniendo practicamente intacta la calidad del original en las pruebas publicadas por el autor. El checkpoint ocupa 0,9 GB en el repositorio y declara 751.632.384 parametros reales en safetensors.
 
-El modelo base Qwen3-0.6B es un transformer decoder-only de aproximadamente 600 millones de parametros, disenado para tareas de generacion de texto y razonamiento ligero. La version cuantizada busca facilitar su despliegue en entornos con recursos limitados, como CPU, GPUs de gama baja o dispositivos edge, manteniendo una calidad cercana al modelo original gracias a la cuantizacion de 8 bits.
+La relevancia de este artefacto es doble. Por un lado, demuestra una receta de cuantizacion W8A8 con rotaciones QuaRot (R1-R4) y cache KV INT8 que conserva la precision del BF16 en tareas de codigo, tool calling y matematicas. Por otro, al estar en formato compressed-tensors, se puede cargar directamente en stacks de inferencia modernos (vLLM, TGI, PyTorch nativo) sin conversion intermedia. El modelo base Qwen3-0.6B es un transformer denso de la familia Qwen3, con licencia Apache 2.0 y pensado para despliegues ligeros en CPU o GPU de gama baja.
 
-La relevancia de esta ficha radica en que permite evaluar rapidamente si este checkpoint cuantizado encaja en un pipeline de produccion con restricciones de VRAM. No obstante, la informacion publicada por el autor es extremadamente escasa: la model card solo contiene la licencia, sin detalles sobre el proceso de cuantizacion, calibracion, idiomas o rendimiento.
+El checkpoint esta pensado para desarrolladores que necesitan ejecutar un modelo de lenguaje pequeno con tool calling y generacion de codigo en entornos con recursos limitados, aceptando un pequeno compromiso en tareas de razonamiento matematico a cambio de una huella de memoria notablemente menor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3, segun el nombre del checkpoint) |
-| Parametros totales | Aproximadamente 0,6 mil millones (heredado de Qwen3-0.6B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | INT8 en pesos, activaciones y cache KV (W8A8KV8) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso (Qwen3), cuantizado con compressed-tensors |
+| Parametros totales | 751.632.384 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen3-0.6B) |
+| Tipos de cuantizacion | INT8 W8A8 (pesos simetricos per-channel, activaciones simetricas dinamicas per-token), KV cache INT8 simetrica por bloques `[16, 64]` post-RoPE |
+| Idiomas soportados | no disponible en la informacion proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (el autor no especifica safetensors, GGUF ni otro formato) |
+| Formato de pesos | safetensors (compressed-tensors, `int-quantized`) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint deriva de Qwen3-0.6B, un modelo transformer decoder-only de la familia Qwen3. La informacion proporcionada no detalla la composicion del dataset de entrenamiento original, el numero de tokens utilizados ni si hubo fases de RLHF o DPO. Tampoco se especifica si el modelo base incorpora modos de razonamiento extendido (thinking mode) propios de otros modelos de la familia Qwen3.
+El checkpoint parte del transformer denso Qwen3-0.6B y aplica una receta de cuantizacion post-entrenamiento (PTQ) implementada en QuanTools. Los pesos se cuantizan a INT8 simetrico per-channel con GPTQ nativo Hessian-aware, incluyendo `actorder` y recorte por MSE. Las activaciones se cuantizan dinamicamente per-token a INT8 simetrico. La cache KV se almacena en INT8 por bloques de forma `[16, 64]` y se aplica despues de RoPE (`post_rope`).
 
-La innovacion tecnica de esta publicacion es la cuantizacion W8A8KV8: pesos, activaciones y cache KV se almacenan en INT8. Esto reduce el footprint de memoria aproximadamente a la mitad respecto a FP16 y puede acelerar la inferencia en hardware con soporte para operaciones enteras de 8 bits. Sin embargo, el autor no documenta el metodo de calibracion, el dataset de calibracion, la perdida de precision medida ni las herramientas utilizadas (por ejemplo, llm-compressor, GPTQ o SmoothQuant).
+La innovacion principal son las transformaciones QuaRot. Las rotaciones R1 (residual global) y R2 (`v_proj`/`o_proj`) se fusionan offline en los pesos, por lo que no anaden coste en inferencia. Las rotaciones R3 (`post_rope_qk`) y R4 (entrada de `mlp.down_proj`) se aplican en linea mediante Hadamard por bloques con `block_size=128` y `sign_seed=0`, declaradas en `config.json -> quantization_config.transform_config`. El modulo `model.embed_tokens` se mantiene en BF16 con R1 fusionada. La calibracion se realizo sobre un dataset mixto de chat y agente de codigo (`chat_agent_mix_512x1024`), con cinco dominios. No se documenta en la informacion disponible un proceso adicional de RLHF o DPO especifico para este checkpoint; se hereda el del modelo base.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, heredada del modelo base Qwen3-0.6B.
-- Razonamiento basico y respuesta a preguntas de dominio general, limitado por el tamano reducido del modelo.
-- Generacion de codigo sencillo, aunque sin garantias de calidad en tareas complejas.
-- Capacidades multilingues: no confirmadas en la informacion disponible; dependen del modelo base y de si la cuantizacion preserva el comportamiento original.
-- Tool calling / function calling: no documentado en esta publicacion.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el tamano del modelo limita su fiabilidad en cadenas largas de razonamiento.
-- Modo thinking: no confirmado en la informacion proporcionada.
-- Vision o audio: no soportado (modelo puramente textual segun la informacion disponible).
+- Generacion de texto y conversacion multi-turno, heredadas del modelo base Qwen3-0.6B.
+- Generacion de codigo, con rendimiento identico al BF16 en HumanEval (0,48) segun la evaluacion del autor.
+- Tool calling / function calling, con rendimiento identico al BF16 en la suite `full_call` (0,7083).
+- Razonamiento matematico basico (GSM8K 0,52 frente a 0,54 en BF16).
+- Soporte de razonamiento multi-paso y agentes, segun el dataset de calibracion orientado a agente de codigo.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo thinking: no disponible en la informacion proporcionada para este checkpoint.
 
 ## Casos de uso
 
-- Clasificacion y etiquetado de texto a gran escala: el modelo puede procesar lotes de documentos para tareas de categorizacion o extraccion de entidades, aprovechando su bajo coste de inferencia en INT8.
-- Generacion de respuestas en asistentes ligeros: adecuado para chatbots de dominio acotado donde la latencia y el consumo de memoria importan mas que la profundidad de razonamiento.
-- Prototipado rapido en CPU: al estar cuantizado en INT8, puede ejecutarse en equipos sin GPU para validar pipelines antes de escalar a modelos mayores.
-- Filtrado y moderacion de contenido: util como primera capa de cribado en sistemas que requieren procesar grandes volumenes de texto con recursos limitados.
-- Generacion de codigo asistida en entornos con restricciones de VRAM: puede integrarse en editores o herramientas CLI para autocompletado basico, aunque no se recomienda para tareas complejas.
-- Despliegue en dispositivos edge o embebidos: su tamano reducido y la cuantizacion INT8 permiten ejecutarlo en hardware con poca memoria, como mini-PCs o placas con aceleradores enteros.
-- Experimentacion academica: util para estudiar el impacto de la cuantizacion W8A8KV8 en la calidad de un modelo pequeno, comparando con el checkpoint original.
+- Asistente de codigo en local: el checkpoint ocupa 0,9 GB y conserva HumanEval 0,48, por lo que se puede desplegar en portatiles o estaciones de trabajo sin GPU dedicada para autocompletado y explicacion de fragmentos de codigo.
+- Tool calling en agentes ligeros: la suite `full_call` mantiene 0,7083 tras la cuantizacion, lo que permite usar el modelo como planificador de llamadas a funciones en pipelines de automatizacion con presupuesto de memoria reducido.
+- Clasificacion y extraccion de informacion en produccion: al ser un modelo de 0,6B en INT8, se puede servir con alta concurrencia en una sola GPU consumer para tareas de etiquetado, resumen corto y extraccion estructurada.
+- Prototipado rapido de aplicaciones LLM: sirve como modelo de desarrollo antes de escalar a variantes mayores de Qwen3, manteniendo la misma API y formato de chat.
+- Evaluacion de tecnicas de cuantizacion: al incluir QuaRot R1-R4 y KV cache INT8 documentadas, es un caso de referencia para comparar recetas W8A8 en entornos de investigacion.
+- Despliegue en edge o entornos con CPU: el formato compressed-tensors y el tamano reducido permiten ejecutarlo en servidores sin GPU para tareas de baja latencia y bajo throughput.
+- Educacion y demos: util para talleres donde se necesita un modelo funcional con tool calling en hardware modesto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye metricas de MMLU, HumanEval, GSM8K ni comparaciones con el modelo base en precision completa, por lo que no es posible evaluar la perdida de calidad introducida por la cuantizacion.
+Resultados publicados por el autor en la model card (suites held-out):
+
+| Modelo | HumanEval (50) | Tool-Calling full_call (48) | GSM8K (50) |
+|---|---:|---:|---:|
+| Qwen3-0.6B BF16 | 0,48 | 0,7083 | 0,54 |
+| Este W8A8+QuaRot+KV8 | 0,48 | 0,7083 | 0,52 |
+
+No se han publicado otros resultados de benchmarks (MMLU, MMLU-Pro, MT-Bench, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6 GB en INT8 para los pesos, mas el espacio adicional para cache KV y activaciones (dependiendo de la longitud de contexto, que no esta documentada).
-- GPU recomendadas: cualquier GPU con soporte para operaciones INT8, como NVIDIA T4, L4, A10, RTX 4090 o superiores; tambien puede ejecutarse en CPU con instrucciones AVX2/AVX-512.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con al menos 2-4 GB de VRAM, dependiendo de la longitud de contexto.
-- Opciones de despliegue: no documentadas por el autor; en funcion del formato de pesos (no especificado), podria requerir vLLM, TGI, llama.cpp u otro runtime compatible con INT8. Es necesario verificar el formato antes de elegir el motor de inferencia.
-- Latencia y throughput estimados: no disponibles. Al tratarse de un modelo de 0,6B en INT8, se espera una latencia baja en GPU modernas, pero no hay datos publicados que lo confirmen.
+- VRAM estimada para inferencia: aproximadamente 0,9 GB para los pesos en INT8, mas overhead de activaciones y cache KV INT8; en la practica cabe en menos de 2 GB de VRAM para contextos moderados.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; RTX 3050, RTX 4060, T4, L4 y superiores son suficientes. Para mayor throughput, A10G, L40S o A100.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna, e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: PyTorch nativo (ejemplo `examples/pytorch_native_infer.py` de QuanTools), vLLM y TGI mediante soporte compressed-tensors; llama.cpp y Ollama requeririan conversion a GGUF, no documentada en la informacion disponible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tomjerr/Qwen3-0.6B-W8A8KV8-INT8 | ~0,6B | No disponible | INT8 (W8A8KV8) | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-0.6B (modelo base) | ~0,6B | No disponible en esta ficha | FP16/BF16 | Apache 2.0 | Hugging Face |
-| Qwen2.5-0.5B | ~0,5B | 32K (segun documentacion publica de Qwen2.5) | FP16/BF16, GGUF en variantes de la comunidad | Apache 2.0 | Hugging Face |
-| SmolLM2-360M | ~0,36B | 8K (segun documentacion publica) | FP16, GGUF en variantes | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | HumanEval | Tool calling | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Este checkpoint (Qwen3-0.6B W8A8+QuaRot+KV8) | 751.632.384 | no disponible | 0,48 | 0,7083 | Apache 2.0 | Hugging Face (tomjerr) |
+| Qwen/Qwen3-0.6B (BF16) | 0,6B | no disponible | 0,48 | 0,7083 | Apache 2.0 | Hugging Face (oficial) |
+| Qwen3-1.7B (BF16) | 1,7B | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face (oficial) |
+| Llama 3.2 1B Instruct | 1,2B | no disponible | no disponible | no disponible | Llama 3.2 Community License | Hugging Face (Meta) |
 
-La comparativa se limita a modelos de tamano similar; no se dispone de datos de rendimiento de este checkpoint cuantizado que permitan una comparacion cuantitativa fiable.
+La comparativa se limita a lo documentado en la informacion disponible; los datos de los modelos alternativos no se han verificado en esta ficha.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el proceso de cuantizacion, la calibracion ni la perdida de precision, por lo que no hay garantias sobre la fidelidad respecto al modelo base.
-- Riesgo de alucinacion inherente a modelos de 0,6B: su capacidad de razonamiento y conocimiento factual es limitada, especialmente en tareas complejas o de dominio especializado.
-- Idiomas soportados no confirmados; el comportamiento multilingue puede degradarse tras la cuantizacion.
-- Longitud de contexto no documentada; no es posible planificar aplicaciones que dependan de ventanas largas sin verificar el modelo base.
-- Formato de pesos no especificado: antes de desplegar, es necesario inspeccionar el repositorio para confirmar compatibilidad con el runtime elegido.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- No se han publicado evaluaciones de sesgo, toxicidad o robustez para esta version cuantizada.
+- El checkpoint hereda los sesgos y riesgos de alucinacion del modelo base Qwen3-0.6B; no se han documentado evaluaciones de sesgo especificas para esta version cuantizada.
+- La cuantizacion introduce una perdida pequena pero medible: GSM8K baja de 0,54 a 0,52, por lo que no se recomienda para tareas matematicas donde el margen sea critico.
+- La cache KV INT8 por bloques puede degradar la calidad en contextos muy largos; no se han publicado evaluaciones de contexto largo para este checkpoint.
+- Los idiomas soportados no estan documentados en la informacion disponible; se asume la cobertura del modelo base, sin verificacion.
+- La licencia Apache 2.0 permite uso comercial, pero el autor del checkpoint no ofrece garantias ni soporte; conviene validar el comportamiento en el dominio propio antes de produccion.
+- El repositorio tiene muy pocas descargas (18) y ningun "like" en el momento de la consulta, por lo que la validacion comunitaria es practicamente nula.
+- El pipeline no esta declarado en Hugging Face, lo que puede afectar a la carga automatica en algunas herramientas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tomjerr/Qwen3-0.6B-W8A8KV8-INT8
-- Modelo base de referencia (Qwen3-0.6B): no se ha proporcionado enlace directo en la informacion disponible; se puede localizar en el espacio de organizacion Qwen en Hugging Face.
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
+- Repositorio QuanTools: https://github.com/tom-jerr/QuantTools
+- Ejemplo de inferencia nativa: https://github.com/tom-jerr/QuantTools (ruta `examples/pytorch_native_infer.py`)

@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "quantum-suite/Wan-2.2-TI2V-5B-Quantum-MLX",
+  "slug": "quantum-suite-wan-2-2-ti2v-5b-quantum-mlx",
+  "author": "quantum-suite",
+  "url": "https://huggingface.co/quantum-suite/Wan-2.2-TI2V-5B-Quantum-MLX",
+  "created_at": "2026-12-11T16:21:52.000Z",
+  "updated_at": "2026-12-11T16:22:51.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-video",
+  "library": "mlx",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "mlx",
+    "wan",
+    "wan2.2",
+    "text-to-video",
+    "image-to-video",
+    "apple-silicon",
+    "quantized",
+    "quantum-suite",
+    "en",
+    "zh",
+    "base_model:Wan-AI/Wan2.2-TI2V-5B",
+    "base_model:quantized:Wan-AI/Wan2.2-TI2V-5B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 15380252098,
+  "storage_human": "15.4 GB",
+  "context_length": null,
+  "base_model": "Wan-AI/Wan2.2-TI2V-5B",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Solutions de gestion des données de bout en bout pour l'ère ... - Quantum",
+      "url": "https://www.quantum.com/fr/",
+      "snippet": "Des milliers de clients s'appuient sur les solutions Quantum pour exploiter leurs données uniques afin d'alimenter l'IA, d'éclairer les …Read more"
+    },
+    {
+      "title": "Quantum — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Quantum",
+      "snippet": "En physique, quantum (mot latin signifiant « combien » et dont le pluriel est quanta1 ») représente la plus petite mesure indivisible, …Read more"
+    },
+    {
+      "title": "Définitions : quantum - Dictionnaire de français Larousse",
+      "url": "https://www.larousse.fr/dictionnaires/francais/quantum/65499",
+      "snippet": "quantum - Définitions Français : Retrouvez la définition de quantum, ainsi que les expressions, difficultés... - synonymes, …Read more"
+    },
+    {
+      "title": "Quantum - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Quantum",
+      "snippet": "In physics, a quantum (pl.: quanta) is the minimum amount of any physical entity (physical property) involved in an interaction. The …Read more"
+    },
+    {
+      "title": "À PROPOS DE - Quantum",
+      "url": "https://www.quantum.com/fr/societe/",
+      "snippet": "Chez Quantum, nous pensons que le moment est venu de passer de l’accumulation des données à une utilisation plus poussée. …Read more"
+    }
+  ]
+}

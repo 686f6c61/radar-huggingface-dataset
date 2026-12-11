@@ -52,16 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Sonam5 (Wangchuk) - Hugging Face",
-      "url": "https://huggingface.co/Sonam5",
-      "snippet": "User profile of Wangchuk on Hugging Face Your dairy-domain expert ready to help Sonam5 Feb 1"
-    },
-    {
-      "title": "Sonam5/Dairy_Intelligence at main - Hugging Face",
-      "url": "https://huggingface.co/spaces/Sonam5/Dairy_Intelligence/tree/main",
-      "snippet": "main Dairy_Intelligence Ctrl+K Ctrl+K 2 contributors History:10 commits Sonam5 Update app.py 6aac687 verified3 months ago .gitattributes Safe 1.52 kBDuplicate from gradio-templates/chatbot3 months ago README.md Safe 437 Bytesinitial commit3 months ago app.py Safe 3.12 kBUpdate app.py3 months ago requirements.txt Safe 39 BytesUpdate app.py and requirements.txt with Databricks endpoint ..."
-    }
-  ]
+  "sources": []
 }

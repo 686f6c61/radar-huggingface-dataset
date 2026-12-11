@@ -76,16 +76,5 @@
       "value": 100
     }
   ],
-  "sources": [
-    {
-      "title": "Sovereign Decision AI & EU R&D Programme - SKOPION",
-      "url": "https://skopion.de/en/research-innovation/skopion-verdict-ai-research-program",
-      "snippet": "Active AI R&D programme by SKOPION Intelligence: calibrated Apache-2.0 decision models (4B/9B/27B) with verifiable evidence pointers, conformal abstention (DE/PL/EN) and 25-suite validation."
-    },
-    {
-      "title": "SKOPION-Intelligence/skopion-verdict-27b-v15.0-native · Hugging Face",
-      "url": "https://huggingface.co/SKOPION-Intelligence/skopion-verdict-27b-v15.0-native",
-      "snippet": "Model Card & Cryptographic Verification Dossier (Metadata-Only Release) This repository contains the official Model Card, 56-suite evaluation telemetry, hardware energy audit (Joules/decision), and SHA-256 verification manifests for skopion-verdict-27b-v15.0-native."
-    }
-  ]
+  "sources": []
 }

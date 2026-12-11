@@ -2,88 +2,88 @@
 
 ## Resumen
 
-qwen3-1.7b-pmtp es un adaptador publicado por Polydim-Einsof (Ariel García Traba, iniciativa POLYDIM-EINSOF Research) sobre el modelo base Qwen/Qwen3-1.7B-Instruct. Según la model card, se presenta como un "SOTA Ultralight Code & Geometry Co-Pilot" orientado a equipos de estudiante y a hardware de gama baja, con una propuesta técnica basada en proyección sobre una variedad de Stiefel (subespacio principal St(2048, 2048) sobre S^2047) y un "contrato de silicio" que menciona C++20, Rust 2024, AVX2 y un bus compartido en coma flotante de doble precisión (FP64).
+qwen3-1.7b-pmtp es un artefacto publicado por el usuario Polydim-Einsof sobre el modelo base Qwen/Qwen3-1.7B de Alibaba Qwen. Segun la model card, no se trata de un ajuste fino convencional ni de un adaptador PEFT al uso, sino de un "Continuous Stiefel Procrustes Projector" que contiene matrices de proyeccion isometrica (`pmtp_projection` y `stiefel_matrix`) destinadas a un protocolo propietario denominado PMTP (Phantom Memory Transfer Protocol). El autor declara explicitamente `peft_loadable: false`, es decir, el repositorio no es cargable como adaptador LoRA estandar.
 
-El modelo base Qwen3-1.7B-Instruct es un transformer denso de 1.700 millones de parámetros de la familia Qwen3 de Alibaba, con soporte de modo thinking y capacidades multilingües, pero la model card no aporta detalles verificables sobre el proceso de adaptación, los datos de entrenamiento ni los resultados obtenidos. El repositorio tiene 0 descargas, 0 likes y un tamaño de 0.0 GB en el momento de la consulta, lo que sugiere que los pesos aún no se han subido o que el repositorio está vacío.
+El modelo hereda la arquitectura y el conocimiento del Qwen3-1.7B subyacente, un transformer denso de 1.700 millones de parametros con modo de razonamiento (etiquetas think) y ventana de contexto nativa de 32.768 tokens ampliable. Sin embargo, el repositorio en si solo aporta un fichero safetensors de 0,2 GB con matrices de proyeccion ortogonal, no pesos completos del modelo.
 
-La relevancia de esta ficha es limitada: se trata de un artefacto de investigación con documentación atípica (referencias a 1.740 teoremas formales en PostgreSQL 16, un "Zero-Worm Protocol" y un "Stiefel Defect" de 7.17e-09) que no se corresponde con el formato habitual de un modelo publicado. Cualquier evaluación práctica debe hacerse con cautela y verificando la disponibilidad real de los pesos.
+La relevancia de esta publicacion es marginal y experimental: cero descargas y cero likes en el momento de la consulta, licencia "other" sin texto publico y una terminologia (telepatia de memoria compartida, "sovereign compute nodes", ALADIN:9999) que no se corresponde con ningun estandar conocido de la comunidad. Debe tratarse como un experimento de investigacion sin validacion externa, no como un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3-1.7B-Instruct); adaptador descrito como proyección sobre variedad de Stiefel St(2048, 2048) |
-| Parametros totales | 1.700 millones (modelo base; el adaptador no declara parámetros adicionales) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Qwen3-1.7B-Instruct soporta hasta 32.768 tokens, dato no confirmado en esta model card) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other (la model card menciona "qwen-community-license") |
-| Formato de pesos | safetensors (según tags del repositorio) |
+| Arquitectura | Transformer denso (heredada de Qwen3-1.7B); el repositorio contiene matrices de proyeccion Stiefel, no pesos del modelo |
+| Parametros totales | 1.700 millones (modelo base Qwen3-1.7B); el artefacto publicado ocupa 0,2 GB |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens nativos en Qwen3-1.7B, ampliable a 131.072 con YaRN (segun especificaciones del modelo base) |
+| Tipos de cuantizacion | no disponible para este repositorio; el modelo base admite GGUF, AWQ, GPTQ y bitsandbytes |
+| Idiomas soportados | no disponible en la model card; el modelo base Qwen3 soporta mas de 100 idiomas |
+| Licencia | other (texto de licencia no publicado) |
+| Formato de pesos | safetensors (`stiefel_matrix.safetensors` con la clave `pmtp_projection`) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el adaptador como una proyección geométrica sobre la variedad de Stiefel, con un subespacio principal St(2048, 2048) sobre la esfera S^2047, mapeando d_model = 2048 a d_canonical = 2048. Se menciona un "Stiefel Defect" de 7.17e-09 calculado con un acumulador Neumaier en FP64, y una integración de 1.740 teoremas formales almacenados en una base de datos PostgreSQL 16 (polydim_vec_db). También se cita un "Zero-Worm Protocol" para transferencia de pensamiento continuo mediante SLAB_ID sin coste de tokens intermedios en JSON o Markdown.
+El repositorio no documenta un proceso de entrenamiento en el sentido habitual. La model card describe una "retraccion polar de orden 4" que garantiza una invariancia de variedad ||W^T W - I_k||_F <= 1e-15, es decir, que las matrices almacenadas son ortogonales hasta precision de maquina. Se incluye ademas un paquete Python denominado `qlora_2027_core/`, sin documentacion publica sobre su contenido ni su funcionamiento.
 
-No se proporciona información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre el procedimiento concreto de ajuste respecto al modelo base. La terminología empleada (variedades de Stiefel, defecto numérico, protocolo de transferencia) no viene acompañada de métricas de evaluación ni de artefactos reproducibles en la información disponible. El modelo base Qwen3-1.7B-Instruct es un transformer decoder-only denso con atención estándar, pero la model card no detalla cómo el adaptador modifica sus pesos ni si se trata de un fine-tuning completo, un LoRA o una transformación de representaciones.
+No hay informacion sobre volumen de tokens, composicion del dataset, RLHF, DPO ni ninguna otra fase de alineamiento especifica de este artefacto. Cualquier capacidad de generacion de texto procede integramente del Qwen3-1.7B base, que fue entrenado por Alibaba Qwen con un pipeline no detallado en esta ficha. El protocolo PMTP ("zero-copy shared memory", puerto ALADIN:9999) no esta especificado tecnicamente ni respaldado por un paper, y la afirmacion de "zero-token telepathy" no tiene definicion operativa verificable.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional heredados del modelo base Qwen3-1.7B-Instruct.
-- Generación de código, según la descripción "Ultralight Code & Geometry Co-Pilot" de la model card.
-- Razonamiento geométrico y matemático, según la referencia a "Geometry Co-Pilot" y a la proyección sobre variedades de Stiefel.
-- Soporte de modo thinking: no confirmado explícitamente en la model card, aunque el modelo base Qwen3-Instruct lo incluye.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (el modelo base Qwen3 es multilingüe, pero no se detalla en esta ficha).
-- Capacidades de visión o audio: no disponibles.
+- Generacion de texto y conversacion multi-turno, heredadas del Qwen3-1.7B base.
+- Razonamiento en modo thinking mediante etiquetas think, activable o desactivable en el modelo base.
+- Generacion de codigo y matematicas a nivel de un modelo de 1.700 millones de parametros.
+- Soporte multilingue amplio (el modelo base cubre mas de 100 idiomas).
+- Tool calling y function calling segun las capacidades del Qwen3 base.
+- Capacidades especificas del artefacto: proyeccion isometrica de representaciones latentes hacia un espacio compartido, segun la model card; sin validacion independiente.
+- No se documentan capacidades de vision ni audio.
 
 ## Casos de uso
 
-- Asistencia a estudiantes en equipos de gama baja: el modelo base de 1.700 millones de parámetros puede ejecutarse en CPU o en GPUs de consumo modestas, lo que encaja con la orientación "Student First-PC Native" de la model card, siempre que los pesos estén disponibles.
-- Generación de código en entornos educativos: un modelo de 1.7B permite autocompletado y explicación de fragmentos de código en portátiles sin GPU dedicada, aunque la calidad real del adaptador no está verificada.
-- Experimentación en geometría computacional: la referencia a variedades de Stiefel y a proyecciones sobre subespacios principales sugiere un uso como banco de pruebas para técnicas de álgebra lineal numérica aplicadas a representaciones.
-- Investigación sobre adaptadores geométricos: útil para quienes quieran reproducir o auditar la metodología POLYDIM/PMTP descrita en el repositorio GitHub del autor.
-- Prototipado de asistentes conversacionales ligeros: el tamaño reducido permite desplegar un chatbot en local con cuantización, aunque no se documentan los formatos soportados.
-- Docencia sobre licencias y artefactos de investigación: el caso ilustra las precauciones necesarias al evaluar repositorios con documentación atípica y pesos no verificados.
+- Investigacion sobre alineamiento de representaciones latentes: el artefacto podria usarse para experimentar con proyecciones ortogonales entre espacios ocultos de distintos modelos, aunque requiere implementar el protocolo PMTP por cuenta propia.
+- Estudio de tecnicas de retraccion en variedades de Stiefel: las matrices publicadas son un ejemplo concreto de proyeccion ortogonal a precision de maquina, util como material didactico o de referencia.
+- Despliegue del modelo base Qwen3-1.7B en entornos con recursos limitados: al ser un modelo de 1.700 millones de parametros, cabe en GPU de consumo y sirve para generacion de texto, resumen y clasificacion en local.
+- Prototipado de asistentes conversacionales en castellano: el Qwen3 base ofrece calidad razonable para un modelo de su tamano y contexto de 32.000 tokens.
+- Generacion de codigo en pipelines de integracion continua: el modelo base soporta tool calling y puede integrarse en flujos automatizados, siempre que se use el checkpoint oficial de Qwen y no este artefacto.
+- Educacion e investigacion academica sobre protocolos de memoria compartida entre procesos: el repositorio menciona un bus PMTP sobre memoria compartida zero-copy, que puede servir como punto de partida para reproducir o criticar el diseno.
+- Evaluacion de riesgos de artefactos no verificados: util como caso de estudio de publicaciones con terminologia no estandar y ausencia de benchmarks.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica. Tampoco se aportan comparaciones con el modelo base Qwen3-1.7B ni mediciones de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Como referencia orientativa del modelo base de 1.7B, en FP16 requeriría aproximadamente 3,4 GB de VRAM, y en cuantización de 4 bits alrededor de 1 GB, pero estos valores no están confirmados para este adaptador.
-- GPU recomendadas: no disponible. Por tamaño del modelo base, cabría esperar funcionamiento en RTX 3060, RTX 4060, RTX 4090 y GPUs de datacenter como A100 o H100, pero no se documenta.
-- ¿Cabe en GPU de consumo? Probablemente sí, dado el tamaño del modelo base, pero no hay confirmación ni instrucciones de despliegue.
-- Opciones de despliegue: la model card menciona el tag de Ollama `qwen3:1.7b`, lo que sugiere compatibilidad con Ollama para el modelo base; no se especifican vLLM, llama.cpp, TGI ni otros motores para el adaptador.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para el modelo base Qwen3-1.7B: unos 3,5 GB en FP16, 2 GB en cuantizacion de 8 bits y 1,2 GB en 4 bits.
+- El artefacto en si (0,2 GB de matrices de proyeccion) no requiere GPU para almacenarse, pero su uso conjunto con el modelo base si.
+- GPU recomendadas para el modelo base: RTX 3060 12 GB, RTX 4060 Ti, RTX 4090, A10, L4, A100 y H100; cualquier GPU con 4 GB o mas puede ejecutar la version cuantizada.
+- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 6 GB o mas en FP16 y en tarjetas de 4 GB con cuantizacion de 4 bits.
+- Opciones de despliegue del modelo base: vLLM, llama.cpp, Ollama, TGI, SGLang y transformers con bitsandbytes.
+- Latencia y throughput: no disponibles para este artefacto; el modelo base Qwen3-1.7B ofrece decenas de tokens por segundo en GPU de consumo, pero no se aportan cifras oficiales en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| qwen3-1.7b-pmtp | 1.7B (base) | no disponible | other (qwen-community-license) | Repositorio con 0 descargas, tamaño 0.0 GB |
-| Qwen3-1.7B-Instruct | 1.7B | 32.768 tokens (según documentación de Qwen, no confirmado aquí) | Apache 2.0 (según Qwen, no confirmado aquí) | Público en Hugging Face |
-| Llama 3.2 1B Instruct | 1.2B | 128K tokens (según Meta, no confirmado aquí) | Llama 3.2 Community License | Público en Hugging Face |
-| Gemma 3 1B | 1B | 32K tokens (según Google, no confirmado aquí) | Gemma Terms of Use | Público en Hugging Face |
-
-No se dispone de datos de rendimiento comparativo para qwen3-1.7b-pmtp, por lo que la comparativa se limita a parámetros, contexto declarado por los fabricantes y licencia.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| qwen3-1.7b-pmtp (este) | 1.700 M (base) + matrices de proyeccion | 32.768 (base) | other, sin texto | 0 descargas, sin validacion | Artefacto experimental, no es un adaptador PEFT |
+| Qwen/Qwen3-1.7B | 1.700 M | 32.768 | Apache 2.0 | Amplia, con benchmarks publicos | Modelo base oficial, recomendado para produccion |
+| Llama 3.2 1B Instruct | 1.200 M | 128.000 | Llama 3.2 Community License | Amplia | Alternativa de Meta con contexto mayor y licencia con restricciones |
+| Gemma 2 2B Instruct | 2.600 M | 8.192 | Gemma Terms of Use | Amplia | Alternativa de Google, contexto mas corto |
 
 ## Limitaciones y advertencias
 
-- Repositorio con 0 descargas y tamaño de 0.0 GB: es probable que los pesos no estén subidos o que el artefacto no sea utilizable.
-- La model card contiene afirmaciones no verificables (1.740 teoremas formales, "Stiefel Defect" de 7.17e-09, "Zero-Worm Protocol") sin métricas ni artefactos reproducibles.
-- No se documentan datos de entrenamiento, composición del dataset ni metodología de ajuste.
-- No hay resultados de benchmarks, por lo que no se puede evaluar la calidad del adaptador frente al modelo base.
-- Licencia "other" con referencia a "qwen-community-license": conviene revisar los términos exactos antes de cualquier uso comercial, ya que la licencia del modelo base Qwen puede imponer restricciones adicionales.
-- Riesgo de alucinación y sesgos: no evaluados para este adaptador; se heredan los del modelo base Qwen3-1.7B-Instruct, que no están documentados aquí.
-- Idiomas soportados no declarados: no se puede confirmar el rendimiento multilingüe del adaptador.
-- Longitud de contexto no declarada: no se puede asumir la ventana del modelo base sin verificación.
-- Terminología y formato de la model card atípicos: recomienda cautela antes de integrar el modelo en producción.
+- La model card emplea terminologia no estandar ("telepatia de memoria compartida", "nodos de computo soberanos", "ALADIN:9999") sin definicion tecnica ni paper de respaldo; no debe interpretarse como una capacidad verificada.
+- El repositorio no es cargable como adaptador PEFT (`peft_loadable: false`); intentar cargarlo con `PeftModel.from_pretrained` fallara.
+- No hay benchmarks, evaluaciones independientes ni descargas que permitan estimar su calidad real.
+- La licencia "other" no tiene texto publico, lo que impide determinar si el uso comercial esta permitido.
+- El artefacto no incluye los pesos del modelo base; para generar texto hay que descargar Qwen3-1.7B por separado y aplicar las matrices manualmente.
+- Riesgo de alucinacion y sesgos: los del Qwen3-1.7B base, no evaluados en esta publicacion; el modelo base puede presentar sesgos de genero, culturales y linguisticos.
+- El paquete `qlora_2027_core/` incluido no esta documentado; ejecutar codigo de un repositorio sin auditoria en produccion es un riesgo de seguridad.
+- No se recomienda su uso en produccion ni en investigacion que requiera resultados reproducibles sin una revision previa del codigo y de las matrices.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Polydim-Einsof/qwen3-1.7b-pmtp
-- Repositorio GitHub del autor: https://github.com/AGT1973/POLYDIM_EINSOF
-- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B-Instruct
+- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
+- Repositorio oficial de Qwen3 (GitHub): https://github.com/QwenLM/Qwen3
+- Blog tecnico de Qwen3: https://qwenlm.github.io/blog/qwen3/
+- No se han encontrado papers, demos ni repositorios adicionales asociados al protocolo PMTP en la informacion proporcionada.

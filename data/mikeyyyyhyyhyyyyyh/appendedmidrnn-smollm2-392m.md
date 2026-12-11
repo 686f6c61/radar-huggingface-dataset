@@ -2,89 +2,102 @@
 
 ## Resumen
 
-AppendedMidRNN-SmolLM2-392M es un modelo experimental de generacion de texto publicado por el usuario Mikeyyyyhyyhyyyyyh en Hugging Face. Se construye como una extension del modelo base SmolLM2-360M-Instruct de HuggingFaceTB, al que se le intercala un modulo RNN de unos 30 millones de parametros entre la primera y la segunda mitad de las capas del transformer original. El resultado es un modelo hibrido de 391,8 millones de parametros totales que combina atencion causal estandar con un mecanismo de razonamiento latente de longitud variable.
+AppendedMidRNN-SmolLM2-392M es un modelo experimental de generacion de texto desarrollado por el usuario de Hugging Face Mikeyyyyhyyhyyyyyh. Se trata de un fine-tuning estructural sobre SmolLM2-360M-Instruct de HuggingFaceTB, en el que se intercala un modulo RNN recurrente (denominado `DynamicNaturalStopMidRNN`, de unos 30M de parametros) entre la primera y la segunda mitad del transformer causal. El resultado es un modelo de 391,8M de parametros totales que conserva las 32 capas originales de SmolLM2 pero inserta un mecanismo de razonamiento latente de longitud variable antes de las capas finales.
 
-La innovacion principal reside en el modulo `DynamicNaturalStopMidRNN`, que procesa los estados ocultos de la primera mitad del transformer mediante dos capas de GRU (una `QuestionGRU` y una `AnswerGRU` autoalimentada) con una cabeza de parada aprendida basada en PonderNet/ACT. Este mecanismo genera una secuencia de vectores latentes continuos de longitud no acotada que se anaden al final de la secuencia de estados ocultos antes de la segunda mitad del transformer, donde se procesan con atencion bidireccional.
+La propuesta tecnica es poco habitual: en lugar de generar tokens intermedios de razonamiento, el modelo emite vectores latentes continuos mediante un GRU autoalimentado con una cabeza de parada aprendida (PonderNet/ACT), sin limite fijo de vectores. Estos vectores se concatenan al prefijo causal y las capas 16 a 31 los procesan con atencion bidireccional, de modo que el "razonamiento" interno puede revisarse mutuamente antes de producir la respuesta final.
 
-El modelo es relevante como prueba de concepto de computacion adaptativa y razonamiento latente en modelos pequenos, aunque su naturaleza experimental, la ausencia de benchmarks publicados y su escasa difusion (0 descargas en el momento de la consulta) lo situan como un artefacto de investigacion mas que como una opcion de produccion.
+El modelo es relevante como prueba de concepto de computacion adaptativa y razonamiento latente en modelos pequenos: con apenas 392M de parametros reporta mejoras notables en tareas de recuperacion multi-aguja (Math-NIAH) y en algebra simbolica frente a su base. No obstante, es un checkpoint de investigacion con codigo personalizado, pocas descargas y sin publicacion formal asociada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: GQA causal (capas 0-15) + RNN intermedio con PonderNet/ACT (~30M) + transformer bidireccional (capas 16-31) |
+| Arquitectura | Transformer causal GQA (SmolLM2) con modulo RNN intermedio (`DynamicNaturalStopMidRNN`: 2 capas QuestionGRU + 2 capas AnswerGRU) y segunda mitad bidireccional |
 | Parametros totales | 391.805.281 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Parametros activos | No aplica (no es MoE); el modulo RNN intermedio ronda los 30M |
+| Longitud de contexto | No disponible de forma explicita; los benchmarks NIAH cubren 256 a 4096 tokens |
+| Tipos de cuantizacion | No disponible (solo pesos safetensors en bfloat16 segun el ejemplo de uso) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (requiere `trust_remote_code=True`) |
+| Formato de pesos | safetensors (libreria transformers, requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se compone de tres bloques. La primera mitad (capas 0 a 15) es un transformer causal con Grouped Query Attention que produce estados ocultos convencionales. A continuacion, el modulo `DynamicNaturalStopMidRNN` toma la secuencia de estados ocultos y la procesa con una `QuestionGRU` de 2 capas residual que inicializa una `AnswerGRU` tambien de 2 capas y autoalimentada. Esta `AnswerGRU` itera en un bucle sin limite fijo de vectores, emitiendo vectores latentes continuos hasta que la cabeza de halting aprendida (PonderNet/ACT) decide detener la generacion. Finalmente, la segunda mitad (capas 16 a 31) recibe la concatenacion de los estados ocultos originales y los vectores latentes generados, aplicando atencion bidireccional sobre el conjunto.
+El modelo parte de SmolLM2-360M-Instruct, un transformer causal con atencion GQA de 32 capas. La modificacion consiste en dividir la red en tres bloques: las capas 0 a 15 procesan la entrada de forma causal estandar y producen estados ocultos; a continuacion, un modulo RNN de aproximadamente 30M de parametros (2 capas de QuestionGRU que leen el prefijo y 2 capas de AnswerGRU autoalimentadas) genera una secuencia de vectores latentes de longitud variable. La longitud la decide una cabeza de parada aprendida basada en PonderNet/ACT, sin tope fijo de vectores. Finalmente, las capas 16 a 31 reciben la concatenacion del prefijo causal y los vectores latentes, y aplican atencion bidireccional sobre estos ultimos.
 
-El modelo fue exportado desde un checkpoint local denominado `stageB_sft`, lo que sugiere un entrenamiento en dos fases con un ajuste supervisado final. No se especifican en la model card el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable es el mecanismo de computacion adaptativa: el modelo decide dinamicamente cuantos vectores latentes generar antes de continuar con la segunda mitad del transformer, lo que en teoria permite asignar mas capacidad de computo a problemas que lo requieran.
+El entrenamiento se realizo en fases: el checkpoint exportado corresponde a `phase2_sft` (SFT), y la model card reporta tambien resultados de una variante `3x-DPO`. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni los detalles del pipeline de RLHF/DPO mas alla de la mencion a DPO. La innovacion principal es el mecanismo de computacion adaptativa: el modelo decide cuantos vectores latentes generar por token de salida, lo que en teoria permite asignar mas computo a problemas dificiles.
 
 ## Capacidades
 
-- Generacion de texto conversacional, heredada del ajuste de SmolLM2-360M-Instruct.
-- Razonamiento latente de longitud variable mediante el modulo RNN intermedio con parada natural aprendida.
-- Computacion adaptativa: el numero de vectores latentes generados por token es variable y se devuelve al usuario a traves del metodo `generate_chat`.
-- Razonamiento multi-paso y resolucion de problemas matematicos simples (el ejemplo de la model card es una ecuacion lineal).
-- Interfaz de chat mediante el metodo personalizado `generate_chat`, que devuelve tanto la respuesta como el recuento de vectores generados.
-- Soporte de tool calling: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponibles.
-- Capacidades multilingues: no disponibles; los idiomas soportados no se especifican.
+- Generacion de texto conversacional, heredada del fine-tuning sobre SmolLM2-360M-Instruct.
+- Razonamiento latente de longitud variable mediante vectores continuos intermedios (no tokens visibles).
+- Computacion adaptativa: el numero de vectores latentes por token se decide dinamicamente con una cabeza PonderNet/ACT.
+- Razonamiento matematico y algebra simbolica basico, con mejora reportada frente a la base.
+- Generacion de codigo Python (evaluado en MBPP).
+- Seguimiento de instrucciones y restricciones (evaluado en IFEval-lite).
+- Recuperacion de informacion en contexto largo tipo needle-in-a-haystack, incluida la variante multi-aguja.
+- Interfaz de generacion personalizada (`generate_chat`) que devuelve la respuesta y el conteo de vectores latentes por token.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Investigacion en razonamiento latente: el modelo sirve como banco de pruebas para estudiar como afecta la generacion de vectores latentes continuos a la calidad de las respuestas en tareas de razonamiento aritmetico y logico, comparando con el SmolLM2-360M-Instruct original.
-- Experimentacion con computacion adaptativa: permite analizar la relacion entre el numero de vectores latentes generados (devuelto por `generate_chat`) y la dificultad del problema, util para investigar mecanismos de halting tipo PonderNet.
-- Prototipado de asistentes conversacionales ligeros: al derivar de SmolLM2-360M-Instruct, puede desplegarse en entornos con recursos muy limitados para pruebas de concepto de chat multi-turno, aunque sin garantias de calidad en produccion.
-- Educacion e investigacion academica: adecuado para cursos y proyectos que estudien arquitecturas hibridas transformer-RNN y mecanismos de atencion bidireccional post-causal.
-- Generacion de texto en dispositivos de borde: con 391,8 millones de parametros y pesos en bfloat16 (aproximadamente 0,8 GB), es viable en GPUs de consumo y en CPU para experimentos de baja latencia.
-- Analisis de la atencion bidireccional sobre prefijos causales: la segunda mitad del modelo permite estudiar como los vectores latentes atienden bidireccionalmente entre si mientras leen el prefijo causal completo, un caso de interes para investigacion en arquitecturas no estandar.
+- Investigacion en razonamiento latente: el modelo sirve como banco de pruebas para estudiar si los vectores continuos intermedios aportan ventajas frente a cadenas de pensamiento en tokens, gracias a su modulo RNN con parada aprendida.
+- Experimentos de computacion adaptativa: permite medir como varia el numero de vectores latentes generados segun la dificultad del prompt, util para investigar asignacion dinamica de computo en modelos pequenos.
+- Prototipado de asistentes conversacionales ligeros: con 392M de parametros puede ejecutarse en hardware modesto para demos de chat, aunque con calidad limitada por el tamano.
+- Tareas de recuperacion en contexto medio: los resultados reportados en NIAH hasta 4096 tokens lo hacen adecuado para experimentos de QA sobre documentos de Extension moderada.
+- Evaluacion de algebra y aritmetica simbolica: util como baseline en pipelines de investigacion que comparan estrategias de razonamiento en modelos por debajo de 1B.
+- Generacion de codigo en entornos de prueba: puede emplearse en experimentos de sintesis de funciones Python simples (MBPP), no recomendado para produccion.
+- Estudio de seguimiento de restricciones: su mejora en IFEval-lite lo hace interesante para investigar alineamiento de instrucciones en modelos pequenos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados reportados en la model card frente a SmolLM2-360M-Instruct:
+
+| Benchmark | SmolLM2-360M-Instruct (362M) | AppendedMidRNN-392M (3x-SFT) | AppendedMidRNN-392M (3x-DPO) |
+|---|---|---|---|
+| Multi-Needle Math-NIAH | 5,56% | 83,33% (15,0x) | 77,78% (14,0x) |
+| 2D Single-Needle NIAH (256..4096) | 98,67% | 98,67% (100% en 256..2048) | 97,33% |
+| Algebra simbolica y aritmetica | 12,50% | 32,50% (2,6x) | 27,50% (2,2x) |
+| MBPP Python pass@1 | 10,00% | 20,00% (2,0x) | 20,00% (2,0x) |
+| Constraint following (IFEval-lite) | 30,00% | 50,00% (+20 pts) | 40,00% (+10 pts) |
+| ARC-Easy | 55,50% | 60,50% (+5,0 pts) | 57,50% (+2,0 pts) |
+| MMLU-Math / STEM | 28,67% | 30,00% (+1,33 pts) | 30,00% (+1,33 pts) |
+| FineMath-4plus Perplexity | 7,25 | 7,20 | 7,41 |
+| UltraFeedback Preference Acc | 59,38% | 57,81% | 59,38% |
+
+No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 0,8 GB solo para pesos, mas overhead de activaciones y cache; en la practica, menos de 2 GB para secuencias cortas.
-- VRAM estimada en float32: aproximadamente 1,6 GB para pesos.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son mas que suficientes.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1650 4 GB en adelante), asi como en CPU para inferencia lenta.
-- Opciones de despliegue: al requerir `trust_remote_code=True` y codigo personalizado, el despliegue esta limitado a `transformers` con el codigo del autor; no hay soporte confirmado en vLLM, llama.cpp, Ollama o TGI, y la ausencia de pesos GGUF hace inviable el uso en llama.cpp sin conversion manual.
-- Latencia y throughput: no disponibles; el bucle de la `AnswerGRU` con parada natural introduce un coste variable por token que no se ha cuantificado publicamente.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 0,8 GB solo para pesos, mas overhead de activaciones y del modulo RNN; en la practica cabe en GPUs con 4 GB o mas.
+- En cuantizacion de 8 bits o 4 bits el modelo ocuparia unos 0,4 GB y 0,2 GB respectivamente, aunque no se documentan pesos GGUF oficiales.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien funciona en CPU para pruebas.
+- Opciones de despliegue: transformers con `trust_remote_code=True` es la via documentada. No se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que el modelo requiere codigo personalizado para el modulo RNN y la generacion `generate_chat`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| AppendedMidRNN-SmolLM2-392M | 391,8M | no disponible | Apache 2.0 | Hugging Face, requiere `trust_remote_code` | Hibrido transformer-RNN con razonamiento latente; sin benchmarks |
-| SmolLM2-360M-Instruct | 360M | 8.192 tokens (segun model card del base) | Apache 2.0 | Hugging Face, transformers estandar | Modelo base; ampliamente evaluado y desplegable en llama.cpp/vLLM |
-| Qwen2.5-0.5B-Instruct | 494M | 32.768 tokens | Apache 2.0 | Hugging Face, transformers, GGUF, vLLM | Alternativa pequena con soporte amplio de herramientas y benchmarks publicados |
-| TinyLlama-1.1B-Chat | 1,1B | 2.048 tokens | Apache 2.0 | Hugging Face, GGUF, llama.cpp | Mayor tamano y ecosistema maduro; sin modulo de razonamiento latente |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| AppendedMidRNN-SmolLM2-392M | 391,8M | No disponible (evaluado hasta 4096) | Apache 2.0 | Razonamiento latente con RNN intermedio, requiere codigo personalizado |
+| SmolLM2-360M-Instruct | 362M | 8192 tokens (modelo base) | Apache 2.0 | Transformer causal estandar, ampliamente soportado |
+| Qwen2.5-0.5B-Instruct | 494M | 32768 tokens | Apache 2.0 | Transformer estandar, mejor soporte de ecosistema |
+| Llama-3.2-1B-Instruct | 1,24B | 131072 tokens | Llama 3.2 Community License | Mayor tamano y contexto, licencia mas restrictiva |
 
 ## Limitaciones y advertencias
 
-- Modelo experimental con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion por terceros.
-- Ausencia total de benchmarks publicados: no se puede afirmar que mejore al SmolLM2-360M-Instruct en ninguna tarea.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo arbitrario del autor; riesgo de seguridad en entornos de produccion.
-- El bucle `while True` de la `AnswerGRU` con parada aprendida puede, en teoria, no converger o generar secuencias latentes excesivamente largas si la cabeza de halting falla.
-- Idiomas soportados no especificados; se hereda el comportamiento del base SmolLM2, predominantemente ingles, con soporte limitado de castellano.
-- Riesgo de alucinacion elevado por el reducido tamano (392M) y por la naturaleza experimental del mecanismo de razonamiento latente.
-- Sesgos conocidos: no documentados, pero probablemente heredados de los datos de entrenamiento de SmolLM2.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de evaluacion y el requisito de codigo personalizado desaconsejan su uso en produccion sin validacion exhaustiva.
-- Longitud de contexto no documentada; no se puede garantizar el comportamiento en secuencias largas.
-- Sin soporte confirmado en frameworks de inferencia estandar (vLLM, llama.cpp, TGI), lo que limita el despliegue escalable.
+- Modelo de investigacion con muy poca adopcion (84 descargas, 0 likes) y sin publicacion formal ni revision por pares.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo personalizado del autor; auditar antes de usar en produccion.
+- No se documentan idiomas soportados; el comportamiento multilingue es incierto y probablemente limitado al ingles.
+- Longitud de contexto no especificada de forma oficial; los benchmarks NIAH solo llegan a 4096 tokens.
+- Riesgo de alucinacion alto por el reducido tamano del modelo base (392M).
+- Los benchmarks reportados son internos del autor y no han sido verificados de forma independiente; ademas, las variantes SFT y DPO muestran comportamientos dispares en UltraFeedback (el DPO no mejora al SFT en esa metrica).
+- La licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluaciones de seguridad y sesgo desaconseja su despliegue en produccion sin auditoria adicional.
+- No hay soporte documentado de tool calling, agentes, vision ni audio.
+- El checkpoint exportado es `phase2_sft`; las metricas de la columna DPO corresponden a otra variante no incluida en este repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Mikeyyyyhyyhyyyyyh/AppendedMidRNN-SmolLM2-392M
 - Modelo base SmolLM2-360M-Instruct: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
-- Paper de PonderNet (referencia del mecanismo de halting): https://arxiv.org/abs/2107.05407
-- Paper de SmolLM2: https://arxiv.org/abs/2502.02737
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

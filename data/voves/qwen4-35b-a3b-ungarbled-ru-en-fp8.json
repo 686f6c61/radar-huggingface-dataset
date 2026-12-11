@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "voves/Qwen4-35B-A3B-Ungarbled-RU-EN-FP8",
+  "slug": "voves-qwen4-35b-a3b-ungarbled-ru-en-fp8",
+  "author": "voves",
+  "url": "https://huggingface.co/voves/Qwen4-35B-A3B-Ungarbled-RU-EN-FP8",
+  "created_at": "2026-12-11T18:15:01.000Z",
+  "updated_at": "2026-12-11T18:33:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ru",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen4_moe",
+    "ru",
+    "en",
+    "base_model:Qwen/Qwen4-35B-A3B-FP8",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B-FP8",
+    "license:apache-2.0",
+    "fp8",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 56823261843,
+  "parameters_human": "56.82B",
+  "storage_bytes": 60183663194,
+  "storage_human": "60.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B-FP8",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

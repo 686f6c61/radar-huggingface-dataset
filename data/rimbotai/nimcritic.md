@@ -2,100 +2,85 @@
 
 ## Resumen
 
-NimCritic es un modelo publicado en Hugging Face por el usuario RimbotAI bajo licencia Apache 2.0. En el momento de redactar esta ficha, la model card del repositorio está vacía: únicamente contiene el bloque de metadatos con la licencia, sin descripción, sin arquitectura declarada, sin especificaciones de entrenamiento y sin ejemplos de uso. El repositorio no declara pipeline (`pipeline: no disponible`), no lista idiomas soportados y no incluye ningún artefacto documentado aparte de los pesos que el autor haya podido subir.
+NimCritic es un modelo de recompensa (reward model) orientado a robótica que estima, fotograma a fotograma, el progreso y la finalización de una tarea a partir de un vídeo de un robot y una instrucción en lenguaje natural. Lo desarrolla RimbotAI y se construye como un fine-tuning del modelo generativo de vídeo Wan-AI/Wan2.2-TI2V-5B, al que se añade un segundo experto ("value expert") especializado en predecir el progreso. Se publica bajo licencia Apache-2.0.
 
-No es posible determinar qué problema resuelve ni qué tipo de modelo es (lenguaje, visión, embeddings, clasificador, etc.). El nombre "NimCritic" sugiere, por asociación, un posible rol de modelo crítico o evaluador dentro de un pipeline, pero se trata de una especulación basada únicamente en el nombre y no está confirmada por ninguna documentación oficial.
+El modelo resuelve un problema clásico en aprendizaje por refuerzo y evaluación de políticas robóticas: obtener una señal de recompensa densa y fiable sin supervisión humana continua. En lugar de depender de un clasificador binario de éxito, NimCritic produce una curva de progreso continua en el rango 0-1 que puede usarse para filtrar trayectorias, puntuar rollouts o guiar el entrenamiento de políticas.
 
-Su relevancia actual es, por tanto, muy limitada desde el punto de vista de la evaluación técnica: registra 0 descargas y 0 "likes", fue creado el 2026-10-23 y no muestra actualizaciones posteriores. Se trata de un repositorio sin validación comunitaria ni trazas de uso, lo que desaconseja su adopción en producción sin una auditoría previa del propio repositorio.
+La relevancia actual viene de su enfoque "action-aware" y de horizonte largo, descrito en el paper *Predictive Long-Horizon Progress Modeling with Action-Aware Quantification* (arXiv:2610.32776), y de que se acompaña de un benchmark propio, LOOM, para evaluar modelos de progreso en robótica. El checkpoint publicado corresponde al paso 128000, con un experto de vídeo de 5,00B parámetros y un experto de valor de 1,02B en bfloat16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | DiT (diffusion transformer) de vídeo con experto de valor adicional; VAE y encoder de texto UMT5-XXL |
+| Parametros totales | 6,02B (5,00B experto de vídeo + 1,02B experto de valor) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana deslizante sobre fotogramas; sin longitud de contexto en tokens publicada) |
+| Tipos de cuantizacion | no disponible (checkpoint publicado en bfloat16) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otros) |
-| Autor | RimbotAI |
-| Pipeline declarado | no disponible |
-| Region declarada | us |
-| Fecha de creacion | 2026-10-23T08:32:50Z |
-| Ultima actualizacion | 2026-10-23T08:32:50Z (sin cambios posteriores) |
-| Descargas / likes | 0 / 0 |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.pt` (PyTorch) para el checkpoint; `.safetensors` para VAE y encoder UMT5-XXL en `base/` |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura (transformer, MoE, SSM, hibrida u otra), no indica el numero de parametros, no detalla el corpus de entrenamiento ni el numero de tokens procesados, y no menciona si hubo fases de ajuste fino supervisado, RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
+NimCritic parte de Wan2.2-TI2V-5B, un diffusion transformer de generación de vídeo texto-imagen-vídeo. Sobre esa base se añade un "value expert" de 1,02B parámetros que comparte el VAE y el encoder de texto UMT5-XXL del modelo original y produce una estimación de progreso por fotograma. La inferencia procesa el vídeo con una ventana deslizante: el progreso se calcula como un delta relativo al fotograma de condición de la ventana actual y luego se reasigna al rango 0-1. El muestreo por defecto es a 2 Hz y los fotogramas se redimensionan a 256×448.
 
-Ante la ausencia total de informacion, cualquier afirmacion sobre el entrenamiento seria una invencion. La unica via para obtener estos datos seria inspeccionar directamente los ficheros del repositorio (config.json, tokenizer, index de pesos) o contactar con el autor.
+El entrenamiento se realiza sobre el dataset RimbotAI/LOOM y el paper introduce el concepto de "action-aware quantification" y modelado predictivo de progreso en horizontes largos. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon RLHF o DPO. El checkpoint liberado es el paso 128000, en bfloat16, con pesos del experto de vídeo ya incluidos en el `.pt` (no se distribuye por separado el DiT de Wan2.2).
 
 ## Capacidades
 
-No disponible. No hay documentación que permita enumerar capacidades. En concreto, se desconoce si el modelo:
-
-- Genera texto, razona, escribe código o resuelve problemas matemáticos.
-- Soporta tool calling o function calling.
-- Está diseñado para agentes o razonamiento multi-paso.
-- Tiene capacidades multilingües y en qué idiomas.
-- Dispone de modo "thinking", visión, audio u otras modalidades.
-
-No se debe asumir ninguna de estas capacidades a partir del nombre del repositorio.
+- Estimación de progreso por fotograma de una tarea robótica, en el rango 0-1, a partir de vídeo e instrucción textual.
+- Predicción de éxito/completación de la tarea por fotograma (`success` en la salida JSON).
+- Procesamiento de secuencias de vídeo con ventana deslizante y muestreo configurable (`--sample-hz`, por defecto 2 Hz).
+- Aceptación tanto de vídeo en contenedor (`.mp4`) como de directorios de fotogramas ya muestreados a 2 Hz (`--frames`).
+- Agregación configurable de la señal (`distance` por defecto) y control del `rollout_stride`.
+- Modo de verificación sin carga de pesos (`--self-check`) para validar el muestreo y los argumentos.
+- No se documentan capacidades de tool calling, agentes, visión general, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-No es posible proponer casos de uso fundamentados sin especificaciones. Los siguientes escenarios son hipótesis a validar y solo aplican si la inspección del repositorio confirma que se trata de un modelo de lenguaje de propósito general; en ningún caso deben tomarse como una descripción de capacidades reales.
-
-- Evaluación automática de respuestas generadas (si el modelo actúa como crítico): se usaría como segundo modelo que puntúa o corrige las salidas de otro sistema, siempre que se verifique su calidad con un conjunto de evaluación propio.
-- Filtrado y anotación de datos: posible uso como clasificador o etiquetador en un pipeline de curación de datasets, previa comprobación de que expone una cabeza de clasificación o instrucciones adecuadas.
-- Prototipado interno de asistentes conversacionales: adecuado únicamente en entornos de experimentación sin datos sensibles, dado que no hay garantías documentadas de comportamiento.
-- Componente de un pipeline de CI/CD para revisión de código: solo si se confirma soporte de instrucciones y de formato estructurado; requiere evaluación previa con HumanEval o un conjunto interno.
-- Generación de borradores de documentación técnica: uso de bajo riesgo donde un revisor humano valida cada salida.
-- Investigación sobre modelos recientes de autoría independiente: interés como objeto de estudio de reproducibilidad y documentación, más que como herramienta de producción.
+- Filtrado de trayectorias para RL: usar la curva de progreso por fotograma como recompensa densa para descartar rollouts que no avanzan y conservar los que progresan de forma monotónica hacia el éxito.
+- Evaluación automática de políticas robóticas: puntuar episodios de un robot real o simulado con la señal de `success` y `progress` sin anotación humana, reduciendo el coste de la evaluación.
+- Recompensa en aprendizaje por refuerzo offline: emplear el modelo como crítico para reetiquetar demostraciones del dataset LOOM u otros datos propios y entrenar políticas con recompensa aprendida.
+- Detección temprana de fallos: monitorizar en producción si el progreso se estanca por debajo de un umbral durante N fotogramas y disparar una intervención o reinicio de la tarea.
+- Segmentación temporal de episodios: localizar el fotograma en que la tarea alcanza el éxito para recortar clips útiles en pipelines de curación de datos.
+- Investigación en modelos de recompensa: comparar variantes de agregación (`distance`, etc.) y de `rollout_stride` sobre el benchmark LOOM para estudiar la calibración de la señal de progreso.
+- Supervisión de tareas de manipulación de horizonte largo: gracias al diseño de ventana deslizante, seguir tareas de varios minutos muestreando a 2 Hz sin perder la referencia de progreso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluación, y tampoco se han publicado comparaciones con modelos de referencia.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al paper (arXiv:2610.32776) y al dataset RimbotAI/LOOM para las cifras, pero no incluye tablas de resultados en el contenido proporcionado.
 
 ## Requisitos de hardware
 
-No disponible. Sin conocer el numero de parametros ni el formato de pesos no es posible estimar VRAM, GPUs recomendadas ni throughput. Como referencia genérica de la industria, no específica de este modelo:
-
-- Un modelo en FP16 requiere aproximadamente 2 GB de VRAM por cada 1000 millones de parametros, más el coste del KV cache y del contexto.
-- Una cuantización de 4 bits reduce esa cifra a aproximadamente 0,5-0,6 GB por cada 1000 millones de parametros.
-- El KV cache escala con la longitud de contexto y el numero de capas; en contextos largos puede superar el peso de los propios parametros.
-- Opciones de despliegue habituales (vLLM, TGI, llama.cpp, Ollama) dependen del formato de pesos, que aquí se desconoce.
-
-Antes de planificar hardware hay que descargar los ficheros del repositorio y leer `config.json` y el indice de pesos.
+- VRAM estimada: al menos 24 GB de memoria de GPU según la model card; el checkpoint en bfloat16 ocupa aproximadamente 12 GB de pesos, más VAE y encoder UMT5-XXL.
+- GPU recomendadas: no especificadas; por el requisito de 24 GB encajan A100 40/80 GB, H100, L40S y RTX 4090 (24 GB, al límite).
+- Consumer GPU: posible en RTX 4090 (24 GB) y GPUs con 24 GB o más; no cabe en tarjetas de 16 GB o menos sin cuantización, que no está documentada.
+- Despliegue: script propio `infer_nimcritic.py` con PyTorch, `transformers` 4.57 (< 4.58), `safetensors`, `einops`, `opencv-python-headless`, `Pillow`, `numpy` y `tqdm`, gestionado con `uv`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Inferencia en CPU: soportada con `--device cpu`, más lenta que en GPU.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables sin conocer la categoria, el tamano y las capacidades de NimCritic. La unica comparación objetivable en este momento es de metadatos de repositorio:
-
-| Modelo | Licencia | Parametros | Contexto | Descargas | Documentacion |
-|---|---|---|---|---|---|
-| RimbotAI/NimCritic | Apache 2.0 | no disponible | no disponible | 0 | model card vacia (solo licencia) |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (reward models para robótica basados en vídeo) ni sus métricas, por lo que no es posible establecer una comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo contiene la licencia, por lo que no hay informacion sobre entrenamiento, datos, sesgos ni evaluaciones.
-- Sin validacion comunitaria: 0 descargas y 0 likes implican que no existen reportes independientes de calidad ni de fallos.
-- Riesgo de alucinacion: desconocido y no cuantificado; en cualquier caso, no hay ninguna evaluacion publicada que lo acote.
-- Sesgos e idiomas: no declarados; no se puede garantizar un comportamiento correcto en castellano ni en ningun otro idioma.
-- Contexto: se desconoce la ventana maxima, lo que impide disenar aplicaciones con requisitos de contexto largo.
-- Riesgo de cadena de suministro: al no haber inspeccion de artefactos, conviene verificar formatos de pesos (preferir safetensors frente a pickle), revisar si el repositorio requiere `trust_remote_code` y auditar cualquier script incluido antes de ejecutarlo.
-- Licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion, con la obligacion de conservar el aviso de copyright y el texto de la licencia, y de indicar cambios; se distribuye sin garantias.
-- Fecha de publicacion y trazabilidad: el repositorio se creo y actualizo en el mismo instante (2026-10-23T08:32:50Z), sin historial posterior de mantenimiento, lo que sugiere un proyecto sin desarrollo activo.
-- Recomendacion: no usar en produccion sin una evaluacion propia previa, y tratar cualquier salida como no verificada.
+- Modelo especializado en robótica: no es un LLM de propósito general ni un modelo de visión general; su salida se limita a progreso y éxito por fotograma.
+- Dependencia del muestreo: el progreso se calcula como delta relativo al fotograma de condición de la ventana; cambios en `--sample-hz`, `rollout_stride` o la agregación alteran la señal y deben documentarse al comparar resultados.
+- Resolución fija de 256×448 con estiramiento (`stretch`): vídeos con relaciones de aspecto muy distintas pueden degradar la estimación.
+- Sensibilidad a la instrucción textual: la calidad depende de que la tarea se describa de forma consistente con el estilo de entrenamiento; no se documenta el multilingüismo.
+- Riesgo de alucinación de progreso: al ser un modelo aprendido, puede sobreestimar el avance en escenas ambiguas u oclusiones; conviene calibrar umbrales por tarea.
+- Sesgos: no se documentan análisis de sesgo por tipo de robot, objeto, iluminación o demografía de escena.
+- Licencia Apache-2.0: permite uso comercial, pero se debe citar el paper y el benchmark LOOM al reportar resultados; verificar además las licencias de los componentes base (Wan2.2, UMT5-XXL) redistribuidos en `base/`.
+- Repositorio de 48,9 GB: requiere espacio en disco y descarga considerable antes de la primera inferencia.
+- Sin datos publicados de benchmarks en la información disponible: no se puede validar el rendimiento frente a alternativas sin consultar el paper.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/RimbotAI/NimCritic
-- Perfil del autor en Hugging Face (derivado del ID, no verificado en la busqueda): https://huggingface.co/RimbotAI
-- Paper, blog, repositorio de codigo o demo: no disponible.
-
-No se han encontrado otros enlaces relevantes en la informacion proporcionada.
+- Página del proyecto: https://rimbot.com/en/research/nimcritic/
+- Paper: https://arxiv.org/abs/2610.32776
+- Benchmark LOOM: https://huggingface.co/datasets/RimbotAI/LOOM
+- Demo: https://critic.rimbot.com/
+- Modelo base: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B

@@ -2,101 +2,101 @@
 
 ## Resumen
 
-BiRefNet-V2_lite-DIS5K-CoreML es una conversión a formato CoreML (MLProgram, iOS 18+ / macOS 15+) del modelo ZhengPeng7/BiRefNet-V2_lite-DIS5K, una variante ligera de BiRefNet-V2 con backbone DINOv3-S+ de aproximadamente 35,4 millones de parámetros. Está especializado en segmentación dicotómica de imágenes (DIS) y generación de máscaras de primer plano, tareas orientadas a eliminación de fondo y recorte automático de objetos. Lo publica el usuario twn39 y su valor principal es que permite ejecutar un modelo de segmentación de alta resolución de forma nativa en Apple Silicon, tanto en iOS como en macOS.
+BiRefNet-V2_lite-DIS5K-CoreML es la conversión a formato CoreML (MLProgram, iOS 18+ / macOS 15+) del modelo de segmentación dicotómica de imágenes ZhengPeng7/BiRefNet-V2_lite-DIS5K, desarrollada por el usuario twn39. El modelo original emplea una arquitectura BiRefNet-V2 con backbone DINOv3-S+ y aproximadamente 35,4 millones de parámetros, orientada a la generación de máscaras de primer plano y eliminación de fondo de alta resolución. Esta conversión empaqueta el modelo en cuatro variantes (resolución 512 y 1024, precisión FP16 pura y cuantización LUT8) optimizadas para ejecutarse en el Apple Neural Engine (ANE) y la GPU Metal de chips Apple Silicon.
 
-El repositorio incluye cuatro variantes empaquetadas: dos resoluciones de entrada (1024×1024 y 512×512) y dos precisiones de almacenamiento (FP16 mixto quirúrgico y cuantización de pesos INT8 por canal con activaciones FP16, denotada w8a16). Todas las variantes se han verificado numéricamente contra la referencia FP32 en PyTorch sobre imágenes reales, con valores de IoU que llegan a 1,0000 en el mejor caso. El tamaño del repositorio es de 0,2 GB y los bundles individuales ocupan entre 43,7 MB y 77,0 MB en disco.
+La relevancia de esta ficha radica en que no se trata de un modelo de lenguaje, sino de un modelo de visión por computador para segmentación de imagen, con un enfoque de ingeniería muy específico: eliminar las operaciones en FP32 que lastraban la versión V1, lograr una residencia del 99,9 % en el Neural Engine del iPhone 17 Pro (A19 Pro) y reducir el peso en disco hasta 42,3 MB mediante una cuantización LUT8 de solo pesos lineales. El modelo base se distribuye bajo licencia MIT combinada con la licencia de DINOv3, y esta conversión hereda esa restricción (mit-and-dinov3).
 
-La relevancia actual del modelo reside en que resuelve un problema concreto de despliegue: el modelo original fue entrenado en bfloat16 y rechaza explícitamente `model.half()` porque FP16 puro produce máscaras completamente NaN. Esta conversión identifica el punto exacto de desbordamiento (convoluciones no normalizadas de la etapa 0 del decodificador) y aplica una precisión mixta selectiva que mantiene solo unas pocas operaciones en FP32, lo que permite obtener un modelo CoreML estable, ligero y rápido sin renunciar a la fidelidad de la máscara.
+Es una pieza pensada para desarrolladores de apps iOS y macOS que necesiten ejecutar segmentación de primer plano en el dispositivo, sin conexión y con latencia de decenas de milisegundos, en lugar de recurrir a servicios en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BiRefNet-V2 con backbone DINOv3-S+ (transformer de segmentación con decodificador multi-etapa y atención guiada semánticamente) |
+| Arquitectura | BiRefNet-V2 con backbone DINOv3-S+ (red de segmentación dicotómica de imágenes) |
 | Parametros totales | ~35,4 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen 1024×1024 o 512×512) |
-| Tipos de cuantizacion | FP16 mixto quirúrgico (mixed_fp16) y pesos INT8 por canal con activaciones FP16 (w8a16) |
-| Idiomas soportados | no disponible (modelo de imagen, sin procesamiento de lenguaje) |
-| Licencia | MIT y DINOv3 (licencia compuesta "mit-and-dinov3") |
-| Formato de pesos | CoreML `.mlpackage` (MLProgram, minimum_deployment_target iOS 18) |
-| Tamano en disco | 77,0 MB (1024 mixed_fp16), 44,5 MB (1024 w8a16), 76,2 MB (512 mixed_fp16), 43,7 MB (512 w8a16) |
-| Resolucion de entrada | 1024×1024 o 512×512, RGB de 8 bits vía CVPixelBuffer |
-| Salida | máscara Float32 `[1, 1, H, W]` en rango [0, 1] con sigmoid fusionada |
-| Modelo base | ZhengPeng7/BiRefNet-V2_lite-DIS5K |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 512×512 o 1024×1024) |
+| Tipos de cuantizacion | FP16 pura y LUT8 lineal (per_grouped_channel, K-Means, group_size=32) con convoluciones 4D en FP16 |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | mit-and-dinov3 (MIT + licencia DINOv3) |
+| Formato de pesos | CoreML `.mlpackage` (MLProgram); modelo base en PyTorch |
+| Tamano del repo | 0,5 GB |
+| Resoluciones de entrada | 512×512 y 1024×1024 |
+| Compute units soportadas | `.cpuAndNeuralEngine`, `.cpuAndGPU` |
+| Requisitos de plataforma | iOS 18+ / macOS 15+ (probado en iOS 26.2 / macOS 26.2) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es BiRefNet-V2 en su variante lite, con un backbone DINOv3-S+ y un decodificador multi-etapa que combina referencias internas (inward references), cuellos de pirámide y atención de ventana guiada semánticamente (`SemanticallyGuidedGateWindowAttn`). La conversión a CoreML aplica cuatro reescrituras de grafo matemáticamente exactas verificadas con diferencia máxima de 0,00e+00 frente al forward de PyTorch: fusión de parches de referencia en una sola convolución estriada, atención de ventana con rango ≤5 mediante `chunk` antes del particionado 5D, RoPE 2D estático precalculado con dimensiones espaciales plegadas en estático, y un wrapper de E/S de copia cero que acepta `ct.ImageType` RGB y fusiona la normalización ImageNet y el sigmoid final.
+El modelo subyacente es BiRefNet-V2, una red de segmentación dicotómica de imágenes (DIS) que combina un backbone DINOv3-S+ con el esquema de agregación multi-escala de BiRefNet para producir máscaras de primer plano de alta fidelidad, incluyendo estructuras finas. El modelo base fue entrenado sobre el conjunto DIS5K por el autor original (ZhengPeng7); esta conversión no reentrena el modelo, sino que transforma los pesos a CoreML manteniendo la referencia FP32 de PyTorch como patrón de comparación.
 
-El hallazgo técnico central es el diagnóstico del desbordamiento FP16. Las activaciones hoja del backbone DINOv3-S+ se mantienen por debajo de 6.139, muy por debajo del techo de FP16 (65.504), pero tres convoluciones no normalizadas de la etapa 0 del decodificador (canales 1536/1632, rejilla espacial de 16×16 o 32×32, menos del 1 % de los FLOPs totales) alcanzan picos de 367.709, 81.701 y 65.476. La solución mantiene en FP32 solo esas cuatro convoluciones de la etapa 0, sus tres transposiciones y una concatenación de puente, además de 88 operaciones `layer_norm` y 16 `scaled_dot_product_attention`, ejecutando las más de 1.340 operaciones restantes en FP16. Esto elimina los NaN, restaura un IoU de 0,9989–1,0000 y reduce el tamaño a la mitad y la latencia en GPU en torno a un 25 % frente a FP32 completo. No se dispone de información sobre el dataset de entrenamiento original (número de tokens, composición, uso de RLHF/DPO) en la documentación proporcionada.
+La innovación técnica de esta conversión V2 reside en la eliminación de las operaciones en FP32 que la V1 necesitaba como salvaguarda de precisión mixta (431 operaciones), sustituyéndolas por un reescalado exacto de pesos calibrado para el ANE (backbone_residual_stream = 4.0 y 16 pares bidireccionales conv_before_layernorm). Además, la cuantización LUT8 se aplica solo a pesos lineales en grupos de 32, manteniendo las convoluciones 4D en FP16 puro para evitar la degradación observada con INT8 por canal en los pesos atípicos de DINOv3 (8,5×–14,6×). También se corrige un problema de NaN en Metal GPU en macOS/iOS 26.2 eliminando `common::fuse_transpose_matmul` del pipeline por defecto.
 
 ## Capacidades
 
-- Segmentación dicotómica de imágenes (DIS) de alta resolución con generación de máscara de primer plano en rango [0, 1].
-- Eliminación de fondo automática sobre fotografías naturales, documentos e imágenes sintéticas de alto contraste.
-- Generación de máscaras de recorte para objetos individuales o escenas complejas.
-- Inferencia nativa en Apple Silicon mediante CoreML MLProgram, con soporte de iOS 18+ y macOS 15+.
-- Ejecución en GPU de Apple con `MLComputeUnits.cpuAndGPU`, sin NaN y con fidelidad numérica verificada.
-- Entrada de imagen de copia cero vía `CVPixelBuffer` RGB/BGRA de 8 bits, con escalado 1/255 y normalización ImageNet fusionados en el grafo.
-- Dos perfiles de resolución: 1024×1024 para máxima calidad y 512×512 para uso interactivo.
-- Dos perfiles de precisión: mixed_fp16 para máxima fidelidad y w8a16 para menor huella en disco.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al ser un modelo puramente de visión.
+- Segmentación dicotómica de imágenes: genera una máscara de primer plano a partir de una imagen de entrada a 512×512 o 1024×1024.
+- Eliminación de fondo de alta resolución, con buen comportamiento en estructuras finas y escenas de alta frecuencia.
+- Robustez ante condiciones adversas: el modelo mantiene IoU alta en escenas sobreexpuestas, con un 5 % de luz baja y patrones de tablero de ajedrez de 2 px.
+- Salida de máscara en Float16 con soporte de zero-copy mediante `MLPredictionOptions.outputBackings`.
+- Ejecución en dispositivo: inferencia local en iPhone (A19 Pro) y Mac Apple Silicon, sin conexión a red.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es exclusivamente un modelo de visión.
 
 ## Casos de uso
 
-- Eliminación de fondo en apps de fotografía para iOS y macOS: el bundle de 512×512 mixed_fp16 ofrece una latencia en caliente de ~84 ms en GPU, adecuada para previsualización interactiva mientras el usuario ajusta el encuadre, y el de 1024×1024 (~490 ms) sirve para la exportación final de alta calidad.
-- Recorte automático de productos en comercio electrónico: la máscara de primer plano en [0, 1] con sigmoid fusionada permite generar imágenes de catálogo con fondo transparente de forma por lotes en un Mac con Apple Silicon, sin depender de servicios en la nube.
-- Procesamiento de documentos escaneados: el modelo se ha validado sobre fotografías reales de documentos, por lo que puede separar el papel o el objeto principal del fondo en flujos de digitalización y archivo.
-- Edición de vídeo y streaming en macOS: la variante w8a16 de 1024×1024 ocupa 44,5 MB y tarda ~534 ms, lo que permite integrarla en pipelines de postproducción donde el espacio en disco y la memoria son limitados.
-- Herramientas de diseño gráfico y maquetación: la generación de máscaras de alta resolución a 1024×1024 con IoU de hasta 1,0000 frente a la referencia FP32 permite aislar sujetos para composición sin halos ni bordes imprecisos.
-- Aplicaciones de realidad aumentada en iOS: el bundle de 512×512 w8a16 (43,7 MB) cabe holgadamente en el presupuesto de una app móvil y permite segmentar el entorno o al sujeto en tiempo casi real.
-- Automatización de fondos en capturas de pantalla y material de marketing: la entrada de copia cero y la normalización fusionada simplifican la integración en apps nativas sin preprocesado adicional en Swift.
+- Eliminación de fondo en apps de fotografía para iOS: el modelo puede procesar una imagen de 512×512 en aproximadamente 57 ms en la GPU del iPhone 17 Pro, lo que permite edición interactiva en tiempo real dentro de la app.
+- Retoque y composición en macOS: con la variante 1024×1024 en `.cpuAndGPU` (unos 415 ms en Mac Apple Silicon), se puede generar una máscara de alta resolución para herramientas de diseño o edición de vídeo.
+- Segmentación de producto en e-commerce: generación automática de fondos limpios para catálogos, ejecutada localmente en el dispositivo del operador sin subir imágenes a la nube.
+- Videollamadas y efectos en tiempo real: la variante 512 FP16 en ANE, con latencia en torno a 100 ms y residencia del 99,9 %, permite sustitución de fondo por fotograma en apps de videoconferencia.
+- Recorte de sujetos para modelos de generación de imagen: la máscara generada puede alimentar pipelines de inpainting o composición en apps de creación de contenido.
+- Procesamiento por lotes en Mac: con la variante LUT8 de 42,3 MB y bajo consumo de memoria, se puede ejecutar segmentación masiva de imágenes en un Mac con recursos limitados.
+- Aplicaciones de accesibilidad: extracción de siluetas o recortes para herramientas de descripción visual o edición asistida en el dispositivo.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles comparan cada bundle contra la referencia FP32 de PyTorch en Apple Silicon con `MLComputeUnits.cpuAndGPU`, sobre 4 imágenes de validación (fotografías naturales y de documentos reales más una escena sintética de alto contraste).
+El autor publica métricas de IoU frente a la referencia FP32 de PyTorch y latencias medidas en hardware físico. Se recogen a continuación las más representativas (iPhone 17 Pro, A19 Pro, iOS 26.2).
 
-| Bundle | Entrada | Precision | Tamano | IoU vs PyTorch | Cosine sim | MAE | Latencia en caliente (GPU) |
-|---|---|---|---:|---:|---:|---:|---:|
-| 1024 mixed_fp16 | 1024×1024 | FP16/FP32 mixto | 77,0 MB | 0,9989–1,0000 | 0,99997–1,00000 | ≤ 0,00010 | ~490 ms |
-| 1024 w8a16 | 1024×1024 | INT8 pesos + FP16/FP32 mixto | 44,5 MB | 0,9830–0,9999 | 0,99649–1,00000 | ≤ 0,00156 | ~534 ms |
-| 512 mixed_fp16 | 512×512 | FP16/FP32 mixto | 76,2 MB | 0,9970–1,0000 | 0,99991–1,00000 | ≤ 0,00022 | ~84 ms |
-| 512 w8a16 | 512×512 | INT8 pesos + FP16/FP32 mixto | 43,7 MB | 0,9563–1,0000 | 0,99017–1,00000 | ≤ 0,00312 | ~98 ms |
+| Variante | Entrada | Compute | Latencia en caliente | IoU vs PyTorch FP32 (casos) |
+|---|---|---:|---:|---|
+| 512 FP16 | 512×512 | ANE | 99,68 ms | dog 0,9974 · wheel 1,0000 · overexp 0,9897 · low5% 0,8143 |
+| 512 FP16 | 512×512 | GPU | 57,20 ms | dog 0,9930 · wheel 1,0000 · overexp 0,9804 · low5% 0,9374 |
+| 512 LUT8 | 512×512 | ANE | 102,75 ms | dog 0,9909 · wheel 1,0000 · overexp 0,9498 · low5% 0,7838 |
+| 512 LUT8 | 512×512 | GPU | 57,73 ms | dog 0,9847 · wheel 1,0000 · overexp 0,9645 · low5% 0,7775 |
+| 1024 FP16 | 1024×1024 | ANE | 871,56 ms | freq 0,9898 · wheel 1,0000 · low5% 0,9889 |
+| 1024 FP16 | 1024×1024 | GPU | 286,72 ms | freq 0,9817 · wheel 1,0000 · low5% 0,9929 |
+| 1024 LUT8 | 1024×1024 | ANE | 873,85 ms | freq 0,9537 · wheel 0,9999 · low5% 0,9848 |
+| 1024 LUT8 | 1024×1024 | GPU | 288,20 ms | freq 0,9388 · wheel 0,9999 · low5% 0,9817 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, al tratarse de un modelo de segmentación de imagen y no de lenguaje.
+En Mac Apple Silicon (macOS 26.2), las latencias en caliente con `.cpuAndGPU` son de 76,36 ms (512 FP16), 77,50 ms (512 LUT8), 415,45 ms (1024 FP16) y 467,56 ms (1024 LUT8). En M-series, la variante 1024 no cabe en el ANE y cae a CPU. Como referencia, el autor indica que el modelo PyTorch en bfloat16 obtiene IoU = 0,6558 en la prueba de luz baja al 5 % a 512×512, por debajo de todas las variantes CoreML V2.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: los bundles ocupan entre 43,7 MB y 77,0 MB en disco; el consumo en memoria durante la inferencia es del orden de unos cientos de MB, no especificado en la documentación.
-- GPU recomendadas: cualquier chip de Apple Silicon (series M1, M2, M3, M4 y posteriores) con soporte de CoreML MLProgram; el modelo está pensado para `MLComputeUnits.cpuAndGPU`.
-- Cabe en hardware de consumo: sí, en cualquier Mac con Apple Silicon y en dispositivos iOS 18+ compatibles; no requiere GPU dedicada.
-- Opciones de despliegue: CoreML de forma nativa (`.mlpackage`), integrable en apps Swift/Objective-C para iOS y macOS; no se distribuyen pesos en GGUF, safetensors ni otros formatos para vLLM, llama.cpp, Ollama o TGI.
-- Latencia estimada: ~84 ms (512 mixed_fp16), ~98 ms (512 w8a16), ~490 ms (1024 mixed_fp16) y ~534 ms (1024 w8a16) en caliente sobre GPU de Apple Silicon.
-- Throughput: no disponible en la información proporcionada.
+- Memoria residente en iPhone 17 Pro: 53,6–81,5 MB según variante (ANE), entre 3 y 7 veces menos que en GPU.
+- Pico de memoria en GPU: ~409 MB (512) y 234,9 MB (1024) en iPhone 17 Pro.
+- GPU recomendadas: Apple A19 Pro (iPhone 17 Pro) y chips Apple Silicon M-series para macOS; no se contemplan GPU NVIDIA.
+- Cabe en hardware de consumo Apple: sí, en iPhone y Mac con Apple Silicon; no requiere GPU dedicada.
+- Opciones de despliegue: CoreML (`MLProgram`) con `.cpuAndNeuralEngine` o `.cpuAndGPU`; requiere iOS 18+ / macOS 15+.
+- Latencias: 57,2 ms (512 FP16 GPU) y 286,7 ms (1024 FP16 GPU) en iPhone 17 Pro; 76,4 ms y 415,5 ms respectivamente en Mac Apple Silicon.
+- Carga en caché: 48–61 ms (ANE) frente a 10,3–19,7 s en frío.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Formato | Licencia | Notas |
+| Modelo | Parametros | Resolucion | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| BiRefNet-V2_lite-DIS5K-CoreML (este) | ~35,4 M | imagen 1024×1024 o 512×512 | CoreML `.mlpackage` | MIT y DINOv3 | Optimizado para Apple Silicon, cuatro variantes de precision y resolucion |
-| ZhengPeng7/BiRefNet-V2_lite-DIS5K | ~35,4 M | imagen (resolucion no especificada) | PyTorch (safetensors/binario) | no disponible en la informacion | Modelo base original, entrenado en bfloat16, sin conversión CoreML |
-| BiRefNet-V2 (variantes completas) | no disponible | no disponible | PyTorch | no disponible en la informacion | Versiones de mayor tamano de la familia BiRefNet-V2, no comparadas numéricamente aqui |
+| BiRefNet-V2_lite-DIS5K-CoreML (este) | ~35,4 M | 512 / 1024 | CoreML | mit-and-dinov3 | Optimizado para ANE/GPU Apple |
+| ZhengPeng7/BiRefNet-V2_lite-DIS5K (base) | ~35,4 M | 512 / 1024 | PyTorch | MIT + DINOv3 | Referencia FP32; no ejecutable directamente en CoreML |
+| BiRefNet V1 (referencia del autor) | no disponible | 512 / 1024 | CoreML (V1 mixed_fp16 / w8a16) | no disponible | Precisión mixta con 431 ops FP32; sustituido por V2 |
 
-No se dispone de datos de rendimiento de los modelos alternativos en la información proporcionada, por lo que la comparación se limita a parametros, formato y licencia.
+No se dispone de datos de benchmarks de otros modelos de segmentación comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo original rechaza FP16 puro porque produce máscaras completamente NaN; solo las variantes convertidas con precisión mixta quirúrgica son estables, por lo que no debe intentarse una conversión FP16 ingenua.
-- La variante w8a16 de 512×512 presenta el peor IoU del conjunto (0,9563–1,0000) y un MAE de hasta 0,00312, por lo que puede mostrar imprecisión en bordes finos o escenas de bajo contraste.
-- La verificación numérica se realizó sobre solo 4 imágenes de validación, un conjunto muy reducido que no garantiza el comportamiento en dominios muy distintos (imágenes médicas, satelitales, microscopía).
-- Riesgo de alucinación en el sentido de máscaras incorrectas: al ser un modelo de segmentación, puede generar máscaras plausibles pero erróneas en objetos ambiguos, transparentes o con bordes de bajo contraste.
-- Sesgos conocidos: no disponibles en la información proporcionada; al entrenarse presumiblemente sobre DIS5K, puede estar sesgado hacia los tipos de objeto y composiciones de ese dataset.
-- Limitaciones de idioma: no aplica, el modelo no procesa texto.
-- Restricciones de licencia: la licencia es compuesta (MIT y DINOv3); el uso comercial está sujeto a los términos de la licencia DINOv3 incluida en `LICENSE-DINOv3.md`, que debe revisarse antes de desplegar en producción.
-- Requiere iOS 18+ o macOS 15+ por el target mínimo de despliegue de MLProgram; no funciona en versiones anteriores del sistema.
-- No se distribuyen pesos en formatos alternativos (GGUF, safetensors, ONNX), lo que limita el despliegue fuera del ecosistema Apple.
-- El rendimiento medido corresponde a `MLComputeUnits.cpuAndGPU`; otros ajustes de compute units pueden alterar latencia y estabilidad numérica.
+- Modelo específico de visión: no genera texto, no razona, no soporta tool calling ni agentes; no debe evaluarse como un LLM.
+- La licencia combina MIT con la licencia DINOv3; es necesario revisar `LICENSE-DINOv3.md` antes de un uso comercial, ya que las restricciones de DINOv3 pueden condicionar el despliegue en producto.
+- La variante 1024 no se ejecuta en el ANE de los chips M-series y cae a CPU, con la penalización de latencia correspondiente.
+- La cuantización LUT8 reduce la precisión en escenas de luz baja (por ejemplo, IoU 0,7775 en 512 LUT8 GPU frente a 0,9374 en FP16 GPU); para casos críticos conviene usar FP16.
+- El modelo está pensado para imágenes naturales; no se han documentado resultados en dominios médicos, satelitales o industriales.
+- Riesgo de máscaras imperfectas en estructuras muy finas o con fondos de bajo contraste; el autor reporta pruebas de estrés, pero no una evaluación sistemática de sesgos.
+- Solo disponible para el ecosistema Apple (CoreML); no es portable a otros runtimes sin reconversión.
+- El repositorio tiene muy pocas descargas (17) y ningún like en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
 
 ## Enlaces
 
@@ -105,3 +105,4 @@ No se dispone de datos de rendimiento de los modelos alternativos en la informac
 - Licencia DINOv3: https://huggingface.co/twn39/BiRefNet-V2_lite-DIS5K-CoreML/blob/main/LICENSE-DINOv3.md
 - Paper referenciado (arXiv:2611.11272): https://arxiv.org/abs/2611.11272
 - Paper referenciado (arXiv:2508.10104): https://arxiv.org/abs/2508.10104
+- Hilo de Apple Developer Forums sobre el problema de NaN en Metal (#814557): https://developer.apple.com/forums/thread/814557

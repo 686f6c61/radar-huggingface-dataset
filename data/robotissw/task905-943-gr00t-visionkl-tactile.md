@@ -2,83 +2,86 @@
 
 ## Resumen
 
-Task905-943-GR00T-VisionKL-Tactile es un conjunto de checkpoints de investigación publicados por RobotisSW, derivados del modelo base nvidia/GR00T-N1.7-3B, un modelo fundacional de robótica de 3.000 millones de parámetros desarrollado por NVIDIA. El repositorio no contiene un modelo nuevo entrenado desde cero, sino los pesos intermedios y finales de un experimento de ajuste fino en dos etapas sobre tareas de manipulación robótica con entrada visual y táctil.
+Task905-943-GR00T-VisionKL-Tactile es un checkpoint de investigación derivado de nvidia/GR00T-N1.7-3B, el modelo fundacional de robótica de NVIDIA. Lo publica el usuario RobotisSW como archivo de un experimento de ajuste fino en dos etapas sobre tareas de manipulación con entrada táctil. No es un modelo generalista ni un producto listo para producción: es un artefacto de entrenamiento reproducible que conserva pesos, estados de optimizador, estadísticas de procesadores y manifiestos de checksum de cada punto de guardado.
 
-El experimento, denominado SH5, combina dos tareas (905 y 943) con un total de 174 episodios y 77.860 fotogramas. La primera etapa ajusta la torre visual completa mediante KL tuning manteniendo congelados el LLM y el módulo de acción; la segunda congela el VLM resultante y entrena la cabeza de acción junto con un codificador táctil denominado finger_mlp. El repositorio archiva checkpoints reanudables completos (pesos, procesadores, estadísticas, estado del optimizador y manifiesto de checksums).
+El experimento, denominado SH5, combina dos tareas (905 y 943) con 174 episodios y 77 860 fotogramas, y aplica primero un ajuste por divergencia KL sobre la torre visual completa con el LLM y el módulo de acción congelados, y después entrena la cabeza de acción junto con el codificador táctil finger_mlp sobre el VLM ya congelado. El resultado son checkpoints en los pasos 500 y 1000 de la fase visual y en los pasos 20 000, 40 000, 60 000, 80 000 y 100 000 de la fase de acción.
 
-Su relevancia es acotada: se trata de un artefacto de reproducibilidad para investigación en robótica, no de un modelo listo para producción. El autor declara explícitamente que no se ha realizado selección de modelo con conjunto de validación retenido ni validación en despliegue robótico real, por lo que los checkpoints deben interpretarse como material experimental.
+Su relevancia es acotada pero clara para quien investiga robótica con modelos fundacionales: documenta una receta concreta de adaptación de un VLM de 3B a control motor con fusión de visión y tacto, con trazabilidad completa (W&B, checksums, estados reanudables). El repositorio pesa 126,8 GB, lo que refleja que contiene múltiples checkpoints completos, no un único conjunto de pesos optimizado para descarga.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Derivada de nvidia/GR00T-N1.7-3B (modelo fundacional de robótica con torre visual, LLM y cabeza de acción); detalles internos no disponibles en la informacion proporcionada |
-| Parametros totales | 3B (heredados del modelo base GR00T-N1.7-3B) |
-| Parametros activos | no disponible |
+| Arquitectura | Derivada de nvidia/GR00T-N1.7-3B (VLM transformer con torre visual y cabeza de acción); incluye codificador táctil finger_mlp |
+| Parametros totales | 3B (heredados del modelo base; no se especifica el recuento exacto tras el ajuste) |
+| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (los checkpoints se distribuyen en safetensors sin cuantizar) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | Pesos de Transformers junto con procesadores, estadísticas, configuración y estado de Trainer; formato de serialización exacto no disponible |
+| Formato de pesos | safetensors, junto con procesadores, estadísticas, configuración, estado de optimizador/scheduler/RNG/Trainer y manifiesto de checksum |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de nvidia/GR00T-N1.7-3B, un modelo fundacional orientado a robótica que combina una torre visual, un LLM y un módulo de acción. Sobre esta base, el experimento SH5 aplica un ajuste en dos etapas. En la etapa de visión se realiza un KL tuning sobre la torre visual completa, con el LLM y el módulo de acción congelados, generando checkpoints en los pasos de optimizador 500 y 1000. En la etapa de acción se parte del checkpoint de visión del paso 1000, se congela el VLM completo y se entrena la cabeza de acción junto con el codificador táctil finger_mlp existente, con checkpoints en los pasos 20000, 40000, 60000, 80000 y 100000.
+El modelo parte de GR00T-N1.7-3B, un VLM de 3B parámetros orientado a robótica, y le añade una cabeza de acción y un codificador táctil (finger_mlp) que procesa señales de los dedos del efector. El entrenamiento se estructura en dos etapas secuenciales. En la primera, se ajusta la torre visual completa mediante una pérdida de divergencia KL, manteniendo congelados el LLM y el módulo de acción; se guardan checkpoints en los pasos 500 y 1000. En la segunda, se toma el checkpoint visual del paso 1000, se congela el VLM completo y se entrenan únicamente la cabeza de acción y el codificador táctil existente, con guardados en los pasos 20 000, 40 000, 60 000, 80 000 y 100 000.
 
-Los datos de entrenamiento consisten en las tareas 905 y 943 conjuntas, con 174 episodios y 77.860 fotogramas. Las entradas utilizan máscaras de unión SAM de la mano activa y del pad, sin letterbox padding. No se especifica en la información disponible el número de tokens de entrenamiento del LLM, la composición completa del dataset ni si se aplicaron técnicas de RLHF o DPO. Cada checkpoint incluye pesos, procesadores y estadísticas, configuración, estado de optimizador, scheduler, RNG y Trainer, además de un manifiesto de checksums, lo que permite reanudar el entrenamiento de forma exacta.
+Los datos de entrenamiento son las tareas 905 y 943 conjuntas, con 174 episodios y 77 860 fotogramas. El preprocesado usa máscaras de unión SAM para la mano activa y relleno (pad) sin letterbox. No se documenta el número total de tokens de entrenamiento, la composición del dataset más allá de esas cifras, ni si hubo RLHF o DPO; tampoco se describe ninguna innovación técnica adicional más allá del esquema de congelación por etapas y la fusión táctil.
 
 ## Capacidades
 
-- Manipulación robótica con entrada visual y táctil: el modelo procesa observaciones visuales y señales táctiles para generar acciones, según el pipeline de robótica declarado.
-- Ajuste específico sobre dos tareas concretas (905 y 943) de un entorno de manipulación no detallado en la información disponible.
-- Codificación táctil mediante el módulo finger_mlp entrenado en la segunda etapa.
-- Checkpoints reanudables: cada artefacto permite continuar el entrenamiento desde el paso exacto, incluyendo estado de optimizador y RNG.
-- No se documentan capacidades de generación de texto general, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo en la información proporcionada.
+- Control robótico de manipulación a partir de observaciones visuales y entradas táctiles, sobre las tareas 905 y 943 del conjunto SH5.
+- Fusión visión-lenguaje-acción heredada de GR00T-N1.7-3B, con adaptación específica al dominio de las dos tareas entrenadas.
+- Procesamiento de señales táctiles mediante el codificador finger_mlp entrenado en la segunda etapa.
+- Checkpoints reanudables: cada guardado incluye estado de optimizador, scheduler, RNG y Trainer, lo que permite continuar el entrenamiento exactamente donde se dejó.
+- Exportación de VLM verificada tras la fase visual, con manifiesto de checksum para integridad de los pesos.
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso genérico, multilingüismo ni modos de pensamiento; el alcance es el control motor en las tareas indicadas.
 
 ## Casos de uso
 
-- Reproducción de experimentos de investigación: los checkpoints completos permiten a un equipo replicar el entrenamiento en dos etapas (KL tuning visual y entrenamiento de acción con codificador táctil) sin reentrenar desde cero.
-- Estudio de ajuste de torres visuales en modelos fundacionales de robótica: los checkpoints de los pasos 500 y 1000 de la etapa de visión permiten analizar cómo evoluciona la representación visual bajo KL tuning con el resto del modelo congelado.
-- Investigación en fusión viso-táctil: el entrenamiento conjunto de la cabeza de acción con el codificador finger_mlp sirve como base para estudiar cómo integrar señales táctiles en políticas de manipulación.
-- Análisis de curvas de entrenamiento: los checkpoints en los pasos 20000, 40000, 60000, 80000 y 100000 de la etapa de acción permiten trazar la evolución del rendimiento a lo largo del entrenamiento.
-- Punto de partida para ajuste en tareas adicionales: al conservar el VLM congelado de la etapa de visión, el repositorio puede usarse como inicialización para nuevas cabezas de acción en tareas relacionadas.
-- Auditoría de reproducibilidad: el manifiesto de checksums y el archivo setup/archive_policy.json facilitan la verificación de integridad y la trazabilidad de cada checkpoint en un pipeline de investigación.
+- Reproducción de experimentos de ajuste fino en robótica: los checkpoints completos y los estados de entrenamiento permiten retomar el pipeline SH5 en el paso exacto y verificar resultados frente a los registros de W&B.
+- Investigación en fusión táctil-visual: el par de etapas aísla el efecto del ajuste KL de la torre visual del entrenamiento de la cabeza de acción, lo que facilita estudios ablativos sobre el codificador finger_mlp.
+- Desarrollo de políticas de manipulación para tareas concretas: los checkpoints de la fase de acción (pasos 20 000 a 100 000) sirven como punto de partida para evaluar el comportamiento del modelo en las tareas 905 y 943.
+- Comparación de estrategias de congelación: la receta (VLM congelado, cabeza de acción entrenable) es un caso de referencia para quienes diseñan esquemas de adaptación de modelos fundacionales a dominios robóticos.
+- Auditoría de integridad de pesos: los manifiestos de checksum y la verificación previa a la limpieza local permiten validar descargas y detectar corrupción en pipelines de investigación.
+- Base para experimentos de transferencia: al derivar de nvidia/GR00T-N1.7-3B, el checkpoint puede emplearse para estudiar cuánto del conocimiento del modelo base se conserva tras el ajuste en dos tareas específicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no se reclama selección de modelo con conjunto retenido ni validación en despliegue robótico, y que el paso 1000 es el punto de finalización configurado de la etapa de visión, no un checkpoint medido como óptimo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se reclama selección de modelo con conjunto retenido ni validación de despliegue en robot, y que el paso 1000 es el punto de finalización configurado para la fase visual, no un mejor checkpoint medido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; como referencia, un modelo de 3B parámetros en precisión completa requiere del orden de 12 GB solo para pesos, sin contar torre visual ni overhead, pero este dato no está confirmado por el autor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la librería declarada es transformers; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible con precisión; el modelo base es de 3B parámetros, lo que en fp16 sitúa los pesos en torno a 6 GB, pero el repositorio de 126,8 GB contiene múltiples checkpoints completos con estados de optimizador, no un único conjunto listo para servir.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño del modelo base, una GPU con al menos 16 GB de VRAM sería suficiente para los pesos en fp16, pero no se confirma en la model card.
+- ¿Cabe en GPU de consumo? No confirmado. El tamaño de parámetros del modelo base lo haría viable en tarjetas de 16-24 GB, pero la ausencia de datos de inferencia y de validación impide afirmarlo.
+- Opciones de despliegue: no disponible. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; la librería declarada es transformers.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RobotisSW/Task905-943-GR00T-VisionKL-Tactile | 3B (heredados) | no disponible | no disponible | Hugging Face, 0 descargas | Checkpoints experimentales de ajuste en dos etapas |
-| nvidia/GR00T-N1.7-3B | 3B | no disponible | no disponible | Modelo base en Hugging Face | Modelo fundacional de robótica del que deriva este repositorio |
-| Otras alternativas de robótica viso-táctil | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| Task905-943-GR00T-VisionKL-Tactile | 3B (base) | no disponible | VLM robótico con fusión táctil, ajuste en dos etapas | no disponible | Hugging Face (repo de 126,8 GB) |
+| nvidia/GR00T-N1.7-3B | 3B | no disponible | Modelo fundacional de robótica de NVIDIA | no disponible en esta ficha | Hugging Face |
+| Alternativas de robótica de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no es posible.
 
 ## Limitaciones y advertencias
 
-- No se ha realizado selección de modelo con conjunto de validación retenido; los checkpoints no están validados como los mejores de su etapa.
-- No se reclama validación en despliegue robótico real; el uso en un robot físico no está verificado por el autor.
-- El paso 1000 de la etapa de visión es el punto de finalización configurado, no un óptimo medido.
-- El entrenamiento se limita a dos tareas (905 y 943) de un entorno no detallado; la generalización a otras tareas no está documentada.
-- La licencia no está disponible, lo que impide determinar si se permite uso comercial; debe consultarse con el autor antes de cualquier uso productivo.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas, al no tratarse de un modelo de lenguaje de propósito general.
-- El repositorio tenía 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso por terceros.
-- Las demostraciones de origen y los vídeos no se incluyen en el repositorio, lo que limita la reproducibilidad completa del dataset.
-- El commit inicial solo contenía el plan de archivo; los checkpoints aparecen a medida que el entrenamiento alcanza cada paso de guardado.
+- El autor declara explícitamente que no se ha realizado selección de modelo con conjunto retenido ni validación de despliegue en robot; el rendimiento real en un robot no está verificado.
+- El paso 1000 es el punto de finalización configurado de la fase visual, no un mejor checkpoint medido empíricamente.
+- El alcance se limita a las tareas 905 y 943 del conjunto SH5; no hay evidencia de generalización a otras tareas o entornos.
+- La licencia no está disponible, lo que impide determinar si el uso comercial está permitido; debe consultarse con el autor antes de cualquier uso productivo.
+- El repositorio contiene checkpoints de entrenamiento con estados de optimizador y RNG, no un artefacto optimizado para inferencia; su tamaño (126,8 GB) y estructura lo hacen inadecuado para despliegue directo.
+- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas, pero al tratarse de un modelo de control motor, los fallos se manifestarían como acciones incorrectas, no como texto generado.
+- Las demostraciones de origen y los vídeos no se han subido al repositorio, lo que dificulta la inspección cualitativa del comportamiento.
+- La fecha de creación indicada (2026-11-15) y el lanzamiento del entrenamiento (2026-11-15, 18:29 KST) deben tratarse con cautela como metadatos del repositorio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/RobotisSW/Task905-943-GR00T-VisionKL-Tactile
+- Repositorio en Hugging Face: https://huggingface.co/RobotisSW/Task905-943-GR00T-VisionKL-Tactile
 - Modelo base: https://huggingface.co/nvidia/GR00T-N1.7-3B
-- Configuración de archivo del experimento: setup/archive_policy.json (referenciada en la model card, dentro del repositorio)
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.
+- Métricas de entrenamiento, fase visual: https://wandb.ai/donggunkim-kyung-hee-university/sw-tuning-sh5-905-943/runs/adf39ca4
+- Métricas de entrenamiento, fase de acción: https://wandb.ai/donggunkim-kyung-hee-university/sw-tuning-sh5-905-943/runs/a510d8da
+- Configuración de entrenamiento: setup/archive_policy.json (dentro del repositorio)

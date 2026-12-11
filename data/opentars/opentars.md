@@ -2,91 +2,94 @@
 
 ## Resumen
 
-openTARS es un asistente de IA local para escritorio desarrollado por el proyecto OpenTARS, distribuido bajo licencia MIT. No se trata de un modelo de lenguaje en sentido estricto, sino de una aplicación de escritorio completa (versión 5.2 "Ranger", revisión 2026110101) que orquesta modelos locales para automatizar tareas sobre el sistema operativo: abrir programas, pulsar botones por nombre, escribir, buscar en la web, inspeccionar la pantalla y ejecutar comandos. Está disponible para Linux (paquete `.deb` para Ubuntu/Debian), Windows 10/11 y macOS 12 o superior.
+openTARS es una aplicacion de asistente de IA local para escritorio, no un modelo de lenguaje en sentido estricto. Desarrollada por MastLLM, permite controlar el sistema operativo mediante lenguaje natural: abrir programas, pulsar botones por nombre, escribir texto, buscar en la web, inspeccionar la pantalla y ejecutar comandos. Todo el procesamiento ocurre en la maquina del usuario, sin suscripciones ni dependencia de servicios en la nube. La version empaquetada es la 5.3.5 "Tesseract" (revision 2026112202).
 
-El repositorio de Hugging Face es un espejo del proyecto; la fuente de verdad, las issues y las releases se gestionan en GitHub. El asistente se apoya en dos modelos propios de la familia Gargantua: Gargantua 2 (2B parámetros, con visión) como modelo principal y Gargantua 2 Lite (0.8B parámetros, ejecutable en CPU) como alternativa ligera. La propuesta de valor es el procesamiento íntegramente local, sin suscripciones ni envío de datos a la nube.
+El repositorio de Hugging Face es un espejo de la aplicacion; la fuente de verdad, las incidencias y las releases residen en GitHub. Incluye el paquete Debian `opentars_all.deb`, el codigo fuente en `app/` y los instaladores para Windows, macOS y Linux. En la primera ejecucion, la aplicacion descarga su motor de inferencia (llama.cpp) y el modelo principal, verificados ambos mediante SHA-256 fijo.
 
-La información disponible en este repositorio es muy limitada: el tamaño del repo es de 0.0 GB, no hay pipeline declarado, no hay descargas ni likes, y la model card no incluye especificaciones técnicas del modelo subyacente (arquitectura, contexto, cuantizaciones). Los detalles de arquitectura y entrenamiento deben consultarse en las fichas de los modelos Gargantua 2 y Gargantua 2 Lite.
+El motor cognitivo no esta incluido en este repositorio: la app orquesta modelos de la familia Gargantua, construidos sobre Gemma 4. El modelo principal es Gargantua 2.5 (Gemma 4 E4B, con vision y audio), acompanado de variantes Lite (E2B), Pro (12B), Code y un pequeno clasificador de peticiones llamado Murph. La relevancia actual radica en su propuesta de agente de escritorio totalmente local con control de interfaz grafica y tool use.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (aplicación de escritorio que orquesta modelos locales; modelos Gargantua 2 y Gargantua 2 Lite) |
-| Parámetros totales | no disponible para el paquete; los modelos referenciados son de 2B (Gargantua 2) y 0.8B (Gargantua 2 Lite) |
-| Parámetros activos | no disponible |
+| Arquitectura | Aplicacion de escritorio (orquestador de agentes); motor de inferencia llama.cpp |
+| Parametros totales | no disponible (depende del modelo Gargantua cargado: E2B, E4B o 12B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (en), portugués (pt) |
+| Tipos de cuantizacion | no disponible (gestionadas por llama.cpp) |
+| Idiomas soportados | en, pt |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio contiene `opentars_all.deb` y el código fuente en `app/`; no se listan pesos) |
+| Formato de pesos | no disponible (el motor descarga pesos compatibles con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna de los modelos Gargantua 2 ni Gargantua 2 Lite en este repositorio. La model card describe únicamente la aplicación openTARS: un asistente de escritorio que combina control de interfaz gráfica (apertura de programas, clic por nombre de botón, escritura), búsqueda web, captura y análisis de pantalla y ejecución de comandos, todo ello apoyado en modelos locales. Se desconoce si emplea RLHF, DPO, decodificación especulativa u otras técnicas de entrenamiento.
+openTARS no es un transformer unico, sino un sistema compuesto: una capa de aplicacion que interpreta ordenes en lenguaje natural, planifica acciones sobre el escritorio y las ejecuta mediante herramientas del sistema (apertura de programas, clics por nombre de boton, tecleo, busqueda web, captura de pantalla y ejecucion de comandos). Para la inferencia delega en llama.cpp, que se descarga en el primer arranque junto con el modelo principal, ambos verificados por hash SHA-256.
 
-El paquete incluye el binario/instalador para Ubuntu/Debian (`opentars_all.deb`) y el código fuente de la aplicación junto con los instaladores en `app/empacotamento/`. Los instaladores de Windows y macOS se describen como "early" y solo probados en ejecuciones automatizadas y en un portátil Windows.
+Los modelos subyacentes pertenecen a la familia Gargantua, derivada de Gemma 4. La variante principal, Gargantua 2.5, corresponde a Gemma 4 E4B y anade vision y audio; la Lite usa Gemma 4 E2B, la Pro usa Gemma 4 12B y existe una variante especifica para programacion (Gargantua Code Gen 2). Murph actua como clasificador ligero de peticiones dentro de la app. No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion (RLHF/DPO) en la documentacion proporcionada.
 
 ## Capacidades
 
-- Control de escritorio: apertura de programas, clic en botones identificados por nombre, escritura de texto y ejecución de comandos del sistema.
-- Búsqueda web integrada.
-- Análisis de pantalla (capacidad de "mirar la pantalla"), lo que implica un componente de visión; el modelo principal Gargantua 2 (2B) incluye visión según la model card.
-- Uso de herramientas (tool-use), tal y como declaran los tags del repositorio.
-- Procesamiento local: los datos no salen de la máquina del usuario.
-- Soporte multilingüe limitado a inglés y portugués.
-- Ejecución en CPU mediante Gargantua 2 Lite (0.8B).
-- No se documentan capacidades de razonamiento multi-paso, function calling estructurado ni modo "thinking" más allá del uso de herramientas descrito.
+- Control de escritorio mediante lenguaje natural: abrir programas, pulsar botones identificados por su nombre, escribir texto y ejecutar comandos del sistema.
+- Inspeccion visual de la pantalla (el modelo principal Gargantua 2.5 incorpora vision).
+- Busqueda web integrada como herramienta del agente.
+- Tool calling y ejecucion de acciones en multiples pasos sobre el sistema operativo.
+- Procesamiento de audio en el modelo principal (Gargantua 2.5).
+- Generacion de codigo mediante la variante Gargantua Code Gen 2.
+- Clasificacion de peticiones con el modelo auxiliar Murph.
+- Soporte multilingue limitado a ingles y portugues.
+- Ejecucion completamente local, sin envio de datos a servicios externos.
 
 ## Casos de uso
 
-- Automatización de tareas de escritorio en Linux: instalación del paquete `.deb` en Ubuntu/Debian para que el asistente abra aplicaciones y ejecute comandos por indicación en lenguaje natural, útil en entornos donde no se permite enviar datos a servicios cloud.
-- Soporte técnico asistido en Windows: un técnico puede dictar acciones ("abre el panel de configuración", "pulsa el botón Guardar") y el asistente las ejecuta, reduciendo pasos manuales en tareas repetitivas.
-- Automatización en macOS para flujos de trabajo personales: escritura y búsqueda web guiadas por voz o texto, con procesamiento local que evita filtraciones de datos sensibles.
-- Despliegue en equipos sin GPU: Gargantua 2 Lite (0.8B) permite ejecutar el asistente en CPU, adecuado para portátiles modestos o máquinas virtuales sin aceleración hardware.
-- Entornos con requisitos de privacidad: al procesar todo localmente, encaja en escenarios donde el uso de asistentes cloud está restringido (sanidad, legal, administración pública con políticas estrictas de datos).
-- Prototipado e investigación en agentes de escritorio: el código fuente en `app/` y la licencia MIT permiten a desarrolladores extender el asistente, integrar nuevos modelos o adaptar el control de interfaz a aplicaciones propias.
-- Pruebas de automatización de GUI: uso del componente de clic por nombre de botón y análisis de pantalla para validar flujos de interfaz en pipelines de QA.
+- Automatizacion de tareas de escritorio: un usuario dicta "abre el navegador y busca X" y el agente ejecuta la secuencia de apertura, foco de ventana y tecleo, adecuado por su capacidad de identificar controles por nombre.
+- Soporte tecnico guiado en equipos de oficina: el agente puede inspeccionar la pantalla y ejecutar comandos de diagnostico, reduciendo la intervencion manual en entornos Windows, macOS o Linux.
+- Asistencia a usuarios con movilidad reducida: el control por voz o texto de programas y botones permite operar el escritorio sin raton, apoyado en las capacidades de audio y vision de Gargantua 2.5.
+- Desarrollo y scripting asistido: con Gargantua Code Gen 2, el agente puede generar y ejecutar comandos en terminal dentro de un flujo de trabajo local, util para tareas de administracion de sistemas.
+- Procesamiento de documentos con capturas de pantalla: la vision del modelo principal permite interpretar el contenido visible y actuar en consecuencia, por ejemplo rellenar formularios o extraer datos de una ventana.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse integramente en local con llama.cpp y licencia MIT, encaja en organizaciones que no pueden enviar datos a la nube, incluyendo misiones en maquina virtual con la variante Pro.
+- Clasificacion y enrutado de peticiones: Murph permite filtrar y dirigir solicitudes dentro de la propia aplicacion antes de invocar el modelo mayor, reduciendo coste computacional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El modelo principal Gargantua 2 es de 2B parámetros con visión; la VRAM dependerá de la cuantización, que no se documenta.
-- GPU recomendadas: no disponible.
-- Ejecución en CPU: sí, mediante Gargantua 2 Lite (0.8B), según la model card.
-- GPU de consumo: no se especifica compatibilidad con RTX 4090, RTX 3090 u otras; el modelo de 2B es, en principio, apto para GPUs de consumo con VRAM suficiente, pero no hay confirmación en la información proporcionada.
-- Opciones de despliegue: la aplicación se distribuye como paquete nativo (`.deb`, instaladores PowerShell y shell). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explicita; depende del modelo Gargantua seleccionado (E2B, E4B o 12B) y de la cuantizacion aplicada por llama.cpp.
+- GPU recomendadas: no disponible. La variante Pro (Gemma 4 12B) esta pensada para ejecutarse en una maquina virtual, lo que sugiere requisitos superiores a los de un equipo de escritorio convencional.
+- Compatibilidad con GPU de consumo: no confirmada en la documentacion; la arquitectura basada en llama.cpp permite teoricamente ejecucion en CPU y GPU, pero no se especifican modelos concretos.
+- Opciones de despliegue: aplicacion nativa para Windows 10/11, macOS 12+ (Apple Silicon e Intel) y Ubuntu/Debian; motor llama.cpp descargado automaticamente.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Sistema | Tipo | Modelo subyacente | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| openTARS (Gargantua 2 / Lite) | Asistente de escritorio con modelos locales | 2B / 0.8B (modelos referenciados) | no disponible | MIT | Hugging Face (espejo) y GitHub |
-| Alternativas de asistente de escritorio local | no disponible | no disponible | no disponible | no disponible | no disponible |
+| openTARS | Agente de escritorio local | Gargantua 2.5 (Gemma 4 E4B) | no disponible | MIT | Windows, macOS, Linux |
+| Alternativas de agente de escritorio | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas de la misma categoría (asistentes de escritorio con control de GUI y modelos locales). Los datos de parámetros, contexto y rendimiento de los modelos Gargantua no están publicados en este repositorio.
+No se dispone de informacion sobre sistemas comparables en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Información muy escasa: la model card no documenta arquitectura, contexto, cuantizaciones ni rendimiento de los modelos subyantes; cualquier evaluación seria requiere consultar las fichas de Gargantua 2 y Gargantua 2 Lite.
-- Idiomas limitados a inglés y portugués; no hay soporte declarado de castellano.
-- Instaladores de Windows y macOS en estado temprano, probados solo en ejecuciones automatizadas y en un único portátil Windows; riesgo de fallos en producción.
-- Los comandos de instalación descargan y ejecutan código desde GitHub (`irm ... | iex`, `curl ... | bash`); la propia model card advierte de leer el script antes de ejecutarlo.
-- Riesgo de alucinación y de acciones erróneas: al ejecutar comandos y clics sobre el sistema operativo, un error del modelo puede tener consecuencias reales (borrado de archivos, cambios de configuración). No se documentan mecanismos de confirmación o sandboxing.
-- Sin datos sobre sesgos del modelo.
-- Licencia MIT permite uso comercial, pero al tratarse de un espejo, la gobernanza y el mantenimiento dependen del repositorio de GitHub.
-- Cero descargas y cero likes en el momento de la consulta, lo que indica un proyecto incipiente sin validación comunitaria.
-- No se especifican requisitos de hardware ni compatibilidad con GPUs concretas, lo que dificulta planificar un despliegue.
+- Idiomas limitados a ingles y portugues; no hay soporte declarado de castellano.
+- El repositorio de Hugging Face es solo un espejo: las actualizaciones, incidencias y releases se gestionan en GitHub, por lo que puede quedar desactualizado.
+- La instalacion ejecuta scripts remotos desde GitHub (`irm ... | iex`, `curl ... | bash`), lo que introduce un riesgo de seguridad si no se revisan previamente.
+- La aplicacion descarga el motor y los pesos en el primer arranque; sin conexion a internet la instalacion no se completa.
+- El control de interfaz grafica (clics por nombre de boton, tecleo) es fragil ante cambios de UI, escalado de pantalla o ventanas no estandar.
+- Riesgo de alucinacion y de ejecucion de comandos no deseados: el agente opera directamente sobre el sistema, por lo que conviene limitar permisos y supervisar acciones destructivas.
+- No se publican datos sobre sesgos, contexto maximo ni cuantizaciones soportadas.
+- La licencia MIT permite uso comercial, pero no se detallan restricciones adicionales de los modelos Gargantua subyacentes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OpenTARS/openTARS
-- GitHub (fuente de verdad): https://github.com/project-opentars/OpenTARS
-- Sitio web: https://project-opentars.github.io/OpenTARS/
-- Modelo Gargantua 2: https://huggingface.co/OpenTARS/Gargantua-2
-- Modelo Gargantua 2 Lite: https://huggingface.co/OpenTARS/Gargantua-2-Lite
-- Demo de Gargantua 2 Lite: https://huggingface.co/spaces/OpenTARS/Gargantua-2-Lite-demo
+- Repositorio Hugging Face: https://huggingface.co/OpenTARS/openTARS
+- GitHub (fuente de verdad): https://github.com/MastLLM/OpenTARS
+- Sitio web: https://mastllm.github.io/OpenTARS/
+- Verificacion del paquete: https://mastllm.github.io/OpenTARS/verify.html
+- Modelo principal Gargantua 2.5: https://huggingface.co/Mast-LLM/Gargantua-2.5
+- Modelo Lite: https://huggingface.co/Mast-LLM/Gargantua-2.5-Lite
+- Modelo Pro: https://huggingface.co/Mast-LLM/Gargantua-Pro
+- Modelo Code: https://huggingface.co/Mast-LLM/Gargantua-Code-Gen2
+- Clasificador Murph: https://huggingface.co/Mast-LLM/Murph
+- Perfil del autor: https://huggingface.co/Mast-LLM

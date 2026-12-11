@@ -2,95 +2,109 @@
 
 ## Resumen
 
-UltraLight-RFB640-FaceDet es un modelo de deteccion de rostros publicado por el usuario tysirai en Hugging Face bajo el formato de modelo alojado (hosted) de la libreria tysirai. No se trata de un modelo de lenguaje ni de un transformer generativo, sino de un detector facial ultraligero derivado del proyecto Ultra-Light-Fast-Generic-Face-Detector-1MB de Linzaer, concretamente la variante ONNX version-RFB-640. El modelo recibe imagenes y devuelve cajas delimitadoras, puntuaciones de confianza y una mascara de validez por cada rostro detectado.
+UltraLight-RFB640-FaceDet es un modelo de deteccion de rostros publicado por TysirAI (usuario tysirai) en Hugging Face, empaquetado como modelo "hosted" para la libreria propia `tysirai`. No es un modelo entrenado desde cero por el autor: se trata de un envoltorio reproducible del detector clasico Ultra-Light-Fast-Generic-Face-Detector-1MB de Linzaer, en su variante RFB-640, cuyos pesos ONNX originales se cargan desde el repositorio de Linzaer en un commit fijado y se verifican por SHA-256.
 
-La relevancia de esta ficha es limitada en el contexto de IA generativa: el modelo no genera texto, no razona y no soporta tool calling. Su interes reside en que ejemplifica el nuevo formato de empaquetado hosted de tysirai, que envuelve pesos externos (descargados y verificados por SHA-256) en una interfaz estandarizada con slots de entrada y salida tipados. El repositorio tiene 0 descargas y 0 likes, un tamano de 0.0 GB y fue creado en diciembre de 2026.
+El modelo resuelve deteccion de rostros en imagenes, devolviendo cajas delimitadoras, puntuaciones de confianza y una mascara de validez por lote. Su interes practico esta en la reproducibilidad: fija versiones, commit y umbrales del script de evaluacion de WIDER FACE (imagen redimensionada a 640 x 480, umbral de score 0.1, 800 candidatos, maximo 400 caras), lo que permite replicar resultados de forma determinista. La salida incluye tambien un slot de landmarks faciales, pero el autor advierte que son ceros (el modelo base no predice puntos clave).
 
-Conviene subrayar que la model card indica explicitamente que las salidas de landmarks son ceros (no hay puntos faciales reales) y que los pesos no se copian al repositorio, sino que se cargan desde el repositorio original de Linzaer en un commit concreto. La licencia declarada es MIT para los pesos, Apache-2.0 para el codigo y CC-BY-NC-ND-4.0 para los datos de entrenamiento, una combinacion que merece atencion para uso comercial.
+Se trata de un detector CNN ultraligero, no de un transformer generativo: no tiene contexto, no genera texto y no soporta tool calling. Su relevancia actual es la de un baseline de deteccion facial muy barato computacionalmente, util para preprocesado en pipelines de vision y para comparaciones en el leaderboard propio de TysirAI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector facial ultraligero tipo SSD (red convolucional, variante RFB-640); no es un transformer |
-| Parametros totales | no disponible (el nombre del proyecto original alude a ~1 MB de pesos) |
+| Arquitectura | CNN ultraligera de deteccion de rostros (familia Ultra-Light-Fast-Generic-Face-Detector, variante RFB-640) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | no disponible; se distribuye como ONNX (version-RFB-640) |
-| Idiomas soportados | no aplica (no procesa texto) |
-| Licencia | MIT (pesos), Apache-2.0 (codigo), CC-BY-NC-ND-4.0 (datos de entrenamiento) |
-| Formato de pesos | ONNX externo, cargado desde Linzaer/Ultra-Light-Fast-Generic-Face-Detector-1MB en el commit dffdddda; el repo propio contiene safetensors de empaquetado |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos originales en ONNX; el repo no documenta cuantizaciones) |
+| Idiomas soportados | no aplica (deteccion de rostros, independiente del idioma) |
+| Licencia | MIT (pesos); codigo Apache-2.0; datos de entrenamiento CC-BY-NC-ND-4.0 |
+| Formato de pesos | ONNX cargado desde repositorio externo (Linzaer, commit `dffdddda`); repo Hugging Face con safetensors como formato de empaquetado |
+| Entrada | `images` (tipo image) |
+| Salidas | `boxes` Tensor(B, N, 4) [x, y, w, h en pixeles], `landmarks` Tensor(B, N, 5, 2) (ceros), `scores` Tensor(B, N), `valid` Tensor(B, N) bool |
+| Resolucion de entrada en evaluacion | 640 x 480 |
+| Umbral de score | 0.1 |
+| Candidatos por imagen | 800 |
+| Maximo de caras por imagen | 400 |
+| Dataset de entrenamiento | CUHK-CSE/wider_face (split train) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Ultra-Light-Fast-Generic-Face-Detector-1MB, un detector facial basado en una red convolucional estilo SSD con modulos RFB (Receptive Field Block) en su variante de 640 pixeles de entrada. Esta disenado para ser extremadamente ligero (del orden de 1 MB de pesos en su version original) y ejecutable en CPU, lo que lo hace adecuado para deteccion en tiempo real en dispositivos con recursos limitados. No emplea atencion, ni mecanismos de lenguaje, ni decodificacion especulativa.
+El modelo subyacente es Ultra-Light-Fast-Generic-Face-Detector-1MB, un detector de rostros basado en una red convolucional ligera disenada para inferencia en dispositivos con recursos limitados. La variante RFB-640 incorpora modulos de campo receptivo (Receptive Field Block) y opera sobre imagenes de entrada de mayor resolucion que las variantes de 320, lo que mejora la deteccion de rostros pequenos a costa de mas computo. La arquitectura sigue el esquema de deteccion de una etapa (single-stage), con prediccion directa de cajas y scores, sin etapa de propuestas.
 
-El entrenamiento se realizo sobre el split de entrenamiento del dataset WIDER FACE (CUHK-CSE/wider_face), segun la model card con licencia CC BY-NC-ND 4.0. La configuracion de inferencia declarada replica el script del repositorio original: imagen redimensionada a 640 x 480, umbral de puntuacion 0.1, 800 candidatos y un maximo de 400 rostros. Los pesos ONNX se descargan desde el repositorio de Linzaer en el commit dffdddda9794a50607cba8f318507a28c1c27cab y se verifican contra su SHA-256; no se copian al repositorio de tysirai. No se dispone de informacion sobre numero de tokens (no aplica), composicion detallada del dataset ni fases de RLHF o DPO.
+El entrenamiento se realizo sobre el split de entrenamiento de WIDER FACE. No se documenta en la informacion disponible el numero de tokens, pasos, epocas ni si hubo tecnicas de aumento de datos especificas, mas alla de la referencia al script de evaluacion del repositorio original. El empaquetado de TysirAI no reentrena: carga los pesos ONNX de Linzaer verificados por hash, fija el commit y expone una interfaz tipada con salidas rellenadas (padding) hasta el maximo numero de caras del lote y ordenadas por score, con mascara `valid`. Incluye ademas un conjunto de fidelidad con tolerancias declaradas (atol 0.05 en cajas y landmarks, 0.001 en scores) para validar la reproducibilidad de la inferencia.
 
 ## Capacidades
 
-- Deteccion de rostros en imagenes: devuelve cajas delimitadoras en formato x, y, w, h en pixeles de la imagen de entrada.
-- Puntuacion de confianza por deteccion (tensor `scores`).
-- Mascara de validez por rostro (`valid`), util para lotes con distinto numero de caras.
-- Salida de landmarks faciales: la model card advierte que son ceros (no hay puntos faciales reales).
-- Procesamiento por lotes: las salidas se rellenan (padding) al mayor numero de rostros del lote y se ordenan por puntuacion.
-- Ejecucion en CPU: la model card indica que las salidas de fidelidad se produjeron en CPU sobre escenas dibujadas.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni capacidades multilingues.
+- Deteccion de rostros en imagenes: devuelve cajas delimitadoras en pixeles del imagen de entrada.
+- Puntuacion de confianza por deteccion (`scores`).
+- Mascara de validez (`valid`) para distinguir detecciones reales del relleno de padding.
+- Procesamiento por lotes (batch) con salidas alineadas y ordenadas por score.
+- Salida de landmarks faciales (5 puntos) presente en la interfaz, pero con valores a cero en esta version.
+- No soporta generacion de texto, razonamiento, codigo ni matematicas.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues (no procesa lenguaje).
+- No dispone de modo thinking, vision generativa ni audio.
 
 ## Casos de uso
 
-- Preprocesado en pipelines de vision: detectar y recortar rostros antes de pasarlos a un modelo de reconocimiento facial o de analisis de emociones; su ligereza permite ejecutarlo como etapa previa barata.
-- Moderacion de contenido en imagenes: localizar rostros para aplicar desenfoque o censura automatica en plataformas que suben fotos de usuarios.
-- Analitica de aforo y presencia: contar personas o rostros en imagenes de videovigilancia o retransmisiones, usando la mascara `valid` para descartar detecciones espurias.
-- Aplicaciones moviles y embebidas: al ser un detector de ~1 MB y ejecutable en CPU, encaja en apps de fotografia que necesitan encuadre o enfoque automatico sobre caras.
-- Etiquetado y curacion de datasets: generar cajas iniciales sobre grandes volumenes de imagenes para revision humana posterior, reduciendo el coste de anotacion.
-- Prototipado rapido en investigacion: servir como linea base de deteccion facial antes de adoptar detectores mas pesados, gracias a su interfaz estandarizada de tysirai.
-- Verificacion de integridad en pipelines: usar el commit fijado y la comprobacion SHA-256 de los pesos para garantizar reproducibilidad en entornos de produccion.
+- Preprocesado en pipelines de reconocimiento facial: detectar y recortar rostros antes de pasarlos a un modelo de embeddings de identidad, aprovechando el bajo coste computacional del detector.
+- Anonimizacion de imagenes: localizar caras en fotos o videos para aplicar desenfoque o pixelado antes de publicar contenido, con umbral de score ajustable.
+- Analitica de aforo y presencia: contar rostros por fotograma en entornos controlados (retail, eventos) usando el limite de hasta 400 caras por imagen.
+- Etiquetado asistido de datasets: generar cajas candidatas sobre imagenes nuevas para revision humana, acelerando la anotacion de corpus de deteccion facial.
+- Control de calidad en captura de imagen: verificar que en una foto de documento o selfie hay exactamente una cara valida y con score suficiente antes de aceptarla.
+- Baseline de comparacion: servir como referencia ligera en experimentos y leaderboards de deteccion facial (el propio board de TysirAI) frente a detectores mas pesados.
+- Procesamiento en dispositivos con recursos limitados: al ser un modelo de ~1 MB en su variante base, es candidato para edge y CPU, aunque la variante RFB-640 consume mas que la de 320.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente aporta una tabla de fidelidad frente a una implementacion de referencia, no metricas de precision como mAP sobre WIDER FACE:
+Resultados declarados por el autor en el model-index (no verificados, `verified: false`), sobre WIDER FACE val y el leaderboard propio de TysirAI (board 2026.1, run `7f6e3532be8092c6`):
 
-| Salida | atol | rtol |
-|---|---|---|
-| `boxes` | 0.05 | 0 |
-| `landmarks` | 0.05 | 0 |
-| `scores` | 0.001 | 0 |
-| `valid` | 0 | 0 |
+| Metrica | Valor |
+|---|---|
+| AP easy | 85.45 |
+| AP medium | 82.26 |
+| AP hard | 58.72 |
+
+No se han publicado en la informacion disponible resultados de latencia, throughput ni comparaciones con otros detectores en el mismo board.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del modelo original (~1 MB de pesos) es previsible que quepa en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no disponibles; el modelo esta pensado para ejecucion ligera, incluida CPU.
-- Cabe en GPU consumer: si, con margen amplio, dado el caracter ultraligero del detector.
-- Opciones de despliegue: el formato nativo es ONNX; puede ejecutarse con ONNX Runtime, y la via documentada es la libreria tysirai (`tysirai.load("hf://tysirai/UltraLight-RFB640-FaceDet@v1")`). No se mencionan vLLM, llama.cpp ni Ollama, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma explicita; por el tamano del modelo base (~1 MB en la variante ligera) la huella es minima y cabe en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU moderna sirve; no requiere A100 ni H100. Una RTX 4090 o incluso GPUs de gama baja son mas que suficientes.
+- Cabe en GPU consumer: si, en practicamente todas; tambien es viable en CPU.
+- Opciones de despliegue: la via documentada es la libreria `tysirai` (`tysirai.load("hf://tysirai/UltraLight-RFB640-FaceDet@v1")`); al cargar pesos ONNX, es compatible con runtimes ONNX (onnxruntime) y con el codigo original de Linzaer. No se documenta soporte especifico de vLLM, llama.cpp, Ollama o TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles en la informacion proporcionada. La evaluacion de fidelidad se realizo en CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de este modelo ni de alternativas en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. A modo orientativo de categoria, el modelo pertenece a la familia de detectores faciales ultraligeros junto a variantes como RetinaFace (mas pesada y con landmarks reales) o MTCNN (pipeline multi-etapa), pero no se aportan numeros para contrastar.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| UltraLight-RFB640-FaceDet | no disponible (~1 MB segun proyecto original) | no aplica | no disponible | MIT / Apache-2.0 / CC-BY-NC-ND-4.0 | Hugging Face (hosted) |
-| RetinaFace | no disponible | no aplica | no disponible | no disponible | no disponible |
-| MTCNN | no disponible | no aplica | no disponible | no disponible | no disponible |
+| UltraLight-RFB640-FaceDet (este) | CNN single-stage RFB | no disponible (~1 MB variante base) | 640 x 480 | MIT (pesos) | Hugging Face via `tysirai` |
+| Ultra-Light-Fast-Generic-Face-Detector-1MB (Linzaer, variante 320) | CNN single-stage | ~1 MB | 320 x 240 | MIT | GitHub / Hugging Face |
+| Ultra-Light-Fast-Generic-Face-Detector-1MB (Linzaer, variante RFB-320) | CNN single-stage con RFB | no disponible | 320 x 240 | MIT | GitHub / Hugging Face |
+| RetinaFace | CNN multi-tarea (deteccion + landmarks) | no disponible | variable | MIT (implementaciones) | Multiples repos |
+
+La comparativa se limita a variantes de la misma familia y a detectores clasicos; no se dispone de datos de benchmarks de las alternativas en la informacion proporcionada para comparar AP de forma directa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes; cualquier uso en ese sentido es inviable.
-- Los landmarks devueltos son ceros; no deben usarse para alineacion facial ni para tareas que requieran puntos faciales reales.
-- La licencia de los datos de entrenamiento es CC-BY-NC-ND-4.0, lo que restringe el uso comercial y la creacion de obras derivadas sobre esos datos; conviene revisar la compatibilidad con un despliegue comercial.
-- Riesgo de sesgos: al entrenarse sobre WIDER FACE, puede heredar sesgos de representacion del dataset (demografia, iluminacion, poses), aunque no se documentan analisis especificos.
-- Riesgo de falsos positivos y negativos: la configuracion usa umbral de puntuacion 0.1 y hasta 400 rostros, lo que puede generar detecciones espurias en escenas complejas.
-- Dependencia de pesos externos: el modelo carga los pesos desde el repositorio de Linzaer en un commit fijado; si ese repositorio cambia o desaparece, la carga puede fallar.
-- Repositorio sin traccion: 0 descargas y 0 likes, sin pipeline declarado y con tamano de repo de 0.0 GB; no hay evidencia de uso en produccion.
-- Idiomas y contexto: no aplica, pero conviene no confundir esta ficha con la de un modelo generativo multilingue.
+- Los landmarks se devuelven como ceros: no deben usarse para alineacion facial ni estimacion de pose.
+- El rendimiento en rostros pequenos u ocluidos es sensiblemente inferior (AP hard 58.72 frente a 85.45 en easy).
+- Los resultados de benchmarks estan declarados por el autor y marcados como no verificados; conviene tratarlos con cautela.
+- Los datos de entrenamiento (WIDER FACE) tienen licencia CC-BY-NC-ND-4.0, lo que puede restringir el uso comercial de los pesos derivados pese a que la licencia declarada de los pesos sea MIT. Revisar antes de produccion.
+- El modelo no predice atributos (edad, genero, identidad) ni emociones; solo localiza caras.
+- Riesgo de falsos positivos con el umbral bajo (0.1) y con el alto numero de candidatos (800); ajustar el umbral segun el caso de uso.
+- Depende de pesos externos cargados desde el repositorio de Linzaer en un commit fijado; si ese repositorio desaparece o cambia, la reproducibilidad puede verse afectada.
+- No hay informacion sobre sesgos demograficos ni sobre el equilibrio del dataset de entrenamiento.
+- No apto para tareas de lenguaje, razonamiento ni generacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tysirai/UltraLight-RFB640-FaceDet
+- Hugging Face: https://huggingface.co/tysirai/UltraLight-RFB640-FaceDet
+- Repositorio de pesos externos: https://huggingface.co/Linzaer/Ultra-Light-Fast-Generic-Face-Detector-1MB
 - Codigo original: https://github.com/Linzaer/Ultra-Light-Fast-Generic-Face-Detector-1MB
-- Pesos originales (ONNX): https://github.com/Linzaer/Ultra-Light-Fast-Generic-Face-Detector-1MB/tree/dffdddda9794a50607cba8f318507a28c1c27cab/models/onnx
-- Repositorio de pesos en Hugging Face: https://huggingface.co/Linzaer/Ultra-Light-Fast-Generic-Face-Detector-1MB
-- Dataset WIDER FACE: https://huggingface.co/datasets/CUHK-CSE/wider_face
+- Pesos ONNX originales: https://github.com/Linzaer/Ultra-Light-Fast-Generic-Face-Detector-1MB/tree/dffdddda9794a50607cba8f318507a28c1c27cab/models/onnx
+- Dataset de entrenamiento: https://huggingface.co/datasets/CUHK-CSE/wider_face
+- Leaderboard de resultados: https://huggingface.co/datasets/tysirai/Face-Detection-Leaderboard-results/tree/2026.1

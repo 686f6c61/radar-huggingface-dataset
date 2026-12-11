@@ -2,123 +2,139 @@
 
 ## Resumen
 
-SpecAR es un método de inferencia sin entrenamiento (training-free) para acelerar la generación de vídeo autorregresiva, desarrollado por Statite. No se trata de un modelo con pesos propios, sino de un sistema de decodificación especulativa distribuida que se aplica sobre modelos existentes: en lugar de invocar el modelo objetivo grande para cada bloque de vídeo, asigna la mayoría de bloques a un modelo borrador (drafter) más pequeño y distribuye de forma uniforme un número limitado de bloques generados por el objetivo a lo largo del vídeo. Esto elimina el enrutamiento perceptual en línea y su coste de puntuación asociado.
+StrideAR (publicado originalmente como SpecAR) es un método de inferencia sin entrenamiento que acelera la generación de vídeo autorregresiva mediante decodificación especulativa sobre bloques de vídeo. Lo desarrolla Statite y no introduce nuevos pesos: reutiliza checkpoints públicos existentes y redistribuye la carga de cómputo entre un modelo "drafter" pequeño y un modelo "target" grande, asignando la mayoría de bloques al drafter y distribuyendo de forma uniforme un número limitado de bloques generados por el target.
 
-El sistema se publica como un repositorio de inferencia que reutiliza pesos públicos ya existentes, sin necesidad de reentrenar ni de nuevos checkpoints. Soporta text-to-video, image-to-video y video-to-video sobre Krea Realtime 14B (objetivo de 14B con Self-Forcing 1.3B DMD como borrador) y sobre Helios-Base 14B (con Helios-Distilled 14B como borrador). Una única implementación funciona en GPUs NVIDIA Hopper (H100, H200) y Blackwell (B200), seleccionando automáticamente FlashAttention-3 o FlashAttention-4.
+El problema que resuelve es el coste computacional de la generación de vídeo autorregresiva de contexto largo: invocar el modelo grande para cada bloque resulta prohibitivo en latencia. StrideAR elimina el enrutamiento perceptual en línea (y su sobrecoste de scoring) y controla la longitud máxima de secuencia ininterrumpida de bloques redactados por el drafter, lo que permite aceleraciones de hasta 10,54× sobre Helios-Base 14B y 2,67× sobre Krea Realtime 14B en una H100, manteniendo métricas de calidad próximas al target-only.
 
-Su relevancia actual radica en que la generación de vídeo autorregresiva con modelos de 14B es costosa en latencia: SpecAR reporta aceleraciones de hasta 2,67× sobre Krea Realtime 14B y de hasta 10,54× sobre Helios-Base 14B en una H100, manteniendo el 99,7% de la calidad Restricted VBench Quality-6 del objetivo en el punto de operación k=7.
+Es relevante ahora porque demuestra que se puede acelerar la inferencia de vídeo sin reentrenar ni emplear modelos de recompensa auxiliares, con soporte para text-to-video, image-to-video y video-to-video, y compatibilidad con GPUs NVIDIA Hopper (H100) y Blackwell (B200) mediante selección automática de FlashAttention-3 o FlashAttention-4.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Método de decodificación especulativa sobre modelos de vídeo autorregresivos (target + drafter); no es un modelo único |
-| Parámetros totales | Target: 14B (Krea Realtime 14B o Helios-Base 14B); drafter Krea: 1,3B (Self-Forcing DMD); drafter Helios: 14B (Helios-Distilled) |
+| Arquitectura | Método de inferencia sobre backbones de vídeo autorregresivos (no es un modelo con pesos propios); combina target y drafter |
+| Parámetros totales | Depende del backbone: 14B (Krea Realtime, Helios-Base) o 5B (LongLive-2.0); el drafter de Krea es Self-Forcing 1.3B DMD |
 | Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (rollout por defecto de 36 bloques, ~26,6 s a 16 FPS) |
+| Longitud de contexto | No disponible (depende del backbone; se evalúan rollouts de 36 bloques) |
 | Tipos de cuantización | No disponible (la evaluación publicada usa BF16) |
 | Idiomas soportados | No disponible |
-| Licencia | Otra: apache-2.0-and-cc-by-nc-sa-4.0 (ver enlace de licencia en GitHub) |
-| Formato de pesos | Pesos reutilizados de los modelos públicos (Krea Realtime, Self-Forcing, Helios-Base, Helios-Distilled); no se distribuye checkpoint propio |
+| Licencia | Apache-2.0 y CC-BY-NC-SA-4.0 combinadas (license: other) |
+| Formato de pesos | No disponible (reutiliza los checkpoints originales de cada backbone) |
 
 ## Arquitectura y entrenamiento
 
-SpecAR no entrena ningún modelo: es un algoritmo de inferencia aplicado sobre backbones autorregresivos de vídeo ya publicados. La idea central es la decodificación especulativa adaptada al eje temporal del vídeo: la mayoría de bloques de vídeo se generan con un drafter barato y solo un número limitado de bloques se generan con el modelo objetivo, distribuidos de manera uniforme a lo largo del vídeo para controlar la longitud de la secuencia más larga de bloques "drafteados" sin verificar por el objetivo. El parámetro k controla ese punto de operación (k=2, k=5, k=7 en la evaluación publicada).
+StrideAR no entrena ni publica pesos nuevos: es una capa de orquestación de inferencia que opera sobre modelos autorregresivos de vídeo ya existentes. Para cada backbone define un par target/drafter: en `krea`, el target es Krea Realtime 14B y el drafter es Self-Forcing 1.3B DMD; en `helios`, el target es Helios-Base 14B y el drafter es Helios-Distilled 14B; en `longlive`, el target es LongLive-2.0 5B con generador de 4 pasos y el drafter es la misma red con la LoRA DMD de 2 pasos de NVIDIA. El método asigna la mayoría de bloques al drafter y reparte uniformemente un número limitado de bloques generados por el target a lo largo del vídeo, controlando la racha máxima de bloques redactados mediante el parámetro k.
 
-Al eliminar el enrutamiento perceptual en línea y las puntuaciones asociadas, el método evita el coste adicional de los esquemas previos (SDVG) y no requiere modelos de recompensa auxiliares ni reentrenamiento. La implementación selecciona automáticamente FlashAttention-3 en Hopper y FlashAttention-4 en Blackwell, con el mismo algoritmo, procedimiento de instalación y CLI en ambas plataformas. La evaluación publicada usa rollouts de 36 bloques a resolución 832×480, precisión BF16, cinco pasos de denoising y FlashAttention-3.
+La innovación técnica principal es la eliminación del enrutamiento perceptual en línea y del coste de scoring asociado, sustituyéndolo por una política de bloques estriados determinista. La implementación es única para Hopper y Blackwell: selecciona automáticamente FlashAttention-3 en H100 y FlashAttention-4 en B200 sin conversión de modelo ni implementación separada. La evaluación publicada emplea rollouts de 36 bloques a 832×480, precisión BF16, cinco pasos de denoising y FlashAttention-3.
 
 ## Capacidades
 
-- Aceleración de inferencia training-free para generación de vídeo autorregresiva, sin nuevos checkpoints.
-- Text-to-video: generación directa desde prompt (por defecto 36 bloques, ~26,6 s a 16 FPS).
-- Image-to-video: condicionamiento sobre una imagen de entrada reescalada a 832×480 como contexto visual inicial.
-- Video-to-video: condicionamiento sobre un clip existente.
-- Soporte de dos backbones: Krea Realtime 14B (con Self-Forcing 1.3B DMD como drafter) y Helios-Base 14B (con Helios-Distilled 14B como drafter).
-- Selección automática de backend de atención según hardware: FA3 en H100/H200, FA4 en B200 (solo Krea en Blackwell; Helios aún no soportado en B200).
-- Punto de operación ajustable mediante k, que permite intercambiar latencia por fidelidad al objetivo.
-- Integración con ComfyUI mediante nodo propio.
-- Tool calling, function calling, agentes, razonamiento textual, matemáticas, visión general, audio y capacidades multilingües: no disponibles (el sistema es específico de generación de vídeo).
+- Generación de vídeo text-to-video sobre Krea Realtime 14B, Helios-Base 14B y LongLive-2.0 5B.
+- Generación image-to-video y video-to-video sobre Krea Realtime 14B.
+- Aceleración de inferencia sin reentrenamiento ni modelos de recompensa auxiliares.
+- Control de la relación calidad/latencia mediante el parámetro k (k=2, k=5, k=7 evaluados).
+- Ejecución en NVIDIA Hopper (H100) y Blackwell (B200) con selección automática de FlashAttention.
+- Integración con ComfyUI mediante el repositorio ComfyUI-StrideAR.
+- No soporta tool calling ni function calling (no es un modelo de lenguaje).
+- No se documentan capacidades de agentes, razonamiento multi-paso ni multilingües.
 
 ## Casos de uso
 
-- Generación de vídeo en producción con latencia reducida: usando `specar generate --backbone krea --k 2`, un vídeo de 26,6 s pasa de 87,6 s a 32,8 s de latencia media en una H100, lo que hace viable la generación interactiva con un modelo de 14B.
-- Previsualización rápida en pipelines creativos: con k=7 sobre Krea se mantiene el 99,7% de la calidad Restricted VBench Quality-6 del objetivo generando 2,04× más rápido, adecuado para iterar sobre prompts antes de un render final.
-- Image-to-video para animación de fotografía fija: el modo `--image` reescala la imagen a 832×480 y la usa como contexto visual inicial, útil para convertir stills de producto o paisaje en clips cortos.
-- Video-to-video para estilización o transformación de clips existentes: el modo `--video` permite condicionar la generación sobre un metraje previo, aplicable a postproducción y remasterización de material.
-- Aceleración de servidores de generación de vídeo: al ser training-free y reutilizar pesos públicos, se puede desplegar sobre infraestructura H100/H200/B200 existente sin reentrenar ni convertir checkpoints, reduciendo el coste por vídeo en flotas de inferencia.
-- Flujos de trabajo en ComfyUI: el nodo ComfyUI-SpecAR permite incorporar la aceleración a grafos de generación de vídeo ya existentes sin cambiar de herramienta.
-- Evaluación comparativa de métodos de aceleración: al soportar dos backbones y un parámetro k ajustable, sirve para medir el compromiso latencia-calidad en distintos puntos de operación con hardware Hopper y Blackwell.
+- Generación de vídeo en producción con latencia interactiva: usando StrideAR con k=2 sobre Krea Realtime 14B en B200 se alcanzan 23,1 FPS, por encima de los 16 FPS de reproducción, lo que permite servir vídeo generado en tiempo real.
+- Prototipado rápido de clips text-to-video: con k=2 en H100 se reduce la latencia media de 87,6 s a 32,8 s para 26,6 segundos de vídeo, adecuado para iteración de prompts.
+- Generación de vídeo de contexto largo: en Helios-Base 14B, un vídeo de 74 segundos pasa de 2911,5 s a 276,2 s con k=2, lo que hace viable la generación de secuencias largas en pipelines por lotes.
+- Edición y transformación de vídeo (video-to-video) sobre Krea Realtime 14B, aprovechando la aceleración para reducir el coste por clip editado.
+- Flujos creativos en ComfyUI: la extensión ComfyUI-StrideAR permite a artistas y diseñadores usar la aceleración dentro de un grafo visual sin modificar los checkpoints.
+- Investigación en decodificación especulativa para difusión de vídeo: el método sirve como referencia reproducible para comparar políticas de bloques estriados frente a enrutamiento perceptual (SDVG) en entornos académicos.
+- Despliegue en clústeres con A100: con k=2 se obtienen 6,6 FPS frente a 2,1 FPS del target-only, útil para entornos con GPUs Ampere ya existentes.
 
 ## Benchmarks y rendimiento
 
-Evaluación publicada sobre una única NVIDIA H100 80GB por par de modelos:
+Krea Realtime 14B en H100, vídeo de 26,6 s, 150 prompts:
 
-| Modelo | Aceleración sobre target-only | GPU |
-|---|---:|---|
-| Krea Realtime 14B | Hasta 2,67× | 1× H100 |
-| Helios-Base 14B | Hasta 10,54× | 1× H100 |
+| Método | Latencia media | Aceleración | VisionReward | Quality-6 |
+|---|---:|---:|---:|---:|
+| Target-only | 87,6 s | 1,00× | 0,0914 | 78,06 |
+| SDVG, k=2 | 56,8 s | 1,54× | 0,0855 | 76,95 |
+| StrideAR, k=2 | 32,8 s | 2,67× | 0,0876 | 77,25 |
+| StrideAR, k=5 | 39,0 s | 2,25× | 0,0943 | 77,32 |
+| StrideAR, k=7 | 42,9 s | 2,04× | 0,0972 | 77,85 |
 
-Krea Realtime 14B, vídeo de 26,6 s (36 bloques, 832×480, BF16, 5 pasos de denoising, FA3):
+Helios-Base 14B en H100, vídeo de 74 s a 640×384, 150 prompts:
 
 | Método | Latencia media | Aceleración |
 |---|---:|---:|
-| Target-only | 87,6 s | 1,00× |
-| SDVG, punto de operación k=2 | 56,8 s | 1,54× |
-| SpecAR, k=2 | 32,8 s | 2,67× |
-| SpecAR, k=5 | 39,0 s | 2,25× |
-| SpecAR, k=7 | 42,9 s | 2,04× |
+| Target-only | 2911,5 s | 1,00× |
+| SDVG, k=2 | 507,3 s | 5,74× |
+| StrideAR, k=2 | 276,2 s | 10,54× |
+| StrideAR, k=5 | 509,6 s | 5,71× |
+| StrideAR, k=7 | 666,5 s | 4,37× |
 
-En k=7, SpecAR retiene el 99,7% del Restricted VBench Quality-6 del target-only generando 2,04× más rápido. En los puntos evaluados sobre Krea Realtime y Helios, SpecAR logra menor latencia y VisionReward y Restricted VBench Quality-6 iguales o superiores a SDVG.
+Krea Realtime 14B en B200, vídeo de 26,6 s (media de cuatro prompts, FlashAttention-4):
 
-Validación de ingeniería en B200 (un solo vídeo, no media end-to-end), generación de arrecife de coral de 26,6 s con k=7:
+| Método | Latencia media | FPS | Aceleración |
+|---|---:|---:|---:|
+| Target-only | 51,8 s | 8,2 | 1,00× |
+| StrideAR, k=2 | 18,5 s | 23,1 | 2,81× |
+| StrideAR, k=5 | 21,6 s | 19,7 | 2,40× |
+| StrideAR, k=7 | 23,7 s | 18,0 | 2,19× |
 
-| GPU | Backend de atención | Tiempo de generación reportado |
-|---|---|---:|
-| NVIDIA H100 | FlashAttention-3 | 37,9 s |
-| NVIDIA B200 | FlashAttention-4 | 25,8 s |
+Krea Realtime 14B en A100, vídeo de 26,6 s (media de cuatro prompts, seed 42, FlashAttention-2):
 
-El autor advierte que estas cifras de B200 son mediciones puntuales de ingeniería y no establecen una aceleración de B200 frente a la implementación target-only optimizada de Krea en B200.
+| Método | Latencia media | FPS | Aceleración |
+|---|---:|---:|---:|
+| Target-only | 200,2 s | 2,1 | 1,00× |
+| StrideAR, k=2 | 64,1 s | 6,6 | 3,12× |
+| StrideAR, k=5 | 76,7 s | 5,6 | 2,61× |
+| StrideAR, k=7 | 85,0 s | 5,0 | 2,36× |
+
+LongLive-2.0 5B en H100 a 1280×704 (cinco prompts, seed 42):
+
+| Método | FPS 16 s (aceleración) | Quality-6 16 s | FPS 32 s (aceleración) | Quality-6 32 s |
+|---|---:|---:|---:|---:|
+| Target-only 4 pasos | 25,17 (1,00×) | 81,85 | 24,60 (1,00×) | 81,00 |
+| StrideAR, k=2 | 38,01 (1,51×) | 81,16 | 39,00 (1,59×) | 79,55 |
+| StrideAR, k=5 | 32,99 (1,31×) | 81,38 | 36,10 (1,47×) | 80,36 |
+| StrideAR, k=7 | 30,18 (1,20×) | 81,32 | 34,37 (1,40×) | 81,58 |
+| Drafter-only 2 pasos | 41,73 (1,66×) | 79,83 | 40,86 (1,66×) | 79,79 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; la descarga del setup de Krea ocupa aproximadamente 50 GB de archivos de modelo (target Krea Realtime 14B, drafter Self-Forcing 1.3B, text encoder y VAE), lo que da una idea del orden de magnitud de memoria necesaria.
-- GPUs soportadas: NVIDIA H100 y H200 (Krea y Helios, con FA3); NVIDIA B200 (Krea con FA4; Helios aún no soportado en Blackwell).
-- GPUs consumer: no se indica soporte para RTX 4090 u otras GPUs consumer; los requisitos publicados son Linux, Python 3.11, GPU NVIDIA compatible y driver compatible con CUDA 12.8.
-- Despliegue: CLI propio `specar` (instalación vía `pip install ".[krea]"`), nodo ComfyUI (ComfyUI-SpecAR); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 32,8 s (k=2), 39,0 s (k=5) y 42,9 s (k=7) para 26,6 s de vídeo en H100 con Krea; 25,8 s en B200 con k=7 en la validación de ingeniería.
-- Throughput: no disponible.
+- VRAM estimada: no disponible de forma explícita; los backbones de 14B en BF16 requieren del orden de decenas de GB, y la evaluación publicada usa H100 de 80 GB y B200.
+- GPUs recomendadas: NVIDIA H100 (Hopper) y B200 (Blackwell) como plataformas de referencia; A100 (Ampere) validada con FlashAttention-2.
+- Cabe en GPU de consumo: no disponible; no se documentan pruebas en RTX 4090 u otras GPUs consumer.
+- Opciones de despliegue: implementación propia de Statite, repositorio GitHub StrideAR y extensión ComfyUI-StrideAR; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a vídeo).
+- Latencia y throughput: en B200 con Krea Realtime 14B y k=2 se alcanzan 23,1 FPS; en H100 con k=2, 32,8 s para 26,6 s de vídeo; en A100 con k=2, 6,6 FPS.
 
 ## Comparativa con modelos similares
 
-| Sistema | Tipo | Modelo objetivo | Aceleración reportada | Calidad | Licencia |
-|---|---|---|---:|---|---|
-| SpecAR | Decodificación especulativa training-free | Krea Realtime 14B / Helios-Base 14B | Hasta 2,67× (Krea) y 10,54× (Helios) en H100 | 99,7% de VBench Quality-6 a k=7 (Krea) | apache-2.0-and-cc-by-nc-sa-4.0 |
-| SDVG | Esquema previo de aceleración con enrutamiento perceptual | Krea Realtime 14B | 1,54× (k=2) | Inferior o igual a SpecAR en VisionReward y VBench Quality-6 según el autor | No disponible |
-| Target-only (Krea Realtime 14B) | Inferencia sin aceleración | Krea Realtime 14B | 1,00× (87,6 s) | Referencia de calidad | Según el modelo base |
+| Sistema | Tipo | Backbone | Aceleración máxima publicada | Calidad relativa | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| StrideAR | Aceleración de inferencia | Krea Realtime 14B, Helios-Base 14B, LongLive-2.0 5B | 10,54× (Helios), 2,67× (Krea) | 99,7% de Quality-6 a k=7 en Krea | Apache-2.0 + CC-BY-NC-SA-4.0 | GitHub, ComfyUI, paper |
+| SDVG | Aceleración de inferencia | Mismos backbones | 5,74× (Helios), 1,54× (Krea) | Ligeramente inferior a StrideAR en los puntos evaluados | No disponible | Referencia en paper |
+| Target-only (Krea Realtime 14B) | Generación de vídeo autorregresiva | Krea Realtime 14B | 1,00× | Línea base | Según backbone | Hugging Face (krea/krea-realtime-video) |
+| Drafter-only (LongLive 2 pasos) | Generación de vídeo rápida | LongLive-2.0 5B | 1,66× | Quality-6 de 79,83 frente a 81,85 | Según backbone | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo autónomo: requiere descargar y ejecutar los pesos de los backbones (Krea Realtime 14B o Helios-Base 14B) y sus drafters; no se distribuye checkpoint propio.
-- Licencia mixta apache-2.0-and-cc-by-nc-sa-4.0: la componente CC BY-NC-SA 4.0 restringe el uso comercial; es imprescindible revisar el enlace de licencia del repositorio antes de un despliegue en producción.
-- Soporte de hardware limitado a NVIDIA Hopper y Blackwell; no se documenta funcionamiento en GPUs consumer ni en AMD.
-- Helios no está soportado en B200; en Blackwell solo funciona el backbone Krea.
-- Requiere Linux, Python 3.11 y driver compatible con CUDA 12.8.
-- Las mediciones en B200 son validaciones puntuales de ingeniería y no medias end-to-end; el autor no establece una aceleración de B200 frente a la implementación target-only optimizada de Krea.
-- El punto de operación k implica un compromiso latencia-calidad: a mayor k, mayor aceleración pero menor fidelidad al objetivo (2,67× a k=2 frente a 2,04× a k=7 en Krea).
-- Idiomas soportados no disponibles; la generación se controla mediante prompts de texto cuyo comportamiento multilingüe no está documentado.
-- Sesgos y riesgo de alucinación: no documentados en la información disponible; al heredar los pesos de los backbones, los sesgos de estos se trasladan al resultado.
-- El repositorio registra 0 descargas y 0 likes en Hugging Face en la fecha de creación, lo que indica una disponibilidad muy reciente y poca validación externa.
+- No es un modelo con pesos propios: su comportamiento y calidad dependen enteramente de los backbones target y drafter, que deben descargarse por separado.
+- La aceleración implica una pérdida de calidad medible: en Krea Realtime 14B, todos los puntos operativos quedan ligeramente por debajo del target-only en Quality-6 (77,25–77,85 frente a 78,06).
+- Las mediciones en B200 y A100 son benchmarks de investigación separados del preprint y no forman parte de la receta de instalación publicada; la calidad no se midió en B200.
+- Los resultados en LongLive-2.0 se basan en cinco prompts, por lo que las diferencias de calidad pueden reflejar el tamaño de la muestra.
+- Licencia combinada Apache-2.0 y CC-BY-NC-SA-4.0: la componente no comercial restringe el uso comercial; debe revisarse el enlace de licencia del repositorio antes de desplegar en producción.
+- No se documentan sesgos, idiomas soportados ni riesgos de alucinación específicos; al ser un método de generación de vídeo, hereda los sesgos y limitaciones de los backbones subyacentes.
+- Soporte de hardware limitado a NVIDIA Hopper, Blackwell y Ampere validado; no hay evidencia de funcionamiento en GPUs de consumo ni en aceleradores de otros fabricantes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Statite/SpecAR
-- Página del proyecto: https://statite.ai/specar
-- Paper: https://statite.ai/specar/specar.pdf
-- GitHub: https://github.com/statite-ai/SpecAR
-- Nodo ComfyUI: https://github.com/statite-ai/ComfyUI-SpecAR
-- Licencia: https://github.com/statite-ai/SpecAR#license
-- Sitio de Statite: https://statite.ai/
-- Modelo base Krea Realtime 14B: https://huggingface.co/krea/krea-realtime-video
+- Hugging Face: https://huggingface.co/Statite/SpecAR
+- Página del proyecto: https://statite.ai/stridear/
+- Paper: https://statite.ai/stridear/stridear.pdf
+- Preprint anterior (SpecAR): https://statite.ai/stridear/specar.pdf
+- GitHub: https://github.com/statite-ai/StrideAR
+- Extensión ComfyUI: https://github.com/statite-ai/ComfyUI-StrideAR
+- Licencia: https://github.com/statite-ai/StrideAR#license
+- Backbone Krea Realtime 14B: https://huggingface.co/krea/krea-realtime-video
 - Drafter Self-Forcing 1.3B DMD: https://huggingface.co/gdhe17/Self-Forcing
-- Modelo base Helios-Base 14B: https://huggingface.co/BestWishYsh/Helios-Base
+- Backbone Helios-Base 14B: https://huggingface.co/BestWishYsh/Helios-Base
 - Drafter Helios-Distilled 14B: https://huggingface.co/BestWishYsh/Helios-Distilled

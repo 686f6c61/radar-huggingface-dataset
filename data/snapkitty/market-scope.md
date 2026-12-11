@@ -2,72 +2,82 @@
 
 ## Resumen
 
-MARKETSCOPE es una plataforma de inteligencia de mercado y análisis de investigación (MIRP) desarrollada por el usuario Snapkitty bajo el sello SNAPKITTYWEST. No se trata de un modelo de inteligencia artificial generativa, sino de un sistema de software soberano compuesto por cinco agentes que ingieren datos de índices globales (S&P 500, Nikkei, DAX, KOSPI, etc.), los procesan mediante una capa de lógica determinista en Prolog, aplican modelos cuantitativos (conformal prediction, bosques cuantiles) y emiten análisis de escenarios probabilísticos, nunca predicciones puntuales. La plataforma incorpora una cadena de auditoría inmutable (Bifrost WORM Chain) que registra cada inferencia y cada peso de modelo, y exige revisión humana obligatoria para cualquier acción. Es relevante porque plantea un enfoque de análisis de mercado con trazabilidad total y restricciones explícitas contra el asesoramiento financiero automatizado.
+MARKETSCOPE (Sovereign Market Intelligence & Research Platform, MIRP) es un repositorio publicado en Hugging Face por el usuario Snapkitty que se presenta como una plataforma de inteligencia de mercados, no como un modelo de lenguaje. El artefacto no contiene pesos de red neuronal ni una model card convencional: el README describe una arquitectura de microservicios con cinco agentes (ingestor en Rust/Axum, motor Prolog en SWI-Prolog, motor cuantitativo en Python con Polars y LightGBM, auditor con cadena WORM y una interfaz en Next.js).
 
-Esta ficha describe la plataforma tal y como aparece en la model card de Hugging Face, aclarando que no es un modelo de IA convencional y que muchos de los campos técnicos habituales (parámetros, cuantización, pesos) no son aplicables.
+El sistema se plantea como un pipeline de ingestión de datos de índices bursátiles (S&P 500, Nikkei 225, DAX, KOSPI 200, NASDAQ 100 y perpetuos de cripto), procesamiento mediante reglas lógicas deterministas para detección de regímenes de mercado y alertas de ruptura de correlación, y salida de bandas de escenario probabilísticas sujetas a revisión humana obligatoria. La licencia declarada es "snapkitty-tri-license", un texto propio del autor enlazado en el repositorio.
+
+La relevancia de esta ficha es limitada desde el punto de vista de evaluación de modelos: no hay parámetros, contexto, tokenizador ni benchmarks publicados. Se documenta aquí como artefacto de infraestructura y para dejar constancia explícita de que no debe confundirse con un modelo generativo evaluable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Plataforma de software multiagente (Rust, Prolog, Python, Next.js) - no es un modelo de IA |
+| Arquitectura | No es un modelo neuronal; pipeline de agentes (Rust/Axum, SWI-Prolog, Python con Polars y LightGBM, Next.js) |
 | Parametros totales | No disponible (no aplica) |
 | Parametros activos | No disponible (no aplica) |
 | Longitud de contexto | No disponible (no aplica) |
-| Tipos de cuantizacion | No aplicable |
-| Idiomas soportados | No disponible (la interfaz y la documentación están en inglés) |
-| Licencia | No disponible |
-| Formato de pesos | No aplicable (no hay pesos de modelo) |
+| Tipos de cuantizacion | No disponible (no aplica) |
+| Idiomas soportados | No disponible |
+| Licencia | snapkitty-tri-license (texto propio en LICENSE.tri) |
+| Formato de pesos | No disponible; el repositorio contiene código, reglas Prolog y configuraciones, no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-MARKETSCOPE no ha sido entrenado como un modelo de aprendizaje automático. Su arquitectura se compone de una capa de ingesta (Rust/Axum) que obtiene datos OHLCV y datos alternativos (basis de futuros, tasas de financiación), una capa de procesamiento con un almacén de características DuckDB y un motor de lógica Prolog (SWI-Prolog) que aplica reglas deterministas de detección de régimen de mercado y alertas de ruptura de correlación. Sobre esa base, un motor cuantitativo en Python/Rust ejecuta métodos de predicción conforme y bosques cuantiles para generar bandas de escenario. Un agente auditor verifica el linaje de cada dato y registra todo en una cadena WORM (append-only) con sellado SHA-256 y verificación de firmas Ed25519. No existe entrenamiento con datos, sino reglas programadas y modelos estadísticos ejecutados en tiempo real.
+El README describe cuatro capas: ingestión (conectores soberanos que verifican cada payload con firma Ed25519), procesamiento (almacén de características en DuckDB, motor Prolog para reglas deterministas y motor cuantitativo con regresión conforme y bosques de cuantiles), auditoría (cadena WORM Bifrost append-only con sellado SHA-256) y salida (interfaz Council UI que presenta bandas de escenario). La detección de régimen se define con reglas Prolog sobre SMA de 50 y 200 sesiones, VIX y amplitud de mercado; las alertas de ruptura de correlación comparan correlación rodante frente a media histórica.
+
+No se documenta ningún proceso de entrenamiento de un modelo base: no hay número de tokens, composición de dataset, RLHF, DPO ni innovaciones de atención. El componente de aprendizaje automático aparente es LightGBM con predicción conforme, pero no se especifican hiperparámetros, datos de ajuste ni métricas de validación.
 
 ## Capacidades
 
-- Ingesta de datos de múltiples índices bursátiles globales y criptoperpetuos mediante conectores soberanos.
-- Detección determinista de regímenes de mercado (alcista, bajista, transición) basada en medias móviles, VIX y amplitud.
-- Alertas de ruptura de correlación entre activos cuando la correlación móvil cae por debajo de un umbral respecto a su media histórica.
-- Generación de análisis de escenarios probabilísticos (bandas de escenario), no predicciones puntuales.
-- Auditoría completa del linaje de datos: desde la fuente original hasta la inferencia final, con registro inmutable en cadena WORM.
-- Cumplimiento de restricciones soberanas: bloqueo explícito de asesoramiento financiero y exigencia de revisión humana antes de cualquier acción.
+- Ingestión de datos OHLCV y datos alternativos (basis de futuros, tasas de financiación) desde múltiples índices.
+- Detección determinista de régimen de mercado mediante reglas Prolog.
+- Alertas de ruptura de correlación entre pares de activos con ventana configurable.
+- Generación de bandas de escenario probabilísticas mediante predicción conforme y bosques de cuantiles.
+- Registro append-only de cada inferencia, snapshot de datos y hash de pesos en una cadena WORM.
+- Verificación de linaje de datos de extremo a extremo (raw, feature, inferencia, salida).
+- Interfaz de revisión humana que bloquea la ejecución autónoma.
+- No se declaran capacidades de generación de texto, código, matemáticas, visión, tool calling ni agentes conversacionales.
 
 ## Casos de uso
 
-- Investigación de mercado para analistas cuantitativos: permite obtener bandas de escenario basadas en reglas deterministas y modelos estadísticos, con trazabilidad completa de los datos utilizados.
-- Monitorización de regímenes de mercado: el sistema detecta automáticamente si el mercado se encuentra en fase alcista, bajista o de transición, útil para informes periódicos.
-- Detección de anomalías de correlación: alerta cuando la correlación entre dos activos se desvía significativamente de su promedio histórico, útil para gestión de riesgo de carteras.
-- Auditoría de decisiones de inversión: el registro WORM permite verificar retrospectivamente qué datos y qué reglas condujeron a cada escenario, facilitando el cumplimiento normativo.
-- Desarrollo de sistemas de investigación soberana: la arquitectura modular (ingestor, lógica, cuant, auditor, UI) puede adaptarse a otros dominios donde se requiera trazabilidad y revisión humana.
-- Formación y demostración de arquitecturas de análisis de mercado: sirve como referencia para implementar plataformas similares con lógica determinista y auditoría blockchain.
+- Monitorización de régimen de mercado: el motor Prolog evalúa reglas sobre SMA 50/200, VIX y amplitud para clasificar el estado como alcista, bajista o transición, útil en paneles de investigación interna.
+- Alertas de descorrelación: comparar correlación rodante con media histórica para detectar cuándo un par de activos deja de comportarse como se esperaba.
+- Auditoría de linaje para cumplimiento: la cadena WORM permite reconstruir qué dato, qué regla y qué versión de pesos produjeron una salida concreta, requisito habitual en entornos regulados.
+- Investigación cuantitativa reproducible: reglas Prolog versionadas y hasheadas facilitan revisar cambios de lógica entre experimentos.
+- Prototipado de pipelines de datos multiíndice: los conectores y esquemas compartidos sirven como base para integrar nuevas fuentes.
+- Formación y revisión de escenarios: la interfaz de bandas de escenario con revisión humana obligatoria encaja en flujos donde no se permite ejecución automática.
+- Verificación criptográfica de fuentes: la firma Ed25519 por payload es aplicable a cualquier ingesta que requiera procedencia demostrable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La plataforma no es un modelo de IA y no tiene métricas estándar como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de hardware en la documentación proporcionada.
-- Al ser una aplicación de software que se ejecuta mediante Docker Compose, no requiere GPU ni hardware especializado.
-- Los componentes (ingestor Rust, motor Prolog, motor cuantitativo Python, auditor Rust, interfaz Next.js) pueden ejecutarse en un servidor modesto con CPU y RAM suficientes para el volumen de datos procesado.
-- El despliegue se realiza mediante `docker compose up -d`, lo que sugiere que puede correr en cualquier máquina con Docker instalado.
-- No hay información sobre latencia o throughput estimados.
+- VRAM estimada para inferencia: no disponible (no hay pesos de modelo que cargar).
+- GPU recomendadas: no disponible; el stack descrito se ejecuta con docker compose y servicios de CPU (Rust, SWI-Prolog, Python, Next.js).
+- Cabe en GPU de consumo: no aplica.
+- Opciones de despliegue: docker compose con los servicios ingestor, logic-engine, quant-engine, auditor y council-ui; puertos de salud en 8080, 3001 y 8090 según el README.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. MARKETSCOPE no es comparable con modelos de inteligencia artificial generativa ni con otros sistemas de análisis de mercado que utilicen aprendizaje automático tradicional, ya que su núcleo es determinista (Prolog) y su objetivo es la trazabilidad y la revisión humana, no la predicción autónoma.
+No disponible. No se conocen modelos comparables en la misma categoría porque el artefacto no es un modelo de lenguaje sino un repositorio de plataforma; compararlo con LLM o con modelos de series temporales carecería de base técnica.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no tiene capacidades de generación de lenguaje, razonamiento conversacional ni procesamiento de texto.
-- La plataforma declara explícitamente que no proporciona asesoramiento financiero y que todos los resultados son bandas de escenario que requieren revisión humana.
-- La lógica Prolog es determinista y no aprende de nuevos datos; los modelos cuantitativos (predicción conforme, bosques cuantiles) se ejecutan sobre los datos ingeridos, pero no hay entrenamiento continuo ni adaptación automática.
-- No se indica la licencia de uso; cualquier uso comercial o de producción debe verificar los términos de la plataforma y de sus dependencias.
-- La documentación está en inglés y la información de idiomas soportados no está disponible.
-- La cadena WORM y las firmas Ed25519 proporcionan integridad, pero no garantizan la exactitud de los datos de entrada ni de los modelos subyacentes.
-- La fecha de creación en Hugging Face es posterior a la fecha de sellado indicada en la model card (inconsistencia temporal), lo que puede indicar que la plataforma aún está en fase v0.1.
+- No es un modelo de lenguaje: no admite prompts, generación de texto ni evaluación con benchmarks estándar.
+- El README declara explícitamente que no es un sistema de trading ni asesoramiento financiero; las salidas son bandas de escenario sujetas a revisión humana.
+- Cero descargas y cero likes en el momento de la consulta; no hay evidencia de uso ni de validación externa.
+- La licencia "snapkitty-tri-license" es un texto propio; debe revisarse LICENSE.tri antes de cualquier uso comercial, y no se garantiza compatibilidad con licencias estándar.
+- No se especifican idiomas soportados ni cobertura geográfica más allá de los índices listados.
+- El repositorio enlaza a GitHub (SNAPKITTYWEST/market-scope) pero no se confirma su disponibilidad pública.
+- Los identificadores de auditoría y sellado (Audit_Spec, WORM genesis) no son verificables desde la información proporcionada.
+- Riesgo de alucinación no aplica al motor Prolog, pero sí a cualquier componente generativo que se añada en el futuro; el README afirma "zero hallucination" solo para la capa lógica.
+- Fechas del repositorio (creación 2026-09-03, sellado 2026-07-04) resultan inconsistentes entre sí y con el estado v0.1 declarado; conviene tratarlas con cautela.
 
 ## Enlaces
 
-- [Hugging Face: Snapkitty/market-scope](https://huggingface.co/Snapkitty/market-scope)
-- [Repositorio GitHub mencionado en la model card](https://github.com/SNAPKITTYWEST/market-scope.git)
+- Hugging Face: https://huggingface.co/Snapkitty/market-scope
+- Licencia: https://huggingface.co/Snapkitty/market-scope/blob/main/LICENSE.tri
+- Repositorio GitHub referenciado en el README: https://github.com/SNAPKITTYWEST/market-scope.git

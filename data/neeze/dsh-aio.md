@@ -2,95 +2,101 @@
 
 ## Resumen
 
-DSH-AIO no es un modelo de lenguaje, sino un paquete portable del arnés de agente DeepSeek Harness (`dsh` 0.2.1-rc.5) empaquetado por el usuario Neeze para Windows x64. El repositorio de Hugging Face contiene un ZIP de 329 MB (`DSH-AIO-portable-win-x64.zip`) que incluye el runtime de Node, el propio arnés, cuatro plugins y scripts de arranque, con el objetivo de ejecutarse sin conexión a Internet, sin privilegios de administrador y sin instalación previa.
+DSH-AIO no es un modelo de lenguaje, sino un paquete portable del arnés de agentes DeepSeek Harness (`dsh` 0.2.1-rc.5) para Windows x64, distribuido por el usuario Neeze en Hugging Face. El paquete incluye el runtime de Node.js, el servidor web local, un conjunto de plugins y 67 habilidades (skills) de diseño de interfaz, todo empaquetado para funcionar sin conexión a Internet, sin permisos de administrador y sin instalación previa. El modelo de lenguaje subyacente no se distribuye: el usuario debe configurar un proveedor de API externo (OpenAI-compatible, Responses o Anthropic Messages) desde la interfaz web.
 
-El paquete no incluye pesos de ningún modelo. El arnés actúa como cliente de una API compatible con OpenAI, Anthropic Messages o OpenAI Responses, de modo que el usuario debe rellenar `config\internal-api.env` con `BASE_URL`, `API_KEY` y `MODEL_ID` apuntando a un servidor propio (vLLM, LiteLLM, one-api u otro proxy interno). La relevancia actual reside en el despliegue de agentes en entornos aislados o air-gapped: el autor verifica con 19 comprobaciones automáticas que no se producen conexiones TCP fuera de loopback.
+El problema que resuelve es el despliegue de un entorno de agente de código en máquinas Windows corporativas o aisladas, donde no se pueden instalar dependencias ni acceder a repositorios. Al descomprimirse en una ruta corta y ejecutar `Start-DeepseekHarness.cmd`, se levanta una interfaz web en `http://127.0.0.1:3080` con capacidades de edición de archivos, terminal, Git, control de navegador vía CDP y ofimática.
 
-El repositorio tiene 0 descargas y 0 likes, fue creado el 2 de noviembre de 2026 y su licencia declarada es MIT, aunque esa licencia solo cubre los scripts, plantillas de configuración y documentación propios; los componentes de terceros conservan sus licencias originales.
+Es relevante porque muestra un patrón de distribución de agentes como binario portable reproducible, con verificación de huella SHA256, scripts de auditoría de fugas y un conjunto de pruebas que confirma cero conexiones TCP fuera de loopback. No obstante, al no contener pesos de modelo, su utilidad depende enteramente del proveedor de API que se configure.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (arnés de agente, no modelo de lenguaje); cliente de APIs compatibles con OpenAI Completions, OpenAI Responses y Anthropic Messages |
-| Parametros totales | No disponible (el paquete no contiene pesos) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (depende del modelo configurado en `MODEL_ID`) |
-| Tipos de cuantizacion | No disponible (depende del servidor de inferencia externo) |
-| Idiomas soportados | vietnamita (`vi`) e inglés (`en`) en la documentación y la interfaz del paquete |
-| Licencia | MIT para scripts, configuración y documentación; componentes de terceros con sus licencias propias |
-| Formato de pesos | No aplica; distribución como `DSH-AIO-portable-win-x64.zip` (329 MB, SHA256 `15f0ce17fe4a1ba27b135b514e5ec1cf3d43321afa27610dfdea8bcdfa1c4cdb`) |
+| Arquitectura | no disponible (no es un modelo de lenguaje; es un arnés de agentes sobre Node.js) |
+| Parametros totales | no disponible (no aplica) |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible (depende del modelo configurado en el proveedor de API) |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | vietnamita (vi), inglés (en) |
+| Licencia | MIT para scripts, plantillas y documentación propios; componentes de terceros conservan su licencia original |
+| Formato de pesos | no disponible (el paquete contiene `node_modules`, runtime de Node.js y binarios; no hay safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de red neuronal ni proceso de entrenamiento asociado a este repositorio. Se trata de un empaquetado reproducible del arnés DeepSeek Harness, una aplicación Node.js que expone una interfaz web en `http://127.0.0.1:3080` y orquesta llamadas a un modelo servido externamente. El paquete incluye su propio runtime de Node, `node_modules`, cuatro plugins (`dsh-better-sidebar` 0.28.2, `@akshaydev17/dsh-spotlight` 0.0.3 en fork, `@nanmicoder/dsh-agent-teams` 0.1.28 y `dsh-browser-cdp` 1.7.5) y scripts de verificación y reconstrucción (`scripts\verify-offline.ps1`, `scripts\build-portable.ps1`).
+El paquete no entrena ni contiene un modelo. Su arquitectura es la de un servidor local de Node.js que sirve una interfaz web y orquesta llamadas a APIs de modelos externos mediante cuatro protocolos configurables: `openai-completions`, `openai-responses`, `anthropic-messages` y una opción de API personalizada. La versión empaquetada del arnés es `dsh` 0.2.1-rc.5, marcada por el propio autor como developer preview.
 
-La innovación técnica relevante es el aislamiento: todos los datos de configuración, sesiones y workspace se escriben en el subdirectorio `data\` del propio paquete, sin tocar `%USERPROFILE%`, y la telemetría de `dsh` está desactivada. El autor documenta que se excluyeron componentes por restricciones de licencia o dependencia de red: `dsh-deepseek-splash` (sin LICENSE en el repositorio original), `@anthropic-ai/claude-agent-sdk` y `claude.exe` (copyright de Anthropic, no redistribuibles), `dsh-market`, `TencentDB-Agent-Memory` y `dsh-tui` (incompatible con rc.5). El plugin `@deepseek-ai/dsh-subagent-claude-code` se incluye pero permanece desactivado y no funciona sin el SDK de Anthropic.
+La composición del paquete incluye el plugin `dsh-better-sidebar` 0.28.2 (árbol de archivos, editor, terminal, Git, chat lateral), `@akshaydev17/dsh-spotlight` 0.0.3 (paleta de comandos con Ctrl+K, bifurcado para corregir una importación sin scope de `schemastery`), `@nanmicoder/dsh-agent-teams` 0.1.28 (multiagente), `dsh-browser-cdp` 1.7.5 (control de Chrome/Edge ya instalados vía CDP) y `dsh-office-toolkit` 0.3.33 (lectura y edición de Word y Excel, lectura de PDF). Se incluyen pero desactivados `dsh-office-tools` (por un fallo en `excel_update` que corrompe estilos numéricos de celda) y `@deepseek-ai/dsh-subagent-claude-code` (requiere el SDK de Claude Agent). Las 67 skills de diseño de interfaz provienen de `bergside/awesome-design-skills` (MIT) y consumen aproximadamente 2.400 tokens adicionales por petición.
+
+El paquete incorpora scripts de verificación propios: `verify-offline.ps1` (22 comprobaciones automáticas), `verify-leak.ps1`, `build-portable.ps1` (reconstrucción desde `package-lock.json`, requiere Internet) y `pack.ps1`. El launcher elimina variables de proxy heredadas y desactiva la verificación de certificados SSL por defecto, reactivable con `VERIFY_TLS=1` y `NODE_EXTRA_CA_CERTS`. La telemetría del arnés está desactivada y todos los datos se guardan en la carpeta `data\` del paquete, no en `%USERPROFILE%`.
 
 ## Capacidades
 
-- Orquestación de agentes sobre un modelo servido por API: el arnés ejecuta comandos vía PowerShell y lee y escribe archivos en el workspace local.
-- Soporte de function calling y herramientas, condicionado al protocolo configurado: `openai-completions` para servidores tipo vLLM, LiteLLM o one-api, y `openai-responses` para modelos OpenAI recientes que requieren tools.
-- Compatibilidad con el protocolo Anthropic Messages mediante `API_PROTOCOL=anthropic-messages`.
-- Configuración de múltiples modelos separados por comas en `MODEL_ID`, con el primero como predeterminado.
-- Interfaz web local con sidebar que incluye árbol de archivos, editor, terminal, integración Git y chat lateral (`dsh-better-sidebar`).
-- Paleta de comandos con `Ctrl+K` mediante `@akshaydev17/dsh-spotlight`.
-- Soporte multiagente mediante `@nanmicoder/dsh-agent-teams`.
-- Control de navegadores Chrome o Edge ya instalados en la máquina a través de CDP con `dsh-browser-cdp` (no incluye navegador propio).
-- Soporte opcional de proxy y CA internos mediante `HTTPS_PROXY`, `NO_PROXY` y `NODE_EXTRA_CA_CERTS`.
-- Sin capacidades de visión, audio ni generación de texto propias: todas dependen del modelo externo configurado.
+- Edición y gestión de archivos mediante el plugin de sidebar con árbol de archivos, editor integrado y terminal.
+- Ejecución de comandos a través de PowerShell (no se incluye bash ni git).
+- Control de navegador Chrome o Edge ya instalados en el sistema mediante el protocolo CDP.
+- Lectura y edición de documentos Word y Excel, y lectura de PDF.
+- Orquestación multiagente mediante `@nanmicoder/dsh-agent-teams`.
+- Paleta de comandos con atajo Ctrl+K para acceso rápido a acciones.
+- Carga de 67 habilidades de diseño de interfaz activas por defecto.
+- Función calling y herramientas de función cuando el proveedor configurado lo soporta (los modelos OpenAI recientes como `gpt-6-*` requieren el protocolo `openai-responses`).
+- Configuración desatendida para despliegues masivos mediante `config\internal-api.env` y `Reset-Config.cmd`.
+- Sin capacidades de visión, audio ni generación de texto propias: dependen íntegramente del modelo externo configurado.
 
 ## Casos de uso
 
-- Despliegue de agentes en redes air-gapped: el paquete se descomprime en una máquina Windows sin salida a Internet y se apunta a un servidor vLLM o LiteLLM interno; las 19 comprobaciones de `verify-offline.ps1` permiten auditar que no hay tráfico saliente antes de usarlo en producción.
-- Estaciones de trabajo sin privilegios de administrador: al no requerir instalación ni permisos elevados, se puede ejecutar desde una carpeta de usuario o una unidad extraíble, útil en entornos corporativos con políticas restrictivas.
-- Evaluación de modelos servidos internamente: cambiando `MODEL_ID` y `API_PROTOCOL` se puede comparar el comportamiento agéntico de distintos modelos (por ejemplo, un modelo servido con vLLM frente a uno accesible por la API de Anthropic) sin reinstalar nada.
-- Automatización de tareas de edición de código en local: el agente puede crear y leer archivos del workspace, apoyado por el árbol de archivos, editor, terminal y Git de `dsh-better-sidebar`, lo que permite refactorizaciones guiadas por el modelo sin salir de la máquina.
-- Flujos multiagente para tareas divididas: con `@nanmicoder/dsh-agent-teams` se pueden repartir subtareas entre varios agentes que comparten el mismo backend de inferencia interno.
-- Automatización de pruebas sobre navegador corporativo: `dsh-browser-cdp` controla un Chrome o Edge ya instalado en el equipo mediante CDP, lo que resulta útil para validar aplicaciones internas sin instalar navegadores adicionales ni descargar binarios.
-- Distribución controlada de un entorno de agente reproducible: el ZIP con SHA256 publicado y el script `build-portable.ps1` permiten reconstruir el paquete desde `package-lock.json` y verificar su integridad antes de distribuirlo a otros equipos.
+- Despliegue en entornos corporativos aislados: el paquete se descomprime en una ruta corta como `D:\dsh` y se ejecuta sin permisos de administrador, lo que permite usarlo en máquinas con políticas restrictivas de instalación.
+- Asistencia de programación con proveedor de API interno: se configura `BASE_URL`, `API_KEY`, `MODEL_ID` y `API_PROTOCOL` en `config\internal-api.env` para que el agente opere contra un gateway corporativo con certificado autofirmado, desactivando la verificación TLS por defecto.
+- Automatización de tareas ofimáticas: el plugin `dsh-office-toolkit` permite leer y modificar hojas de Excel y documentos Word en flujos repetitivos, evitando el plugin alternativo por su fallo conocido en `excel_update`.
+- Control de navegador para pruebas de aceptación: `dsh-browser-cdp` maneja Chrome o Edge ya instalados, útil para guiones de prueba end-to-end sin descargar navegadores adicionales.
+- Distribución portátil en USB o recurso compartido: al comprimir toda la carpeta y moverla a otra máquina, el entorno sigue funcionando sin reinstalación, con la salvedad de que el modelo debe ser accesible por red.
+- Auditoría de seguridad de agentes: los scripts `verify-offline.ps1` y `verify-leak.ps1` permiten validar que el paquete no realiza conexiones externas y que no filtra datos, como paso previo a su aprobación en un entorno regulado.
+- Formación y demostraciones: la interfaz web local en `http://127.0.0.1:3080` facilita mostrar el comportamiento de un agente de código sin exponer credenciales en servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no evalúa ningún modelo de lenguaje; únicamente documenta pruebas funcionales cualitativas: ejecución offline en Windows 11 con proxy caído y `PATH` mínimo, descompresión en rutas con espacios, chat real contra un modelo vía Responses API con creación y lectura de archivos, y activación y carga correcta de los cuatro plugins. El autor indica que no se ha probado en Windows 10 real ni el control efectivo de navegador mediante `dsh-browser-cdp`.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica al paquete; la inferencia se ejecuta en el servidor externo configurado en `BASE_URL`, por lo que los requisitos de GPU dependen de ese modelo y no de DSH-AIO.
-- CPU y memoria: no se especifican requisitos mínimos; el paquete incluye su propio runtime de Node y ocupa 329 MB comprimido.
-- Sistema operativo: Windows 10 22H2 o Windows 11 x64, con Windows PowerShell 5.1 (incluido de serie) y cualquier navegador para la interfaz web.
-- GPU recomendadas: no disponible para el paquete; para el backend de inferencia habrá que consultar la ficha del modelo servido.
-- Cabe en GPU de consumo: no aplica al paquete; depende exclusivamente del modelo externo.
-- Despliegue: arranque mediante `Start-DeepseekHarness.cmd`, que abre la interfaz web en `http://127.0.0.1:3080`; el backend debe ser un servidor compatible con OpenAI Completions, OpenAI Responses o Anthropic Messages (vLLM, LiteLLM, one-api, entre otros).
-- Restricción de rutas: descomprimir en una ruta corta (por ejemplo `D:\dsh`), ya que la ruta relativa más larga del paquete ronda los 175 caracteres y el total no debe superar los 259 si Windows no tiene LongPaths habilitado.
-- Latencia y throughput: no disponibles; dependen íntegramente del servidor de inferencia y de la red interna.
+- Sistema operativo: Windows 10 22H2 o Windows 11 x64; Windows PowerShell 5.1 (incluido en el sistema) y un navegador cualquiera.
+- Espacio en disco: el archivo `DSH-AIO-portable-win-x64.zip` ocupa 346 MB; el repositorio de Hugging Face ocupa 0,7 GB.
+- Ruta de descompresión: ruta corta recomendada, por ejemplo `D:\dsh`; la ruta relativa más larga es de unos 175 caracteres y el total no debe superar 259 caracteres si Windows no tiene LongPaths activado.
+- VRAM: no aplica, ya que el paquete no ejecuta inferencia local; el consumo de GPU depende del proveedor de API remoto.
+- GPU recomendadas: no aplica por el mismo motivo.
+- Despliegue: ejecución directa con `Start-DeepseekHarness.cmd`; no requiere vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; dependen del proveedor de API configurado y de la red.
+- Verificación de integridad: SHA256 del zip `f95e6206a60ce07e8cab9007a4843598dd07e616b2cfeef79f5b5757ba1d809a`.
 
 ## Comparativa con modelos similares
 
-| Producto | Tipo | Pesos incluidos | Ejecución offline | Licencia | Plataforma |
+| Producto | Tipo | Modelo incluido | Contexto | Licencia | Distribución |
 |---|---|---|---|---|---|
-| DSH-AIO (Neeze) | Paquete portable del arnés DeepSeek Harness | No | Sí, verificado con 19 comprobaciones | MIT para scripts; terceros con sus licencias | Windows x64 |
-| DeepSeek Harness (`dsh` 0.2.1-rc.5) | Arnés de agente original | No | No garantizado; requiere instalación y red para plugins | Según el repositorio original | Multiplataforma con Node.js |
-| Open WebUI | Interfaz de chat y gestión de modelos | No | Parcial; depende de despliegue | Licencia propia del proyecto | Contenedor o servidor |
-| LiteLLM | Proxy y enrutador de APIs de modelos | No | Parcial; requiere configuración | Licencia propia del proyecto | Servidor |
+| DSH-AIO | Arnés de agentes portable | No | Depende del proveedor | MIT (propio) + licencias de terceros | Zip de 346 MB para Windows x64 |
+| DeepSeek Harness (`dsh`) | Arnés de agentes | No | Depende del proveedor | Según repositorio original | Instalación desde repositorio |
+| OpenHands | Plataforma de agentes | No | Depende del proveedor | MIT | Contenedor o instalación local |
+| Continue | Extensión de IDE | No | Depende del proveedor | Apache 2.0 | Extensión de VS Code o JetBrains |
 
-La comparación se limita a herramientas de orquestación porque el repositorio no compite en la categoría de modelos de lenguaje: no contiene pesos ni ofrece inferencia propia.
+La comparación es estructural, no de rendimiento: ninguno de estos productos incluye pesos de modelo y todos dependen de un proveedor externo. DSH-AIO se distingue por su empaquetado offline para Windows sin permisos de administrador y por incorporar plugins de ofimática y control de navegador, mientras que OpenHands y Continue ofrecen ecosistemas más amplios y multiplataforma.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no genera texto por sí mismo y carece de sentido evaluarlo con MMLU, HumanEval o GSM8K; cualquier métrica de calidad corresponde al modelo que se configure en `MODEL_ID`.
-- El arnés es software en fase de vista previa para desarrolladores y el agente puede ejecutar comandos y leer o escribir archivos; el autor remite a `SAFETY.md` y advierte de colocar claves de API reales solo en máquinas de confianza.
-- Sin conexión a Internet no funcionan el mercado de plugins ni `dsh plugin` (requieren pnpm y red), las herramientas `web_fetch` y `web_search`, ni los servidores MCP remotos.
-- El agente ejecuta comandos mediante PowerShell; el paquete no incluye bash ni git.
-- No probado en Windows 10 real ni el control efectivo de navegador con `dsh-browser-cdp`.
-- Las rutas largas pueden fallar si Windows no tiene LongPaths habilitado; hay que descomprimir en una ruta corta.
-- La licencia MIT del repositorio cubre solo scripts, plantillas y documentación propios; `node_modules`, `runtime\node`, DeepSeek Harness y los plugins conservan sus licencias originales, lo que condiciona la redistribución comercial del paquete completo.
-- El plugin `@deepseek-ai/dsh-subagent-claude-code` se incluye desactivado y no funciona sin el SDK de Anthropic, que no se redistribuye por derechos de autor.
-- El repositorio registra 0 descargas y 0 likes, sin validación independiente por parte de la comunidad.
-- Riesgo de alucinación y sesgos: no evaluables en este paquete; dependen del modelo externo y de la configuración del servidor.
+- No contiene un modelo de lenguaje: sin un proveedor de API accesible, el agente no puede generar texto ni ejecutar tareas cognitivas.
+- DeepSeek Harness es software en fase developer preview; el agente puede ejecutar comandos y leer y escribir archivos, y el sandbox de Windows solo restringe la escritura, no la lectura.
+- El launcher desactiva la verificación de certificados SSL por defecto, lo que expone a ataques de intermediario si no se activa `VERIFY_TLS=1` con la CA interna correspondiente.
+- No funcionan en modo offline el mercado de plugins, el comando `dsh plugin`, las herramientas `web_fetch` y `web_search`, ni los servidores MCP remotos.
+- El agente ejecuta comandos mediante PowerShell; no se incluyen bash ni git.
+- El paquete no incluye `dsh-deepseek-splash` (su repositorio original carece de LICENSE) ni `@anthropic-ai/claude-agent-sdk` ni `claude.exe` (copyright de Anthropic, no redistribuible).
+- Se han excluido `dsh-market` y `TencentDB-Agent-Memory` por requerir red externa, y `dsh-tui` por incompatibilidad con rc.5.
+- Solo se ha probado en Windows 11; no se ha probado en Windows 10 real ni el control efectivo de navegador con `dsh-browser-cdp`.
+- El plugin `dsh-office-tools` está desactivado porque `excel_update` corrompe los estilos numéricos de las celdas; se recomienda `dsh-office-toolkit`, que no soporta PowerPoint.
+- Las 67 skills de diseño consumen unos 2.400 tokens adicionales por petición, lo que incrementa el coste y reduce el contexto efectivo disponible.
+- La licencia MIT solo cubre scripts, plantillas y documentación propios; los componentes de terceros conservan sus licencias, lo que condiciona la redistribución comercial del paquete completo.
+- Los idiomas de la documentación son vietnamita e inglés; no hay soporte oficial en castellano.
+- Riesgo de alucinación y sesgos: no evaluables, al depender del modelo externo configurado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Neeze/DSH-AIO
-- Repositorio original de DeepSeek Harness: https://github.com/deepseek-ai/deepseek-harness
+- Hugging Face: https://huggingface.co/Neeze/DSH-AIO
+- Repositorio DeepSeek Harness: https://github.com/deepseek-ai/deepseek-harness
 - Documento de seguridad de DeepSeek Harness: https://github.com/deepseek-ai/deepseek-harness/blob/master/SAFETY.md
+- Skills de diseño de interfaz: https://github.com/bergside/awesome-design-skills

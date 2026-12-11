@@ -2,49 +2,49 @@
 
 ## Resumen
 
-`vocoders-tr-common-voice-hifigan` es un modelo vocoder (generador de forma de onda) publicado por el usuario Phoonnx dentro del repositorio agregador `Phoonnx/phoonnx-vocoders`, en la carpeta `tr-common-voice-hifigan`. No es un modelo de lenguaje ni un sistema de texto-a-voz completo: es el componente final de un pipeline TTS que convierte representaciones acústicas intermedias (típicamente mel-espectrogramas) en audio muestreado. Su nombre sugiere que se entrenó sobre el corpus turco Common Voice y que emplea una arquitectura HiFi-GAN, aunque la model card no confirma explícitamente ni el dataset ni la arquitectura más allá de la etiqueta `vocoders` y el nombre de la carpeta.
+Vocoder HiFi-GAN empaquetado en formato ONNX por Phoonnx a partir de los pesos originales de Coqui TTS (release v0.6.1). No es un modelo de lenguaje ni un TTS completo: es la etapa final de sintesis que convierte espectrogramas mel en formas de onda de audio. Su funcion es, por tanto, reconstruir la senal acustica a partir de la representacion espectral generada por un modelo acustico previo, en este caso el modelo GlowTTS de Coqui entrenado sobre Common Voice en turco.
 
-El modelo se distribuye en formato ONNX y está pensado para ser consumido por la librería `phoonnx` (https://github.com/TigreGotico/phoonnx), un runtime de TTS. El repositorio ocupa aproximadamente 0,1 GB, lo que es coherente con un vocoder HiFi-GAN de tamaño pequeño-medio. La model card es extremadamente escueta: no documenta parámetros, contexto, idiomas, ni resultados de evaluación, y remite a los ficheros originales del repositorio padre.
+El modelo esta pensado para integrarse en la libreria phoonnx, que lo descarga automaticamente cuando se usa la voz `coqui-tr-common-voice-glow-tts`. El repositorio es pequeno (0,1 GB), lo que refleja el tamano tipico de un generador HiFi-GAN frente a los modelos acusticos o los TTS neuronales completos. La relevancia practica esta en que permite ejecutar un pipeline TTS turco de extremo a extremo en ONNX sin depender del framework original de Coqui.
 
-Su relevancia es limitada y muy específica: sirve como pieza de inferencia para pipelines TTS en turco dentro del ecosistema phoonnx. No debe evaluarse como modelo generativo de propósito general, y su adopción fuera de ese runtime requiere verificar manualmente la arquitectura y las interfaces de entrada/salida del grafo ONNX.
+La licencia es MIT segun la lista de modelos de Coqui TTS, lo que facilita su uso comercial, aunque conviene verificar la procedencia de los datos de Common Voice (CC0 en su mayoria) si se redistribuye el modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere HiFi-GAN; no confirmado en la model card) |
+| Arquitectura | HiFi-GAN (vocoder generativo adversario) empaquetado en ONNX |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (vocoder; entrada de longitud variable en frames) |
-| Tipos de cuantizacion | no disponible (pesos en ONNX; se desconoce si hay variantes cuantizadas) |
-| Idiomas soportados | no disponible (la carpeta sugiere turco, `tr-common-voice`; no confirmado) |
-| Licencia | other (la model card indica que la tarjeta origen registra `license: other` y no nombra licencia para esta carpeta) |
+| Longitud de contexto | no aplica (modelo de audio) |
+| Tipos de cuantizacion | ONNX (pesos del repo en formato ONNX; no se detallan variantes) |
+| Idiomas soportados | turco (tr-TR) |
+| Licencia | MIT |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no permite confirmar la arquitectura interna. El nombre de la carpeta (`hifigan`) apunta a un generador HiFi-GAN, una red convolucional generativa que upsampléa mel-espectrogramas a audio mediante bloques de convolución transpuesta y discriminadores multiescala durante el entrenamiento. No obstante, la model card no describe capas, hiperparámetros, tasa de muestreo de salida, número de bandas mel ni tamaño de ventana.
+HiFi-GAN es un vocoder neuronal que emplea un generador convolucional con upsampling progresivo y discriminadores multiperiodo y multiescala durante el entrenamiento adversario. Convierte espectrogramas mel en audio a 22,05 kHz (configuracion habitual de los vocoders de Coqui TTS v0.6.1), aunque la model card no explicita la frecuencia de muestreo exacta. El entrenamiento original lo realizo Coqui sobre el corpus Common Voice en turco, y los pesos se distribuyen en el paquete `vocoder_models--tr--common-voice--hifigan.zip`.
 
-Tampoco se documentan los datos de entrenamiento: el identificador `tr-common-voice` sugiere el corpus Mozilla Common Voice en turco, pero no se especifican horas de audio, hablantes, condiciones de grabación ni si hubo aumentación de datos. No hay mención a fine-tuning, destilación ni técnicas de compresión. El modelo se publica como artefacto derivado del repositorio `Phoonnx/phoonnx-vocoders`, conservando las rutas de ficheros originales, sin tarjeta técnica propia.
+Phoonnx no reentrena ni modifica la arquitectura: solo exporta y empaqueta los pesos para su ejecucion con ONNX Runtime. No hay informacion en la model card sobre numero de tokens de audio, composicion exacta del dataset, ni sobre tecnicas de refinamiento adicionales (fine-tuning perceptual, RLHF, etc.). Tampoco se documentan innovaciones especificas mas alla de las propias de HiFi-GAN (generador con bloques residuales y discriminadores multiperiodo).
 
 ## Capacidades
 
-- Síntesis de forma de onda a partir de representaciones acústicas intermedias, como paso final de un pipeline TTS.
-- Integración con el runtime `phoonnx` mediante la librería homónima (`library_name: phoonnx`).
-- Ejecución en formato ONNX, lo que permite inferencia con ONNX Runtime en CPU y GPU.
-- No realiza texto-a-voz por sí mismo: requiere un modelo acústico previo que genere las features de entrada.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües; el identificador apunta a turco.
-- No se documentan modos especiales (thinking, visión, audio de entrada).
+- Sintesis de forma de onda a partir de espectrogramas mel (vocoder).
+- Integracion nativa con el pipeline TTS de phoonnx para la voz turca `coqui-tr-common-voice-glow-tts`.
+- Ejecucion en ONNX Runtime, lo que permite despliegue en Python y en el ecosistema OVOS.
+- No realiza sintesis de texto a voz por si mismo: requiere un modelo acustico (GlowTTS) que produzca el espectrograma.
+- No soporta tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso.
+- Capacidad multilingue limitada: solo turco (tr-TR) segun la model card.
+- No dispone de modo thinking ni de etiquetas think.
 
 ## Casos de uso
 
-- Pipeline TTS en turco dentro de phoonnx: el vocoder se invoca como última etapa para convertir mel-espectrogramas generados por un modelo acústico en audio reproducible. Es su uso previsto según la model card.
-- Síntesis de voz para aplicaciones de accesibilidad: integrado en un lector de pantalla o sistema de lectura de documentos en turco, siempre que se disponga del modelo acústico compatible.
-- Generación de avisos pregrabados dinámicos: en sistemas de anuncios por voz (transporte, comercio) donde el texto se sintetiza en tiempo de ejecución y el vocoder aporta la forma de onda final.
-- Prototipado de asistentes conversacionales en turco: útil para validar la calidad de la etapa vocoder antes de invertir en un modelo TTS completo.
-- Investigación en vocoders: como checkpoint de referencia para comparar arquitecturas HiFi-GAN sobre Common Voice turco, si se confirma esa procedencia.
-- Despliegue en entornos con ONNX Runtime: inferencia en CPU o GPU sin dependencias de PyTorch, adecuado para servicios contenedorizados ligeros.
+- Sintesis de voz en turco dentro de asistentes de voz OVOS: el vocoder se descarga automaticamente junto con la voz GlowTTS y convierte el espectrograma en audio reproducible en tiempo real en CPU.
+- Lectura de contenido en aplicaciones de accesibilidad para turco: al ser un modelo ONNX ligero (0,1 GB), puede ejecutarse en dispositivos de bajos recursos para leer texto de pantalla o documentos.
+- Generacion de audiolibros o podcasts en turco: se puede encadenar con GlowTTS para producir narraciones por lotes, aprovechando la inferencia ONNX en servidores sin GPU dedicada.
+- Prototipado de pipelines TTS en investigacion: sirve como bloque de referencia para comparar vocoders (HiFi-GAN frente a otros) manteniendo el mismo modelo acustico.
+- Integracion en aplicaciones de escritorio o moviles con ONNX Runtime: el formato ONNX y el tamano reducido permiten embeberlo en apps nativas que necesiten TTS turco sin conexion.
+- Educacion y demos de sintesis de voz: util para talleres o cursos sobre TTS donde se quiera mostrar el papel del vocoder en la cadena acustica sin entrenar desde cero.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El tamaño del repositorio (0,1 GB) sugiere un modelo pequeño que probablemente quepa en GPUs de consumo, pero no se confirma.
-- GPU recomendadas: no disponible. Por tamaño, es plausible su ejecución en RTX 3060 o superiores, pero no hay datos oficiales.
-- Compatibilidad con GPU de consumo: probable por el tamaño del artefacto, sin confirmación.
-- Opciones de despliegue: ONNX Runtime (formato nativo); integración con el runtime `phoonnx`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un vocoder.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del repo (0,1 GB) se estima un consumo bajo, apto para CPU.
+- GPU recomendadas: no se especifican; el modelo esta pensado para ejecucion en ONNX Runtime, por lo que cualquier GPU compatible con ONNX Runtime (por ejemplo, RTX 3060 o superior) es suficiente, aunque no es necesario.
+- Cabe en GPU de consumo: si, con amplio margen, e incluso en CPU.
+- Opciones de despliegue: ONNX Runtime a traves de phoonnx; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un vocoder).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Formato | Licencia | Contexto/entrada | Disponibilidad |
+| Modelo | Tipo | Idioma | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `vocoders-tr-common-voice-hifigan` (este) | Vocoder TTS (presunto HiFi-GAN) | ONNX | other | features acústicas de longitud variable | Hugging Face, repo `Phoonnx/phoonnx-vocoders` |
-| HiFi-GAN original (jik876) | Vocoder TTS | PyTorch | MIT (según repo original) | mel-espectrogramas | GitHub, ampliamente replicado |
-| Parallel WaveGAN | Vocoder TTS | PyTorch | MIT (según repo original) | mel-espectrogramas | GitHub |
-| Vocoder de Coqui TTS | Vocoder TTS | PyTorch/ONNX | MPL 2.0 (según proyecto) | mel-espectrogramas | GitHub, Hugging Face |
+| Phoonnx/vocoders-tr-common-voice-hifigan | Vocoder HiFi-GAN | Turco | ONNX | MIT | Hugging Face (Phoonnx) |
+| Coqui TTS vocoder tr common-voice hifigan (original) | Vocoder HiFi-GAN | Turco | PyTorch (checkpoint) | MIT | GitHub Coqui TTS v0.6.1 |
+| Phoonnx vocoders (otros idiomas) | Vocoder HiFi-GAN | Multiples | ONNX | MIT | Coleccion Vocoders en Hugging Face |
 
-No se dispone de datos de rendimiento comparativo para este checkpoint concreto; la comparación se limita a categoría, formato y licencia.
+No se dispone de datos de rendimiento comparativo (MOS, latencia) en la informacion proporcionada para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta arquitectura, parámetros, tasa de muestreo ni formato exacto de entrada; cualquier integración requiere inspeccionar el grafo ONNX.
-- Licencia `other` sin texto de licencia asociado: riesgo legal para uso comercial; es imprescindible contactar con el autor o consultar el repositorio padre antes de desplegar en producción.
-- El identificador sugiere entrenamiento sobre Common Voice turco, corpus con licencia CC0 para el audio, pero la licencia del modelo derivado no se especifica.
-- No hay evaluación publicada de calidad de audio (MOS, PESQ, etc.); se desconoce el rendimiento real.
-- Sin modelo acústico compatible, el vocoder es inutilizable de forma aislada.
-- Posibles sesgos de hablante y condiciones de grabación heredados de Common Voice (desequilibrio de género, edad y acento), no documentados.
-- Riesgo de artefactos y alucinaciones acústicas inherente a los vocoders generativos, sin cuantificar.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria.
-- Fecha de creación registrada como 2026-11-14, posterior a la fecha de consulta habitual; conviene verificar la integridad del artefacto.
+- No es un modelo de texto a voz completo: sin un modelo acustico (GlowTTS) no genera audio a partir de texto.
+- Solo cubre turco (tr-TR); no se ha validado para otros idiomas.
+- La calidad del audio depende del espectrograma de entrada y del modelo acustico emparejado.
+- No se documentan sesgos especificos, pero al derivar de Common Voice puede heredar sesgos de acento y de representacion del corpus.
+- Riesgo de artefactos acusticos en espectrogramas fuera de distribucion (texto con ruido, simbolos no normalizados).
+- La licencia MIT declarada por Coqui facilita el uso comercial, pero conviene revisar los terminos de Common Voice y de los pesos originales antes de redistribuir.
+- El repositorio tiene 0 descargas y 1 like, por lo que no hay evidencia de uso en produccion ni validacion externa.
+- La fecha de creacion indicada (2026) es anomalia respecto a la fecha actual; conviene verificar la integridad del repositorio antes de usarlo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Phoonnx/vocoders-tr-common-voice-hifigan
-- Repositorio padre de vocoders: https://huggingface.co/Phoonnx/phoonnx-vocoders
-- Runtime phoonnx: https://github.com/TigreGotico/phoonnx
+- Pesos originales de Coqui TTS: https://github.com/coqui-ai/TTS/releases/download/v0.6.1_models/vocoder_models--tr--common-voice--hifigan.zip
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion Vocoders de Phoonnx: https://huggingface.co/collections/Phoonnx/vocoders-6af8eab202014765d7fce3c9
+- Modelo acustico emparejado: https://huggingface.co/Phoonnx/glowtts-tr_tr-common-graphemes

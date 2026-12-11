@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "risorc/risorc-Bilge-9B-ONNX",
+  "slug": "risorc-risorc-bilge-9b-onnx",
+  "author": "risorc",
+  "url": "https://huggingface.co/risorc/risorc-Bilge-9B-ONNX",
+  "created_at": "2026-12-11T12:40:45.000Z",
+  "updated_at": "2026-12-11T12:47:48.000Z",
+  "license": "bilge-community-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": "text-generation",
+  "library": "onnxruntime",
+  "languages": [
+    "tr",
+    "en"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "onnxruntime-genai",
+    "turkish",
+    "text-generation",
+    "tr",
+    "en",
+    "base_model:BILGEM-AI/Bilge-9B-base",
+    "base_model:quantized:BILGEM-AI/Bilge-9B-base",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 7668707014,
+  "storage_human": "7.7 GB",
+  "context_length": null,
+  "base_model": "BILGEM-AI/Bilge-9B-base",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,10 +5,10 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/InternVL3-8B-STR",
   "created_at": "2026-12-04T06:38:53.000Z",
-  "updated_at": "2026-12-05T18:26:55.000Z",
+  "updated_at": "2026-12-10T18:08:15.000Z",
   "license": "other-qwen-license",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "image-to-text",
   "library": "tysirai",
   "languages": [],
   "tags": [
@@ -17,13 +17,14 @@
     "hosted",
     "str/recognition",
     "vlm",
+    "image-to-text",
     "arxiv:2504.10479",
     "license:other",
     "model-index",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 73,
+  "downloads_30d": 83,
   "trending_score": 0,
   "parameters": 0,
   "parameters_human": null,
@@ -262,14 +263,14 @@
     {
       "task": null,
       "dataset": "str/benchmark@v1 average",
-      "metric": "Word accuracy, average",
-      "value": 76.15
+      "metric": "1 - NED, average",
+      "value": 86.19
     },
     {
       "task": null,
       "dataset": "str/benchmark@v1 average",
-      "metric": "1 - NED, average",
-      "value": 86.19
+      "metric": "Word accuracy, average",
+      "value": 76.15
     }
   ],
   "sources": []

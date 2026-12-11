@@ -2,69 +2,92 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de inteligencia artificial, sino un workflow de ComfyUI diseñado para facilitar el uso del modelo de generación de vídeo LTX-2.5. El autor, SOLRICKS, publica una configuración lista para emplear que integra tanto text-to-video (T2V) como image-to-video (I2V), con soporte adicional para audio. El workflow se controla desde un único nodo principal simplificado, lo que permite ajustar duración, resolución, FPS, semilla, mejora de prompts y otros parámetros sin reconstruir el grafo.
+Este repositorio no contiene un modelo de pesos, sino un flujo de trabajo (workflow) para ComfyUI que orquesta el modelo de generacion de video LTX-2.5, publicado por el usuario SOLRICKS. El workflow cubre dos tareas: text-to-video (T2V) e image-to-video (I2V), e incorpora soporte de audio, lo que permite generar clips de video con pista sonora asociada. La generacion se estructura en dos etapas, una de generacion inicial y otra de refinamiento, orientadas a mejorar la calidad final del resultado.
 
-La propuesta incluye un esquema de generación en dos etapas con refinamiento posterior, orientado a obtener resultados de mayor calidad. Es relevante para desarrolladores e investigadores que trabajan con ComfyUI y desean experimentar con LTX-2.5 sin partir de cero, aunque la información técnica del modelo subyacente no se detalla en esta ficha.
+El paquete esta pensado para usuarios de ComfyUI que quieran experimentar con LTX-2.5 sin tener que reconstruir el grafo de nodos desde cero. Todo se controla desde un nodo principal simplificado que expone los parametros clave: conmutacion entre T2V e I2V, activacion de audio personalizado, duracion, resolucion, FPS, semilla, mejora de prompt y otros ajustes. El autor incluye ademas una imagen comparativa entre LTX-2.3 Dev y LTX-2.5 Distilled.
+
+Es relevante ahora porque la generacion de video con audio sincronizado es una de las areas de mayor actividad en modelos generativos open source, y este repositorio ofrece una via de entrada practica a LTX-2.5 dentro del ecosistema ComfyUI. Conviene subrayar que el repositorio no documenta la arquitectura, el tamano ni el entrenamiento del modelo subyacente: es un artefacto de orquestacion, no una model card de pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (workflow para LTX-2.5, modelo subyacente no especificado) |
+| Arquitectura | no disponible (el repositorio contiene un workflow de ComfyUI para LTX-2.5, no pesos de modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no aplicable (workflow JSON de ComfyUI) |
+| Formato de pesos | no disponible (el repositorio incluye el grafo de workflow y activos auxiliares; 2.0 GB de tamano total) |
 
 ## Arquitectura y entrenamiento
 
-Al tratarse de un workflow de ComfyUI, no se puede hablar de arquitectura de red neuronal ni de proceso de entrenamiento. El repositorio proporciona un grafo de nodos que orquesta la ejecución de LTX-2.5, presumiblemente un modelo de difusión para vídeo, pero no se ofrecen detalles sobre su arquitectura interna, datos de entrenamiento o técnicas de optimización. La única innovación descrita es el uso de un nodo principal simplificado y un esquema de generación y refinamiento en dos etapas para mejorar la calidad del resultado.
+No se dispone de informacion sobre la arquitectura del modelo LTX-2.5 en la documentacion proporcionada. El repositorio es un workflow para ComfyUI, es decir, una definicion de grafo de nodos que encadena modelos, samplers, decodificadores y utilidades de postproceso. La unica indicacion estructural es que el pipeline emplea dos etapas: una fase de generacion y una fase de refinamiento posterior, lo que sugiere un esquema de muestreo inicial seguido de un paso de mejora (posiblemente upscaling o re-muestreo con menor ruido).
+
+Tampoco se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO. La imagen comparativa incluida sugiere que el autor contrasta una variante Dev de LTX-2.3 con una variante Distilled de LTX-2.5, lo que apunta a la existencia de checkpoints destilados dentro de la familia LTX, pero no se aportan detalles tecnicos sobre el proceso de destilacion.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (T2V) mediante LTX-2.5.
-- Generación de vídeo a partir de imagen (I2V) mediante LTX-2.5.
-- Soporte de audio personalizado en los vídeos generados.
-- Control centralizado de parámetros clave: duración, resolución, FPS, semilla y mejora de prompts.
-- Configuración de refinamiento en dos etapas para mejorar la calidad visual.
-- Flexibilidad para ajustar sampler, CFG, resolución y otros parámetros según el hardware del usuario.
+- Generacion de video a partir de texto (text-to-video) mediante el grafo de ComfyUI incluido.
+- Generacion de video a partir de una imagen de entrada (image-to-video), conmutando desde el nodo principal.
+- Soporte de audio en el pipeline de generacion, con opcion de audio personalizado.
+- Control de duracion, resolucion y FPS desde un unico nodo de configuracion.
+- Control de semilla para reproducibilidad de resultados.
+- Mejora de prompt (prompt enhancement) integrada en el flujo.
+- Ajuste de sampler, CFG y parametros de refinamiento por parte del usuario.
+- Generacion en dos etapas con refinamiento para mejorar la calidad final.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni soporte multilingue del modelo subyacente.
 
 ## Casos de uso
 
-- Prototipado rápido de generación de vídeo: el workflow permite a desarrolladores probar LTX-2.5 en ComfyUI sin construir el grafo desde cero, acelerando la experimentación.
-- Creación de contenido audiovisual para demos: la combinación de T2V/I2V con audio facilita la producción de clips cortos para presentaciones o pruebas de concepto.
-- Investigación en generación de vídeo: el esquema de dos etapas con refinamiento puede servir como base para estudiar el impacto de diferentes configuraciones de sampler y CFG.
-- Automatización de pipelines de vídeo: al estar todo controlado desde un nodo principal, es posible integrar el workflow en scripts de ComfyUI para generar lotes de vídeos con parámetros variables.
-- Ajuste fino de estilos visuales: la capacidad de modificar resolución, FPS y semilla permite explorar variaciones estilísticas sobre un mismo prompt.
-- Evaluación de calidad de modelos de vídeo: el refinamiento en dos etapas ofrece un punto de partida para comparar LTX-2.5 con otras versiones o modelos alternativos.
+- Prototipado rapido de clips publicitarios: el workflow permite generar variaciones de un mismo concepto cambiando solo el prompt y la semilla, con control de duracion y resolucion desde el nodo principal, lo que agiliza la iteracion creativa.
+- Animacion de ilustraciones o fotografia fija: la ruta I2V permite dar movimiento a una imagen existente, util para storyboards, presentaciones y contenido para redes sociales.
+- Generacion de video con audio integrado: al soportar pista de audio personalizada, sirve para crear clips con narracion o ambiente sonoro sin pasar por una herramienta de edicion separada.
+- Creacion de material de previsualizacion en produccion audiovisual: la etapa de refinamiento permite obtener versiones de mayor calidad de una toma generada, adecuadas para presentar a clientes antes del rodaje real.
+- Experimentacion e investigacion en generacion de video: el grafo es editable (sampler, CFG, resolucion, refinamiento), lo que facilita comparar configuraciones y reproducir experimentos con semilla fija.
+- Contenido para videojuegos y prototipos interactivos: generacion de cinemáticas o fondos animados breves a partir de texto o de arte conceptual existente.
+- Demostraciones tecnicas y docencia: al concentrar los controles en un nodo simplificado, resulta util para explicar pipelines de difusion para video dentro de ComfyUI sin exigir montar el grafo manualmente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye una imagen comparativa entre LTX-2.3 Dev y LTX-2.5 Distilled, pero no se proporcionan métricas numéricas ni metodología de evaluación.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio unicamente incluye una imagen comparativa cualitativa entre LTX-2.3 Dev y LTX-2.5 Distilled, sin metricas numericas, sin protocolo de evaluacion y sin conjuntos de datos de referencia.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de hardware en la información proporcionada.
-- Al ser un workflow de ComfyUI, depende de los requisitos del modelo LTX-2.5 subyacente, que no se detallan.
-- Se recomienda consultar la documentación oficial de LTX-2.5 para conocer la VRAM mínima y las GPUs compatibles.
-- El despliegue se realiza mediante ComfyUI, que soporta múltiples backends (CUDA, CPU) y puede integrarse con herramientas como vLLM o llama.cpp solo si el modelo base lo permite, pero no se indica en este repositorio.
+- VRAM estimada para inferencia: no disponible. El repositorio no especifica requisitos de memoria ni el checkpoint concreto de LTX-2.5 que debe cargarse.
+- GPU recomendadas: no disponible. Al tratarse de generacion de video, es previsible que requiera GPU con memoria abundante, pero no se aporta ninguna cifra verificable.
+- Compatibilidad con GPU de consumo: no disponible; no se confirma que quepa en tarjetas consumer ni en cuales.
+- Opciones de despliegue: ComfyUI es el entorno previsto. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no aplicables directamente a este pipeline).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros workflows o modelos de generación de vídeo. La única referencia es una imagen comparativa entre LTX-2.3 Dev y LTX-2.5 Distilled, sin datos cuantitativos.
+| Aspecto | Este repositorio (workflow LTX-2.5) | LTX-2.3 Dev (referencia en la comparativa del autor) | LTX-2.5 Distilled (referencia en la comparativa del autor) |
+|---|---|---|---|
+| Tipo de artefacto | Workflow de ComfyUI | Checkpoint de modelo | Checkpoint de modelo |
+| Tarea | T2V e I2V con audio | Generacion de video | Generacion de video |
+| Parametros | no disponible | no disponible | no disponible |
+| Contexto | no disponible | no disponible | no disponible |
+| Rendimiento | no disponible (solo comparativa visual) | no disponible | no disponible |
+| Licencia | no disponible | no disponible | no disponible |
+| Disponibilidad | Repositorio en Hugging Face | Citado en la imagen del repo | Citado en la imagen del repo |
+
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No se dispone de información sobre sesgos, alucinaciones o limitaciones de contexto del modelo subyacente LTX-2.5.
-- La licencia del workflow no está especificada, por lo que se desconoce si permite uso comercial.
-- El workflow depende de ComfyUI y de la correcta instalación de LTX-2.5; cualquier error en la configuración del entorno puede afectar a los resultados.
-- La calidad del vídeo generado dependerá en gran medida del hardware utilizado y de los parámetros ajustados manualmente.
-- No se garantiza la compatibilidad con versiones futuras de ComfyUI o de LTX-2.5.
+- El repositorio no contiene pesos de modelo: es un workflow que depende de que el usuario disponga del checkpoint LTX-2.5 y de ComfyUI correctamente instalado.
+- La licencia no esta declarada, por lo que no puede confirmarse si el uso comercial es posible; debe verificarse en el repositorio del modelo base antes de cualquier despliegue en produccion.
+- No se documentan sesgos conocidos del modelo subyacente ni del workflow.
+- Riesgo de alucinacion visual y de incoherencias temporales inherente a la generacion de video; no se aportan evaluaciones al respecto.
+- No se especifican idiomas soportados para los prompts ni para el audio.
+- El repositorio tiene 0 descargas y 22 likes en el momento de la consulta, lo que indica validacion comunitaria muy limitada.
+- No hay informacion sobre requisitos de VRAM, versiones de ComfyUI compatibles ni dependencias de nodos personalizados, lo que puede provocar fallos de importacion del grafo.
+- La comparativa incluida es cualitativa y procede del propio autor, sin protocolo reproducible.
+- El tamano del repositorio (2.0 GB) sugiere la inclusion de activos auxiliares, pero no se detalla su contenido.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/SOLRICKS/ltx-2-5-t2v-i2v-audio-comfyui-workflow
-- No se proporcionan otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios de codigo o demos.

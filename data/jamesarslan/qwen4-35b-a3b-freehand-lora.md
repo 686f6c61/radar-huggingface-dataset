@@ -2,125 +2,119 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-FreeHand-LoRA es un adaptador LoRA (PEFT) publicado por el usuario jamesarslan sobre el modelo base Qwen/Qwen4-35B-A3B, una arquitectura MoE de Qwen con 35.000 millones de parámetros totales y 3.000 millones activos. El adaptador no modifica el modelo base: se distribuye como pesos PEFT (safetensors) y como LoRA fusionado en GGUF de 108,42 MB, con 310 tensores y rango r=32, alpha=64. Su propósito es especializar el modelo para operar dentro de microsoft/FreeHand, un arnés de agente de código minimalista basado únicamente en bash y con edición automática del contexto mediante transcript.json.
+Qwen4-35B-A3B-FreeHand-LoRA es un adaptador LoRA de tipo PEFT publicado por el usuario jamesarslan sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer de arquitectura MoE (mezcla de expertos) de la familia Qwen4. El adaptador está especializado en el arnés de agente de programación microsoft/FreeHand, un entorno mínimo basado únicamente en `bash` con gestión automática del contexto mediante `transcript.json`. El objetivo es convertir un modelo generalista en un agente de codificación eficiente en entornos de ejecución reales, reduciendo turnos, llamadas a herramientas y tokens de salida.
 
-El adaptador se entrenó con una técnica que el autor denomina Dual-Anchor RLVR: ancla el razonamiento sano (etiquetas think) a un agente congelado denominado Pi-Agent v3.0, ancla las salvaguardas STEM y de código al modelo base original y aplica DPOP (con variantes Action-Only y Selective Bounded-Think) exclusivamente sobre trayectorias reales ejecutadas en FreeHand. El resultado declarado es una reducción del 54% en tokens de salida, una mejora del 29,2% en la tasa de éxito interactiva (≤30 s) y una aceleración de 2,16× en tiempo total de ejecución, sin degradación medible en las 762 tareas de salvaguarda STEM/código evaluadas.
+El adaptador se entrenó con una técnica que el autor denomina Dual-Anchor RLVR, combinando anclaje de razonamiento con Pi-Agent v3.0, anclaje de guardarraíles STEM/código al modelo base y DPOP (Direct Preference Optimization con restricciones) aplicado sobre trayectorias reales ejecutadas en FreeHand. Según la model card, esto produce mejoras verificadas en tasa de éxito interactiva, latencia extremo a extremo y uso de tokens, manteniendo el rendimiento del modelo base en tareas STEM y de código.
 
-La relevancia del modelo es doble: por un lado, demuestra que un adaptador de bajo rango puede transformar el comportamiento de un MoE grande en un dominio de agente muy concreto sin reentrenar el modelo base; por otro, valida la estrategia de heredar las optimizaciones de decodificación especulativa (MTP) del modelo base, alcanzando 222,2 t/s en una RTX 5090. La ficha se basa exclusivamente en la model card y los metadatos de Hugging Face; los datos no publicados se indican como no disponibles.
+Es relevante ahora porque los adaptadores especializados para agentes de codificación con tool calling están desplazando parte del interés desde modelos gigantes hacia variantes afinadas sobre modelos MoE eficientes, y porque el adaptador hereda las mejoras de velocidad de decodificación especulativa (MTP) introducidas en el modelo base. El adaptador tiene 54.190.080 parámetros en safetensors y un tamaño de repositorio de 0,3 GB.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer MoE Qwen4-35B-A3B; 310 tensores, r=32, alpha=64 |
-| Parámetros totales | 54.190.080 (adaptador); modelo base: 35B (3B activos, MoE) |
-| Parámetros activos | 3B (modelo base, MoE) |
-| Longitud de contexto | no disponible (el modelo base Qwen4-35B-A3B no se detalla en la información proporcionada) |
-| Tipos de cuantización | GGUF UD-IQ4_XS (protocolo de evaluación); LoRA fusionado en F16 GGUF |
+| Arquitectura | LoRA (PEFT) sobre transformer MoE Qwen4-35B-A3B; 310 tensores con r=32, alpha=64 |
+| Parametros totales | 54.190.080 (adaptador); el modelo base Qwen4-35B-A3B no se detalla en la informacion disponible |
+| Parametros activos | no disponible (corresponde al modelo base MoE, no al adaptador) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (variante fused F16 de 108,42 MB) y PEFT de 169,4 MB; el autor evalua con UD-IQ4_XS del modelo base |
 | Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (PEFT), GGUF (LoRA fusionado y modelo cuantizado) |
+| Formato de pesos | safetensors (PEFT) y GGUF (fused F16 LoRA para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de 310 tensores con r=32 y alpha=64 que se aplica exclusivamente sobre proyecciones de atención siempre activas, proyecciones del SSM Gated DeltaNet y proyecciones MLP de expertos compartidos, distribuidas por capas. Esta selectividad es deliberada: al no tocar los expertos enrutados, el adaptador preserva el comportamiento del modelo base fuera del dominio del agente y hereda sin reentrenamiento las optimizaciones de decodificación especulativa (MTP) publicadas por Qwen el 7 de diciembre, que según el autor aportan 222,2 t/s en RTX 5090 (+44,4% frente a la versión sin MTP).
+El adaptador es un LoRA de 310 tensores con rango 32 y alpha 64, distribuido en dos formatos: un PEFT de 169,4 MB y un GGUF fused F16 de 108,42 MB compatible con llama.cpp. Se aplica sobre Qwen/Qwen4-35B-A3B, un modelo base de arquitectura MoE de la familia Qwen4; la model card no detalla el número de parámetros totales ni activos del base, ni la composición del dataset de preentrenamiento.
 
-El entrenamiento combina tres componentes: RLVR con doble anclaje (el razonamiento se ancla a Pi-Agent v3.0 congelado y las salvaguardas STEM/código al modelo base original), DPOP en modalidad Action-Only y Selective Bounded-Think, y un conjunto de trayectorias reales ejecutadas en FreeHand 0.1.3. La evaluación se realizó con llama.cpp b13043, cuantización UD-IQ4_XS, decodificación especulativa con --spec-draft-n-max 3 y --effort low, sobre tres semillas (42, 137, 2026). No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni los hiperparámetros de RLVR/DPOP.
+El entrenamiento combina varias técnicas descritas por el autor: Dual-Anchor RLVR, que ancla el razonamiento saludable (etiquetas think) a Pi-Agent v3.0 congelado y los guardarraíles STEM/código al modelo base original; y DPOP con Action-Only y Selective Bounded-Think aplicado estrictamente sobre trayectorias reales ejecutadas en FreeHand. El adaptador hereda las mejoras de decodificación especulativa MTP del modelo base (222,2 t/s en RTX 5090, +44,4 %) sin reentrenamiento. La evaluación se realizó con llama.cpp b13043, cuantización UD-IQ4_XS y `--spec-draft-n-max 3` con `--effort low`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con etiquetas think, anclado a un agente de referencia para mantener coherencia en cadenas largas.
-- Ejecución de tareas de agente de código mediante bash: creación, edición y poda de contexto a través de transcript.json.
-- Tool calling y function calling, con mejora medida en las 7/7 splits de BFCL v3 (87,69% agregado frente a 74,56% del base).
-- Razonamiento multi-paso y multi-turno en entornos de agente con hasta 5,86 turnos de media y 5,14 llamadas bash por tarea.
-- Capacidades STEM y de código preservadas: HumanEval+ 87,80%, MBPP+ 78,50%, MATH-500 78,50%, GPQA-Diamond 69,70% (sin degradación estadísticamente significativa).
-- Soporte de decodificación especulativa MTP heredado del modelo base, con 222,2 t/s en RTX 5090.
-- Capacidades multilingües limitadas al inglés según la model card (idioma declarado: en).
-- Poda de contexto y gestión de logs ruidosos en tareas de concurrencia y daemon (evaluado en el conjunto stress8).
+- Generación de texto y razonamiento con etiquetas think, anclado al estilo de Pi-Agent v3.0.
+- Agente de codificación en entorno `bash` sobre el arnés microsoft/FreeHand, con edición de contexto mediante `transcript.json`.
+- Tool calling y function calling, con mejoras verificadas en las 7 particiones de BFCL v3 (paralelo, paralelo múltiple, irrelevancia, live simple, live parallel, live parallel multiple, live irrelevance).
+- Razonamiento multi-paso y ejecución de tareas SWE en Python, Rust, Java, TypeScript, Git y AWS.
+- Poda de contexto y gestión de logs ruidosos, concurrencia y tareas de daemon (conjunto stress8).
+- Capacidades STEM y de código preservadas respecto al modelo base (762 guardarraíles oficiales, +0,13 %, p = 1,000).
+- Capacidad multilingüe limitada: el adaptador declara únicamente inglés (`en`).
+- No se declaran capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Agente de código autónomo en CI/CD: el adaptador permite que FreeHand ejecute tareas de reparación de tests, refactorización y generación de parches en pipelines, con 2,16× menos tiempo de pared y 2,19× menos tokens de salida que el modelo base, lo que reduce el coste por ejecución en entornos de integración continua.
-- Automatización de tareas de shell y administración de sistemas: el modelo puede encadenar llamadas bash para inspeccionar logs, podar contexto y ejecutar comandos correctivos, con una tasa de éxito del 100% en las 12 tareas nativas de FreeHand y 3× menos timeouts.
-- Asistente interactivo de desarrollo con latencia estricta: para sesiones con SLA de 30 segundos, el adaptador alcanza un 81,3% de éxito frente al 52,1% del base, lo que lo hace adecuado para autocompletado de tareas y corrección rápida en IDE.
-- Procesamiento de logs ruidosos y diagnóstico de incidencias: en el conjunto stress8 (poda de logs ruidosos, concurrencia y daemon), el adaptador obtiene el mejor resultado de poda (17 ediciones de contexto) y 2,00× menos tiempo total, útil para herramientas de observabilidad que resumen y filtran salidas extensas.
-- Orquestación de herramientas con múltiples llamadas paralelas: la mejora de +30 puntos en BFCL_v3_parallel (94,50% frente a 64,50%) lo hace apto para asistentes que deben invocar varias APIs en paralelo, como agregadores de datos o automatizaciones de back-office.
-- Evaluación y benchmarking de agentes: al estar empaquetado como LoRA PEFT y GGUF, sirve como referencia reproducible para comparar arneses de agente (FreeHand frente a Pi-Agent) con pruebas McNemar pareadas y datos por ítem incluidos en verification/.
-- Despliegue en hardware de consumo: con cuantización UD-IQ4_XS y MTP, el modelo cabe en una RTX 5090 y permite prototipar agentes de código en estaciones de trabajo sin clúster.
+- Agente de codificación autónomo en CI/CD: el adaptador está afinado para el arnés FreeHand basado en `bash`, por lo que puede integrarse en pipelines que ejecutan comandos, inspeccionan repositorios y aplican parches con un número reducido de turnos (5,86 de media frente a 10,33 del base).
+- Automatización de tareas SWE multi-lenguaje: cubre Python, Rust, Java, TypeScript, Git y AWS, lo que permite usarlo en colas de resolución de issues o generación de parches en repositorios heterogéneos.
+- Herramientas de línea de comandos con tool calling: las mejoras en BFCL v3 (87,69 % global frente a 74,56 % del base) lo hacen adecuado para asistentes que deben invocar funciones de forma fiable, incluida la detección de llamadas irrelevantes (90,00 % frente a 76,67 %).
+- Depuración de logs y poda de contexto: el adaptador obtiene el mejor resultado en poda de contexto sobre el conjunto all40 (17 ediciones de contexto frente a 15 del base), útil en agentes que procesan logs extensos y ruidosos.
+- Ejecución interactiva con latencia baja: con un 81,3 % de éxito en <=30 s y un 63,5 % en <=15 s, encaja en asistentes de terminal o IDE que requieren respuestas rápidas y pocos turnos.
+- Evaluación de agentes y benchmarking interno: al incluir JSONs por ítem en `verification/`, sirve como referencia reproducible para comparar arneses de agentes sobre el mismo modelo base.
+- Despliegue en hardware de consumo: al ser un adaptador LoRA sobre un base cuantizable a UD-IQ4_XS y ejecutable en llama.cpp, permite probar un agente de codificación en una RTX 5090 sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-Evaluación pareada a 3 semillas (42, 137, 2026) sobre all32 (N=96 ejecuciones por modelo) y all40 (N=120), con llama.cpp b13043, UD-IQ4_XS y --effort low:
+Evaluación en vivo de microsoft/FreeHand 0.1.3, 3 semillas (42, 137, 2026), RTX 5090, llama.cpp b13043, UD-IQ4_XS con MTP, `--effort low`:
 
-| Métrica | Base Qwen4-35B-A3B | FreeHand-LoRA | Delta |
+| Métrica (3 semillas) | Qwen4-35B-A3B base | Pi-Agent v3.0 | FreeHand-LoRA |
 |---|---:|---:|---:|
-| all32 clean pass (N=96) | 29,67 ± 2,08 | 30,00 ± 0,00 | 3× menos timeouts |
-| FreeHand native12 (N=36) | 11,33/12 (94,4%) | 12,00/12 (100%) | +5,6% |
-| all32 pass ≤15 s | 18,8% | 63,5% | +44,8% |
-| all32 pass ≤30 s | 52,1% | 81,3% | +29,2% (p=2,46e-7) |
-| all32 pass ≤60 s | 70,8% | 86,5% | +15,6% (p=0,0026) |
-| all32 tiempo total (32 tareas) | 1.633,7 s | 757,6 s | 2,16× más rápido (p=3,26e-19) |
-| all32 tokens de salida | 271.679 | 124.131 | 2,19× menos (p=3,21e-16) |
-| all32 turnos / llamadas bash | 10,33 / 10,94 | 5,86 / 5,14 | 1,76× / 2,13× menos |
-| all40 (N=120) ≤30 s / pared / ctx_edits | 50,8% / 2.156 s / 15 | 77,5% / 1.079 s / 17 | 2,00× más rápido (p=3,52e-21) |
+| all32 Clean Pass (N=96) | 29,67 ± 2,08 | 30,00 ± 0,00 | 30,00 ± 0,00 |
+| native12 (N=36) | 11,33 / 12 (94,4 %) | 12,00 / 12 (100 %) | 12,00 / 12 (100 %) |
+| all32 pass <=15 s | 18,8 % | 61,5 % | 63,5 % |
+| all32 pass <=30 s | 52,1 % | 75,0 % | 81,3 % |
+| all32 pass <=60 s | 70,8 % | 83,3 % | 86,5 % |
+| all32 wall time (32 tareas) | 1.633,7 s | 1.021,9 s | 757,6 s |
+| all32 tokens de salida | 271.679 | 125.525 | 124.131 |
+| all32 turnos / llamadas bash | 10,33 / 10,94 | 6,40 / 5,54 | 5,86 / 5,14 |
+| all40 (N=120) <=30 s / wall / ctx_edits | 50,8 % / 2.156 s / 15 | 74,2 % / 1.268 s / 15 | 77,5 % / 1.079 s / 17 |
 
-Certificación pública sobre 3.123 tareas held-out con protocolo UD-IQ4_XS y pruebas McNemar pareadas:
+Certificación pública sobre 3.123 tareas retenidas, protocolo UD-IQ4_XS, McNemar pareado bilateral:
 
-| Split | N | Base | FreeHand-LoRA | Delta | p |
+| Benchmark | N | Base | FreeHand-LoRA | Delta | p |
 |---|---:|---:|---:|---:|---:|
-| BFCL_v3_parallel | 200 | 64,50% | 94,50% | +30,00% | 2,26e-16 |
-| BFCL_v3_live_parallel | 16 | 50,00% | 75,00% | +25,00% | 0,125 |
-| BFCL_v3_live_simple | 258 | 71,32% | 85,27% | +13,95% | 1,49e-09 |
-| BFCL_v3_irrelevance | 240 | 76,67% | 90,00% | +13,33% | 1,94e-08 |
-| BFCL_v3_live_parallel_multiple | 24 | 58,33% | 70,83% | +12,50% | 0,453 |
-| BFCL_v3_parallel_multiple | 200 | 77,00% | 88,00% | +11,00% | 1,05e-05 |
-| BFCL_v3_live_irrelevance | 882 | 77,55% | 86,85% | +9,30% | 4,48e-13 |
-| BFCL v3 (7/7 splits) | 1.820 | 74,56% | 87,69% | +13,13% | <1e-40 |
-| IFEval-541 (strict prompt/inst) | 541 | 77,82% | 77,26% (84,05% inst) | -0,55% | 0,845 |
-| BFCL + IFEval combinado | 2.361 | 75,31% | 85,30% | +10,00% | 1,74e-32 |
-| HumanEval+ | 164 | 87,80% | 87,80% | 0,00% | 1,0000 |
-| MBPP+ | 200 | 77,50% | 78,50% | +1,00% | 0,7744 |
-| GPQA-Diamond | 198 | 68,69% | 69,70% | +1,01% | 0,8776 |
-| MATH-500 | 200 | 80,00% | 78,50% | -1,50% | 0,6636 |
-| Guardrails total | 762 | 78,08% | 78,22% | +0,13% | 1,0000 |
-| Total público | 3.123 | 75,98% | 83,57% | +7,59% | — |
+| BFCL_v3_parallel | 200 | 64,50 % | 94,50 % | +30,00 % | 2,26e-16 |
+| BFCL_v3_live_parallel | 16 | 50,00 % | 75,00 % | +25,00 % | 0,125 |
+| BFCL_v3_live_simple | 258 | 71,32 % | 85,27 % | +13,95 % | 1,49e-09 |
+| BFCL_v3_irrelevance | 240 | 76,67 % | 90,00 % | +13,33 % | 1,94e-08 |
+| BFCL_v3_live_parallel_multiple | 24 | 58,33 % | 70,83 % | +12,50 % | 0,453 |
+| BFCL_v3_parallel_multiple | 200 | 77,00 % | 88,00 % | +11,00 % | 1,05e-05 |
+| BFCL_v3_live_irrelevance | 882 | 77,55 % | 86,85 % | +9,30 % | 4,48e-13 |
+| BFCL v3 (7/7) | 1.820 | 74,56 % | 87,69 % | +13,13 % | <1e-40 |
+| IFEval-541 | 541 | 77,82 % | 77,26 % | -0,55 % | 0,845 |
+| BFCL + IFEval | 2.361 | 75,31 % | 85,30 % | +10,00 % | 1,74e-32 |
+| HumanEval+ | 164 | 87,80 % | 87,80 % | 0,00 % | 1,0000 |
+| MBPP+ | 200 | 77,50 % | 78,50 % | +1,00 % | 0,7744 |
+| GPQA-Diamond | 198 | 68,69 % | 69,70 % | +1,01 % | no disponible (truncado) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador LoRA ocupa 108,42 MB en F16 GGUF y 169,4 MB en PEFT; el modelo base cuantizado en UD-IQ4_XS se midió en una RTX 5090 (32 GB), sin cifra exacta de VRAM publicada.
-- GPU recomendadas: RTX 5090 (única configuración medida, 222,2 t/s con MTP); para el modelo base en precisión completa se requerirían GPU de 80 GB o superior (A100, H100), aunque no se documenta en la información disponible.
-- Cabe en GPU de consumo: sí, al menos en RTX 5090 con cuantización UD-IQ4_XS y decodificación especulativa MTP.
-- Opciones de despliegue: llama.cpp (b13043, con --spec-draft-n-max 3 y --effort low), PEFT sobre transformers, y GGUF fusionado para llama.cpp; no se documenta soporte explícito de vLLM, TGI, Ollama ni SGLang.
-- Latencia y throughput: 222,2 t/s en RTX 5090 con MTP (+44,4% frente a sin MTP); tiempo total de 757,6 s para 32 tareas (frente a 1.633,7 s del base).
+- El adaptador en sí ocupa 0,3 GB (PEFT de 169,4 MB o GGUF fused F16 de 108,42 MB); los requisitos de VRAM dependen del modelo base Qwen4-35B-A3B, cuyos parámetros totales y activos no se detallan.
+- GPU de referencia en la evaluación: RTX 5090 con llama.cpp b13043 y UD-IQ4_XS, alcanzando 222,2 t/s con MTP (+44,4 %).
+- No se especifican requisitos para A100, H100 ni otras GPU de centro de datos en la información disponible.
+- Despliegue: llama.cpp (soporte de MTP con `--spec-draft-n-max 3`) y PEFT. No se confirma soporte de vLLM, TGI u Ollama en la model card.
+- Throughput medido en RTX 5090: 222,2 t/s con decodificación especulativa MTP; no se publican cifras de latencia por token para otras GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-FreeHand-LoRA | 54,19 M (adaptador); 35B/3B base | no disponible | Agente bash para FreeHand | apache-2.0 | Hugging Face |
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | MoE generalista | no disponible en la información | Hugging Face |
-| Pi-Agent v3.0 | no disponible | no disponible | Agente congelado de referencia | no disponible | no disponible |
-| microsoft/FreeHand 0.1.3 | no aplica (arnés) | no aplica | Arnés de agente bash | no disponible | GitHub/Microsoft |
+| Qwen4-35B-A3B-FreeHand-LoRA | LoRA sobre MoE Qwen4 | no disponible | BFCL v3 87,69 %; 2,16× más rápido que el base | apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B (base) | MoE Qwen4 | no disponible | BFCL v3 74,56 %; 1.633,7 s en all32 | apache-2.0 (según adaptador) | Hugging Face |
+| Pi-Agent v3.0 | Agente de referencia | no disponible | BFCL v3 no reportado; 75,0 % en <=30 s | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de Qwen4-35B-A3B ni de Pi-Agent v3.0 más allá de los incluidos en esta model card, por lo que la comparativa se limita a los resultados pareados presentados por el autor.
+No se dispone de datos de otros adaptadores comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador está entrenado y evaluado exclusivamente en inglés; no se declaran capacidades multilingües.
-- El rendimiento está medido con una configuración muy concreta (llama.cpp b13043, UD-IQ4_XS, MTP con --spec-draft-n-max 3, --effort low y FreeHand 0.1.3); otros arneses, cuantizaciones o versiones pueden degradar los resultados.
-- Las mejoras en BFCL_v3_live_parallel (p=0,125) y BFCL_v3_live_parallel_multiple (p=0,453) no son estadísticamente significativas por el tamaño muestral reducido (16 y 24 ítems).
-- Hay una pérdida leve no significativa en MATH-500 (-1,50%) e IFEval estricto (-0,55%); el autor la atribuye a varianza, pero conviene monitorizarla en producción.
-- El adaptador modifica el comportamiento del agente en un dominio muy específico (bash + edición de contexto); fuera de FreeHand puede no ofrecer ventajas frente al modelo base.
-- Riesgo de alucinación en tool calling no cuantificado: la mejora en BFCL_v3_irrelevance (+13,33%) sugiere mejor manejo de llamadas irrelevantes, pero no se publican tasas de falsos positivos en producción.
-- No se documentan sesgos conocidos del adaptador ni del modelo base en la información proporcionada.
-- La licencia apache-2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B debe verificarse por separado, ya que su licencia no se detalla en la información disponible.
-- El adaptador tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación independiente por parte de la comunidad.
-- El repositorio ocupa 0,3 GB y se actualizó el mismo día de su creación (2026-12-08), sin historial posterior.
+- El adaptador está entrenado y evaluado exclusivamente para el arnés microsoft/FreeHand con `bash`; su rendimiento fuera de ese entorno no está verificado.
+- Idioma declarado únicamente inglés (`en`); no se garantiza calidad en castellano ni en otros idiomas.
+- Los resultados proceden de una única GPU (RTX 5090) con una cuantización concreta (UD-IQ4_XS) y `--effort low`; pueden no transferirse a otros entornos.
+- Algunas mejoras no alcanzan significación estadística: BFCL_v3_live_parallel (p = 0,125) y BFCL_v3_live_parallel_multiple (p = 0,453), con muestras pequeñas (N=16 y N=24).
+- IFEval-541 muestra una ligera regresión (-0,55 %, p = 0,845) y HumanEval+ se mantiene sin cambios; no hay mejora general en código fuera del entorno de agente.
+- El adaptador hereda los sesgos y el riesgo de alucinación del modelo base Qwen4-35B-A3B, no evaluados en la model card.
+- La licencia apache-2.0 se declara para el adaptador; deben verificarse las condiciones del modelo base y del arnés FreeHand para uso comercial.
+- El autor reporta validaciones internas de challengers (FreeHand-v5.5, SDPO+EGCA, SVD soups) que no superaron al adaptador publicado; estos resultados no son verificables de forma independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jamesarslan/Qwen4-35B-A3B-FreeHand-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Arnés FreeHand: https://github.com/microsoft/FreeHand (referencia citada en la model card como microsoft/FreeHand)
-- Datos de verificación: carpeta verification/ del repositorio de Hugging Face
-- Gráficas de resultados: charts/qwen4-freehand-hero.png y charts/qwen4-freehand-efficiency.png en el repositorio
+- Arnés FreeHand: https://github.com/microsoft/FreeHand (referenciado como microsoft/FreeHand)
+- Resultados de verificación: carpeta `verification/` del repositorio de Hugging Face
+- Gráficas de benchmarks: `charts/qwen4-freehand-hero.png` y `charts/qwen4-freehand-efficiency.png` en el repositorio

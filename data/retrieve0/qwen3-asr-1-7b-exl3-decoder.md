@@ -2,89 +2,99 @@
 
 ## Resumen
 
-Qwen3-ASR-1.7B-EXL3-Decoder es una conversión cuantizada en formato ExLlamaV3 (EXL3) del decodificador de texto del modelo Qwen3-ASR-1.7B, desarrollado originalmente por el equipo Qwen (Alibaba). El modelo base es un sistema de reconocimiento automático del habla (ASR) que combina un codificador de audio con un decodificador de texto basado en la familia Qwen3-Omni, y que soporta identificación de idioma y transcripción en 52 idiomas y dialectos.
+Qwen3-ASR-1.7B-EXL3-Decoder es un conjunto de pesos cuantizados en formato EXL3 del decodificador de texto del modelo de reconocimiento automatico del habla Qwen3-ASR-1.7B, desarrollado originalmente por el equipo Qwen. El autor de esta conversion es el usuario Retrieve0, que publica cuatro variantes de cuantizacion (3 y 4 bits por peso, con dos esquemas de calibracion distintos) destinadas a ejecutarse junto a un codificador TensorRT compatible dentro del proyecto Qwen3-ASR-TensorRT.
 
-Este repositorio, publicado por el usuario Retrieve0, no contiene el modelo completo: proporciona únicamente los pesos del decodificador de texto cuantizados a 3 y 4 bits por peso (bpw) en formato EXL3, pensados para ejecutarse junto a un codificador TensorRT independiente. La integración de ambos componentes se realiza mediante el proyecto Qwen3-ASR-TensorRT, que ofrece tanto una CLI de transcripción como un servidor HTTP.
+El modelo base es un sistema ASR de aproximadamente 1.700 millones de parametros que combina un codificador de audio con un decodificador de lenguaje de la familia Qwen3. Esta publicacion no contiene el modelo completo, sino unicamente los pesos del decodificador cuantizados, por lo que no es utilizable de forma autonoma: requiere el codificador TensorRT del mismo autor y el runtime ExLlamaV3 1.6.6 o superior.
 
-Su relevancia es práctica: reduce el peso del decodificador a entre 1,30 y 1,46 GiB, lo que permite desplegar un sistema ASR de 1.700 millones de parámetros en GPUs con menos VRAM y acelerar la decodificación, manteniendo la licencia Apache-2.0 del modelo original.
+La relevancia de esta ficha radica en el objetivo de la conversion: acelerar la inferencia ASR en GPUs NVIDIA manteniendo una tasa de error de palabra (WER) competitiva. Segun los datos del autor, las variantes EXL3 son entre 1,9 y 2,1 veces mas rapidas que una cuantizacion GGUF Q4_K equivalente y entre 4,2 y 4,6 veces mas rapidas que el backend oficial de Transformers, con una penalizacion de WER muy reducida en el conjunto LibriSpeech test-clean.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decodificador de texto transformer (derivado de Qwen3-Omni) cuantizado en EXL3; requiere codificador de audio TensorRT separado |
-| Parametros totales | 1.700 millones (modelo base Qwen3-ASR-1.7B) |
+| Arquitectura | Decodificador transformer del modelo Qwen3-ASR (codificador de audio separado, no incluido); cuantizacion EXL3 |
+| Parametros totales | Aproximadamente 1.700 millones (modelo base Qwen3-ASR-1.7B); el decodificador cuantizado ocupa 1,30-1,46 GiB |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | EXL3 a 3 bpw (1,30 GiB) y 4 bpw (1,46 GiB) |
-| Idiomas soportados | 52 idiomas y dialectos (modelo base); lista concreta no disponible |
+| Tipos de cuantizacion | EXL3 a 3 bpw y 4 bpw, con calibracion por defecto de ExLlamaV3 y calibracion especifica con LibriSpeech train-clean-100 |
+| Idiomas soportados | No disponibles en la informacion; el modelo base Qwen3-ASR admite multiples idiomas (la CLI muestra `--language Chinese` como ejemplo), pero no se detalla la lista |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (EXL3), con tokenizer, configuracion de modelo, generacion y cuantizacion |
+| Formato de pesos | `model.safetensors` en formato EXL3 (tensores cuantizados mas escalas, normalizacion y tensores auxiliares en coma flotante) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3-ASR-1.7B es un sistema ASR que combina un codificador de audio con un decodificador de texto heredado de Qwen3-Omni, aprovechando la capacidad de comprensión de audio de este último. El entrenamiento se apoya en datos de habla a gran escala, según la documentación del proyecto original. No se dispone de detalles sobre el número exacto de tokens de audio, la composición del dataset ni si se aplicaron etapas de RLHF o DPO.
+El modelo base Qwen3-ASR-1.7B es un sistema ASR compuesto por un codificador de audio y un decodificador de texto basado en la arquitectura Qwen3. Esta publicacion contiene exclusivamente el decodificador, cuantizado con ExLlamaV3 en modo EXL3, que combina tensores de pesos cuantizados con tensores de escala, normalizacion y auxiliares en coma flotante. El codificador de audio se distribuye por separado como TensorRT encoder y se integra con el decodificador a traves del repositorio Qwen3-ASR-TensorRT.
 
-Este repositorio concreto no reentrena el modelo: aplica cuantización post-entrenamiento con ExLlamaV3 sobre los pesos del decodificador. EXL3 combina tensores de pesos cuantizados con tensores auxiliares en coma flotante (escalas, normalización y auxiliares), y las variantes se identifican por su tasa de bits (3 bpw o 4 bpw). El codificador de audio no forma parte de este repositorio y debe obtenerse por separado en formato TensorRT.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si el modelo base utilizo RLHF o DPO. Respecto a la cuantizacion, el autor distingue dos esquemas de calibracion: las variantes "legacy" usan los datos de calibracion por defecto de ExLlamaV3 (250 filas de 2.048 tokens), mientras que las variantes `train-clean-100` se calibraron con 200 filas empaquetadas de 2.048 tokens construidas a partir de 1.603 peticiones de audio y transcripciones emparejadas del subconjunto LibriSpeech train-clean-100, sin usar muestras de test-clean. El autor aclara explicitamente que la calibracion modifica las estadisticas de cuantizacion y no constituye un ajuste fino.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (transcripción de audio a texto) en 52 idiomas y dialectos, según el modelo base.
-- Identificación automática de idioma.
-- Comprensión de audio heredada de Qwen3-Omni.
-- Ejecución como CLI de transcripción (`qwen3-asr transcribe`) o como servidor HTTP (`qwen3-asr serve`) mediante el runtime Qwen3-ASR-TensorRT.
-- Backend híbrido TensorRT (codificador) + ExLlamaV3 (decodificador).
-- Soporte de plataforma Windows (probado); Linux compatible con versiones adecuadas de CUDA, TensorRT, PyTorch y ExLlamaV3.
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión ni modo thinking para este repositorio.
+- Reconocimiento automatico del habla (transcripcion de audio a texto) en combinacion con el codificador TensorRT correspondiente.
+- Cuantizacion optimizada para inferencia en GPU NVIDIA con ExLlamaV3, con dos niveles de bitrate (3 y 4 bpw) para ajustar el equilibrio entre precision y velocidad.
+- Dos perfiles de calibracion: las variantes legacy, recomendadas para audio general y ASR en chino, y las variantes `train-clean-100`, ajustadas a habla leida en ingles estilo LibriSpeech.
+- Soporte multilingue heredado del modelo base Qwen3-ASR (la CLI permite especificar el idioma, por ejemplo `--language Chinese`), aunque la lista completa de idiomas no se detalla en la informacion disponible.
+- Integracion con una API HTTP mediante el comando `serve` del runtime Qwen3-ASR-TensorRT.
+- Ejecucion en Windows (probado y soportado) y previsiblemente en Linux con paquetes CUDA, TensorRT, PyTorch y ExLlamaV3 compatibles.
+- No se documentan capacidades de tool calling, agentes, vision ni audio mas alla de la transcripcion.
 
 ## Casos de uso
 
-- Transcripción por lotes de reuniones y entrevistas: el decodificador cuantizado a 3 bpw reduce el uso de VRAM, lo que permite procesar colas largas de audio en una sola GPU con el servidor HTTP del runtime.
-- Subtitulado automático multilingüe: la identificación de idioma y el soporte de 52 idiomas del modelo base permiten generar subtítulos sin especificar el idioma de origen.
-- Despliegue en estaciones de trabajo con GPU de consumo: con 1,30 GiB para el decodificador a 3 bpw, el grueso de la VRAM queda para el codificador TensorRT, lo que facilita ejecutar el sistema en equipos Windows con GPU NVIDIA.
-- Servicio interno de transcripción vía API: el comando `serve` expone un endpoint HTTP que se puede integrar en aplicaciones de notas de voz o centros de contacto.
-- Archivado y búsqueda de audio: transcribir grabaciones históricas para indexarlas y hacerlas consultables por texto.
-- Evaluación comparativa de cuantización: las variantes 3 bpw y 4 bpw permiten medir el compromiso entre precisión de transcripción y velocidad/memoria en un mismo pipeline.
+- Transcripcion por lotes de audios en ingles: las variantes `train-clean-100` estan calibradas para habla leida y alcanzan un WER de 1,9108 % en LibriSpeech test-clean, lo que las hace adecuadas para procesar corpus de audio de forma masiva con buena fidelidad.
+- Servicio de transcripcion de baja latencia: con una latencia mediana de 192-205 ms por utterance en test-clean, el modelo encaja en aplicaciones interactivas como subtitulado en directo o asistentes de voz donde el tiempo de respuesta es critico.
+- Despliegue en GPUs de consumo: al ocupar el decodificador cuantizado solo 1,30-1,46 GiB, es viable ejecutarlo en tarjetas con VRAM moderada, siempre que se sume el coste del codificador TensorRT y del runtime.
+- Procesamiento de audio general y ASR en chino: para estos escenarios el autor recomienda las variantes legacy de 3 y 4 bpw, que no estan sesgadas hacia el habla leida en ingles.
+- Integracion en pipelines de transcripcion con API HTTP: el comando `serve` permite exponer el modelo como servicio y consumirlo desde otras aplicaciones, por ejemplo para generar actas de reuniones o indexar contenido audiovisual.
+- Comparacion de estrategias de cuantizacion: las cuatro variantes publicadas permiten evaluar el compromiso entre WER y latencia (3 frente a 4 bpw, calibracion legacy frente a train-clean-100) antes de fijar una configuracion en produccion.
+- Aceleracion de cargas ASR existentes: frente al backend oficial de Transformers (863,52 ms de latencia mediana), las variantes EXL3 ofrecen una mejora de 4,2-4,6 veces en velocidad, util para reducir costes de inferencia en servicios ya desplegados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los datos proceden de la model card y se midieron sobre las 2.620 utterances de LibriSpeech test-clean. Cada variante se ejecuto una sola vez, por lo que los tiempos no son medias de ejecuciones repetidas.
+
+| Configuracion | WER (%) | Latencia mediana (ms) |
+|---|---:|---:|
+| EXL3 4 bpw calibrado (train-clean-100) | 1,9108 | 205,11 |
+| EXL3 4 bpw legacy | 1,9390 | 204,36 |
+| EXL3 3 bpw legacy | 2,0256 | 189,06 |
+| EXL3 3 bpw calibrado (train-clean-100) | 2,1178 | 192,18 |
+| Backend oficial qwen-asr (Transformers) | 1,8863 | 863,52 |
+| GGUF Q4_K | No disponible (el autor indica que EXL3 es 1,9-2,1 veces mas rapido) | No disponible |
 
 ## Requisitos de hardware
 
-- GPU NVIDIA con CUDA obligatoria (no hay soporte CPU documentado).
-- VRAM del decodificador: aproximadamente 1,30 GiB (3 bpw) o 1,46 GiB (4 bpw), más el consumo del codificador TensorRT y de las activaciones, no cuantificado en la información disponible.
-- Entorno de referencia: ExLlamaV3 1.6.6, PyTorch 2.10.0, CUDA 12.8, Python 3.10–3.13.
-- Windows probado y soportado; Linux debe funcionar con paquetes compatibles de CUDA, TensorRT, PyTorch y ExLlamaV3.
-- Despliegue mediante el runtime Qwen3-ASR-TensorRT (CLI o servidor HTTP); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- GPU NVIDIA con CUDA; el autor no especifica un minimo de VRAM, pero el decodificador cuantizado ocupa 1,30 GiB (3 bpw) o 1,46 GiB (4 bpw), a lo que hay que sumar el codificador TensorRT y el runtime.
+- Entorno de referencia: ExLlamaV3 1.6.6, PyTorch 2.10.0, CUDA 12.8 y Python 3.10-3.13.
+- Windows esta probado y soportado; Linux deberia funcionar con paquetes CUDA, TensorRT, PyTorch y ExLlamaV3 compatibles.
+- No se detallan modelos concretos de GPU recomendados (A100, H100, RTX 4090, etc.) en la informacion disponible.
+- Opciones de despliegue: runtime Qwen3-ASR-TensorRT con backend `tensorrt-exllama`, tanto en modo transcripcion por linea de comandos como en modo servidor HTTP. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia mediana observada de 189-205 ms por utterance en test-clean con las variantes EXL3; no se proporcionan datos de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Qwen3-ASR-1.7B-EXL3-Decoder (este) | 1.700 M (decodificador cuantizado) | No disponible | 52 (modelo base) | Apache-2.0 | safetensors EXL3 |
-| Qwen3-ASR-1.7B (original) | 1.700 M | No disponible | 52 | Apache-2.0 | safetensors |
-| Qwen3-ASR-0.6B | 600 M | No disponible | 52 | Apache-2.0 | safetensors |
+| Modelo | Parametros | Contexto | WER (LibriSpeech test-clean) | Latencia mediana | Licencia | Formato |
+|---|---|---:|---:|---:|---|---|
+| Qwen3-ASR-1.7B EXL3 4 bpw (esta ficha) | ~1,7 B (decodificador) | No disponible | 1,9108 % | 205,11 ms | Apache-2.0 | EXL3 safetensors |
+| Qwen3-ASR-1.7B backend oficial Transformers | ~1,7 B | No disponible | 1,8863 % | 863,52 ms | Apache-2.0 | Transformers |
+| Qwen3-ASR-1.7B GGUF Q4_K | ~1,7 B | No disponible | No disponible | No disponible (1,9-2,1 veces mas lento que EXL3) | Apache-2.0 | GGUF |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos sobre otros modelos ASR comparables (Whisper, etc.) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Este repositorio contiene solo el decodificador: no es funcional por sí solo y requiere el codificador TensorRT compatible y el runtime Qwen3-ASR-TensorRT.
-- La cuantización a 3 bpw puede degradar la precisión de transcripción frente al modelo original; la variante 4 bpw es la alternativa de mayor precisión.
-- Dependencia estricta de versiones (ExLlamaV3 1.6.6, PyTorch 2.10.0, CUDA 12.8); combinaciones distintas pueden fallar.
-- Requiere GPU NVIDIA; no hay ruta de ejecución en CPU documentada.
-- Riesgo de errores de transcripción en audio con ruido, acentos no representados o vocabulario técnico; no se documentan tasas de error.
-- Sesgos del modelo base no documentados en la información disponible.
-- Aunque la licencia es Apache-2.0, deben conservarse la atribución y la licencia del modelo upstream Qwen3-ASR; ExLlamaV3 y las dependencias del runtime tienen sus propias licencias.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria conocida.
+- El repositorio contiene solo el decodificador cuantizado; no es un modelo autonomo y requiere el codificador TensorRT y el runtime Qwen3-ASR-TensorRT.
+- Dependencia estricta de ExLlamaV3 1.6.6 y de versiones compatibles de PyTorch y CUDA; cambios de version pueden romper la carga de los pesos.
+- Las variantes `train-clean-100` estan ajustadas a habla leida en ingles estilo LibriSpeech; para audio general y ASR en chino el autor recomienda las variantes legacy.
+- La calibracion con train-clean-100 no mejoro el compromiso de la variante de 3 bpw (WER de 2,1178 % frente a 2,0256 % del legacy), por lo que la eleccion de variante debe validarse en el dominio de uso.
+- Los benchmarks se ejecutaron una sola vez y no son medias de ejecuciones repetidas; la latencia puede variar segun hardware y carga.
+- No se documentan sesgos conocidos, riesgos de alucinacion ni limitaciones de contexto o idioma mas alla de lo indicado.
+- La licencia Apache-2.0 permite uso comercial, pero exige mantener la atribucion y licencia del modelo base Qwen3-ASR, ademas de citar Qwen3-ASR, ExLlamaV3 y el proyecto de runtime.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no cuenta con validacion de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Retrieve0/Qwen3-ASR-1.7B-EXL3-Decoder
+- Modelo en Hugging Face: https://huggingface.co/Retrieve0/Qwen3-ASR-1.7B-EXL3-Decoder
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B-hf
-- Codificador TensorRT compatible: https://huggingface.co/Retrieve0/Qwen3-ASR-1.7B-TensorRT-Encoder
+- Codificador TensorRT: https://huggingface.co/Retrieve0/Qwen3-ASR-1.7B-TensorRT-Encoder
 - Repositorio del runtime: https://github.com/lost0427/Qwen3-ASR-TensorRT
-- Página del modelo original: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- Repositorio oficial Qwen3-ASR: https://github.com/QwenLM/Qwen3-ASR
+- Variante 3 bpw calibrada: https://huggingface.co/Retrieve0/Qwen3-ASR-1.7B-EXL3-Decoder/tree/main/decoder-exl3-3bpw-train-clean-100
+- Variante 4 bpw calibrada: https://huggingface.co/Retrieve0/Qwen3-ASR-1.7B-EXL3-Decoder/tree/main/decoder-exl3-4bpw-train-clean-100

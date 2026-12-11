@@ -2,115 +2,110 @@
 
 ## Resumen
 
-OpenThai2.1-ASR-Edge es un modelo de reconocimiento automatico del habla (ASR) para tailandes, desarrollado por iApp Technology dentro de la familia OpenThai (anteriormente OpenThaiGPT). Se trata de un modelo compacto de 33,14 millones de parametros disenado especificamente para inferencia en CPU, sin necesidad de GPU. Su objetivo es ofrecer transcripcion de audio tailandes de forma economica y desplegable en entornos con recursos limitados, como portatiles, servidores sin acelerador o dispositivos edge.
+OpenThai2.1-ASR-Edge es un modelo de reconocimiento automatico del habla (ASR) para tailandes, desarrollado por iApp Technology (el proyecto OpenThai, anteriormente OpenThaiGPT), disenado especificamente para ejecutarse en CPU sin necesidad de GPU. Con 33,14 millones de parametros, es un modelo compacto que prioriza la eficiencia sobre la escala: transcribe una hora de audio en aproximadamente 33 segundos usando 8 hilos de una CPU de servidor Intel Xeon Platinum 8468, y un MacBook Pro procesa una grabacion de 60 minutos en 21 segundos.
 
-Arquitectonicamente emplea un encoder FastConformer de 16 capas y 256 dimensiones con 4 cabezas de atencion, que produce un frame de salida cada 80 ms, combinado con dos cabezas de decodificacion: un transductor Token-and-Duration (TDT) y una cabeza CTC. El modelo fue entrenado desde pesos aleatorios sobre aproximadamente 4.500 horas de audio en tailandes y se distribuye tanto en formato NeMo (.nemo) como en grafos ONNX para ejecucion sin PyTorch.
+El modelo emplea una arquitectura FastConformer con dos cabezas de salida (un transductor TDT y una cabeza CTC) sobre un encoder de 16 capas y 256 dimensiones, con una trama de salida cada 80 ms. Se entreno desde pesos aleatorios con aproximadamente 4.500 horas de habla tailandesa y se distribuye tanto en formato NeMo (.nemo) como en grafos ONNX que no requieren PyTorch, lo que facilita su despliegue en entornos de borde y sistemas sin aceleradores.
 
-Su relevancia actual radica en que demuestra que un modelo de ASR de solo 133 MB puede alcanzar un rendimiento competitivo frente a alternativas del mismo tamano (como Typhoon ASR Edge), con un 16,45 % de tasa de error de caracteres ponderada en el leaderboard publico de ASR tailandes, y con velocidades de entre 110x y 590x tiempo real en CPU segun la configuracion.
+Su relevancia actual reside en la combinacion de tamano reducido (un unico archivo de 133 MB), consumo de memoria de unos 0,5 GB con ONNX Runtime y una tasa de error de caracteres del 16,45% ponderada en el leaderboard publico de ASR tailandes, frente al 22,70% de Typhoon ASR Edge, un modelo abierto de tamano y forma de red comparables. La licencia OpenThai Community License 1.1 permite uso comercial a organizaciones con ingresos anuales de hasta 10 millones de dolares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer (encoder de 16 capas, 256 de ancho, 4 cabezas de atencion, frame de salida cada 80 ms) con doble cabeza: TDT y CTC; clase NeMo `EncDecHybridRNNTCTCBPEModel` |
+| Arquitectura | FastConformer (encoder de 16 capas, 256 de ancho, 4 cabezas de atencion) con doble cabeza: transductor TDT y CTC; clase NeMo `EncDecHybridRNNTCTCBPEModel` |
 | Parametros totales | 33,14 millones (encoder 26,13 M, red de prediccion TDT 4,59 M, red conjunta 1,89 M, cabeza CTC 0,53 M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo no streaming; procesa utterances completas, recomendado cortar en pausas con piezas de hasta ~28-30 s) |
-| Tipos de cuantizacion | no disponible (pesos en 32 bits; se distribuye en .nemo y ONNX) |
+| Longitud de contexto | no disponible; procesa la utterance completa (no es streaming); las utilidades incluidas cortan el audio largo en pausas |
+| Tipos de cuantizacion | no disponible (pesos en 32 bits en el .nemo; grafos ONNX incluidos) |
 | Idiomas soportados | tailandes (th) |
-| Licencia | OpenThai Community License 1.0 (gratuita para investigacion y uso personal; uso comercial permitido a organizaciones con ingresos anuales de hasta 10 millones USD) |
-| Formato de pesos | .nemo (133 MB, 32 bits, ambas cabezas); ONNX (encoder 115 MB + decoder TDT 26 MB, o grafo CTC de 117 MB) |
-| Entrada | audio mono a 16 kHz, 80 bandas log-mel |
-| Salida | texto tailandes sin puntuacion; numeros escritos como palabras; palabras en ingles mayoritariamente en caracteres latinos |
-| Tokenizer | SentencePiece BPE de 2.048 piezas (tailandes, letras latinas y digitos) |
-| Memoria en inferencia | ~0,5 GB con ONNX Runtime (560 MB con TDT, 480 MB con CTC) |
+| Licencia | OpenThai Community License 1.1 (uso gratuito para investigacion y personal; comercial para organizaciones con ingresos anuales de hasta 10 M USD) |
+| Formato de pesos | .nemo (133 MB, pesos de 32 bits, ambas cabezas); ONNX (encoder 115 MB + decodificador TDT 26 MB, o grafo CTC unico de 117 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en un encoder FastConformer, una variante de Conformer optimizada para reducir el coste computacional mediante atencion con submuestreo de secuencia, que en este caso produce una representacion cada 80 ms. Sobre el encoder se montan dos cabezas de salida independientes: un transductor Token-and-Duration (TDT), que modela conjuntamente tokens y duraciones para acelerar la decodificacion, y una cabeza CTC, mas rapida pero ligeramente menos precisa. El modelo no es de tipo streaming: procesa utterances completas, por lo que para audio largo se recomienda segmentar en pausas.
+El modelo se basa en un encoder FastConformer de 16 capas, 256 dimensiones y 4 cabezas de atencion, que genera una trama de salida cada 80 ms. Sobre el encoder se montan dos cabezas: un transductor Token-and-Duration (TDT) y una cabeza CTC, lo que permite elegir entre mayor precision (TDT) o mayor velocidad (CTC, aproximadamente 1,7 veces mas rapido con una precision ligeramente inferior). El modelo procesa utterances completas y no esta disenado para streaming; para audio de cualquier duracion se incluyen scripts que cortan la grabacion en pausas y unen los textos resultantes.
 
-El entrenamiento se realizo desde pesos aleatorios (no es un fine-tuning de un modelo previo) sobre aproximadamente 4.500 horas de audio en tailandes. La model card no detalla la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables directamente a un modelo ASR). La innovacion tecnica principal es la combinacion de doble cabeza en un modelo extremadamente compacto, junto con la exportacion a ONNX Runtime que permite ejecucion sin PyTorch y un runner ligero que solo requiere NumPy, ONNX Runtime, SentencePiece y soundfile. En las 900 clips de desarrollo usadas para seleccion de modelo, la tasa de error con ONNX iguala a la decodificacion con NeMo (9,41 con TDT, 10,40-10,43 con CTC).
+El entrenamiento partio de pesos aleatorios y utilizo aproximadamente 4.500 horas de habla tailandesa. La model card no detalla la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables de forma directa en ASR). El tokenizador es un SentencePiece BPE de 2.048 piezas que cubre caracteres tailandeses, letras latinas y digitos. La entrada es audio mono a 16 kHz con 80 bandas log-mel, y la salida es texto tailandes sin puntuacion, con numeros escritos como palabras y terminos en ingles mayoritariamente en caracteres latinos.
 
 ## Capacidades
 
 - Transcripcion de voz a texto en tailandes a partir de audio mono a 16 kHz.
-- Dos modos de decodificacion: TDT (mayor precision) y CTC (aproximadamente 1,7x mas rapido, algo menos preciso).
-- Procesamiento de audio de cualquier duracion mediante segmentacion en pausas con los scripts incluidos (`transcribe.py`).
-- Ejecucion en CPU sin GPU, con soporte para multiples hilos y procesamiento paralelo por nucleo.
-- Inferencia sin PyTorch mediante ONNX Runtime (solo NumPy, ONNX Runtime, SentencePiece y soundfile).
-- Manejo de mezcla de tailandes con palabras en ingles (estas ultimas mayoritariamente en caracteres latinos).
-- Salida de texto sin puntuacion y con numeros escritos como palabras.
-- No soporta tool calling, function calling, agentes ni vision (es un modelo puramente ASR).
-- No es un modelo streaming: no permite transcripcion en tiempo real incremental.
+- Decodificacion dual: cabeza TDT (mayor precision) y cabeza CTC (mayor velocidad).
+- Ejecucion en CPU sin GPU, con soporte para ONNX Runtime sin dependencia de PyTorch.
+- Procesamiento de audio de cualquier duracion mediante corte en pausas y union de textos (script `transcribe.py`).
+- Manejo de variedades dialectales, incluido el dialecto isan (5,58% de CER en el conjunto de evaluacion correspondiente).
+- Reconocimiento de habla leida, videos en linea, programas de television y reuniones con microfonos cercanos y lejanos.
+- Soporte de numeros escritos como palabras y terminos en ingles en caracteres latinos.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo puramente ASR).
+- No dispone de modo thinking, vision ni audio mas alla de la transcripcion.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y actas: el modelo puede procesar grabaciones de reuniones con microfonos cercanos (21,17 % CER) o lejanos (56,19 % CER) y generar texto tailandes util para actas o busquedas, usando `transcribe.py` para segmentar el audio largo en pausas.
-- Subtitulado de videos y contenido online: con un CER del 12,60 % en GigaSpeech 2, es adecuado para generar subtitulos de videos tailandeses en plataformas, ejecutandose en CPU de servidor a 110x-590x tiempo real.
-- Atencion al cliente y centros de llamadas: transcripcion de grabaciones de llamadas para analisis de calidad, mineria de texto y cumplimiento, desplegable en servidores sin GPU a bajo coste.
-- Investigacion linguistica y dialectologia: el modelo muestra buen rendimiento en dialecto isan (5,58 % CER) y en habla leida (FLEURS 7,21 %), lo que lo hace util para corpus y estudios del tailandes y sus variantes.
-- Despliegue en dispositivos edge y portatiles: con 133 MB y ~0,5 GB de memoria, puede ejecutarse en un MacBook Pro (transcribe 60 minutos en 21 segundos) o en portatiles sin GPU para transcripcion personal o de campo.
-- Accesibilidad y dictado: integracion en aplicaciones de dictado o lectura de subtitulos para personas con discapacidad auditiva, aprovechando la ejecucion local sin dependencia de servicios en la nube.
-- Procesamiento por lotes en servidores CPU: con ONNX Runtime y una clip por nucleo, alcanza 590x tiempo real en 8 nucleos, adecuado para pipelines masivos de transcripcion de archivos de audio.
+- Transcripcion de reuniones corporativas: el modelo maneja grabaciones de reuniones con microfonos cercanos (21,17% CER) y, con microfonos lejanos, un 56,19% CER; adecuado para actas automaticas en entornos controlados con CPU de servidor a 110x tiempo real.
+- Subtitulado de videos en linea y programas de television: con un 8,06% CER en TVSpeech y 12,60% en GigaSpeech 2, puede generar subtitulos en tailandes de forma local sin GPU, integrable en pipelines de postproduccion.
+- Transcripcion de contenido educativo y habla leida: el 7,21% CER en FLEURS lo hace adecuado para digitalizar audiolibros, clases grabadas y material formativo en tailandes.
+- Procesamiento de dialecto isan: con un 5,58% CER en el conjunto isan, cubre una necesidad poco atendida por modelos genericos, util para servicios publicos y medios regionales.
+- Despliegue en dispositivos de borde y portatiles: al ocupar unos 0,5 GB de memoria con ONNX Runtime y no requerir GPU, puede ejecutarse en un MacBook Pro (60 minutos en 21 segundos) para transcripcion local y privada.
+- Procesamiento por lotes a gran escala en servidores CPU: con 590x tiempo real en 8 nucleos usando ONNX Runtime y una clip por nucleo, es viable para archivar y transcribir grandes volumenes de audio sin coste de GPU.
+- Atencion al cliente y centros de contacto: transcripcion de llamadas grabadas para analitica y control de calidad, siempre que la calidad del microfono sea razonable (evitar escenarios de microfono lejano).
 
 ## Benchmarks y rendimiento
 
-Tasa de error de caracteres (CER, % de caracteres incorrectos) segun el metodo del leaderboard publico de ASR tailandes, medido por el autor:
+Tasa de error de caracteres (CER, porcentaje de caracteres erroneos) segun el metodo del leaderboard publico de ASR tailandes, medido por el autor:
 
-| Grupo de test | OpenThai2.1 ASR Edge | Typhoon ASR Edge |
+| Conjunto de evaluacion | OpenThai2.1 ASR Edge | Typhoon ASR Edge |
 |---|---|---|
 | FLEURS | 7,21 | no disponible |
-| Isan (dialecto) | 5,58 | no disponible |
-| TVSpeech | 8,06 | nivel similar |
+| Isan | 5,58 | no disponible |
+| TVSpeech | 8,06 | no disponible |
 | GigaSpeech 2 | 12,60 | no disponible |
-| Reuniones, microfonos cercanos | 21,17 | no disponible |
-| Reuniones, microfonos lejanos | 56,19 | no disponible |
+| Reuniones, microfono cercano | 21,17 | no disponible |
+| Reuniones, microfono lejano | 56,19 | no disponible |
 | Promedio ponderado | 16,45 | 22,70 |
 
-Rendimiento en CPU (Intel Xeon Platinum 8468, 8 hilos, una clip a la vez):
+Rendimiento en CPU (Intel Xeon Platinum 8468):
 
 | Configuracion | Velocidad |
 |---|---|
-| Cabeza TDT (NeMo) | 110x tiempo real |
-| Cabeza CTC (NeMo) | 185x tiempo real |
+| 8 hilos, una clip a la vez, cabeza TDT | 110x tiempo real |
+| 8 hilos, una clip a la vez, cabeza CTC | 185x tiempo real |
 | ONNX Runtime, una clip por nucleo, 8 nucleos | 590x tiempo real |
 
-En las 900 clips de desarrollo: CER de 9,41 con TDT (NeMo y ONNX) y 10,40-10,43 con CTC (NeMo y ONNX).
+Memoria: aproximadamente 560 MB con cabeza TDT y 480 MB con cabeza CTC usando ONNX Runtime. En el conjunto de desarrollo de 900 clips, la tasa de error con ONNX iguala la decodificacion NeMo (9,41% con TDT, 10,40-10,43% con CTC).
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo esta disenado para CPU. Memoria RAM estimada de ~0,5 GB con ONNX Runtime (560 MB con TDT, 480 MB con CTC).
-- GPU recomendadas: no necesarias. El modelo no requiere GPU; la model card no reporta cifras de inferencia en GPU.
-- Cabe en cualquier equipo consumer: portatiles, MacBook Pro (Apple silicon), servidores CPU. El modelo completo es un archivo de 133 MB.
-- Opciones de despliegue: NeMo Speech (version 3.1.0, commit `cf724ac`) con PyTorch 2.13.0 CPU; ONNX Runtime con el runner `onnx/edge_onnx.py` (solo NumPy, ONNX Runtime, SentencePiece y soundfile); script `transcribe.py` para audio de cualquier duracion y frecuencia de muestreo.
-- Latencia y throughput: 110x tiempo real con TDT y 185x con CTC en 8 hilos de Xeon Platinum 8468; 590x tiempo real con ONNX Runtime y una clip por nucleo en 8 nucleos; 60 minutos de audio en 21 segundos en un MacBook Pro.
+- VRAM: no aplica; el modelo esta disenado para CPU. Memoria RAM estimada de unos 0,5 GB con ONNX Runtime (560 MB con TDT, 480 MB con CTC).
+- GPU recomendadas: no requiere GPU; no se han publicado requisitos de GPU.
+- Cabe en cualquier equipo consumer: portatiles Apple silicon (MacBook Pro transcribe 60 minutos en 21 segundos), CPUs de escritorio y servidores sin acelerador.
+- Opciones de despliegue: NeMo Speech (version 3.1.0, commit `cf724ac`) con PyTorch CPU; ONNX Runtime con el runner `onnx/edge_onnx.py` (solo requiere NumPy, ONNX Runtime, SentencePiece y soundfile); scripts `transcribe.py` para audio largo.
+- Latencia y throughput: 110x tiempo real con TDT y 185x con CTC en 8 hilos de Xeon Platinum 8468; 590x tiempo real con ONNX Runtime en 8 nucleos con una clip por nucleo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | CER ponderado (leaderboard tailandes) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | CER ponderado (leaderboard tailandes) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenThai2.1 ASR Edge | 33,14 M | audio 16 kHz, no streaming | 16,45 % | OpenThai Community License 1.0 | Hugging Face (NeMo + ONNX) |
-| Typhoon ASR Edge | mismo tamano y forma de red (segun la model card) | no disponible | 22,70 % | no disponible | arXiv 2611.39339, modelo abierto |
+| OpenThai2.1 ASR Edge | 33,14 M | utterance completa (no streaming) | 16,45% | OpenThai Community License 1.1 | Hugging Face (iapp) |
+| Typhoon ASR Edge | tamano y forma de red comparables (segun el autor) | no disponible | 22,70% | no disponible | arXiv 2611.39339 (referencia del autor) |
+| Otros modelos ASR tailandeses | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El autor indica que la diferencia de rendimiento frente a Typhoon ASR Edge proviene de reuniones, dialecto isan, habla leida y video online, mientras que en programas de television ambos estan a la par y corren a la misma velocidad. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+Segun el autor, la diferencia frente a Typhoon ASR Edge se concentra en reuniones, dialecto isan, habla leida y video en linea; en programas de television ambos modelos estan igualados y corren a la misma velocidad.
 
 ## Limitaciones y advertencias
 
 - Solo soporta tailandes; no es multilingue.
-- No es un modelo streaming: no permite transcripcion incremental en tiempo real.
-- Rendimiento muy degradado en reuniones con microfonos lejanos (56,19 % CER), lo que limita su uso en entornos con ruido o distancia.
-- La salida no incluye puntuacion y los numeros se escriben como palabras, lo que puede requerir postprocesado para ciertos usos.
-- Riesgo de alucinacion y errores en audio con ruido, acentos no representados en el entrenamiento o vocabulario tecnico fuera del dominio.
-- Sesgos potenciales derivados de la composicion del corpus de entrenamiento (no detallada en la model card).
-- Licencia OpenThai Community License 1.0: uso comercial limitado a organizaciones con ingresos anuales de hasta 10 millones USD; por encima se requiere licencia adicional.
-- Para audio de mas de ~30 s es necesario segmentar en pausas con los scripts incluidos; el modelo no gestiona utterances largas de forma nativa.
-- La model card no detalla la composicion del dataset de entrenamiento ni posibles sesgos demograficos o dialectales.
+- No es un modelo de streaming: procesa utterances completas y requiere corte previo del audio largo.
+- La salida no incluye puntuacion; los numeros se escriben como palabras.
+- Rendimiento muy degradado con microfonos lejanos (56,19% CER), lo que limita su uso en salas sin microfonos adecuados.
+- Riesgo de alucinacion y errores en nombres propios, terminos tecnicos y audio con ruido o solapamiento de hablantes; no se han publicado evaluaciones de sesgo.
+- Licencia OpenThai Community License 1.1: uso comercial limitado a organizaciones con ingresos anuales de hasta 10 millones de dolares; por encima de ese umbral se requiere licencia adicional.
+- Entrenado con unas 4.500 horas de habla tailandesa; la model card no detalla la composicion del dataset ni posibles sesgos demograficos o dialectales.
+- Requiere audio mono a 16 kHz; las herramientas incluidas gestionan el remuestreo y el corte, pero la integracion en produccion debe validarse con datos propios.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205
-- Paper de Typhoon ASR Edge (referencia comparativa): https://arxiv.org/abs/2611.39339
-- Repositorio NeMo Speech (commit de referencia): https://github.com/NVIDIA-NeMo/Speech/tree/cf724ac337d1ebc7d0dda1e23fb80916f52927a5
-- Assets de la model card: https://huggingface.co/datasets/iapp/OpenThai2.0-model-card-assets
-- Script de transcripcion incluido en el repo: `transcribe.py` (descargable via `hf download`)
-- Runner ONNX incluido en el repo: `onnx/edge_onnx.py`
+- Modelo en Hugging Face: https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205
+- Paper de referencia Typhoon ASR Edge: https://arxiv.org/abs/2611.39339
+- Repositorio NeMo Speech (NVIDIA): https://github.com/NVIDIA-NeMo/Speech
+- Proyecto OpenThai (anteriormente OpenThaiGPT): no disponible en la informacion proporcionada
+- Web de iApp Technology: no disponible en la informacion proporcionada

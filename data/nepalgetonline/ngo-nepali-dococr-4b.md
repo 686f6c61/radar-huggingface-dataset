@@ -2,120 +2,117 @@
 
 ## Resumen
 
-ngo-nepali-dococr-4b es un modelo de vision-lenguaje especializado en OCR y extraccion de informacion estructurada de documentos nepaleses, desarrollado por Nepal Get Online. Se trata de un fine-tune mediante LoRA sobre Qwen/Qwen3-VL-4B-Instruct, con la torre de vision congelada, orientado a un nicho muy concreto: facturas IRD con IVA (VAT) de Nepal, recibos termicos de TPV, menus bilingues nepalí/ingles a dos columnas y avisos publicos. El modelo opera en dos modos: transcripcion completa de pagina a Markdown limpio (OCR_MD) y extraccion de un objeto JSON estricto con campos fiscales (EXTRACT_IRD_JSON).
+ngo-nepali-dococr-4b es un modelo de visión-lenguaje especializado en OCR y extracción de información de documentos nepaleses, desarrollado por Nepal Get Online. Se trata de un fine-tune mediante LoRA del modelo Qwen/Qwen3-VL-4B-Instruct, orientado a digitalizar y estructurar el papeleo que manejan habitualmente las empresas nepalesas: facturas A4 con IVA del IRD (Inland Revenue Department), recibos térmicos de TPV, menús a dos columnas en nepalí e inglés y avisos públicos.
 
-La relevancia del modelo reside en su especializacion extrema en un dominio poco cubierto: documentos con escritura devanagari, digitos en devanagari, fechas del calendario Bikram Sambat y estructura fiscal nepalesa (PAN, IVA del 13%). Frente al modelo base y a alternativas de OCR generico, el fine-tune mejora drasticamente la fidelidad de transcripcion y la extraccion de campos fiscales, con una tasa de error de caracteres (CER) de 0,0083 frente a 0,1489 del base.
+El modelo resuelve un problema concreto: no basta con transcribir el texto de una factura, sino que el usuario (típicamente un contador) necesita campos estructurados como el PAN (número de identificación fiscal), el importe del IVA al 13 % y el total. El modelo base leía el texto razonablemente pero fallaba estrepitosamente en los campos numéricos clave, mientras que este fine-tune ofrece dos modos de salida: Markdown limpio de la página completa (`OCR_MD`) o un objeto JSON estricto con los campos de la factura (`EXTRACT_IRD_JSON`).
 
-Con 4.437.815.808 parametros totales (aproximadamente 4,4 mil millones), el modelo se distribuye en safetensors bf16, GGUF (Q4_K_M y Q8_0) y MLX (4-bit y 8-bit), bajo licencia Apache 2.0. Su tamano lo hace desplegable en hardware de consumo y en Apple Silicon, lo que facilita su adopcion en entornos con recursos limitados.
+Con 4.437.815.808 parámetros, licencia Apache-2.0 y soporte para nepalí (devanagari) e inglés, el modelo se distribuye en tres formatos (safetensors bf16, GGUF con proyector de visión y MLX), lo que facilita su despliegue tanto en servidores como en Apple Silicon. Su relevancia radica en cubrir un nicho escasamente atendido —el OCR de documentos administrativos nepaleses— con métricas publicadas y una licencia permisiva para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje (Qwen3-VL) con fine-tune LoRA y torre de vision congelada |
+| Arquitectura | Transformer multimodal vision-lenguaje (Qwen3-VL), fine-tune LoRA |
 | Parametros totales | 4.437.815.808 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | bf16 (safetensors), GGUF Q4_K_M y Q8_0, MLX 4-bit y 8-bit |
-| Idiomas soportados | nepalí (devanagari) e ingles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16, 2 shards), GGUF (con proyector de vision mmproj f16), MLX |
+| Longitud de contexto | no disponible (presupuesto de imagen de ~1.280 tokens de visión por página) |
+| Tipos de cuantizacion | bf16, GGUF Q4_K_M, GGUF Q8_0, MLX 4-bit, MLX 8-bit |
+| Idiomas soportados | nepalí (devanagari), inglés |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors, GGUF (+ mmproj), MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-VL-4B-Instruct, un transformer multimodal de vision-lenguaje, y se ajusta mediante LoRA manteniendo congelada la torre de vision. Esto implica que la adaptacion se concentra en el componente de lenguaje y en la alineacion con las tareas de OCR y extraccion, preservando las capacidades visuales preentrenadas del modelo base. El nombre interno durante el entrenamiento fue TodsAI-Nepali-DocOCR-4B v1, que aun aparece en los prompts de sistema.
+El modelo parte de Qwen3-VL-4B-Instruct, un transformer multimodal que combina una torre de visión con un modelo de lenguaje. El fine-tune se realizó con LoRA de rango 16 y α=32 sobre las 7 proyecciones del modelo de lenguaje, con dropout 0.05, lo que supone 33,03 millones de parámetros entrenables (0,744 % del total). La torre de visión permaneció congelada durante todo el entrenamiento.
 
-El entrenamiento se orienta a cuatro tipos documentales: facturas A4 IRD con IVA, recibos termicos de TPV, menus bilingues a dos columnas y avisos publicos. Las imagenes se limitaron a aproximadamente 1.280 tokens de vision (max_pixels = 1.003.520), por lo que se recomienda redimensionar escaneos grandes a ese presupuesto para reproducir el comportamiento del benchmark. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo se evalua sobre un conjunto held-out de 40 paginas (10 por tipo documental) del set eval_synth_120, con verificacion de solapamiento mediante hash de contenido, PAN, numero de factura y nombre de proveedor.
+Los datos de entrenamiento son 1.500 páginas sintéticas (375 por cada tipo de documento) renderizadas con un generador propio a partir de HTML con fuentes devanagari de licencia OFL, degradadas con efectos de desvanecimiento térmico, sombras, inclinación y compresión JPEG, generando 3.000 ejemplos supervisados. No se usaron datasets de documentos de terceros. El entrenamiento se llevó a cabo con `mlx_vlm.train` 0.8.3 durante 1.200 iteraciones (300 pasos de optimizador), con LR 1,5e-4 con decaimiento coseno hasta 1e-5 y pérdida calculada solo sobre las completaciones. Se ejecutó en una Apple M5 Max de 128 GB con un pico de memoria de 15,93 GB, alcanzando una pérdida de validación de 0,00314 y una precisión de token del 99,92 % en el paso final.
 
 ## Capacidades
 
-- Transcripcion OCR completa de documentos nepalieses e ingleses a Markdown limpio, preservando escritura devanagari, digitos en devanagari y fechas Bikram Sambat.
-- Preservacion de tablas como tablas GFM validas en el modo OCR_MD.
-- Extraccion de informacion estructurada en JSON estricto en el modo EXTRACT_IRD_JSON, con campos como document_type, vendor_name, pan_number, invoice_number, date_bs, items, subtotal, vat_amount y grand_total.
-- Manejo de valores ausentes mediante null, con instruccion explicita de no alucinar valores.
-- Procesamiento de facturas fiscales nepalesas con calculo de IVA del 13%.
-- Lectura de recibos termicos de TPV y menus bilingues a dos columnas.
-- Soporte de imagenes de entrada junto con texto (pipeline image-text-to-text).
-- Capacidades multilingues limitadas a nepalí (devanagari) e ingles.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, razonamiento multi-paso, audio ni modo thinking.
+- OCR de página completa en Markdown limpio, conservando dígitos devanagari, fechas en Bikram Sambat y tablas como tablas GFM.
+- Extracción estructurada en JSON estricto de facturas IRD: PAN, número de factura, fecha BS, líneas de detalle, importe imponible, IVA del 13 % y total general; los campos ausentes se devuelven como `null`.
+- Procesamiento de cuatro tipos de documento: facturas A4 con IVA del IRD, recibos térmicos de TPV, menús a dos columnas en inglés y nepalí, y avisos públicos.
+- Capacidad bilingüe nepalí-inglés, incluyendo texto mixto en un mismo documento.
+- Sin bucles de repetición en las 40 páginas de prueba (0,00 %).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Digitalizacion de facturas IRD con IVA: el modelo extrae en JSON estricto el PAN del vendedor y comprador, numero de factura, fecha BS, lineas de detalle, base imponible, IVA del 13% y total, lo que permite alimentar sistemas contables nepaleses sin transcripcion manual.
-- Automatizacion de contabilidad para pymes nepalesas: a partir de lotes de facturas A4 escaneadas, el modo EXTRACT_IRD_JSON genera registros estructurados listos para conciliacion, aprovechando la precision del 90% en PAN, IVA y total en facturas A4.
-- Procesamiento de recibos de TPV: el modelo alcanza precision del 100% en IVA y total en recibos termicos, adecuado para capturar gastos de tickets de compra en flujos de reembolso o auditoria.
-- Digitalizacion de menus de restaurante: el modo OCR_MD conserva la estructura de tablas a dos columnas en nepalí e ingles, util para plataformas de pedidos, traduccion de menus o catalogos gastronomicos.
-- Archivado y busqueda de avisos publicos: la transcripcion a Markdown con CER de 0,0178 en avisos publicos permite indexar documentos oficiales para busqueda textual y cumplimiento normativo.
-- Extraccion de datos para cumplimiento fiscal: la salida JSON con campos fiscales verificados aritmeticamente facilita la generacion de informes de IVA y la validacion de documentos ante la autoridad tributaria nepalesa (IRD).
-- Despliegue en dispositivos Apple Silicon: la variante MLX 4-bit (2,9 GB) permite ejecutar OCR y extraccion en un Mac con M5 Max a 166,3 tok/s, habilitando procesamiento local sin enviar documentos fiscales a la nube.
+- Digitalización de facturas de IVA para contabilidad: el modelo recibe la imagen de una factura A4 del IRD y devuelve un JSON con PAN, base imponible, IVA al 13 % y total, listo para volcar en un ERP o en una hoja de cálculo sin transcripción manual.
+- Automatización de la declaración fiscal: al extraer el PAN y los importes exactos (95 % de acierto en IVA y total sobre las páginas de prueba), reduce la intervención del contador a la validación de excepciones.
+- Procesamiento de recibos térmicos de TPV: los recibos degradados por el papel térmico se manejan gracias al entrenamiento con aumentación específica (desvanecimiento térmico, sombras, inclinación), permitiendo conciliar ventas diarias de pequeños comercios.
+- Digitalización de menús de restaurante: el modo `OCR_MD` preserva la estructura a dos columnas y las tablas GFM, útil para publicar cartas en webs o apps de pedidos con texto bilingüe.
+- Archivo y búsqueda de avisos públicos: la transcripción a Markdown con fechas en Bikram Sambat facilita indexar y buscar avisos oficiales nepaleses en un repositorio documental.
+- Extracción de datos en pipelines batch: al distribuirse en GGUF Q4_K_M y MLX 4-bit (2,9 GB), puede ejecutarse en hardware modesto para procesar lotes de documentos sin depender de GPUs de datacenter.
+- Validación cruzada de documentos: la salida JSON con campos `null` para datos ausentes permite detectar facturas incompletas antes de registrarlas.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 40 paginas held-out (10 por tipo documental), mismo codigo de evaluacion para todos los modelos:
+Evaluación sobre 40 páginas sintéticas reservadas (10 por tipo de documento), sin solapamiento con el entrenamiento verificado por hash de contenido, PAN, número de factura y nombre del proveedor.
 
-| Modelo | Tamano | Word F1 | CER | Table F1 | IRD JSON field F1 | PAN | VAT | Grand total | Loops |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| himalaya-ai/himalaya-ocr-0.96b | 1,8 GB | 0,8113 | 0,1709 | 0,0000 | 0,0000 | 0,0% | 0,0% | 0,0% | 2,50% |
-| Base Qwen3-VL-4B-Instruct | 8,3 GB | 0,7876 | 0,1489 | 0,7218 | 0,4143 | 50,0% | 0,0% | 0,0% | 0,00% |
-| ngo-nepali-dococr-4b (bf16) | 8,3 GB | 0,9769 | 0,0083 | 0,9466 | 0,9086 | 85,0% | 95,0% | 95,0% | 0,00% |
-| ngo-nepali-dococr-4b (MLX 4-bit) | 2,9 GB | 0,9706 | 0,0112 | 0,9412 | 0,8897 | 85,0% | 85,0% | 85,0% | 0,00% |
+**Lectura de la página** (Word F1 mayor es mejor; CER y bucles menor es mejor)
 
-Desglose por tipo documental (bf16):
+| Modelo | Word F1 | CER | Bucles |
+|---|---:|---:|---:|
+| Ours bf16 | 0,9769 | 0,0083 | 0,00 % |
+| Ours MLX 4-bit | 0,9706 | 0,0112 | 0,00 % |
+| Base (Qwen3-VL-4B-Instruct) | 0,7876 | 0,1489 | 0,00 % |
+| Himalaya AI (himalaya-ocr-0.96b) | 0,8113 | 0,1709 | 2,50 % |
 
-| Documento (10 paginas) | Modelo | Word F1 | CER | Table F1 | JSON F1 |
-|---|---|---:|---:|---:|---:|
-| Factura A4 IRD | Himalaya AI | 0,7522 | 0,3334 | 0,0000 | 0,0000 |
-| | Base | 0,7333 | 0,3098 | 0,8645 | 0,6140 |
-| | ngo-nepali-dococr-4b | 0,9768 | 0,0080 | 0,9173 | 0,8821 |
-| Recibo termico TPV | Himalaya AI | 0,7544 | 0,1532 | 0,0000 | 0,0000 |
-| | Base | 0,7587 | 0,1411 | 0,7561 | 0,5722 |
-| | ngo-nepali-dococr-4b | 0,9942 | 0,0020 | 1,0000 | 0,9584 |
-| Menu bilingue dos columnas | Himalaya AI | 0,7952 | 0,1396 | 0,0000 | 0,0000 |
-| | Base | 0,8748 | 0,0514 | 0,5447 | 0,1720 |
-| | ngo-nepali-dococr-4b | 0,9858 | 0,0055 | 0,9225 | 0,8739 |
-| Aviso publico | Himalaya AI | 0,9434 | 0,0574 | no aplica | 0,0000 |
-| | Base | 0,7837 | 0,0932 | no aplica | 0,2991 |
-| | ngo-nepali-dococr-4b | 0,9510 | 0,0178 | no aplica | 0,9200 |
+**Salida estructurada** (F1 mayor es mejor)
 
-Notas: himalaya-ocr-0.96b es un modelo de OCR de texto plano que no produce tablas ni JSON, por lo que sus ceros en esas columnas son por diseno. En recibos termicos el modelo bf16 acerto IVA y total en 10/10 paginas; en facturas A4 IRD, PAN, IVA y total al 90% cada uno.
+| Modelo | Table F1 | JSON F1 |
+|---|---:|---:|
+| Ours bf16 | 0,9466 | 0,9086 |
+| Ours MLX 4-bit | 0,9412 | 0,8897 |
+| Base | 0,7218 | 0,4143 |
+| Himalaya AI | 0,0000 | 0,0000 |
+
+**Campos de factura IRD exactos** (porcentaje de páginas)
+
+| Modelo | PAN | IVA | Total general |
+|---|---:|---:|---:|
+| Ours bf16 | 85,0 % | 95,0 % | 95,0 % |
+| Ours MLX 4-bit | 85,0 % | 85,0 % | 85,0 % |
+| Base | 50,0 % | 0,0 % | 0,0 % |
+| Himalaya AI | 0,0 % | 0,0 % | 0,0 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada en bf16: aproximadamente 8,3 GB de pesos, mas overhead de activaciones y procesador de vision; se recomienda 12-16 GB para inferencia comoda.
-- VRAM estimada en GGUF Q4_K_M: 2,3 GB de pesos mas 797 MB del proyector de vision, aproximadamente 3,1 GB totales.
-- VRAM estimada en GGUF Q8_0: 4,0 GB de pesos mas 797 MB del proyector, aproximadamente 4,8 GB totales.
-- MLX 4-bit: 2,9 GB; MLX 8-bit: 4,8 GB.
-- GPU recomendadas: A100 o H100 para bf16 en produccion; RTX 4090 o RTX 3090 para bf16 con holgura; GPU de consumo con 8 GB o mas para Q4_K_M.
-- Cabe en GPU de consumo: si, en cuantizaciones Q4_K_M y MLX 4-bit; bf16 requiere al menos 12 GB.
-- Opciones de despliegue: transformers (AutoModelForImageTextToText), llama.cpp mediante llama-mtmd-cli para GGUF, mlx-vlm para MLX, y endpoints compatibles segun los tags del repositorio.
-- Throughput medido: 166,3 tok/s en MLX 4-bit y 103,3 tok/s en MLX 8-bit sobre Apple M5 Max.
-- Para facturas A4 contables se recomienda 8-bit MLX o GGUF Q8_0, ya que el 4-bit MLX pierde precision en facturas A4 (PAN 80%, IVA 70%, total 70%) aunque mantiene 100% en IVA y total de recibos termicos.
+- VRAM estimada: 8,3 GB en bf16; aproximadamente 2,9 GB en MLX 4-bit; GGUF Q4_K_M y Q8_0 disponibles para `llama.cpp`.
+- GPU recomendadas: cualquier GPU con al menos 12 GB de VRAM para bf16 (RTX 3090, RTX 4090, A100, H100); para cuantizaciones de 4 bits basta con 6-8 GB.
+- Cabe en GPU de consumo: sí, en RTX 3060 de 12 GB o superiores con bf16, y en GPUs de 8 GB con cuantización Q4_K_M.
+- Opciones de despliegue: Transformers (safetensors), `llama.cpp` (GGUF + mmproj), MLX en Apple Silicon. vLLM, Ollama y TGI no se mencionan en la información disponible.
+- Latencia y throughput: no disponibles. El entrenamiento usó un presupuesto de ~1.280 tokens de visión por página (`max_pixels = 1.003.520`), lo que da una idea del coste de preprocesado por imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Word F1 | CER | JSON F1 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| ngo-nepali-dococr-4b | 4,4 B | no disponible | 0,9769 | 0,0083 | 0,9086 | Apache 2.0 | Hugging Face (safetensors, GGUF, MLX) |
-| Qwen3-VL-4B-Instruct (base) | 4 B aprox. | no disponible | 0,7876 | 0,1489 | 0,4143 | no disponible en la informacion | Hugging Face |
-| himalaya-ai/himalaya-ocr-0.96b | 0,96 B | no disponible | 0,8113 | 0,1709 | 0,0000 (no soporta JSON) | no disponible en la informacion | Hugging Face |
+| Modelo | Parámetros | Contexto | Word F1 | JSON F1 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ngo-nepali-dococr-4b | 4,44 B | no disponible | 0,9769 | 0,9086 | Apache-2.0 | HF (safetensors, GGUF, MLX) |
+| Qwen3-VL-4B-Instruct (base) | ~4 B | no disponible | 0,7876 | 0,4143 | Apache-2.0 | HF |
+| himalaya-ocr-0.96b | ~0,96 B | no disponible | 0,8113 | 0,0000 | no disponible | HF |
 
-El fine-tune supera al modelo base en Word F1, CER, Table F1 y extraccion JSON, y a himalaya-ocr-0.96b en fidelidad de transcripcion, ademas de ofrecer salida estructurada que el modelo de 0,96 B no contempla. La comparacion con otros modelos especializados en OCR nepalí no esta disponible en la informacion proporcionada.
+El modelo base es la referencia directa: mismo tamaño y licencia, pero sin especialización en documentos nepaleses y con un 0 % de acierto exacto en el IVA. Himalaya AI es el OCR nepalí público más cercano, pero es un modelo de texto plano que no genera tablas ni JSON.
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en cuatro tipos documentales nepaleses; su rendimiento fuera de ese dominio (documentos de otros paises, otras lenguas o formatos no vistos) no esta validado.
-- Riesgo de alucinacion en campos ausentes: aunque el prompt instruye usar null, la extraccion JSON puede inventar valores si la imagen es de baja calidad o el campo no es legible.
-- El modo 4-bit MLX pierde precision notable en facturas A4 (PAN 80%, IVA 70%, total 70%); para documentos fiscales A4 se debe usar 8-bit o bf16.
-- Las imagenes deben redimensionarse a aproximadamente 1.280 tokens de vision (max_pixels = 1.003.520) para reproducir el comportamiento del benchmark; escaneos de mayor resolucion pueden degradar resultados.
-- Los prompts de sistema y usuario deben usarse tal cual se documentan, ya que son los empleados en entrenamiento; variaciones pueden alterar la salida.
-- Idiomas limitados a nepalí (devanagari) e ingles; no se documenta soporte de otras lenguas.
-- No se dispone de informacion sobre sesgos, contexto maximo ni comportamiento en conversaciones multi-turno.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda validar la precision fiscal en produccion antes de automatizar declaraciones de IVA.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que la validacion por parte de la comunidad es practicamente inexistente.
+- Todas las páginas de evaluación son sintéticas, generadas por el propio equipo. Los autores advierten de que los resultados en facturas fotografiadas reales serán previsiblemente inferiores hasta que publiquen su conjunto de prueba con escaneos reales.
+- El acierto exacto en PAN es del 85 %, inferior al de IVA y total (95 %); los campos de identificación fiscal requieren validación adicional en producción.
+- En MLX 4-bit, el acierto exacto de IVA y total baja al 85 %, diez puntos por debajo de bf16.
+- El modelo solo cubre nepalí e inglés; no se ha evaluado su robustez en otros idiomas ni en documentos no nepaleses.
+- Riesgo de alucinación en campos ausentes: aunque el diseño devuelve `null` para campos que faltan, no se han publicado métricas específicas de falsos positivos en campos vacíos.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- La licencia Apache-2.0 permite uso comercial, pero la model card no detalla restricciones adicionales sobre los datos de entrenamiento sintéticos.
+- El nombre interno `TodsAI-Nepali-DocOCR-4B v1` aparece en los system prompts del modelo, lo que puede filtrarse en las salidas si no se controla.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nepalgetonline/ngo-nepali-dococr-4b
+- Perfil del autor en Hugging Face: https://huggingface.co/nepalgetonline
+- Benchmark y leaderboard en vivo: https://nepalgetonline.com/nepali-ai/
+- Sitio de Nepal Get Online: https://nepalgetonline.com
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
-- Modelo comparado himalaya-ai/himalaya-ocr-0.96b: https://huggingface.co/himalaya-ai/himalaya-ocr-0.96b
-- No se han encontrado en la informacion disponible papers, blogs, repositorios o demos adicionales.
+- Modelo comparado Himalaya AI: https://huggingface.co/himalaya-ai/himalaya-ocr-0.96b

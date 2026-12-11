@@ -2,49 +2,50 @@
 
 ## Resumen
 
-`Phoonnx/styletts2-kokoro-v1.1-zh` es un paquete de pesos en formato ONNX del modelo de síntesis de voz StyleTTS2, extraído del repositorio agregador `Phoonnx/phoonnx-styletts2` y empaquetado para su uso con la librería `phoonnx`. No es un modelo entrenado desde cero por el autor del repositorio: es una conversión y distribución de los checkpoints de la familia Kokoro v1.1 para la variante china (`zh`), organizados con la estructura de rutas original del repositorio fuente.
+styletts2-kokoro-v1.1-zh es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura StyleTTS2, derivado de hexgrad/Kokoro-82M-v1.1-zh y empaquetado por Phoonnx en formato ONNX para su uso con la libreria phoonnx. El modelo original lo desarrollo hexgrad; Phoonnx se limita a la conversion y al empaquetado para su ecosistema de inferencia. Resuelve la necesidad de disponer de un TTS ligero, multilingue (ingles britanico, ingles estadounidense y chino) y ejecutable en entornos con recursos limitados, con una huella de repositorio de apenas 0,1 GB.
 
-El modelo resuelve el problema de desplegar TTS de alta calidad en entornos de producción sin depender de frameworks pesados de Python: al estar en ONNX, puede ejecutarse sobre el runtime de ONNX Runtime en múltiples plataformas, incluidos entornos embebidos y servidores sin GPU dedicada. La relevancia actual radica en la ligereza del paquete (0,1 GB) y en la disponibilidad de un conjunto amplio de voces predefinidas para chino mandarín (identificadores `zf_*` femeninos y `zm_*` masculinos), además de algunas voces en inglés (`af_*`, `bf_*`).
+El modelo parte de Kokoro-82M, un TTS de aproximadamente 82 millones de parametros, lo que lo situa en la categoria de modelos muy ligeros y aptos para inferencia en CPU o GPUs de consumo. La entrada de texto no es texto plano directo: phoonnx delega la normalizacion y la fonemizacion en la libreria scriptconv, que convierte el texto en fonemas IPA (misaki_en) para el ingles y en bopomofo (misaki_zh) para el chino.
 
-La información pública disponible es escasa: el repositorio no registra descargas ni interacciones, la model card es mínima y no se publican detalles de arquitectura, entrenamiento ni evaluación. La licencia se declara como `other`, heredada del repositorio fuente, que agrega checkpoints de distintos laboratorios con licencias heterogéneas.
+Es relevante ahora porque ofrece un pipeline completo y reproducible (fonemizador, pesos ONNX y gestion de voces) integrado en el ecosistema OVOS mediante el plugin ovos-tts-plugin-phoonnx, con licencia Apache 2.0 y una amplia bateria de voces predefinidas en ingles y chino (femeninas y masculinas). No obstante, la informacion publicada no incluye datos de rendimiento ni de calidad subjetiva (MOS), por lo que su evaluacion practica requiere pruebas propias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | StyleTTS2 (síntesis de voz neuronal; detalles internos no disponibles) |
-| Parametros totales | no disponible |
+| Arquitectura | StyleTTS2 (TTS basado en difusion/estilo, derivado de Kokoro-82M) |
+| Parametros totales | aproximadamente 82 M (heredados de Kokoro-82M) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
+| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
 | Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
-| Idiomas soportados | chino mandarín (voces `zf_*`, `zm_*`); inglés (voces `af_maple`, `af_sol`, `bf_vale`) |
-| Licencia | other (heredada del repositorio fuente; phoonnx es Apache-2.0) |
+| Idiomas soportados | en-GB, en-US, zh |
+| Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en StyleTTS2, una arquitectura de síntesis de voz que combina un codificador de estilo y un decodificador acústico con un vocoder integrado, orientada a generar habla natural con control de prosodia y estilo. Sin embargo, la model card de este repositorio no aporta detalles sobre el tamaño de la red, la configuración de capas, el número de parámetros ni la composición del dataset de entrenamiento.
+El modelo emplea la arquitectura StyleTTS2, un sistema de sintesis neuronal que combina un generador acustico con control de estilo y un vocoder, orientado a producir voz natural con pocos parametros. En este caso concreto, los pesos provienen de Kokoro-82M-v1.1-zh de hexgrad, convertidos a ONNX por onnx-community y reempaquetados por Phoonnx. La cadena de inferencia incluye un front-end de texto externo (scriptconv) que realiza normalizacion, conversion de script y fonemizacion: MisakiEnPhonemizer para ingles (alfabeto IPA) y MisakiZhPhonemizer para chino (bopomofo).
 
-No se documenta en la información disponible si hubo entrenamiento adicional, ajuste fino, destilación ni procesos de alineación como RLHF. Tampoco se especifican los tokens o horas de audio utilizados, la procedencia de los datos ni las técnicas de aumento de datos. La única información técnica relevante es la conversión a ONNX y la organización de las voces bajo el prefijo `kokoro-v11/`, que sugiere una integración con el ecosistema Kokoro v1.1.
+No se dispone de informacion publicada sobre el volumen de datos de entrenamiento, la composicion del corpus, el uso de RLHF/DPO ni innovaciones tecnicas adicionales mas alla de las propias de StyleTTS2 y del empaquetado ONNX. Tampoco se documentan detalles sobre el vocoder ni sobre el proceso de conversion a ONNX (por ejemplo, opset o metodos de exportacion).
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto en chino mandarín e inglés, según las voces incluidas.
-- Selección de voz mediante identificadores explícitos (`kokoro-v11/zf_001`, `kokoro-v11/zm_009`, etc.), con decenas de voces femeninas y masculinas en chino.
-- Control de estilo y prosodia inherente a la arquitectura StyleTTS2 (no se documentan parámetros de control concretos en esta ficha).
-- Ejecución sobre ONNX Runtime, lo que permite despliegue multiplataforma (CPU, GPU, entornos embebidos).
-- Integración con la librería `phoonnx` para carga y síntesis.
-- No se documentan capacidades de clonación de voz, emoción explícita, tool calling ni razonamiento multi-paso (no aplicables a un modelo TTS).
+- Sintesis de voz a partir de texto en ingles britanico (en-GB), ingles estadounidense (en-US) y chino (zh).
+- Control de estilo y prosodia propios de la arquitectura StyleTTS2 (heredado del modelo base).
+- Soporte de multiples voces predefinidas: 3 voces inglesas (af_maple, af_sol, bf_vale) y decenas de voces chinas femeninas (prefijo zf_) y masculinas (prefijo zm_).
+- Front-end de texto integrado mediante scriptconv: normalizacion, conversion de script y fonemizacion a IPA (ingles) y bopomofo (chino).
+- Generacion de audio en formato WAV a traves de la API de phoonnx (synthesize_wav).
+- Integracion con el asistente OVOS mediante el plugin ovos-tts-plugin-phoonnx.
+- No se documentan capacidades de clonacion de voz, control emocional explicito, traduccion, tool calling ni razonamiento multi-paso (no aplica a un modelo TTS).
 
 ## Casos de uso
 
-- **Lectura de contenidos en chino mandarín**: el modelo puede convertir artículos, documentación o noticias a audio utilizando las voces `zf_*` y `zm_*`, adecuadas para narración neutra en producción de podcasts o audiolibros.
-- **Asistentes de voz embebidos**: al distribuirse en ONNX y ocupar 0,1 GB, puede integrarse en dispositivos con recursos limitados (Raspberry Pi, routers, electrodomésticos) para respuestas habladas en chino sin depender de la nube.
-- **Accesibilidad web y aplicaciones móviles**: síntesis de texto a voz para lectores de pantalla en aplicaciones dirigidas a usuarios sinohablantes, con selección de voz masculina o femenina según preferencia.
-- **Sistemas de megafonía y anuncios automatizados**: generación de avisos pregrabados en chino para transporte público, aeropuertos o comercios, usando una voz consistente y un runtime ligero.
-- **Doblaje y localización de contenido**: producción de pistas de voz en chino para vídeos, tutoriales o cursos online, con la posibilidad de alternar entre voces para distintos personajes.
-- **Prototipado de interfaces conversacionales**: pruebas de concepto de IVR (respuesta de voz interactiva) o chatbots de voz en chino, donde la latencia y el coste de infraestructura son críticos.
-- **Generación de audiolibros y contenido educativo**: narración de materiales didácticos o textos largos en chino, con voces variadas para mantener la atención del oyente.
+- Asistente de voz para OVOS: el modelo se integra directamente como modulo TTS en mycroft.conf mediante ovos-tts-plugin-phoonnx, permitiendo seleccionar la voz (por ejemplo, kokoro-v11/af_maple) y sintetizar respuestas en ingles o chino sin infraestructura adicional.
+- Lectura de contenido en aplicaciones moviles o de escritorio: al ser un modelo de aproximadamente 82 M de parametros y 0,1 GB de repositorio, puede ejecutarse en dispositivos con recursos limitados para narrar articulos, notificaciones o mensajes.
+- Localizacion de productos para mercados angloparlantes y chinos: la cobertura de en-GB, en-US y zh permite generar locuciones para interfaces, menus y avisos en los tres idiomas con un unico modelo.
+- Generacion de audiolibros y podcasts automatizados: la variedad de voces chinas (femeninas y masculinas) y las tres voces inglesas permiten asignar timbres distintos a narradores o personajes, con sintesis por frase mediante synthesize_wav.
+- Accesibilidad y lectura de pantalla: su ligereza y su licencia Apache 2.0 facilitan integrarlo en lectores de pantalla o herramientas de accesibilidad de codigo abierto sin coste de licencia.
+- Prototipado rapido de interfaces conversacionales: el pipeline completo (scriptconv + phoonnx + ONNX) permite montar un servicio TTS en Python con pocas lineas, util para validar productos de voz antes de invertir en modelos mayores.
+- Generacion de avisos y anuncios dinamicos en sistemas de megafonia o domotica: la sintesis local evita depender de APIs en la nube y reduce la latencia en entornos con conectividad limitada.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible con precisión; el repositorio ocupa 0,1 GB, por lo que la inferencia en CPU es viable y la VRAM necesaria en GPU sería muy reducida (previsiblemente por debajo de 1 GB, aunque no se confirma).
-- **GPU recomendadas**: no se especifican. Por el tamaño del paquete, cualquier GPU con soporte de ONNX Runtime (RTX 3060, RTX 4090, A100, H100) podría ejecutarlo, pero no hay datos de rendimiento publicados.
-- **Consumer GPU**: sí, es probable que quepa en cualquier GPU de consumo e incluso en CPU, dado el tamaño del repositorio, aunque no se confirma oficialmente.
-- **Opciones de despliegue**: ONNX Runtime (principal), librería `phoonnx`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS en este formato).
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del modelo (aproximadamente 82 M de parametros y 0,1 GB de repositorio), la huella de memoria es muy reducida y cabe holgadamente en GPUs de consumo e incluso en CPU.
+- GPU recomendadas: no se especifican; cualquier GPU moderna (por ejemplo, RTX 3060 o superior, A100, H100) es mas que suficiente, aunque el modelo esta pensado para ejecucion ligera.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU consumer actual; tambien es viable en CPU.
+- Opciones de despliegue: phoonnx (Python) y el plugin ovos-tts-plugin-phoonnx para OVOS; al distribuirse en ONNX, puede ejecutarse con runtimes ONNX compatibles (por ejemplo, onnxruntime), aunque la documentacion solo detalla phoonnx.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Idiomas | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Phoonnx/styletts2-kokoro-v1.1-zh | no disponible | no aplica | no disponible | other | Hugging Face (0 descargas) |
-| Kokoro (hexgrad/Kokoro-82M) | 82 M | no aplica | benchmarks públicos en la model card original | Apache-2.0 | Hugging Face, ampliamente usado |
-| StyleTTS2 (yl4579/StyleTTS2) | no disponible | no aplica | benchmarks en el paper original | MIT (código) / otras para pesos | GitHub, Hugging Face |
-| Piper (rhasspy/piper) | variable por voz | no aplica | no aplica | MIT | GitHub, Hugging Face |
+| styletts2-kokoro-v1.1-zh (este) | aproximadamente 82 M | en-GB, en-US, zh | ONNX (phoonnx) | Apache 2.0 | Empaquetado por Phoonnx; front-end scriptconv |
+| hexgrad/Kokoro-82M-v1.1-zh | aproximadamente 82 M | en, zh | no disponible | Apache 2.0 | Modelo base original de hexgrad |
+| onnx-community/Kokoro-82M-v1.1-zh-ONNX | aproximadamente 82 M | en, zh | ONNX | no disponible | Conversion ONNX de referencia |
 
-La comparación es aproximada: este repositorio es una conversión ONNX de checkpoints Kokoro v1.1 para chino, por lo que su comportamiento debería ser cercano al del modelo Kokoro original, aunque no se aportan métricas que lo confirmen.
+No se dispone de datos de rendimiento comparativo (MOS, latencia, throughput) en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- **Licencia ambigua**: se declara `other` y la model card fuente indica que los checkpoints provienen de distintos laboratorios con licencias heterogéneas; es imprescindible revisar la licencia del checkpoint original antes de un uso comercial.
-- **Falta de documentación**: no hay información sobre arquitectura, entrenamiento, evaluación ni limitaciones conocidas, lo que dificulta la validación en producción.
-- **Sesgos**: no documentados; al ser un modelo TTS entrenado con datos no especificados, puede reproducir sesgos de prosodia, acento o género presentes en el corpus original.
-- **Riesgo de alucinación**: en TTS se traduce en pronunciaciones incorrectas, entonación anómala o artefactos en textos fuera del dominio de entrenamiento (números, siglas, nombres propios).
-- **Cobertura idiomática limitada**: las voces principales son para chino mandarín; el inglés solo cuenta con tres voces (`af_maple`, `af_sol`, `bf_vale`), sin garantía de calidad equiparable.
-- **Sin métricas de calidad**: no se publican MOS, WER ni comparativas objetivas, por lo que no se puede evaluar su rendimiento frente a alternativas.
-- **Madurez del ecosistema**: el repositorio tiene 0 descargas y 0 likes, y la librería `phoonnx` es un proyecto emergente; el soporte comunitario puede ser limitado.
-- **Formato ONNX**: aunque portátil, requiere ONNX Runtime y no es directamente compatible con frameworks como PyTorch o TensorFlow sin conversión.
+- No se han publicado datos de calidad subjetiva (MOS) ni de evaluacion objetiva, por lo que la calidad percibida debe validarse con pruebas propias.
+- El modelo depende de un front-end externo (scriptconv con el extra misaki) para la fonemizacion; sin el, la entrada de texto no se procesa correctamente.
+- La cobertura linguistica se limita a en-GB, en-US y zh; no hay soporte documentado para castellano ni para otros idiomas.
+- Riesgo de errores de pronunciacion en palabras fuera de vocabulario, nombres propios, siglas o texto no normalizado; la calidad depende en gran medida de la normalizacion de scriptconv.
+- No se documentan sesgos especificos, pero al ser un modelo entrenado con corpus de voz, puede reflejar sesgos de acento, genero o registro presentes en los datos originales.
+- La licencia Apache 2.0 del modelo base permite uso comercial, pero conviene verificar las condiciones de los componentes de terceros (scriptconv, misaki, onnxruntime) antes de desplegar en produccion.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere poca validacion comunitaria; se recomienda evaluar estabilidad y soporte antes de adoptarlo.
+- No se documentan limitaciones de longitud de texto; la sintesis se realiza por frase en los ejemplos, por lo que textos largos requeriran troceado manual.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Phoonnx/styletts2-kokoro-v1.1-zh
-- Repositorio fuente: https://huggingface.co/Phoonnx/phoonnx-styletts2
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- StyleTTS2 (paper y código original): no disponible en la información proporcionada
-- Kokoro (modelo base): no disponible en la información proporcionada
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/styletts2-kokoro-v1.1-zh
+- Modelo base original: https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh
+- Conversion ONNX de referencia: https://huggingface.co/onnx-community/Kokoro-82M-v1.1-zh-ONNX
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion StyleTTS2 de Phoonnx: https://huggingface.co/collections/Phoonnx/styletts2-6af8ea97037f3d7eaf4b89c7

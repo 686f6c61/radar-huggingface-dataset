@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "TatsukiTetsu/Qwen4-35B-A3B-Uncensored-GGUF",
+  "slug": "tatsukitetsu-qwen4-35b-a3b-uncensored-gguf",
+  "author": "TatsukiTetsu",
+  "url": "https://huggingface.co/TatsukiTetsu/Qwen4-35B-A3B-Uncensored-GGUF",
+  "created_at": "2026-12-11T18:49:49.000Z",
+  "updated_at": "2026-12-11T18:49:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "safetensors",
+    "llama.cpp",
+    "qwen4",
+    "uncensored",
+    "abliteration",
+    "imatrix",
+    "atomic-chat",
+    "image-text-to-text",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 26817024,
+  "parameters_human": "26.8M",
+  "storage_bytes": 517539170476,
+  "storage_human": "517.5 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "AI Hentai Chat: Uncensored Anime Roleplay → Sauci AI",
+      "url": "https://sauci.ai/chat/ai-hentai-chat/",
+      "snippet": "Anime fans have always known that the best hentai lives in the imagination, and AI hentai chat finally lets you dive right into it. …"
+    }
+  ]
+}

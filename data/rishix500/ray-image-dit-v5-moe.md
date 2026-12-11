@@ -2,79 +2,86 @@
 
 ## Resumen
 
-RAY-IMAGE DiT v5 MoE es un checkpoint experimental de un Diffusion Transformer (DiT) para generación de imágenes texto-a-imagen a resolución 512 × 512, desarrollado por el usuario Rishix500 en el marco del proyecto RAY-IMAGE. Se trata de un modelo de difusión entrenado con flow matching (predicción de velocidad) que incorpora capas feed-forward de tipo Mixture of Experts disperso, con un experto compartido y ocho expertos enrutados SwiGLU bajo enrutamiento top-2. La configuración declarada ronda los 482M parámetros totales y 204M parámetros activos por token.
+RAY-IMAGE DiT v5 MoE es un checkpoint experimental de un Diffusion Transformer (DiT) para generación de imágenes texto-a-imagen a resolución 512 × 512, desarrollado por el usuario Rishix500. Se trata de un archivo de hitos de entrenamiento (milestone checkpoint archive), no de un modelo listo para producción: el repositorio preserva instantáneas seleccionadas del entrenamiento de la versión v5, separadas del conjunto rodante de checkpoints recientes del repositorio principal.
 
-El repositorio alojado en Hugging Face no es un pipeline listo para usar, sino un archivo de hitos de entrenamiento (checkpoint archive) que preserva instantáneas seleccionadas entre los pasos 130.000 y 170.000, en versiones completas (unos 7,72 GB cada una) y solo EMA (unos 1,93 GB cada una). El repositorio principal del proyecto figura como privado y este archivo no incluye código fuente, tokenizer, encoder de texto, pesos del VAE ni interfaz de inferencia.
+La arquitectura combina un transformer de difusión entrenado con flow matching (predicción de velocidad) con capas feed-forward de tipo Mixture of Experts disperso: un experto compartido más ocho expertos SwiGLU enrutados con top-2 routing. El modelo declara aproximadamente 482M parámetros totales y 204M activos por token. Utiliza una ruta latente de VAE v3 propia (16 × 64 × 64) y embeddings de texto congelados de Qwen3-4B (128 × 2,560).
 
-Su relevancia es, por tanto, acotada y de carácter investigador: documenta la evolución de un entrenamiento con MoE disperso en un DiT de tamaño medio, pero no constituye un modelo publicable para producción ni para evaluación comparativa estándar. No se han publicado resultados de FID, CLIP ni galería de muestras verificada.
+Su relevancia es limitada y de carácter investigador: el propio autor advierte que las métricas de entrenamiento no demuestran mejora en calidad de imagen, no se aportan benchmarks formales (FID/CLIP) ni galería de muestras verificada, y el repositorio no incluye código fuente, tokenizador, encoder Qwen3-4B, pesos del VAE ni interfaz de inferencia. Es, por tanto, material de archivo para reanudar entrenamiento o para muestreo con el stack RAY-IMAGE completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) con flow matching y capas MoE dispersas (1 experto compartido + 8 expertos SwiGLU enrutados, top-2) |
-| Parametros totales | Aproximadamente 482M |
-| Parametros activos | Aproximadamente 204M por token |
-| Longitud de contexto | No disponible (modelo de imagen; embeddings de texto de 128 × 2.560 tokens) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | Checkpoints PyTorch serializados (no safetensors, no GGUF) |
+| Arquitectura | Diffusion Transformer (DiT) con flow matching / predicción de velocidad y capas feed-forward MoE disperso (1 experto compartido + 8 expertos SwiGLU enrutados, top-2 routing) |
+| Parametros totales | ~482M |
+| Parametros activos | ~204M por token |
+| Longitud de contexto | no disponible (embeddings de texto de 128 tokens × 2.560 dimensiones procedentes de Qwen3-4B) |
+| Tipos de cuantizacion | no disponible (checkpoints serializados en PyTorch, sin versiones cuantizadas publicadas) |
+| Idiomas soportados | no disponible (el encoder de texto es Qwen3-4B, multilingüe, pero el modelo card no declara idiomas) |
+| Licencia | no disponible |
+| Formato de pesos | Checkpoints PyTorch serializados (no safetensors, no GGUF); checkpoints completos ~7,72 GB, EMA-only ~1,93 GB |
+| Resolucion de imagen | 512 × 512 |
+| Latentes VAE | 16 × 64 × 64 (VAE v3 propio) |
+| Encoder de texto | Qwen3-4B congelado (128 × 2.560) |
+| Tamano del repositorio | 96,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Diffusion Transformer que opera sobre latentes de un VAE propio (v3) con forma 16 × 64 × 64, lo que corresponde a imágenes de 512 × 512 píxeles. El condicionamiento textual proviene de embeddings congelados de Qwen3-4B con forma 128 × 2.560. Las capas feed-forward son de tipo Mixture of Experts disperso: un experto compartido más ocho expertos SwiGLU enrutados mediante top-2, lo que da lugar a la relación entre parámetros totales (482M) y activos (204M). El entrenamiento utiliza flow matching con predicción de velocidad en lugar de la parametrización epsilon clásica.
+El modelo es un Diffusion Transformer que opera sobre latentes de un VAE v3 propio con forma 16 × 64 × 64, condicionado por embeddings de texto congelados de Qwen3-4B con secuencia de 128 tokens y dimensión 2.560. El entrenamiento emplea flow matching con predicción de velocidad, en lugar de la parametrización epsilon clásica de los modelos de difusión. Las capas feed-forward son de tipo Mixture of Experts disperso: un experto compartido más ocho expertos SwiGLU enrutados con top-2 routing, lo que resulta en aproximadamente 482M parámetros totales y 204M activos por token.
 
-El run v5 se inicializó en caliente desde el checkpoint de 120.000 pasos de v4. Los registros de entrenamiento citados por el autor muestran una mejora modesta de la pérdida hasta la región de ~170.000 pasos, con diagnósticos de enrutamiento equilibrados y descartes de capacidad (capacity drops) distintos de cero. El autor advierte explícitamente que estas métricas no demuestran una mejora en la calidad de imagen. No se detalla la composición del dataset, el número de tokens de entrenamiento ni si hubo etapas de ajuste fino con preferencias.
+El run v5 se inicializó por warm-start desde el checkpoint de 120k pasos de v4. Los logs de entrenamiento reportados muestran una mejora modesta de la pérdida hasta la región de ~170k pasos, diagnósticos de enrutamiento equilibrados y caídas de capacidad (capacity drops) distintas de cero. El archivo contiene checkpoints completos y EMA-only para los pasos 130.000, 140.000, 150.000, 160.000 y 170.000. No se documenta el volumen de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO u otro ajuste posterior.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen a 512 × 512 píxeles mediante muestreo de difusión con flow matching.
-- Condicionamiento textual a partir de embeddings de Qwen3-4B, lo que hereda la cobertura lingüística de dicho encoder (no verificada en este archivo).
-- Enrutamiento MoE disperso con top-2 sobre ocho expertos, lo que reduce los parámetros activos por token frente a un modelo denso equivalente.
-- Reanudación de entrenamiento a partir de checkpoints completos (los archivos full incluyen el estado de optimizador y demás estado de entrenamiento).
-- Muestreo a partir de checkpoints solo EMA, pensados como candidatos de inferencia.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, visión de entrada, audio ni modo de pensamiento; es un modelo puramente generativo de imagen.
+- Generación de imágenes texto-a-imagen a 512 × 512 mediante difusión con flow matching.
+- Condicionamiento de texto a través de embeddings congelados de Qwen3-4B.
+- Enrutamiento MoE disperso con top-2 sobre ocho expertos SwiGLU más un experto compartido.
+- Reanudación de entrenamiento: los checkpoints completos (~7,72 GB) contienen el estado necesario para continuar el run.
+- Muestreo de inferencia: los checkpoints EMA-only (~1,93 GB) están pensados para sampling con la implementación RAY-IMAGE y el VAE correspondientes.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-step: es un modelo de difusión de imagen, no un modelo de lenguaje.
+- No se declaran capacidades de visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Investigación sobre MoE disperso en difusión: comparar los hitos 130k, 140k, 150k, 160k y 170k con idénticos prompts, semillas, pasos de muestreo, escala CFG y VAE permite estudiar el efecto del enrutamiento top-2 sobre la convergencia.
-- Reanudación de entrenamiento: los checkpoints completos (~7,72 GB) permiten retomar el run v5 desde un hito concreto conservando el estado del optimizador, útil para experimentos de ablación sobre la inicialización en caliente desde v4.
-- Evaluación de la estabilidad del enrutamiento: los diagnósticos de balanceo y los capacity drops registrados permiten analizar si el reparto de tokens entre expertos se degrada con el entrenamiento.
-- Estudio de la ruta latente VAE v3: al operar sobre latentes de 16 × 64 × 64, sirve para analizar la interacción entre la compresión del VAE y la calidad de reconstrucción en 512 × 512.
-- Reproducción de experimentos académicos: como archivo de hitos, permite replicar curvas de pérdida y comparar configuraciones de flow matching frente a parametrizaciones alternativas.
-- Integración en pipelines de investigación propios: los checkpoints EMA (~1,93 GB) son manejables en una sola GPU para experimentos de muestreo, siempre que se disponga del código, tokenizer, encoder Qwen3-4B y pesos del VAE correspondientes, que no se incluyen en este repositorio.
+- Investigación en arquitecturas MoE para difusión: el checkpoint permite estudiar el comportamiento del enrutamiento top-2 y las caídas de capacidad en un DiT de ~482M parámetros, comparando diagnósticos entre los pasos 130k y 170k.
+- Reanudación de entrenamiento: un equipo con el código RAY-IMAGE y el VAE v3 puede cargar un checkpoint completo y continuar el entrenamiento desde el hito deseado, evitando repetir los primeros 130k pasos.
+- Comparación de hitos de entrenamiento: con prompts, semillas, pasos de muestreo, escala CFG y VAE idénticos, se pueden comparar cualitativamente las salidas de los checkpoints EMA de 130k a 170k para evaluar la evolución del modelo.
+- Reproducción de experimentos de flow matching: el modelo sirve como referencia para validar implementaciones de predicción de velocidad en latentes de 16 × 64 × 64.
+- Estudio de la integración de encoders de lenguaje congelados: permite analizar cómo un encoder Qwen3-4B con secuencia de 128 tokens condiciona la generación visual en un DiT pequeño.
+- Docencia y experimentación académica: al ser un modelo de menos de 500M parámetros totales, es viable en entornos de investigación con recursos moderados, siempre que se disponga del stack completo (código, tokenizador, encoder y VAE).
+- No es adecuado para generación de imágenes en producción: no hay galería de muestras verificada, benchmarks formales ni interfaz de inferencia publicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que este archivo no incluye FID, CLIP ni galería de muestras verificada, y que la presencia de archivos en el repositorio se comprobó sin llegar a deserializar los checkpoints ni ejecutar inferencia.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no se aporta FID/CLIP formal ni galería de muestras verificada, y que las métricas de entrenamiento (mejora modesta de pérdida, enrutamiento equilibrado, caídas de capacidad no nulas) no prueban una mejora en la calidad de imagen.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un checkpoint EMA de ~1,93 GB en precisión de entrenamiento requiere al menos esa cantidad de memoria solo para los pesos, más la memoria del encoder Qwen3-4B (varios GB adicionales) y del VAE, que no se distribuyen en este repositorio.
-- GPU recomendadas: no disponible. Por el tamaño del checkpoint EMA, cabría en GPUs de consumo con suficiente VRAM una vez añadidos encoder y VAE, pero no hay validación publicada.
-- Los checkpoints completos (~7,72 GB) están pensados para reanudar entrenamiento y requieren bastante más memoria que la inferencia.
-- Opciones de despliegue: no se documenta soporte para vLLM, llama.cpp, Ollama, TGI ni Diffusers. El autor indica que no son pipelines de Diffusers autónomos y que falta la interfaz de inferencia.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa a partir del tamaño, un checkpoint EMA-only de ~1,93 GB en precisión original requiere al menos ~2-3 GB solo para los pesos, más el encoder Qwen3-4B congelado (~8 GB en fp16) y el VAE v3, que no se incluyen en el repositorio.
+- GPU recomendadas: no disponibles. Por tamaño de pesos, una GPU consumer con 16-24 GB (RTX 4080, RTX 4090) podría albergar el DiT y el encoder en fp16, pero no hay validación publicada.
+- Checkpoints completos (~7,72 GB): pensados para reanudar entrenamiento, requieren VRAM adicional para estados de optimizador y activaciones.
+- Opciones de despliegue: no hay pipelines Diffusers ni integración con vLLM, llama.cpp, Ollama o TGI. El repositorio no contiene código fuente, tokenizador, encoder Qwen3-4B, pesos del VAE ni interfaz de inferencia; se requiere la implementación RAY-IMAGE del proyecto.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos, y las diferencias de configuración (VAE propio, encoder Qwen3-4B congelado, MoE top-2) dificultan una comparación directa sin datos de evaluación publicados.
+No disponible. El autor no proporciona comparaciones con otros modelos, y las diferencias de arquitectura (VAE propio, encoder Qwen3-4B congelado, checkpoints no estándar) impiden una comparación directa fiable con DiT públicos sin ejecutar inferencia, algo que el propio repositorio no permite de forma autónoma.
 
 ## Limitaciones y advertencias
 
-- Repositorio privado y de carácter experimental: no es un modelo listo para producción ni una release estable.
-- Faltan componentes esenciales: no incluye código fuente, tokenizer, encoder Qwen3-4B, pesos del VAE ni interfaz de inferencia, por lo que los checkpoints no son utilizables de forma autónoma.
-- Sin benchmarks: no hay FID, CLIP ni galería de muestras verificada; las métricas de pérdida y enrutamiento no demuestran mejora en calidad de imagen.
-- Licencia no especificada: no se puede determinar si el uso comercial está permitido.
-- Idiomas no declarados: la cobertura lingüística depende del encoder Qwen3-4B y no está verificada para este modelo.
-- Riesgo de alucinación visual y de artefactos propio de modelos de difusión pequeños y en fase experimental, sin evaluación sistemática publicada.
-- Sesgos no documentados: no hay información sobre la composición del dataset ni sobre sesgos demográficos o culturales.
-- Los checkpoints son archivos PyTorch serializados, lo que implica riesgos de seguridad al deserializar archivos de origen no verificado; se recomienda usar `weights_only` o entornos aislados.
-- El autor advierte que las comparaciones entre hitos solo son válidas con prompts, semillas, pasos, escala CFG y VAE idénticos.
+- Repositorio marcado como privado en la model card, aunque accesible vía Hugging Face; la visibilidad puede cambiar.
+- No es un modelo autónomo: faltan código fuente, tokenizador, encoder Qwen3-4B, pesos del VAE y una interfaz de inferencia general.
+- Los checkpoints son serializaciones PyTorch, no pipelines Diffusers; requieren la revisión de código exacta usada en el run.
+- No hay benchmarks formales (FID/CLIP) ni galería de muestras verificada; la calidad de imagen no está demostrada.
+- El autor advierte que la mejora de pérdida y el enrutamiento equilibrado no implican mejor calidad visual.
+- La verificación del repositorio consistió en comprobar la presencia de archivos; no se realizó deserialización ni inferencia.
+- Licencia no disponible: no se puede asumir uso comercial permitido.
+- Idiomas no declarados; el comportamiento multilingüe depende del encoder Qwen3-4B y no está evaluado.
+- Riesgo de alucinación visual y sesgos no caracterizados: no hay evaluación de sesgos ni de fidelidad prompt-imagen.
+- Estado experimental: no apto para producción sin validación adicional.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Rishix500/ray-image-dit-v5-moe
-- Documentación del proyecto (README en GitHub): https://github.com/Rishidev-20thcenturey/rustes-generative-ai/blob/main/README.md
+- Repositorio Hugging Face: https://huggingface.co/Rishix500/ray-image-dit-v5-moe
 - Perfil del autor: https://huggingface.co/Rishix500
+- Documentación del proyecto RAY-IMAGE (GitHub README): https://github.com/Rishidev-20thcenturey/rustes-generative-ai/blob/main/README.md

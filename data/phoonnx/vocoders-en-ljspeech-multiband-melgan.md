@@ -2,51 +2,49 @@
 
 ## Resumen
 
-El modelo `vocoders-en-ljspeech-multiband-melgan` es un vocoder neuronal (generador de forma de onda a partir de espectrogramas mel) desarrollado por Phoonnx dentro de su coleccion `Phoonnx/phoonnx-vocoders`. No se trata de un modelo de lenguaje generativo, sino de un componente del pipeline de sintesis de voz (TTS) del proyecto phoonnx: recibe representaciones mel y produce audio. El repositorio contiene unicamente los pesos de un vocoder concreto (subconjunto `en-ljspeech-multiband-melgan`) extraido de un repositorio agregador mayor, con la misma estructura de rutas.
+Multiband MelGAN es un vocoder neuronal desarrollado originalmente por Coqui para su librería TTS, aquí empaquetado en formato ONNX por el proyecto Phoonnx. Su función es convertir espectrogramas mel (la representación intermedia que producen los modelos acústicos de síntesis de voz) en audio de forma de onda, completando así la segunda etapa de un pipeline TTS de dos fases. No es un modelo de lenguaje ni un generador de texto: es un componente de inferencia especializado.
 
-El nombre indica que el vocoder esta entrenado sobre el dataset LJSpeech (ingles, voz femenina unica de dominio publico) y que su arquitectura es MultiBand-MelGAN, un vocoder GAN que procesa subbandas de frecuencia de forma independiente para reducir coste computacional manteniendo calidad. El modelo se distribuye en formato ONNX dentro de la libreria `phoonnx`, no en safetensors ni GGUF, y no incorpora identificadores de voz propios: las voces definidas en otros repositorios consumen estos ficheros.
+El modelo se distribuye como artefacto ONNX dentro de la colección de vocoders de Phoonnx, pensada para integrarse con el motor de síntesis de voz de OVOS (Open Voice OS). Concretamente, la model card lo asocia al modelo acústico GlowTTS entrenado sobre el corpus LJSpeech en inglés estadounidense, de modo que ambos forman un par voz-vocoder listo para usar.
 
-La relevancia es acotada pero practica: quien despliegue TTS en castellano o en cualquier otro idioma no puede usar directamente este vocoder para esa lengua, ya que el dataset de entrenamiento es exclusivamente ingles (LJSpeech). Su interes esta en servir como pieza intercambiable dentro de phoonnx y como referencia de un vocoder ONNX ligero para pipelines de sintesis en produccion con CPU.
+Su relevancia es práctica: permite desplegar síntesis de voz en inglés sin depender del stack completo de PyTorch, al ofrecer los pesos en ONNX. El repositorio ocupa 0.0 GB según los metadatos de Hugging Face, lo que sugiere pesos muy ligeros o un empaquetado mínimo; no se publican cifras de parámetros ni de contexto porque no aplican a este tipo de arquitectura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MultiBand-MelGAN (vocoder GAN, generacion de forma de onda desde mel) |
+| Arquitectura | Multiband MelGAN (vocoder generativo, familia GAN) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (dataset LJSpeech); no se documentan otros |
-| Licencia | other (la model card no concreta la licencia del subconjunto) |
+| Longitud de contexto | no aplica (vocoder; no procesa texto) |
+| Tipos de cuantizacion | no disponible (se distribuye como ONNX) |
+| Idiomas soportados | en-US (idioma de las voces que lo utilizan) |
+| Licencia | other (el upstream declara MPL en la lista de modelos de Coqui TTS) |
 | Formato de pesos | ONNX |
-| Libreria / runtime | phoonnx |
-| Tamano del repositorio | 0.0 GB (segun metadatos de Hugging Face) |
-| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-MultiBand-MelGAN es una variante de MelGAN en la que el generador sintetiza varias subbandas de frecuencia en paralelo y estas se recombinan mediante un banco de filtros (tipicamente polifasico) para reconstruir la senal de audio completa. Esto reduce la longitud de las secuencias que procesa la red por subbanda y, por tanto, el coste computacional frente a un MelGAN de banda completa, manteniendo una calidad perceptual competitiva. Se entrena de forma adversaria con un discriminador (o varios, multiescala/multiperiodo) y una perdida auxiliar de reconstruccion espectral (tipicamente STFT), siguiendo el esquema habitual de los vocoders GAN.
+Multiband MelGAN es una variante de MelGAN en la que el generador opera en múltiples bandas de frecuencia, lo que reduce el coste computacional del upsampling y mejora la calidad perceptual del audio sintetizado frente al MelGAN original. El modelo se entrena de forma adversarial contra discriminadores multiescala, tomando espectrogramas mel como entrada y produciendo la forma de onda final. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de refinamiento posteriores; únicamente indica que el checkpoint proviene de la release v0.6.1 de Coqui TTS y que está entrenado sobre LJSpeech, un corpus de una única hablante en inglés estadounidense.
 
-No se dispone de informacion sobre el numero de tokens o pasos de entrenamiento, la composicion exacta del dataset, el numero de parametros del generador ni si se aplicaron tecnicas adicionales (destilacion, decodificacion especulativa, atencion lineal u otras). El unico dato derivado del nombre es el corpus: LJSpeech, un unico hablante femenino en ingles con alrededor de 24 horas de audio a 22,05 kHz. La model card no incluye detalles de entrenamiento ni de evaluacion; se limita a indicar que el modelo pertenece al repositorio agregador `Phoonnx/phoonnx-vocoders`.
+El empaquetado para Phoonnx consiste en exportar el modelo a ONNX para su ejecución con ONNX Runtime, lo que elimina la dependencia de PyTorch en tiempo de inferencia. No se documentan innovaciones adicionales como decodificación especulativa o atención lineal, ya que no son aplicables a un vocoder de este tipo.
 
 ## Capacidades
 
-- Sintesis de forma de onda a partir de espectrogramas mel (vocoder puro); no genera texto ni razona.
-- Integracion en pipelines de TTS del ecosistema phoonnx como etapa final de generacion de audio.
-- Inferencia mediante runtime ONNX, apta para despliegue en CPU sin GPU.
-- Voz de referencia: un unico hablante femenino en ingles (LJSpeech); no es un modelo multihablante.
-- No dispone de identificadores de voz propios en phoonnx; los ids de voz pertenecen a otros repositorios que referencian estos ficheros.
-- Sin soporte documentado de tool calling, agentes, vision, audio de entrada ni modo de razonamiento (no aplica a su naturaleza).
+- Conversión de espectrogramas mel a audio de forma de onda (síntesis de voz).
+- Integración directa con el modelo acústico GlowTTS `coqui-en-ljspeech-glow-tts` dentro del índice de voces de Phoonnx.
+- Ejecución mediante ONNX Runtime, sin necesidad de PyTorch.
+- Descarga automática gestionada por Phoonnx al seleccionar una voz compatible; no requiere un paso de configuración propio.
+- Soporte exclusivo para inglés estadounidense (en-US).
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: su alcance es estrictamente la síntesis de audio.
+- No dispone de modo thinking, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Sintesis de voz en ingles dentro de una aplicacion TTS basada en phoonnx: se encadena el modelo acustico (texto a mel) con este vocoder para obtener el audio final; su formato ONNX facilita el despliegue en servidor sin dependencias de GPU.
-- Prototipado y evaluacion de pipelines TTS: sirve como vocoder de referencia ligero para comparar la calidad de audio de distintas etapas acusticas sin variar el generador de forma de onda.
-- Despliegue en dispositivos con recursos limitados: al ser un modelo ONNX de tipo MelGAN multibanda, es candidato a ejecucion en CPU o en hardware embebido para generacion de audio en tiempo casi real, siempre que el hardware y la latencia se validen empiricamente.
-- Generacion de audio para pruebas automatizadas de sistemas de reconocimiento de voz: permite producir utterances de control en ingles con una voz conocida y reproducible.
-- Construccion de demos y entornos de investigacion en sintesis de voz: util como pieza de un pipeline abierto para experimentar con post-procesado, vocoders alternativos o metricas perceptuales.
-- Integracion en entornos de CI para validacion de audio: permite generar muestras deterministas y comprobar que la cadena TTS no rompe la salida ante cambios en el codigo, al no requerir servicios externos.
+- Asistentes de voz locales: el vocoder se integra en OVOS para convertir las representaciones mel generadas por GlowTTS en audio reproducible, permitiendo asistentes de voz que funcionan sin conexión y sin GPU dedicada gracias al runtime ONNX.
+- Síntesis de voz en pipelines de dos fases: cualquier aplicación que ya genere espectrogramas mel con un modelo acústico compatible puede usar este vocoder como etapa final, sustituyendo al vocoder de referencia de Coqui con una alternativa ONNX.
+- Lectura de textos en inglés en aplicaciones de accesibilidad: artículos, notificaciones o documentos pueden sintetizarse con la voz LJSpeech para usuarios con discapacidad visual, con una latencia baja al ejecutarse en CPU.
+- Generación de avisos y locuciones pregrabadas dinámicas: sistemas de megafonía, domótica o interfaces de atención telefónica que necesitan locuciones en inglés generadas en tiempo real a partir de plantillas de texto.
+- Prototipado de productos TTS: equipos que evalúan la calidad de una voz concreta antes de comprometerse con un proveedor comercial pueden desplegar este par voz-vocoder de forma local y gratuita.
+- Investigación en síntesis de voz: sirve como vocoder de referencia para comparar la calidad perceptual de nuevos modelos acústicos manteniendo constante la etapa de generación de audio.
 
 ## Benchmarks y rendimiento
 
@@ -54,34 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible (no se documenta el numero de parametros; al ser un vocoder MelGAN y distribuirse en ONNX, el consumo es tipicamente bajo, pero no se aportan cifras).
-- GPU recomendadas: no especificadas por el autor; por la naturaleza del modelo, es viable en CPU y en GPU de gama consumer, aunque no hay datos publicados al respecto.
-- Cabe en GPU consumer: probablemente si, pero no confirmado por la documentacion disponible.
-- Opciones de despliegue: runtime ONNX (ONNX Runtime) y la libreria phoonnx; no se documenta soporte nativo para vLLM, llama.cpp, Ollama ni TGI (no aplican a un vocoder).
+- VRAM estimada: no disponible; al ser un vocoder ligero y ejecutarse en ONNX Runtime, es probable que quepa en CPU sin GPU, aunque no se publican cifras de memoria.
+- GPU recomendadas: no disponibles; cualquier GPU compatible con ONNX Runtime (CUDA o DirectML) sería suficiente en principio.
+- GPU de consumo: previsiblemente sí, dado el reducido tamaño del repositorio, pero no hay datos confirmados.
+- Opciones de despliegue: ONNX Runtime a través de la librería Phoonnx; también puede ejecutarse en OVOS. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Formato | Idioma del corpus | Licencia | Disponibilidad |
+| Modelo | Tipo | Formato | Idioma | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| vocoders-en-ljspeech-multiband-melgan (Phoonnx) | Vocoder MultiBand-MelGAN | ONNX | Ingles (LJSpeech) | other | Hugging Face (repo de 0.0 GB) |
-| Vocoders HiFi-GAN genericos | Vocoder GAN | Safetensors / PyTorch / ONNX | Multiples segun checkpoint | Varía por checkpoint | Amplia en Hugging Face y repos de TTS |
-| Vocoders del ecosistema Coqui TTS | Vocoder GAN/flow | PyTorch / ONNX | Multiples segun checkpoint | MPL-2.0 en muchos componentes | GitHub y Hugging Face |
+| Multiband MelGAN (este) | Vocoder GAN multibanda | ONNX | en-US | other (upstream MPL) | Hugging Face, vía Phoonnx |
+| HiFi-GAN | Vocoder GAN | PyTorch / ONNX (según empaquetado) | Multilingüe según checkpoint | Varía por checkpoint | Coqui TTS, otros repositorios |
+| MelGAN original | Vocoder GAN | PyTorch | Multilingüe según checkpoint | Varía por checkpoint | Coqui TTS |
 
-No se dispone de datos de rendimiento comparativo (MOS, RTF, numero de parametros) para este modelo, por lo que la comparativa se limita a caracteristicas estructurales.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia marcada como `other` sin texto de licencia en la model card: es imprescindible aclarar los terminos con el autor antes de cualquier uso comercial.
-- Entrenado exclusivamente sobre LJSpeech (ingles, un solo hablante): no es adecuado para castellano ni para voces multihablante sin reentrenamiento.
-- No incluye identificadores de voz propios; depende de que otros repositorios de phoonnx referencien estos ficheros, lo que puede complicar la trazabilidad y el versionado.
-- Repositorio de 0.0 GB segun metadatos y sin descargas ni likes en el momento de la consulta: no hay evidencia publica de uso ni de validacion externa.
-- Al ser un vocoder GAN, puede introducir artefactos de alta frecuencia y ruido tonal en determinadas entradas mel; no se documentan evaluaciones de robustez.
-- No hay informacion sobre sesgos acusticos, rango dinamico, frecuencia de muestreo esperada ni tolerancia a mel ruidoso; conviene validar con las voces concretas del pipeline antes de produccion.
-- La ausencia de benchmarks y de ficha tecnica detallada impide estimar calidad objetiva (MOS) o coste de inferencia a priori.
+- El modelo solo genera audio en inglés estadounidense y con la voz de LJSpeech; no es multilingüe ni multi-hablante.
+- No es un modelo de texto: no puede usarse para generación, razonamiento ni ninguna tarea de lenguaje.
+- La licencia figura como "other" en Hugging Face y el upstream declara MPL; conviene verificar los términos exactos antes de un uso comercial, ya que la model card no reproduce el texto completo de la licencia.
+- El repositorio muestra 0 descargas y 0 likes, lo que indica que es un artefacto recién empaquetado sin validación comunitaria amplia.
+- La calidad del audio depende del modelo acústico que genere los espectrogramas mel; un espectrograma defectuoso producirá artefactos audibles.
+- Al ser un vocoder GAN, puede introducir ruido o artefactos en fonemas poco representados en LJSpeech.
+- No se documentan sesgos específicos, pero al entrenarse sobre una única hablante, la voz resultante hereda sus características y no representa diversidad de acentos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Phoonnx/vocoders-en-ljspeech-multiband-melgan
-- Repositorio agregador de vocoders: https://huggingface.co/Phoonnx/phoonnx-vocoders
-- Proyecto phoonnx (GitHub): https://github.com/TigreGotico/phoonnx
+- [Hugging Face: Phoonnx/vocoders-en-ljspeech-multiband-melgan](https://huggingface.co/Phoonnx/vocoders-en-ljspeech-multiband-melgan)
+- [Checkpoint upstream de Coqui TTS v0.6.1](https://github.com/coqui-ai/TTS/releases/download/v0.6.1_models/vocoder_models--en--ljspeech--multiband-melgan.zip)
+- [Repositorio Phoonnx](https://github.com/TigreGotico/phoonnx)
+- [Repositorio scriptconv](https://github.com/TigreGotico/scriptconv)
+- [Colección de vocoders de Phoonnx](https://huggingface.co/collections/Phoonnx/vocoders-6af8eab202014765d7fce3c9)
+- [Modelo acústico asociado: glowtts-en_us-ljspeech-coqui-gruut](https://huggingface.co/Phoonnx/glowtts-en_us-ljspeech-coqui-gruut)

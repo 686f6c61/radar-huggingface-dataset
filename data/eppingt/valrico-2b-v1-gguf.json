@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "eppingt/Valrico-2B-v1-GGUF",
+  "slug": "eppingt-valrico-2b-v1-gguf",
+  "author": "eppingt",
+  "url": "https://huggingface.co/eppingt/Valrico-2B-v1-GGUF",
+  "created_at": "2026-12-11T15:29:29.000Z",
+  "updated_at": "2026-12-11T15:30:17.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "imatrix",
+    "valrico",
+    "gemma4",
+    "multimodal",
+    "en",
+    "base_model:eppingt/Valrico-2B-v1",
+    "base_model:quantized:eppingt/Valrico-2B-v1",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4628569635,
+  "parameters_human": "4.63B",
+  "storage_bytes": 20088110080,
+  "storage_human": "20.1 GB",
+  "context_length": 131072,
+  "base_model": "eppingt/Valrico-2B-v1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

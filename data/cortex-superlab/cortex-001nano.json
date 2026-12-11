@@ -1,0 +1,84 @@
+{
+  "schema": 2,
+  "id": "Cortex-SuperLab/Cortex-001nano",
+  "slug": "cortex-superlab-cortex-001nano",
+  "author": "Cortex-SuperLab",
+  "url": "https://huggingface.co/Cortex-SuperLab/Cortex-001nano",
+  "created_at": "2026-12-11T18:21:00.000Z",
+  "updated_at": "2026-12-11T18:54:22.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "fr",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "small-language-model",
+    "base-model",
+    "french",
+    "bilingual",
+    "edge-ai",
+    "frankenstein-labs",
+    "cortex",
+    "a-a-z",
+    "fr",
+    "en",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 437760960,
+  "parameters_human": "437.8M",
+  "storage_bytes": 892764520,
+  "storage_human": "893 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Razer Cortex — Améliorez plus rapidement et facilement les …",
+      "url": "https://www.razer.com/fr-fr/cortex",
+      "snippet": "Razer Cortex: Booster Prime Épurez automatiquement les performances et les visuels de votre PC pour les jeux pris en charge …Read more"
+    },
+    {
+      "title": "Cortex cérébral — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Cortex_c%C3%A9r%C3%A9bral",
+      "snippet": "Le cortex peut être segmenté en différentes aires selon des critères cytoarchitectoniques (nombre de couches, type de neurones), …Read more"
+    },
+    {
+      "title": "Cortex — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Cortex",
+      "snippet": "En biologie, le cortex (mot latin signifiant écorce, l'adjectif étant cortical) est la couche superficielle ou périphérique d'un tissu …Read more"
+    },
+    {
+      "title": "Cortex Cérébral : Définition, Anatomie de la Substance Grise",
+      "url": "https://www.passeportsante.net/fr/parties-corps/Fiche.aspx?doc=cortex-cerebral-definition-anatomie-substance-grise",
+      "snippet": "Qu'est-ce que le cortex cérébral ? Quels sont ses rôles et les pathologies associées ? On vous dit tout ce qu'il faut savoir sur la …Read more"
+    },
+    {
+      "title": "Cortex cérébral - Symptômes, Causes et traitements",
+      "url": "https://www.vulgaris-medical.com/encyclopedie-medicale/cortex-cerebral/",
+      "snippet": "Jan 9, 2009 · Le cortex cérébral est un tissu organique, appelé aussi substance grise, qui recouvre les deux hémisphères du …Read more"
+    }
+  ]
+}

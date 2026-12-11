@@ -5,7 +5,7 @@
   "author": "tirab",
   "url": "https://huggingface.co/tirab/medgemma2-e4b-ctg-mlx-4bit",
   "created_at": "2026-12-10T11:24:39.000Z",
-  "updated_at": "2026-12-10T11:38:06.000Z",
+  "updated_at": "2026-12-11T07:27:28.000Z",
   "license": "health-ai-developer-foundations",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 57,
   "trending_score": 0,
   "parameters": 7941100874,
   "parameters_human": "7.94B",

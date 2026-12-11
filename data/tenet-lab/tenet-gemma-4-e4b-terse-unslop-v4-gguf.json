@@ -5,7 +5,7 @@
   "author": "tenet-lab",
   "url": "https://huggingface.co/tenet-lab/Tenet-Gemma-4-E4B-Terse-Unslop-v4-GGUF",
   "created_at": "2026-12-08T14:06:18.000Z",
-  "updated_at": "2026-12-10T11:40:30.000Z",
+  "updated_at": "2026-12-11T10:38:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -50,7 +50,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1873,
+  "downloads_30d": 3974,
   "trending_score": 0,
   "parameters": 7518069290,
   "parameters_human": "7.52B",
@@ -69,6 +69,45 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": []
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Accuracy (0-shot, CKA-Q4_K_M)",
+      "value": 83.33
+    },
+    {
+      "task": null,
+      "dataset": "HumanEval",
+      "metric": "Pass@1 (CKA-Q4_K_M)",
+      "value": 91.67
+    }
+  ],
+  "sources": [
+    {
+      "title": "Tenet (film) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Tenet_(film)",
+      "snippet": "Tenet est un thriller de science-fiction américano - britannique écrit et réalisé par Christopher Nolan, sorti en 2020. Il met en vedette …"
+    },
+    {
+      "title": "Tenet - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tenet",
+      "snippet": "Tenet (stylized in all caps, previously as TENƎꓕ[nb 1]) is a 2020 science fiction spy film written and directed by Christopher Nolan, …"
+    },
+    {
+      "title": "Tenet - Film 2020 - AlloCiné",
+      "url": "https://www.allocine.fr/film/fichefilm_gen_cfilm=251315.html",
+      "snippet": "Muni d'un seul mot – Tenet – et décidé à se battre pour sauver le monde, notre protagoniste sillonne l'univers crépusculaire de …"
+    },
+    {
+      "title": "Tenet (2020) - IMDb",
+      "url": "https://www.imdb.com/title/tt6723592/",
+      "snippet": "Sep 3, 2020 · Armed with only the word \"Tenet,\" and fighting for the survival of the entire world, CIA operative, The Protagonist, …"
+    },
+    {
+      "title": "Tenet - Film (2020) - SensCritique",
+      "url": "https://www.senscritique.com/film/tenet/38918801",
+      "snippet": "Sep 2, 2020 · Tenet est un film de Christopher Nolan. Synopsis · Muni d’un seul mot – Tenet – et décidé à se battre pour sauver le …"
+    }
+  ]
 }

@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "amd/EXAONE-3.5-2.4B-Instruct_rai_1.9.0_m_1.0.3_npu",
+  "slug": "amd-exaone-3-5-2-4b-instruct_rai_1-9-0_m_1-0-3_npu",
+  "author": "amd",
+  "url": "https://huggingface.co/amd/EXAONE-3.5-2.4B-Instruct_rai_1.9.0_m_1.0.3_npu",
+  "created_at": "2026-12-11T18:54:41.000Z",
+  "updated_at": "2026-12-11T18:55:10.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "amd",
+    "ryzenai",
+    "m_1.0.3_npu",
+    "text-generation",
+    "conversational",
+    "en",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2030290245,
+  "storage_human": "2.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": true,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

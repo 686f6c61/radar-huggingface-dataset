@@ -52,11 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Is Abliteration Getting Harder? Not Uniformly:Refusal Removal by ...",
-      "url": "http://go/v1/ARtH45LlOsOtaxgcJAFvF1w2s_u3WajSgvZcSL5ig4vnp5rIze8a_Akhm-3rw38ojQRdqQwEe7LnnlWgENYvFMsvNUKvCAxhsmiHqQ7docXZ1zfdykd0NOeDkTCk_SbO_l7YfSGRsi1ApOLeOydN8mH46hXEDyVCDhLnD5T0OVrq8GRd9nkhyH0I1dimA3ViqY8B2RAC",
-      "snippet": "Short model names follow the vendors’ spelling (OLMo-2-32B, Olmo-3.1-32B; Mistral-Small-2409 for Mistral-Small-Instruct-2409); the pairs are labelled Qwen, Gemma, OLMo…"
-    }
-  ]
+  "sources": []
 }

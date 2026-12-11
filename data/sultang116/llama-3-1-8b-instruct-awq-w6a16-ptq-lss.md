@@ -2,94 +2,93 @@
 
 ## Resumen
 
-Llama-3.1-8B-Instruct-AWQ-W6A16-PTQ-LSS es un checkpoint cuantizado del modelo meta-llama/Llama-3.1-8B-Instruct, publicado por el usuario Sultang116. Se trata de una cuantizacion de solo pesos (weight-only) mediante AWQ a 6 bits (W6A16), generada con llm-compressor 0.14.0.1 y empaquetada en formato compressed-tensors. El modelo base es un transformer denso de 8.030.261.248 parametros desarrollado por Meta, con licencia Llama 3.1 Community License.
+Llama-3.1-8B-Instruct-AWQ-W6A16-PTQ-LSS es un checkpoint de investigación publicado por el usuario Sultang116 en Hugging Face: una cuantización post-entrenamiento (PTQ) del modelo meta-llama/Llama-3.1-8B-Instruct de Meta, aplicando AWQ con pesos de 6 bits y activaciones en 16 bits (weight-only). No es un modelo nuevo entrenado desde cero, sino una variante comprimida del Llama 3.1 8B Instruct original, pensada para estudiar cómo afecta la cuantización al comportamiento de modelos usados en simulación social.
 
-El checkpoint no introduce ninguna innovacion arquitectonica: es una variante de precision reducida del Llama 3.1 8B Instruct, pensada para ejecutarse con vLLM 0.25.0. Su proposito declarado es servir como material de un estudio sobre como la cuantizacion post-entrenamiento (RTN, GPTQ y AWQ a 8, 6, 4, 3 y 2 bits) afecta al comportamiento de modelos usados en simulacion social, comparandolo con el modelo base en bfloat16. Forma parte de una extension de anchos de bit (W6A16, W3A16, W2A16) de los checkpoints principales W8A16 y W4A16.
+El checkpoint forma parte de una rejilla controlada de experimentos (colección PTQ-LSS) donde la cuantización actúa como variable independiente: mismos datos de calibración, mismas versiones de herramientas y misma receta, variando solo el método (RTN, GPTQ, AWQ) y el ancho de bits (8, 6, 4, 3 y 2). Este ejemplar concreto corresponde a AWQ W6A16, una configuración poco habitual que busca un compromiso entre la compresión de 4 bits y la fidelidad de 8 bits.
 
-La relevancia practica es doble: por un lado, ofrece una alternativa de 6 bits que conserva practicamente intacta la calidad del modelo original (aumento de perplejidad del 0,44 % y recuperacion de MMLU del 100,01 %); por otro, documenta de forma inusualmente rigurosa la receta de cuantizacion, los datos de calibracion y las huellas de integridad del checkpoint, algo poco habitual en repositorios de cuantizacion.
+Su relevancia es fundamentalmente metodológica: sirve como referencia reproducible para medir la degradación de calidad introducida por la cuantización, con métricas publicadas de perplejidad y MMLU frente al modelo base en bfloat16. No está pensado ni evaluado para usos distintos de la investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Llama 3.1), derivado por cuantizacion de meta-llama/Llama-3.1-8B-Instruct |
+| Arquitectura | Transformer decoder-only (Llama 3.1), pesos cuantizados con AWQ |
 | Parametros totales | 8.030.261.248 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Llama 3.1, 128.000 tokens segun la documentacion oficial de Meta, no confirmada en este repo) |
-| Tipos de cuantizacion | AWQ weight-only W6A16: pesos int6, grupo de tamano 128, simetrico, observer memoryless_minmax; activaciones en bfloat16; lm_head excluido y mantenido en bfloat16 |
-| Idiomas soportados | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Llama 3.1: 128.000 tokens, no confirmado en esta ficha) |
+| Tipos de cuantizacion | AWQ weight-only W6A16: pesos int6, grupo de 128, simetrico, observador memoryless_minmax; activaciones bf16; lm_head en bfloat16 |
+| Idiomas soportados | no disponible (heredado del modelo base, no declarado en la model card) |
 | Licencia | Llama 3.1 Community License |
-| Formato de pesos | safetensors con compressed-tensors `pack-quantized`; libreria vllm |
+| Formato de pesos | safetensors con compressed-tensors (pack-quantized) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de la familia Llama 3.1, en su variante Instruct de 8.000 millones de parametros. No se ha reentrenado ni afinado: la unica transformacion es la cuantizacion post-entrenamiento de los pesos. La receta AWQ aplica duo_scaling con n_grid 20 y los mapeos de suavizado por defecto (input_layernorm hacia q/k/v, v_proj hacia o_proj, post_attention_layernorm hacia gate/up, up_proj hacia down_proj), documentados en el archivo recipe.yaml del repositorio. Durante la calibracion se aplico un cambio en memoria en AWQModifier._run_samples que conserva solo output[0], registrado en agent38_build.json.
+El modelo base es Llama 3.1 8B Instruct, un transformer decoder-only de Meta con 8.030 millones de parametros. Sobre ese checkpoint (revision 0e9e39f249a16976918f6564b8830bc894c89659) se aplico cuantizacion AWQ weight-only: los pesos se almacenan como enteros de 6 bits con estrategia de grupo (group size 128) y simetria, mientras que las activaciones permanecen en bfloat16. La capa lm_head se mantiene en bfloat16. La receta AWQ incluye duo_scaling activado y n_grid de 20, con los mapeos de suavizado por defecto (input_layernorm hacia q/k/v, v_proj hacia o_proj, post_attention_layernorm hacia gate/up, up_proj hacia down_proj).
 
-Los datos de calibracion son C4 en ingles (allenai/c4, fichero en/c4-train.00000-of-01024.json.gz), con 128 secuencias de 2048 tokens en ventanas aleatorias, siguiendo el cargador de C4 del paper de GPTQ. La herramienta de construccion fue llm-compressor 0.14.0.1 con compressed-tensors 0.19.0. Para este ancho de bit, vLLM 0.25.0 selecciona el kernel HummingLinearKernel para compressed-tensors WNA16, ya que el kernel Marlin empleado en los checkpoints W8A16 y W4A16 solo admite pesos de 4 y 8 bits. El repositorio incluye huellas de integridad: ckpt_sha y hashes SHA-256 por fichero en SHA256SUMS.
+La calibracion se realizo con C4 en ingles (allenai/c4, fichero en/c4-train.00000-of-01024.json.gz), usando 128 secuencias de 2048 tokens en ventanas aleatorias, siguiendo el cargador de C4 del paper de GPTQ. Las herramientas empleadas fueron llm-compressor 0.14.0.1 y compressed-tensors 0.19.0. No hay entrenamiento adicional ni ajuste fino: es exclusivamente una compresion post-entrenamiento del modelo original. El checkpoint incluye metadatos de construccion (recipe.yaml, agent38_build.json) y un fingerprint de integridad (ckpt_sha) para verificar los ficheros.
 
 ## Capacidades
 
-- Generacion de texto en ingles y otros idiomas, heredada del modelo base Llama 3.1 8B Instruct.
-- Razonamiento y respuesta a instrucciones en formato conversacional (chat), ya que el checkpoint deriva de la variante Instruct.
-- Generacion de codigo y resolucion de problemas matematicos basicos, segun las capacidades del modelo base.
-- Soporte de tool calling y function calling, heredado del modelo base (no verificado de forma independiente en este checkpoint).
-- Capacidades multilingues: no documentadas en este repositorio; dependen del modelo base.
-- No incluye vision, audio ni modo thinking explicito.
-- No se ha realizado ninguna evaluacion especifica de capacidades sobre el checkpoint cuantizado mas alla de perplejidad y MMLU.
+- Generacion de texto y razonamiento conversacional, heredados del Llama 3.1 8B Instruct original.
+- Respuesta a instrucciones y conversaciones multi-turno (modelo Instruct).
+- Generacion de codigo y tareas de matematicas basicas, segun las capacidades del modelo base.
+- Soporte de tool calling y function calling, heredado del modelo base (no verificado en este checkpoint).
+- Capacidades multilingues del modelo base (no declaradas explicitamente en la model card de esta variante).
+- No incorpora vision, audio ni modo de razonamiento explicito; es un modelo de texto puro.
+- Integracion con vLLM para servir el modelo con el kernel HummingLinearKernel (compressed-tensors WNA16).
 
 ## Casos de uso
 
-- Estudio de cuantizacion post-entrenamiento: el caso de uso declarado por el autor. Sirve como punto de comparacion W6A16 dentro de una matriz de experimentos que mide el efecto de la precision (8, 6, 4, 3 y 2 bits) sobre tareas de simulacion social, como prediccion de respuestas a encuestas y de efectos de tratamiento.
-- Simulacion social con LLM: al conservar el 100,01 % de la recuperacion de MMLU y un aumento de perplejidad de solo el 0,44 %, es adecuado para replicar experimentos de simulacion de agentes con un coste de memoria inferior al del modelo en bfloat16.
-- Despliegue en vLLM con memoria reducida: el formato compressed-tensors y el soporte nativo en vLLM 0.25.0 permiten servirlo con `vllm serve` sin conversion adicional, util para entornos donde la VRAM es limitada pero no se quiere bajar a 4 bits.
-- Generacion de texto asistida por chat: al ser un derivado de Llama 3.1 Instruct, puede emplearse en asistentes conversacionales multi-turno, aunque el autor no lo evalua para este fin.
-- Investigacion sobre kernels de cuantizacion: el checkpoint documenta el uso de HummingLinearKernel para W6A16 en vLLM, lo que lo convierte en un caso de prueba util para comparar el rendimiento de kernels de 6 bits frente a Marlin (4 y 8 bits).
-- Reproducibilidad de recetas de cuantizacion: la inclusion de recipe.yaml, agent38_build.json y SHA256SUMS facilita reproducir exactamente la construccion del checkpoint en otros modelos o anchos de bit.
+- Investigacion en cuantizacion: medir el efecto de AWQ a 6 bits sobre el comportamiento de un LLM en tareas de simulacion social, comparando con el modelo bf16 y con otras celdas de la rejilla (RTN, GPTQ a distintos bits).
+- Prediccion de respuestas a encuestas: usar el modelo como simulador de encuestados en experimentos de opinion, donde la model card indica que se evaluo su comportamiento frente al modelo base.
+- Estimacion de efectos de tratamiento: escenario de investigacion mencionado explicitamente en la model card, empleando el modelo para predecir resultados contrafactuales en estudios simulados.
+- Reproducibilidad de experimentos: al incluir recipe.yaml, agent38_build.json y SHA256SUMS, permite replicar exactamente la construccion del checkpoint en estudios comparativos.
+- Despliegue de bajo coste en vLLM: servir el modelo con `vllm serve` para prototipos que necesiten un Llama 3.1 8B con menor huella de memoria que la version bf16, aceptando el riesgo de que no este evaluado para produccion.
+- Evaluacion de kernels de cuantizacion: comparar el rendimiento de HummingLinearKernel frente a Marlin en cargas de trabajo W6A16, ya que este ancho de bits no es compatible con Marlin.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la model card son perplejidad de tokens en WikiText-2 raw test (ventanas no solapadas de 2048 tokens, como en los papers de GPTQ y AWQ) y precision MMLU 5-shot, comparados con el modelo base en bfloat16 en la misma revision.
+Datos publicados en la model card (perplejidad de tokens en WikiText-2 raw test con ventanas no solapadas de 2048 tokens, y MMLU 5-shot):
 
-| Modelo | Perplejidad de tokens | Aumento de perplejidad | MMLU | Recuperacion de MMLU |
+| Modelo | PPL de tokens | Incremento de PPL | MMLU | Recuperacion MMLU |
 |---|---|---|---|---|
 | Llama-3.1-8B-Instruct (bf16) | 7,216 | — | 0,6827 | — |
-| Este modelo (W6A16) | 7,248 | +0,44 % | 0,6827 | 100,01 % |
+| Este modelo (AWQ W6A16) | 7,248 | +0,44% | 0,6827 | 100,01% |
 
-No se han publicado resultados de otros benchmarks (HumanEval, GSM8K, MT-Bench, etc.) en la informacion disponible.
+No se han publicado otros resultados de benchmarks (HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 7,5 GB en safetensors; con pesos int6 y activaciones bfloat16, el peso en memoria ronda los 6-7 GB, mas la cache KV. Para contexto largo la cache KV crece de forma proporcional al numero de tokens y capas.
-- GPU recomendadas: A100 (40/80 GB), H100, L40S y GPUs de 24 GB como la RTX 4090 pueden alojar el modelo; en 24 GB cabe con margen para contexto moderado.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) y previsiblemente en RTX 3090 (24 GB); en GPUs de 16 GB el margen depende de la longitud de contexto.
-- Opciones de despliegue: vLLM 0.25.0 es el entorno soportado y probado por el autor (`vllm serve Sultang116/Llama-3.1-8B-Instruct-AWQ-W6A16-PTQ-LSS`). No se documenta soporte para llama.cpp, Ollama ni TGI; el formato compressed-tensors pack-quantized no es directamente compatible con GGUF.
-- Latencia y throughput: no disponibles. El autor senala que vLLM usa HummingLinearKernel para W6A16 en lugar de Marlin, lo que puede afectar al rendimiento frente a los checkpoints W4A16 y W8A16, pero no publica mediciones.
+- VRAM estimada para inferencia: el repositorio ocupa 7,5 GB, por lo que la inferencia requiere aproximadamente 8 GB de VRAM para pesos y overhead de contexto; con KV cache para contextos largos la cifra crece proporcionalmente.
+- GPU recomendadas: A100, H100 o L40S para servicio en produccion con vLLM; tambien funciona en GPUs consumer con al menos 12-16 GB de VRAM (RTX 4090, RTX 4080, RTX 3090) para contextos moderados.
+- Cabe en GPU consumer: si, en tarjetas con 12 GB o mas, dependiendo de la longitud de contexto y del tamano de batch.
+- Opciones de despliegue: vLLM 0.25.0 (soporte oficial con HummingLinearKernel para compressed-tensors WNA16). Otros motores como llama.cpp, Ollama o TGI no estan declarados como compatibles en la model card.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Calidad publicada | Licencia |
+| Modelo | Parametros | Contexto | Cuantizacion | MMLU | Licencia |
 |---|---|---|---|---|---|
-| Este modelo (W6A16) | 8,03 B | no disponible en el repo | AWQ int6 weight-only | PPL 7,248; MMLU 0,6827 | Llama 3.1 Community |
-| meta-llama/Llama-3.1-8B-Instruct (bf16) | 8,03 B | 128.000 tokens (documentacion oficial de Meta) | ninguna | PPL 7,216; MMLU 0,6827 | Llama 3.1 Community |
-| Checkpoints W8A16 / W4A16 del mismo autor | 8,03 B | no disponible | AWQ int8 / int4 | no disponible en esta informacion | Llama 3.1 Community |
-| Checkpoints W3A16 / W2A16 del mismo autor | 8,03 B | no disponible | AWQ int3 / int2 | no disponible en esta informacion | Llama 3.1 Community |
+| Este modelo (AWQ W6A16) | 8,03 B | no disponible | W6A16 weight-only | 0,6827 | Llama 3.1 Community |
+| Llama-3.1-8B-Instruct (bf16) | 8,03 B | 128.000 (modelo base) | ninguna (bf16) | 0,6827 | Llama 3.1 Community |
+| Otras celdas PTQ-LSS (W8A16, W4A16, W3A16, W2A16) | 8,03 B | no disponible | RTN/GPTQ/AWQ a 8, 4, 3 y 2 bits | no disponible | Llama 3.1 Community |
 
-No se dispone de datos de benchmarks de los checkpoints W8A16, W4A16, W3A16 y W2A16 en la informacion proporcionada, por lo que la comparacion cuantitativa entre anchos de bit queda fuera del alcance de esta ficha.
+La comparativa directa mas relevante es con el modelo base sin cuantizar y con las demas celdas de la misma coleccion, que comparten receta y datos de calibracion. No se dispone de datos de benchmarks frente a otros modelos de 8B (p. ej. Mistral 7B o Qwen 2.5 7B) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de investigacion: el autor lo declara explicitamente como material de un paper en revision y advierte de que no esta ajustado ni evaluado para otros usos.
-- Sesgos: no documentados en el repositorio; hereda los sesgos del modelo base Llama 3.1 8B Instruct, entrenado principalmente con datos en ingles.
-- Riesgo de alucinacion: no evaluado en el checkpoint cuantizado; persiste el del modelo base.
-- Limitaciones de idioma: los datos de calibracion son exclusivamente C4 en ingles, lo que puede degradar ligeramente el comportamiento en otros idiomas respecto al modelo en bfloat16; no hay evaluaciones multilingues publicadas.
-- Restricciones de licencia: Llama 3.1 Community License, con obligaciones de atribucion ("Built with Llama") y sujeta a la Acceptable Use Policy de Llama 3.1. El uso comercial esta permitido bajo los terminos de dicha licencia, pero conviene revisar los requisitos de redistribucion y la politica de usos aceptables.
-- Compatibilidad limitada: solo se documenta vLLM 0.25.0 con HummingLinearKernel; no hay soporte confirmado en llama.cpp, Ollama, TGI ni en versiones anteriores de vLLM.
-- Sin datos de latencia ni throughput: no se puede garantizar que el rendimiento de HummingLinearKernel sea competitivo frente a Marlin en W4A16/W8A16.
-- Popularidad nula: 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente por parte de la comunidad.
+- Checkpoint de investigacion: la model card indica explicitamente que no esta ajustado ni evaluado para usos distintos de la simulacion social en estudios de cuantizacion.
+- Riesgo de alucinacion: heredado del modelo base Llama 3.1 8B Instruct; la cuantizacion puede ampliar ligeramente la degradacion en tareas fuera de la distribucion de calibracion.
+- Sesgos: no se documentan sesgos especificos en esta variante; los sesgos del modelo base (entrenado con datos web a gran escala) persisten.
+- Limitaciones de contexto e idioma: la model card no declara la longitud de contexto efectiva ni los idiomas soportados; la calibracion se hizo solo con C4 en ingles, lo que puede afectar mas al rendimiento en otros idiomas.
+- Restricciones de licencia: Llama 3.1 Community License, con obligaciones de atribucion ("Built with Llama") y sujeta a la Acceptable Use Policy de Llama 3.1; el uso comercial esta permitido bajo los terminos de dicha licencia.
+- Compatibilidad limitada: requiere vLLM 0.25.0 o superior con soporte de compressed-tensors WNA16 y el kernel HummingLinearKernel; el kernel Marlin no soporta 6 bits.
+- Trazabilidad: la model card referencia un paper en revision y un repositorio de codigo anonimo, por lo que los resultados pueden cambiar en la version final de la publicacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sultang116/Llama-3.1-8B-Instruct-AWQ-W6A16-PTQ-LSS
+- Hugging Face: https://huggingface.co/Sultang116/Llama-3.1-8B-Instruct-AWQ-W6A16-PTQ-LSS
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Codigo del estudio (anonimo, en revision): https://anonymous.4open.science/r/ptq-lss-6112
-- Politica de uso aceptable de Llama 3.1: https://llama.meta.com/llama3_1/use-policy
+- Coleccion PTQ-LSS: https://huggingface.co/collections/Sultang116/ptq-lss-quantized-checkpoints-6b0ea34609df1e0aa919a10a
+- Codigo del estudio: https://anonymous.4open.science/r/ptq-lss-6112
+- Politica de uso de Llama 3.1: https://llama.meta.com/llama3_1/use-policy

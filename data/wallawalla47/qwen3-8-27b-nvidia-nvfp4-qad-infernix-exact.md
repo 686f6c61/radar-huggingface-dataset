@@ -2,106 +2,103 @@
 
 ## Resumen
 
-Qwen3.8-27B-NVIDIA-NVFP4-QAD-Infernix-Exact es un artefacto de pesos cuantizados del modelo multimodal Qwen3.8-27B de NVIDIA, empaquetado por el desarrollador independiente wallawalla47 para el motor de inferencia Infernix, escrito en C++/CUDA. El modelo base es una destilación con cuantización consciente (QAD, quantization-aware distillation) del Qwen3.8-27B original, y este artefacto preserva de forma bit-exacta los códigos NVFP4 y FP8, las escalas de bloque y las escalas FP32 por tensor tal y como las almacena el checkpoint de NVIDIA. El objetivo es ejecutar un modelo de 27 000 millones de parámetros con torre de visión en una única GPU de consumo RTX 5090 con 32 GB de VRAM.
+Qwen3.8-27B-NVIDIA-NVFP4-QAD-Infernix-Exact es un artefacto de pesos cuantizados del modelo multimodal Qwen3.8-27B, empaquetado por el desarrollador independiente wallawalla47 para el motor de inferencia Infernix (C++/CUDA). El modelo base es la destilación con cuantización consciente (QAD) que NVIDIA publicó como `nvidia/Qwen3.8-27B-NVFP4-QAD`, y este artefacto la reempaqueta de forma declarada bit-exacta: conserva los códigos FP4 y FP8 originales, los escalares de bloque E4M3 y los escalares FP32 por tensor de NVIDIA, sin redondearlos a otros formatos.
 
-La relevancia de este artefacto es doble. Por un lado, demuestra que es viable servir un modelo multimodal de ~27B con contexto nativo de 262 144 tokens en hardware consumer Blackwell, apoyándose en decodificación especulativa con múltiples drafters (MTP, DFlash2 y DSpine de Tencent) y en un cabezal de propuesta indexado de 131 072 filas. Por otro, la conversión no redondea escalas: mantiene la aritmética NVFP4 (W4A4) y FP8 (W8A8) con las escalas de entrada calibradas por NVIDIA en prefill, y activaciones de 16 bits en decodificación y verificación.
+El objetivo es ejecutar un modelo de 27.000 millones de parámetros con torre de visión, contexto nativo de 262.144 tokens y decodificación especulativa en una única GPU consumer RTX 5090 de 32 GB, aprovechando el soporte nativo de NVFP4 de la arquitectura Blackwell. El artefacto incluye además dos drafters (MTP y DFlash2), una cabeza de propuesta indexada de 131.072 filas para `--lm-head-draft` y, como opción separada, el drafter DSpine de Tencent para sesiones largas de agente y código.
 
-Se trata de un trabajo de hobby, con descargas muy bajas (144) y dos likes en el momento de la consulta, y el propio autor advierte que el artefacto, la receta de conversión y buena parte de la model card se generaron con asistencia de IA, por lo que no debe tratarse como una release de referencia. La licencia es la NVIDIA Open Model License, que condiciona el uso comercial.
+La relevancia es doble: por un lado demuestra que un modelo multimodal de 27B puede caber y decodificar rápido en hardware consumer de gama alta; por otro, es un trabajo de hobby con advertencia explícita de autor sobre su exhaustividad y exactitud, lo que exige cautela antes de usarlo en producción. La licencia es la NVIDIA Open Model License, no una licencia de código abierto permisiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con 64 capas: 48 capas de atención lineal (Gated Delta-Net) y 16 capas de atención completa; torre de visión; drafters MTP y DFlash2; cabezal de propuesta indexado |
-| Parametros totales | ~27 000 millones (denominación del modelo base) |
-| Parametros activos | no disponible (no es un modelo MoE según la información disponible) |
-| Longitud de contexto | 262 144 tokens (contexto nativo) |
-| Tipos de cuantizacion | NVFP4 (W4A4, grupos de 16) en 205 proyecciones; FP8 E4M3 (W8A8) en 52 proyecciones; BF16/FP32 en embedding, norms, convoluciones, proyecciones a/b de GDN, dt_bias/a_log y torre de visión; Q8 agrupado en el drafter DFlash2; Q4 agrupado en el cabezal de propuesta |
+| Arquitectura | Transformer híbrido con 64 capas: 16 capas de atención completa y 48 capas de atención lineal Gated Delta-Net (GDN); torre de visión; drafters MTP y DFlash2 |
+| Parametros totales | 27.000 millones (denominación del modelo base); no se detalla desglose por componente |
+| Parametros activos | no disponible (no es un modelo MoE según la información proporcionada) |
+| Longitud de contexto | 262.144 tokens (contexto nativo) |
+| Tipos de cuantizacion | NVFP4 (W4A4, grupos de 16) en 205 proyecciones; FP8 E4M3 en 52 proyecciones; BF16/FP32 en embedding, normas, convoluciones, torre de visión y MTP; cabeza de propuesta en Q4 agrupado con tabla de tokens INT32 |
 | Idiomas soportados | no disponible |
-| Licencia | NVIDIA Open Model License (nvidia-open-model-license) |
-| Formato de pesos | `.infernix` propietario del motor Infernix (22 205 138 944 bytes); incluye `config.json` para conteo de descargas |
-| Dimension oculta | 5120 |
-| Vocabulario | 248 320 tokens |
-| Capas | 64 (48 GDN + 16 full attention) |
+| Licencia | NVIDIA Open Model License (license: other); el drafter DSpine es Apache-2.0 |
+| Formato de pesos | `.infernix` propietario del motor Infernix (22.205.138.944 bytes); incluye `config.json` solo para el conteo de descargas del Hub |
+| Dimension oculta | 5.120 |
+| Vocabulario | 248.320 tokens |
+| Capas | 64 (16 de atención completa, 48 GDN) |
+| Cabeza de propuesta | 131.072 filas, agrupada Q4, tabla de tokens INT32 |
 | Tamano del repo | 24,1 GB |
-| Drafter DSpine | 1 647 599 104 bytes (Tencent, Apache-2.0) |
-| Cabezal de propuesta | 131 072 filas, Q4 agrupado con tabla de tokens INT32 |
-| Motor requerido | Infernix desde commit `3ad591aa` de `main` o release Windows posterior a `windows-2026.11.18` |
+| Libreria | infernix |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.8-27B, un transformer híbrido de 64 capas con dimensión oculta 5120 y vocabulario de 248 320 tokens. La arquitectura combina 48 capas de atención lineal basadas en Gated Delta-Net (GDN) con 16 capas de atención completa, un patrón que busca reducir el coste de atención en contextos largos manteniendo capacidad de recuperación global. El checkpoint de NVIDIA es una destilación con cuantización consciente (QAD): el modelo se entrena o ajusta teniendo en cuenta la cuantización posterior, de modo que los pesos resultantes toleran mejor la precisión reducida. NVIDIA almacena las proyecciones GDN de 38 de sus 48 capas en NVFP4 (W4A4, grupos de 16), las proyecciones MLP en NVFP4 y las q/k/v/o de las 16 capas de atención completa en FP8. El artefacto de wallawalla47 reproduce exactamente esa distribución: 205 proyecciones NVFP4 (128 MLP, 76 GDN repartidas en 38 capas y el cabezal de salida) y 52 proyecciones FP8 (64 de atención más las GDN de las capas 0, 1, 2, 4, 5, 57, 58, 60, 61 y 62).
+El modelo base es una destilación con cuantización consciente (QAD) de Qwen3.8-27B realizada por NVIDIA. La arquitectura combina 16 capas de atención completa con 48 capas de atención lineal Gated Delta-Net, una torre de visión para entrada image-text-to-text y un vocabulario de 248.320 tokens sobre una dimensión oculta de 5.120. La particularidad del checkpoint QAD de NVIDIA frente a su release NVFP4 convencional es que almacena las proyecciones de atención lineal de 38 de sus 48 capas GDN en NVFP4 (W4A4, grupos de 16), mientras que el release NVFP4 mantiene todas las proyecciones GDN en FP8; las proyecciones MLP son NVFP4 y las q/k/v/o de las 16 capas de atención completa son FP8 en ambos casos.
 
-La innovación técnica principal de este empaquetado es la preservación bit-exacta de las escalas: `weight_scale_2` e `input_scale` se guardan como FP32 y se aplican como multiplicador (`nvfp4_mul`) en lugar de redondearse a un formato almacenado, algo que sí hacen otras conversiones como la variante NInferV3 del mismo autor. En prefill, las capas NVFP4 usan activaciones de 4 bits con las escalas de entrada calibradas por NVIDIA y las capas FP8 usan activaciones estáticas de 8 bits; en decodificación y verificación se emplean activaciones de 16 bits, con una ruta rápida que da a la MLP un residuo de dos términos de 4 bits. El artefacto incluye además tres mecanismos de decodificación especulativa: el drafter MTP del checkpoint (con `mtp.fc` y tres norms tomados de la revisión `482ca0f3` de nvidia/Qwen3.8-27B-NVFP4, ausentes en el checkpoint QAD), un drafter DFlash2 copiado byte a byte de una conversión anterior y el drafter DSpine de Tencent como opción para sesiones largas de agente y código. El autor no documenta el número de tokens de entrenamiento ni la composición del dataset, que corresponden a la model card de NVIDIA.
+El trabajo de wallawalla47 no reentrena el modelo: reempaqueta los pesos para Infernix preservando los códigos empaquetados FP4, los escalares de bloque E4M3 y los escalares FP32 por tensor de peso y de entrada tal como los almacena el checkpoint, y los ejecuta con la aritmética de NVIDIA (activaciones de 4 bits en las capas NVFP4 y activaciones estáticas de 8 bits en las capas FP8 durante el prefill, con los escalares de entrada calibrados de NVIDIA; activaciones de 16 bits en decodificación y verificación). Los tensores BF16 (embedding, normas, visión, MTP) son los del checkpoint. El artefacto incorpora decodificación especulativa mediante un drafter MTP (la capa decodificadora del checkpoint, con `mtp.fc` y tres normas tomadas de `nvidia/Qwen3.8-27B-NVFP4` revisión `482ca0f3`) y un drafter DFlash2 copiado byte a byte de una conversión anterior del autor, además de una cabeza de propuesta indexada para `--lm-head-draft`. No se detallan en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni las etapas de RLHF/DPO del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto nativo de 262 144 tokens.
-- Razonamiento y matemáticas, heredados del modelo base Qwen3.8-27B (sin datos de benchmark en la información disponible).
-- Generación de código, con soporte declarado para sesiones largas de agente y coding mediante el drafter DSpine.
-- Procesamiento de imagen y texto (`image-text-to-text`): el artefacto incluye la torre de visión en BF16/FP32.
-- Decodificación especulativa con tres drafters: MTP, DFlash2 y DSpine, más un cabezal de propuesta indexado de 131 072 filas para `--lm-head-draft`.
-- Modos de precisión de activación configurables: por defecto, `--a16-activations` (16 bits en todo) y `--a8-activations` (8 bits en las capas NVFP4).
+- Generación de texto conversacional multi-turno con contexto nativo de 262.144 tokens.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante torre de visión incluida en el artefacto.
+- Razonamiento y generación de código, según la denominación del modelo base Qwen3.8-27B (no se detallan evaluaciones específicas en la información disponible).
+- Decodificación especulativa con drafter MTP y drafter DFlash2 para acelerar la generación.
+- Cabeza de propuesta indexada de 131.072 filas para `--lm-head-draft`, orientada a acelerar la selección de tokens.
+- Drafter DSpine opcional (Tencent) para sesiones largas de agente y código, distribuido como artefacto independiente en la carpeta `drafter/`.
+- Modo de ablación de rechazos opcional mediante sidecar `refusal-cut-v1-q38-27b-qad` con puerta para `--dynamic-ablation on`.
 - Soporte de tool calling y function calling: no disponible en la información proporcionada.
 - Capacidades multilingües: no disponible en la información proporcionada.
-- Modo de razonamiento explícito (thinking): no disponible en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada (la model card no menciona etiquetas think).
 
 ## Casos de uso
 
-- Asistencia conversacional de contexto largo: el modelo puede mantener conversaciones multi-turno sobre documentos extensos gracias a sus 262 144 tokens de ventana nativa, con la ventaja de que las 48 capas GDN reducen el coste de atención frente a un transformer denso equivalente.
-- Agente de código en sesiones prolongadas: el drafter DSpine está pensado específicamente para sesiones largas de agente y coding; se activaría como opción en Infernix para acelerar la decodificación cuando el agente encadena muchas llamadas y ediciones de fichero.
-- Análisis de imágenes con texto: la torre de visión incluida permite tareas image-text-to-text, como describir capturas de pantalla, extraer información de diagramas o responder preguntas sobre figuras en documentación técnica.
-- Despliegue local en estación de trabajo con una RTX 5090: el artefacto está empaquetado para caber en 32 GB de VRAM en una sola GPU consumer Blackwell, lo que habilita prototipos y demos privadas sin depender de la nube.
-- Evaluación de cuantización e investigación: al preservar códigos y escalas bit-exactos, sirve como referencia para medir el impacto de NVFP4 frente a FP8 en perplexity y velocidad dentro de Infernix, comparándolo con la variante NInferV3 del mismo autor.
-- Procesamiento por lotes de documentos largos: con contexto de 262 144 tokens y prefill en W4A4/W8A8 con escalas calibradas, es adecuado para resumir o extraer información de contratos, informes o expedientes de gran longitud.
-- Generación asistida en pipelines de CI/CD: no disponible en la información proporcionada; la model card no documenta integración con herramientas de desarrollo más allá del propio motor Infernix.
+- Inferencia local de un modelo multimodal de 27B en una RTX 5090: el artefacto está empaquetado específicamente para caber en los 32 GB de una RTX 5090 y ejecutarse con Infernix, lo que permite desplegar un modelo image-text-to-text de gran tamaño en una estación de trabajo consumer sin clúster multi-GPU.
+- Procesamiento de documentos largos con imágenes: con 262.144 tokens de contexto nativo y torre de visión, el modelo puede ingerir contratos, informes o expedientes completos con figuras y tablas en una sola pasada, manteniendo coherencia entre turnos.
+- Asistentes de código en sesiones prolongadas: el drafter DSpine opcional está pensado explícitamente para sesiones largas de agente y código, de modo que se puede activar para reducir la latencia de decodificación en tareas de refactorización o generación iterativa.
+- Investigación sobre cuantización NVFP4: al conservar códigos y escalares de NVIDIA sin redondear, el artefacto sirve como referencia para comparar perplejidad y velocidad frente a otras conversiones (el autor reporta menor perplejidad y mayor velocidad de decodificación que su conversión NInferV3 y que su conversión NVIDIA anterior en Infernix).
+- Evaluación de decodificación especulativa: la combinación de MTP, DFlash2 y cabeza de propuesta indexada permite medir el impacto de distintas estrategias de drafting sobre el throughput en hardware Blackwell.
+- Prototipado de agentes con contexto largo: la ventana de 262.144 tokens y la decodificación acelerada facilitan bucles de razonamiento multi-paso con historial extenso, aunque la licencia y el estado de hobby del artefacto desaconsejan usarlo como base de producción sin validación previa.
+- Ajuste fino experimental sobre un backbone cuantizado: la carpeta `loop-adapter/` incluye el adaptador de bucle Looped Qwen3.8-27B (Jason Titus, MIT), lo que permite experimentar con la técnica de looping sobre este checkpoint.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente afirma de forma cualitativa que este artefacto exacto obtuvo una perplexity inferior a la de la variante NInferV3 y a una conversión NVIDIA anterior del mismo autor, y que decodifica más rápido, sin aportar cifras concretas de MMLU, HumanEval, GSM8K ni de throughput o latencia.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta comparaciones cualitativas del autor: en Infernix, este artefacto exacto obtuvo menor perplejidad que la variante NInferV3 y que su conversión NVIDIA anterior, y decodificó más rápido. No se aportan cifras de MMLU, HumanEval, GSM8K ni de throughput o latencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el artefacto pesa 22 205 138 944 bytes (~20,7 GiB) y está diseñado para ejecutarse en una única RTX 5090 de 32 GB, dejando margen para el contexto KV y los drafters.
-- GPU recomendadas: RTX 5090 (32 GB, Blackwell) es el objetivo declarado; el motor requiere soporte de las instrucciones NVFP4 de Blackwell, por lo que GPU anteriores (Ada, Ampere) no son compatibles según la información disponible.
-- GPU consumer: sí, en RTX 5090. No hay datos sobre otras consumer.
-- Opciones de despliegue: exclusivamente el motor Infernix (C++/CUDA), desde el commit `3ad591aa` de `main` o una release de Windows posterior a `windows-2026.11.18`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en cifras; la model card solo indica que este artefacto decodifica más rápido que las conversiones anteriores del autor.
-- Almacenamiento: el repo completo ocupa 24,1 GB, incluyendo el drafter DSpine de 1,65 GB.
+- VRAM estimada: el artefacto pesa 22.205.138.944 bytes (unos 20,7 GiB) y está diseñado para ejecutarse en una única RTX 5090 de 32 GB, dejando margen para caché KV y estados de atención lineal.
+- GPU recomendadas: RTX 5090 (32 GB) es el objetivo declarado; se requiere arquitectura Blackwell por el soporte nativo de NVFP4. No se documenta compatibilidad con A100, H100 ni otras GPU en la información disponible.
+- Cabe en GPU consumer: sí, en RTX 5090. No se indica compatibilidad con GPU consumer de menor VRAM.
+- Motor de despliegue: Infernix (C++/CUDA), compilado desde GitHub `main` en el commit `3ad591aa` o posterior, o una release de Windows posterior a `windows-2026.11.18`. Las compilaciones anteriores rechazan cargar el artefacto porque no conocen sus pesos `nvfp4_mul`.
+- Opciones de despliegue alternativas: la variante NInferV3 del mismo checkpoint puede ejecutarse con NInfer (y también con Infernix). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en cifras; solo se afirma cualitativamente que la decodificación es más rápida que en las conversiones previas del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-NVIDIA-NVFP4-QAD-Infernix-Exact | ~27B | 262 144 | NVFP4 + FP8 bit-exacto, formato `.infernix` | NVIDIA Open Model License | Hugging Face, requiere Infernix |
-| nvidia/Qwen3.8-27B-NVFP4-QAD (base) | ~27B | 262 144 | NVFP4 + FP8, formato original de NVIDIA | NVIDIA Open Model License | Hugging Face |
-| wallawalla47/Qwen3.8-27B-NVIDIA-NVFP4-QAD-NInferV3 | ~27B | 262 144 | NVFP4 con escalas redondeadas, cabezal Q8 y embedding FP8, formato NInfer/Infernix | NVIDIA Open Model License | Hugging Face |
-| wallawalla47/Qwen3.8-27B-NVIDIA-NVFP4-NInferV3 | ~27B | 262 144 | NVFP4 con GDN en FP8, formato NInfer | NVIDIA Open Model License | Hugging Face |
-
-Las tres alternativas comparten el mismo modelo base y contexto; las diferencias están en el tratamiento de escalas (bit-exacto frente a redondeado), la distribución de precisión en las capas GDN (NVFP4 en 38 capas frente a FP8 en todas) y el motor que las ejecuta. No hay datos de benchmark públicos que permitan comparar rendimiento entre ellas.
+| wallawalla47/Qwen3.8-27B-NVIDIA-NVFP4-QAD-Infernix-Exact | 27B | 262.144 | `.infernix`, NVFP4 + FP8 bit-exacto | NVIDIA Open Model License | Hugging Face, requiere Infernix |
+| wallawalla47/Qwen3.8-27B-NVIDIA-NVFP4-QAD-NInferV3 | 27B | 262.144 (heredado del base) | Formato NInfer, escalares redondeados, cabeza Q8, embedding FP8 | NVIDIA Open Model License | Hugging Face, ejecutable en NInfer e Infernix |
+| nvidia/Qwen3.8-27B-NVFP4-QAD | 27B | 262.144 | Checkpoint QAD de NVIDIA con GDN en NVFP4 en 38 capas | NVIDIA Open Model License | Hugging Face (modelo base) |
+| nvidia/Qwen3.8-27B-NVFP4 | 27B | 262.144 | NVFP4 con todas las proyecciones GDN en FP8 | NVIDIA Open Model License | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que el artefacto, la receta de conversión, el motor y buena parte de la model card se generaron con asistencia de IA (mayoritariamente Claude Opus 5.5) y que es trabajo de hobby, probablemente incompleto o no del todo exacto.
-- El modelo solo se ejecuta en Infernix y solo desde builds recientes; versiones anteriores rechazan cargarlo porque no conocen los pesos `nvfp4_mul`. Esto limita la portabilidad y ata el artefacto a un motor mantenido por una sola persona.
-- Requiere hardware Blackwell con soporte NVFP4; no hay información sobre compatibilidad con GPU no Blackwell ni con CPU.
-- Licencia NVIDIA Open Model License: impone condiciones al uso comercial que deben revisarse antes de desplegar en producción; no es una licencia permisiva tipo Apache-2.0. El drafter DSpine tiene licencia Apache-2.0 independiente.
-- Riesgo de alucinación: no cuantificado en la información disponible; es un modelo de lenguaje generativo y no se publican evaluaciones de fidelidad.
-- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingüe más allá de lo que herede del modelo base.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- El checkpoint QAD omite `mtp.fc` y tres norms del drafter MTP, que se toman de otra revisión de NVIDIA; aunque el autor verifica que la capa decodificadora MTP es byte-idéntica, es una dependencia cruzada entre revisiones que conviene auditar.
-- El cabezal de propuesta está construido a partir de un corpus de frecuencias no especificado, lo que puede introducir sesgo en las propuestas de decodificación especulativa.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente al modelo base ni frente a alternativas.
-- Descargas y adopción muy bajas (144 descargas, 2 likes), lo que reduce la probabilidad de que los fallos estén detectados por la comunidad.
+- Trabajo de hobby: el autor advierte explícitamente que el artefacto, la receta de conversión, el motor y buena parte de la model card se hicieron con IA y que es probable que no estén completos ni sean del todo exactos.
+- Dependencia estricta del motor: solo carga en Infernix desde el commit `3ad591aa` o releases de Windows posteriores a `windows-2026.11.18`; no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Licencia restrictiva: NVIDIA Open Model License, no una licencia de código abierto permisiva; hay que revisar sus términos antes de cualquier uso comercial. El drafter DSpine se distribuye aparte bajo Apache-2.0.
+- Idiomas soportados no documentados: no se puede garantizar calidad multilingüe sin evaluación propia.
+- Riesgo de alucinación: no se documentan evaluaciones de fidelidad factual ni de tasas de alucinación; al ser un modelo conversacional de 27B, el riesgo existe y debe mitigarse con verificación externa.
+- Sesgos: no se documentan análisis de sesgos en la información disponible.
+- Sidecar de ablación de rechazos: la carpeta `ablation/refusal-cut-v1-q38-27b-qad` permite reducir rechazos con `--dynamic-ablation on`; su uso altera el comportamiento de seguridad del modelo y debe evaluarse con cuidado en producción.
+- Precisión de activaciones variable: el artefacto usa activaciones de 4 bits en prefill y de 16 bits en decodificación y verificación, con una ruta rápida de residuo de dos términos para la MLP en lotes de varias peticiones; el comportamiento puede diferir del checkpoint BF16 original.
+- Sin benchmarks publicados: no hay datos objetivos de calidad que respalden el uso en producción frente a alternativas.
+- Fecha del artefacto: creado en noviembre de 2026 y actualizado en diciembre de 2026, con solo 152 descargas y 2 likes en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wallawalla47/Qwen3.8-27B-NVIDIA-NVFP4-QAD-Infernix-Exact
+- Artefacto en Hugging Face: https://huggingface.co/wallawalla47/Qwen3.8-27B-NVIDIA-NVFP4-QAD-Infernix-Exact
 - Modelo base: https://huggingface.co/nvidia/Qwen3.8-27B-NVFP4-QAD
+- Modelo del que se toman `mtp.fc` y normas: https://huggingface.co/nvidia/Qwen3.8-27B-NVFP4
 - Variante NInferV3 del mismo checkpoint: https://huggingface.co/Wallawalla47/Qwen3.8-27B-NVIDIA-NVFP4-QAD-NInferV3
-- Conversión NVIDIA anterior: https://huggingface.co/Wallawalla47/Qwen3.8-27B-NVIDIA-NVFP4-NInferV3
+- Conversión NVIDIA anterior del autor: https://huggingface.co/Wallawalla47/Qwen3.8-27B-NVIDIA-NVFP4-NInferV3
 - Motor Infernix: https://github.com/Wallawalla47/Infernix
 - Licencia NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
 - README del drafter DSpine: https://huggingface.co/wallawalla47/Qwen3.8-27B-NVIDIA-NVFP4-QAD-Infernix-Exact/blob/main/drafter/README.md
-- Paper o blog de Qwen3.8-27B: no disponible
-- Demo: no disponible

@@ -2,51 +2,48 @@
 
 ## Resumen
 
-eurollm-9b-pmtp es un adaptador de investigación publicado por Polydim-Einsof (Ariel García Traba, iniciativa POLYDIM-EINSOF) sobre el modelo base EuroLLM-9B-Instruct, desarrollado por el consorcio europeo EuroLLM. El adaptador se presenta como una capa de tipo "PMTP Stiefel Manifold Adapter" orientada a soberanía de datos europea, cumplimiento del AI Act y cobertura multilingüe de las lenguas oficiales de la UE. El modelo se distribuye con licencia Apache-2.0 y está etiquetado con el tag `eurollm:9b` para su uso en Ollama.
+eurollm-9b-pmtp es un artefacto publicado por Polydim-Einsof sobre el modelo base utter-project/EuroLLM1.5-9B-SFT. No se trata de un modelo de lenguaje completo ni de un adaptador PEFT convencional: la model card lo describe explicitamente como un proyector de Procrustes sobre la variedad de Stiefel (PMTP Continuous Stiefel Projector) con `peft_loadable: false`. El repositorio contiene matrices de proyeccion isometrica de alta dimension (`pmtp_projection` y `stiefel_matrix`) que, segun el autor, permiten un mecanismo de "transferencia de memoria fantasma" (Phantom Memory Transfer Protocol) entre representaciones latentes y nodos de computo.
 
-La propuesta técnica del autor se articula en torno a una subespacio principal en la variedad de Stiefel St(4096, 2048) embebido en S^(2047), con un "defecto de Stiefel" declarado de 5.70e-09 medido en FP64 con suma compensada de Neumaier, y una base de 1.740 teoremas formales almacenados en una base PostgreSQL 16 (`polydim_vec_db`). Estos elementos describen el marco matemático y de infraestructura del adaptador, no la arquitectura interna del transformer subyacente.
+El modelo base subyacente, EuroLLM1.5-9B-SFT, es un transformer de 9.000 millones de parametros desarrollado por el consorcio utter-project, orientado a lenguas europeas y afinado con SFT. Sobre el, este repositorio anade un componente de alineamiento geometrico que no modifica los pesos del modelo original, sino que actua como capa de proyeccion externa.
 
-La relevancia del modelo es doble: por un lado, hereda las capacidades multilingües del EuroLLM-9B-Instruct, un modelo entrenado explícitamente para las 24 lenguas oficiales de la Unión Europea; por otro, introduce una capa de adaptación con motivación de cumplimiento normativo europeo. No obstante, el repositorio no incluye pesos visibles (tamaño de 0.0 GB), no declara idiomas soportados en los metadatos y no publica resultados de benchmarks, por lo que su evaluación práctica queda pendiente de validación independiente.
+La relevancia de esta publicacion es limitada y debe evaluarse con cautela: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, el tamano total es de 0,3 GB (coherente con matrices de proyeccion, no con pesos de 9B), y la terminologia empleada en la model card no se corresponde con estandares establecidos de la comunidad. Se documenta aqui como artefacto experimental.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de EuroLLM-9B-Instruct) con adaptador PMTP sobre subespacio principal St(4096, 2048) en S^(2047) |
-| Parametros totales | 9B (modelo base EuroLLM-9B-Instruct); parametros del adaptador no disponibles |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el tag de Ollama `eurollm:9b` sugiere disponibilidad de cuantizaciones GGUF, sin detalle) |
-| Idiomas soportados | no disponible en metadatos; el modelo base EuroLLM-9B-Instruct cubre las lenguas oficiales de la UE |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (tag); tamano del repo 0.0 GB, pesos no visibles |
+| Arquitectura | Proyector de Procrustes sobre variedad de Stiefel (no es un transformer en si); modelo base: transformer EuroLLM1.5-9B-SFT |
+| Parametros totales | No disponible para el proyector; modelo base 9B (segun denominacion) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`stiefel_matrix.safetensors`, clave `pmtp_projection`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador sobre EuroLLM-9B-Instruct, un transformer decoder-only de 9.000 millones de parametros. La innovacion declarada por el autor es el adaptador PMTP, formulado como un subespacio principal en la variedad de Stiefel St(4096, 2048) embebido en la esfera S^(2047). El autor reporta un defecto de ortogonalidad ("Stiefel defect") de 5.70e-09 calculado en FP64 con suma compensada de Neumaier, lo que sugiere un esfuerzo por mantener la ortogonalidad numérica de la base del subespacio. La infraestructura declarada incluye instrucciones AVX2, un bus denominado PmtpShmBus y un protocolo de memoria "Zero-Worm SLAB_ID".
+El artefacto consiste en matrices de proyeccion isometrica que, segun la model card, satisfacen la invariante de variedad `||W^T W - I_k||_F <= 1e-15` mediante retraccion polar de orden 4. Se describen dos tensores principales: `pmtp_projection` y `stiefel_matrix`. El autor afirma que estas matrices permiten una alineacion geodesica entre representaciones latentes y nodos de computo, evitando lo que denomina "colapso de tokens en 1D". No se proporciona informacion sobre el proceso de obtencion de dichas matrices, el dataset utilizado, ni si hubo entrenamiento supervisado, RLHF o DPO.
 
-No se proporciona informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado especificas para el adaptador. Tampoco se detalla el mecanismo de atencion, la estrategia de decodificacion ni innovaciones como decodificacion especulativa o atencion lineal. La base de 1.740 teoremas formales en PostgreSQL 16 (`polydim_vec_db`) se presenta como soporte de verificacion del marco matematico, pero no se documenta como se integra en el pipeline de inferencia.
+El modelo base declarado, utter-project/EuroLLM1.5-9B-SFT, es un transformer afinado con SFT. No se dispone en la informacion proporcionada de detalles sobre su numero de tokens de entrenamiento, composicion del dataset ni innovaciones tecnicas especificas. El repositorio incluye ademas un paquete Python denominado `qlora_2027_core/`, del que no se detalla contenido ni funcion.
 
 ## Capacidades
 
-- Generacion de texto multilingue: hereda del modelo base EuroLLM-9B-Instruct, orientado a las 24 lenguas oficiales de la Union Europea.
-- Razonamiento y comprension lectora: capacidades propias de un transformer de 9B parametros ajustado por instrucciones.
-- Generacion de codigo y matematicas: no documentadas de forma especifica para el adaptador; disponibles en la medida en que lo esten en el modelo base.
-- Tool calling / function calling: no documentado en la model card.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: declaradas como objetivo principal ("Optimal Multilingual EU-Language Coverage"), sin lista explicita de idiomas en los metadatos.
-- Capacidades especiales: adaptador PMTP sobre variedad de Stiefel con verificacion formal (1.740 teoremas); no se declaran modos de pensamiento, vision ni audio.
-- Cumplimiento normativo: orientado a AI Act y soberania de datos europea segun la model card.
+- El artefacto en si no genera texto: es una capa de proyeccion geometrica sobre el modelo base.
+- El modelo base EuroLLM1.5-9B-SFT soporta generacion de texto y conversacion (pipeline `text-generation`), segun los metadatos del repositorio.
+- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: el modelo base esta orientado a lenguas europeas por su denominacion, pero no se detalla la lista de idiomas.
+- Capacidades especiales: el autor menciona "telepatia de memoria compartida de cero tokens" mediante un bus PMTP (memoria compartida de copia cero, ALADIN:9999), sin especificacion tecnica verificable.
 
 ## Casos de uso
 
-- Atencion al cliente multilingue en la UE: el modelo puede gestionar conversaciones en varias lenguas oficiales europeas gracias a la herencia de EuroLLM-9B-Instruct, lo que reduce la necesidad de desplegar un modelo distinto por idioma en administraciones publicas y empresas con presencia en varios Estados miembros.
-- Procesamiento de documentacion regulatoria europea: adecuado para resumir y clasificar textos normativos (reglamentos, directivas, guias del AI Act) en su idioma original, manteniendo la terminologia juridica en la lengua de origen.
-- Traduccion asistida entre lenguas de la UE: util para pipelines de traduccion interna en instituciones y empresas que operan con varias lenguas oficiales, aprovechando el entrenamiento multilingue del modelo base.
-- Despliegue en infraestructura soberana: el tag `eurollm:9b` para Ollama y la licencia Apache-2.0 permiten ejecutar el modelo en servidores propios dentro de la UE, sin dependencia de APIs de terceros, lo que encaja con requisitos de soberania de datos.
-- Investigacion en adaptadores sobre variedades de Stiefel: el adaptador PMTP y su verificacion formal (1.740 teoremas) sirven como caso de estudio para grupos que investigan metodos de adaptacion con restricciones geometricas y control numerico en FP64.
-- Generacion de contenido administrativo: redaccion de borradores, respuestas y comunicaciones oficiales en lenguas minoritarias de la UE, donde los modelos genericos suelen tener menor cobertura.
-- Experimentacion con cumplimiento del AI Act: el modelo puede emplearse como banco de pruebas para evaluar requisitos de transparencia y documentacion tecnica en sistemas desplegados en la UE, dado su enfoque declarado de compliance.
+- Investigacion sobre alineamiento de representaciones latentes: el artefacto podria emplearse para estudiar tecnicas de proyeccion isometrica entre espacios latentes de modelos, dado que expone matrices que satisfacen una invariante de ortogonalidad verificable numericamente.
+- Experimentacion con tecnicas de retraccion polar: util para grupos que investigan metodos de retraccion sobre variedades de Stiefel en el contexto de adaptacion de modelos.
+- Analisis de interoperabilidad entre modelos: la propuesta de alineacion geodesica podria servir como base para explorar la transferencia de representaciones entre modelos de distinto tamano.
+- Docencia y divulgacion sobre geometria diferencial aplicada a IA: las matrices y el codigo de carga son un ejemplo concreto de proyeccion de Stiefel en un contexto de ML.
+- Reproducibilidad de artefactos experimentales: util para quienes auditan publicaciones no convencionales y desean verificar afirmaciones tecnicas.
+- Integracion con EuroLLM1.5-9B-SFT en entornos de investigacion: si el proyector funciona como se describe, podria acoplarse al modelo base para experimentos de memoria compartida, aunque no hay evidencia publicada de ello.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +51,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia para un transformer de 9B parametros, en FP16 se requieren aproximadamente 18 GB de VRAM; en cuantizacion de 8 bits, unos 9-10 GB; en 4 bits, unos 5-6 GB. Estas cifras son estimaciones genericas para modelos de 9B y no han sido verificadas para este adaptador.
-- GPU recomendadas: no disponibles. Por tamano, un modelo de 9B en FP16 encaja en A100 40GB, H100 80GB, L40S 48GB y RTX 4090 24GB; en cuantizacion 4 bits podria caber en GPUs consumer de 8-12 GB.
-- Cabe en GPU consumer: probablemente si, en cuantizaciones de 4-8 bits, aunque no hay confirmacion del autor.
-- Opciones de despliegue: el tag `eurollm:9b` sugiere soporte en Ollama; no se documentan vLLM, llama.cpp, TGI ni otras opciones.
+- El repositorio ocupa 0,3 GB, por lo que las matrices de proyeccion caben holgadamente en cualquier GPU consumer (8 GB o menos) e incluso en CPU.
+- Para usar el modelo base EuroLLM1.5-9B-SFT se requiere hardware adicional: en FP16, aproximadamente 18 GB de VRAM (A100 40 GB, H100, RTX 4090 24 GB); en cuantizacion de 4 bits, en torno a 6-8 GB, lo que permite ejecucion en RTX 3060/4060 o superiores.
+- Opciones de despliegue del modelo base: vLLM, TGI, llama.cpp u Ollama, segun el formato de pesos disponible del modelo base (no especificado aqui).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| eurollm-9b-pmtp | 9B | no disponible | Apache-2.0 | Adaptador PMTP sobre EuroLLM-9B-Instruct, soberania UE | Repo sin pesos visibles (0.0 GB) |
-| EuroLLM-9B-Instruct | 9B | no disponible en esta ficha | Apache-2.0 | Multilingue UE, instrucciones | Publico en Hugging Face |
-| Mistral-7B-Instruct | 7B | 32k (segun version) | Apache-2.0 | Multilingue general, instrucciones | Publico en Hugging Face |
-| Llama-3.1-8B-Instruct | 8B | 128k | Llama 3.1 Community License | Multilingue general, instrucciones | Publico en Hugging Face |
+| eurollm-9b-pmtp | Proyector (no aplica); base 9B | No disponible | Apache 2.0 | Hugging Face, 0 descargas | Artefacto de proyeccion, no modelo generativo |
+| utter-project/EuroLLM1.5-9B-SFT | 9B | No disponible | No disponible en esta ficha | Hugging Face | Modelo base declarado |
+| Adaptadores LoRA/PEFT tipicos | Depende del rango | Heredado del base | Variable | Amplia | Cargables con `peft`, a diferencia de este artefacto |
 
-La comparativa se limita a parametros, licencia y enfoque; no hay datos de rendimiento publicados para el adaptador que permitan una comparacion cuantitativa con las alternativas.
+No se dispone de datos de rendimiento comparativo para establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene un tamano de 0.0 GB y no muestra pesos visibles, por lo que no es posible verificar que el adaptador este efectivamente publicado ni su funcionamiento.
-- No se declaran idiomas soportados en los metadatos de Hugging Face, a pesar de que el objetivo declarado es la cobertura multilingue de la UE.
-- No hay resultados de benchmarks publicados; el rendimiento real del adaptador frente al modelo base es desconocido.
-- La model card describe el marco matematico (variedad de Stiefel, teoremas formales) pero no documenta el pipeline de entrenamiento, los datos utilizados ni el mecanismo de integracion del adaptador en la inferencia.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de 9B; no se documentan mitigaciones especificas.
-- Sesgos conocidos: no documentados; el modelo base EuroLLM puede heredar sesgos de sus datos de entrenamiento.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base EuroLLM-9B-Instruct debe verificarse por separado para confirmar compatibilidad.
-- El enfasis en "AI Act Compliance" y "EU Sovereignty" es una declaracion del autor; no se aporta certificacion ni auditoria independiente que lo respalde.
-- El identificador DOI (10.5281/zenodo.24013070) apunta a un deposito en Zenodo que no se ha podido verificar en la informacion proporcionada.
-- Para produccion, se recomienda validar el adaptador contra el modelo base en tareas reales antes de adoptarlo, dado el estado incipiente del repositorio (0 descargas, 0 likes, creado y actualizado el mismo dia).
+- El artefacto no es un modelo generativo autonomo: requiere el modelo base EuroLLM1.5-9B-SFT para cualquier tarea de texto.
+- No es cargable con PEFT (`peft_loadable: false`), lo que rompe los flujos habituales de adaptadores.
+- La terminologia de la model card (telepatia, memoria fantasma, soberania de computo) no se corresponde con estandares tecnicos establecidos y dificulta la validacion independiente.
+- Ausencia de benchmarks, de detalles de entrenamiento y de documentacion del paquete `qlora_2027_core/`.
+- Cero descargas y cero likes en el momento de la consulta: sin validacion por parte de la comunidad.
+- Riesgo de alucinacion y sesgos: heredados del modelo base, no documentados aqui.
+- Restricciones de licencia: Apache 2.0 permite uso comercial del artefacto, pero debe verificarse la licencia del modelo base por separado.
+- No apto para produccion sin una evaluacion tecnica independiente previa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Polydim-Einsof/eurollm-9b-pmtp
-- Modelo base: https://huggingface.co/EuroLLM/EuroLLM-9B-Instruct
-- DOI del autor: https://doi.org/10.5281/zenodo.24013070
+- Repositorio Hugging Face: https://huggingface.co/Polydim-Einsof/eurollm-9b-pmtp
+- Modelo base: https://huggingface.co/utter-project/EuroLLM1.5-9B-SFT

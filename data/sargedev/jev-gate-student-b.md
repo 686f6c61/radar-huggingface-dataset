@@ -2,106 +2,103 @@
 
 ## Resumen
 
-Jev-Gate Student B es un adaptador LoRA de tipo *judge* de relevancia de memoria, publicado por el usuario SargeDev en Hugging Face. No es un modelo de generacion autonomo: se monta sobre `Qwen/Qwen2.5-0.5B-Instruct` y su unica funcion es, dado un par (query, pasaje de memoria candidato), devolver una probabilidad calibrada de relevancia a partir de la probabilidad del token `yes` sobre los logits del ultimo token. Esta pensado para actuar como puerta (*gate*) en sistemas de memoria de agentes: decidir si un recuerdo recuperado debe inyectarse en el contexto del agente o descartarse.
+Jev-Gate Student B es un adaptador LoRA de 1,1 millones de parametros entrenado sobre Qwen2.5-0.5B-Instruct que funciona como juez de relevancia de memoria para agentes. No es un modelo generativo de proposito general: recibe un par (consulta, pasaje de memoria) y devuelve P(relevante) como la probabilidad calibrada del token `yes` frente a `no` en los logits del ultimo token. El autor, SargeDev, lo destila a partir de una API de juicio tipado de mayor tamano (Jev 1.13), con el objetivo de sustituir llamadas costosas a un profesor remoto por inferencia local de baja latencia en el bucle de recuperacion de memoria.
 
-El adaptador se destila desde una API de juicios tipados ("Jev") implementada por un profesor de mayor tamano, sobre el corpus `SargeDev/jev-distill-corpus`, que contiene juicios de relevancia emparejados con puntuacion graduada de 0 a 7 y etiqueta binaria. La configuracion LoRA es r=16, alpha=32 y afecta a `q_proj` y `v_proj`. El resultado es un juez local de ~0,5B de parametros heredados del modelo base mas un adaptador de aproximadamente 1 millon de parametros entrenables, con un coste de inferencia declarado de unos 59 ms por juicio en una RTX 3060 y sin coste de API.
+El modelo resuelve un problema concreto de ingenieria de agentes: la banda gris de un pipeline de recuperacion vectorial. En produccion, un recall en Qdrant devuelve 25 candidatos, un cross-encoder bge-reranker-base en ONNX int8 filtra los casos claros y solo los candidatos con puntuacion intermedia pasan a este juez local, que decide si se inyectan en el contexto del agente. El adaptador se presenta como una pieza de "system one": decision rapida, barata y local, frente al "system two" que representa el profesor via API.
 
-Su relevancia practica es doble. Por un lado, permite sustituir llamadas a un LLM remoto por un juez local determinista y barato dentro de un pipeline de memoria de agente. Por otro, su evaluacion declarada sobre 60 ejemplos retenidos muestra una mejora muy marcada frente al modelo base sin adaptador: MAE 0.187 frente a 0.536, correlacion de Pearson 0.791 frente a -0.067 y tasa de acuerdo del 90,0 % frente al 38,3 %. Se trata, en cualquier caso, de un artefacto experimental con cero descargas y cero likes en el momento de redactar esta ficha.
+La relevancia actual esta en la economia de la inferencia: el adaptador alcanza un 86,4 % de acuerdo con su profesor y un r de Pearson de 0,824 sobre 10.000 filas held-out, con 23 ms por lote de 32 en una RTX 3060, frente a los aproximadamente 1.007 ms por elemento del profesor remoto. La licencia Apache-2.0 y el tamano reducido lo hacen desplegable en hardware de consumo, aunque el repositorio publicado no contiene pesos fusionados ni formato GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (r=16, alpha=32, modulos `q_proj` y `v_proj`) sobre un transformer decoder-only, `Qwen/Qwen2.5-0.5B-Instruct` |
-| Parametros totales | Modelo base de ~0,5B (Qwen2.5-0.5B-Instruct) mas el adaptador; el numero de parametros entrenables del adaptador no esta publicado (estimacion aproximada de ~1,1 M a partir de r=16 sobre `q_proj`/`v_proj` en 24 capas, calculo propio no confirmado por el autor) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada; el ejemplo de uso del autor trunca la entrada a `max_length=384` tokens y recorta el pasaje de memoria a 600 caracteres |
-| Tipos de cuantizacion | no disponible; los pesos se publican en safetensors como adaptador LoRA (la cuantizacion requeriria fusionar el adaptador con el modelo base) |
-| Idiomas soportados | no disponible en la ficha del adaptador; la plantilla de prompt y el corpus de destilacion estan en ingles |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA, compatible con PEFT) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-0.5B-Instruct) con adaptador LoRA sobre q_proj y v_proj |
+| Parametros totales | 1,1 M en el adaptador LoRA (r=16, alpha=32); modelo base Qwen2.5-0.5B-Instruct |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen2.5-0.5B-Instruct; el prompt trunca el pasaje a 600 caracteres) |
+| Tipos de cuantizacion | no disponible; el adaptador se publica en safetensors (bf16/fp32 segun el base) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adapter_model.safetensors + adapter_config.json + tokenizer); no se publica GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base `Qwen/Qwen2.5-0.5B-Instruct`, un transformer decoder-only de aproximadamente 0,5B de parametros. Sobre el se aplica un adaptador LoRA con rango 16, alpha 32 y modulos objetivo `q_proj` y `v_proj`, entrenado mediante destilacion desde los juicios tipados de una API profesora de mayor tamano. El autor etiqueta el artefacto como *reranker* y *memory-gating*, y su salida no es texto libre sino una probabilidad escalar: se calcula la softmax restringida a los logits de los tokens `yes` y `no` en la ultima posicion, tomando la componente de `yes` como P(relevante).
+El adaptador se aplica sobre Qwen2.5-0.5B-Instruct, un transformer decoder-only de 0,5 mil millones de parametros. El LoRA tiene rango 16, alpha 32 y se inserta unicamente en las proyecciones q_proj y v_proj, lo que explica su reducido tamano de 1,1 M de parametros. La cabeza de decision no es una capa nueva: la probabilidad de relevancia se extrae del softmax entre los logits de los tokens `yes` y `no` en la ultima posicion, lo que convierte al modelo en un clasificador binario calibrado sin necesidad de entrenar una cabeza adicional.
 
-Los datos de entrenamiento provienen del dataset `SargeDev/jev-distill-corpus`, compuesto por juicios de relevancia emparejados con puntuacion graduada de 0 a 7 y etiqueta binaria, destilados desde llamadas de juicio tipadas de un profesor mayor. No se especifica en la informacion disponible el volumen de tokens, la composicion detallada del corpus, ni si hubo fases de RLHF o DPO. La innovacion tecnica destacable es el propio enfoque: convertir un juicio de relevancia generativo y costoso en un clasificador binario calibrado de un solo token, ejecutable en local con latencia declarada de ~59 ms por juicio en una RTX 3060 y coste de API nulo. La inferencia se plantea con umbral de decision en 0,5 y politica *fail-open* ante errores.
+El entrenamiento consistio en una epoca con tasa de aprendizaje 1e-4 sobre 60.000 filas muestreadas de SargeDev/jev-distill-corpus, un corpus de 148.160 pares de juicios de relevancia puntuados de 0 a 7 por el profesor Jev 1.13 y convertidos a etiquetas binarias. El prompt de entrenamiento e inferencia es fijo: `Memory: {pasaje ≤600 chars}`, `Query: {consulta}` y una pregunta de relevancia con respuesta yes/no y confianza. El conjunto de test de 10.000 filas se construyo con semilla 42 y esta disjunto por clave `(query, text[:600])` respecto a las 142.909 filas de train/dev/test, lo que da una evaluacion razonablemente limpia de fuga de datos.
 
 ## Capacidades
 
-- Juicio de relevancia memoria-query: dada una consulta y un pasaje candidato, devuelve P(relevante) como valor continuo entre 0 y 1.
-- Salida calibrada de token unico: la probabilidad se extrae de la softmax restringida a los tokens `yes`/`no`, lo que permite umbralizar de forma directa.
-- Gating de memoria para agentes: funciona como filtro de admision de recuerdos antes de inyectarlos en el contexto de un agente.
-- Puntuacion de relevancia graduada: el corpus de destilacion incluye etiquetas de 0 a 7, aunque la interfaz publicada expone solo la decision binaria via `yes`/`no`.
-- Ejecucion local sin API: inferencia en GPU de gama de entrada o incluso CPU, con coste marginal nulo por juicio.
-- Integracion con el ecosistema PEFT/Transformers: se carga con `PeftModel.from_pretrained` sobre el modelo base en `bfloat16`.
-- No soporta, segun la informacion disponible: generacion de texto util, tool calling, function calling, razonamiento multi-paso, vision ni audio. Su uso como modelo generativo general degradaria el comportamiento del modelo base al estar especializado en una unica tarea.
-- Capacidades multilingues: no documentadas para el adaptador; el prompt de referencia esta en ingles.
+- Clasificacion binaria de relevancia memoria-consulta con puntuacion continua calibrada (probabilidad de `yes`).
+- Puntuacion por lotes de candidatos en un pipeline de recuperacion (batch-32 en RTX 3060).
+- Integracion como etapa de banda gris en cascadas de reranking, entre un cross-encoder y un juez remoto.
+- Funcionamiento local sin dependencia de API ni coste por llamada.
+- Inferencia de baja latencia (23 ms por lote de 32) compatible con bucles de agente en tiempo real.
+- No soporta generacion de texto libre, tool calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido: es un juez especializado, no un modelo conversacional.
+- Capacidades multilingues: no documentadas; el prompt de entrenamiento esta en ingles.
 
 ## Casos de uso
 
-- Gating de memoria en agentes conversacionales: antes de recuperar y anadir recuerdos al contexto del agente, se puntua cada candidato con `p_relevant(query, texto)` y se descartan los que quedan por debajo de 0,5. Con ~59 ms por juicio en RTX 3060, es viable evaluar decenas de candidatos por turno sin penalizar la latencia percibida.
-- Pre-filtrado barato en pipelines RAG: actuar como primera etapa de descarte tras la recuperacion vectorial, reduciendo el numero de pasajes que llegan a un reranker grande o al LLM generador, con lo que baja el coste por consulta.
-- Consolidacion y deduplicacion de memoria a largo plazo: durante el mantenimiento de un almacen de recuerdos, usar el juez para decidir si un recuerdo nuevo aporta informacion relevante respecto a una consulta o si es redundante antes de persistirlo.
-- Enrutado de contexto en sistemas multi-agente: seleccionar que fragmentos de un buffer compartido de memoria se pasan a cada subagente en funcion de su consulta concreta, evitando contaminacion cruzada de contexto.
-- Evaluacion offline de calidad de recuperacion: usar el juez como anotador automatico de relevancia en un conjunto de pruebas interno, para medir precision/recall del retriever sin recurrir a anotacion humana ni a APIs externas.
-- Despliegue on-premise o en edge con requisitos de privacidad: al no requerir llamadas a servicios externos, el filtrado de memoria puede ejecutarse dentro del perimetro del cliente, algo relevante en dominios con datos sensibles.
-- Control de inyeccion de memoria en asistentes con historial largo: como puerta de admision, limita la entrada de recuerdos irrelevantes o potencialmente envenenados que podrian sesgar la respuesta del agente.
-- Experimentacion academica sobre destilacion de jueces: el artefacto sirve como caso de estudio reproducible de destilacion de una tarea de juicio generativa a un clasificador local de un token, con el corpus asociado publicado.
+- Filtrado de memoria en agentes conversacionales: tras el recall vectorial, el adaptador puntua cada candidato y decide cuales se inyectan en el contexto, reduciendo tokens y ruido en la ventana del agente.
+- Etapa de banda gris en cascadas de reranking: se coloca despues de un cross-encoder barato y solo evalua los candidatos con puntuacion ambigua, aprovechando su coste casi nulo frente a un juez via API.
+- Sustitucion de llamadas a un profesor remoto: en produccion con alto volumen de candidatos, reemplaza al juez API en la mayoria de decisiones y reserva la API para empates cercanos.
+- Sistemas de memoria a largo plazo para asistentes: decide si un recuerdo recuperado de una base vectorial es pertinente para la consulta actual antes de contaminar el contexto.
+- Enrutado de contexto en RAG: como filtro previo a la generacion, descarta pasajes irrelevantes y mejora la precision del contexto inyectado en modelos generativos.
+- Experimentacion academica sobre destilacion de jueces: sirve como caso reproducible de destilacion de un modelo profesor grande a un adaptador LoRA de 1,1 M de parametros con evaluacion held-out documentada.
+- Despliegue en hardware de consumo: util en entornos sin GPU de datacenter donde no es viable llamar a un profesor remoto por cada candidato.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card, sobre un conjunto retenido de n=60 ejemplos, comparando con el modelo base sin adaptador:
+Evaluacion sobre 10.000 filas held-out (20 de septiembre de 2026), con prompt identico y softmax yes/no sobre logits. Etiquetas de referencia: puntuaciones del profesor de 32B reescaladas sobre 7.
 
-| Metrica | Jev-Gate Student B | Qwen2.5-0.5B-Instruct sin adaptador |
-|---|---|---|
-| MAE | 0.187 | 0.536 |
-| Correlacion de Pearson | 0.791 | -0.067 |
-| Tasa de acuerdo (agreement) | 90,0 % | 38,3 % |
+| Juez | MAE | Pearson r | Acuerdo binario @0,5 | MAE banda gris (n=1.669) | Latencia |
+|---|---|---|---|---|---|
+| Jev 1.13 (API, OpenRouter) | 0,187 | 0,787 | 84,4 % | 0,205 | ~1.007 ms |
+| Student B (este adaptador, local) | 0,219 | 0,709 | 81,7 % | 0,275 | 23 ms (batch-32, RTX 3060) |
+| Qwen2.5-0.5B-Instruct sin ajuste | 0,498 | −0,005 | 44,4 % | 0,329 | 22 ms |
 
-| Metrica de eficiencia | Valor |
-|---|---|
-| Latencia por juicio | ~59 ms en RTX 3060 |
-| Coste de API | 0 (inferencia local) |
-| Tamano del conjunto de evaluacion | 60 ejemplos retenidos |
+Fidelidad de destilacion frente a su propio profesor (Jev 1.13): 86,4 % de acuerdo, r de Pearson 0,824 y MAE 0,144 sobre las 10.000 filas. En los 1.364 casos de desacuerdo, el profesor acierta frente al gold el 60 % de las veces.
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El modelo no esta disenado para esas tareas, por lo que su evaluacion en ellas carece de sentido practico.
+Evaluaciones previas en subconjuntos pequenos (formato MAE / Pearson / acuerdo binario):
+
+| Evaluacion | Student B | Qwen 0.5B sin ajuste | Student A |
+|---|---|---|---|
+| Test original (5.605) | 0,148 / 0,836 / 86,0 % | 0,443 / −0,007 / 51,8 % | 0,112 / 0,886 / 87,6 % |
+| Held-out (n=60) | 0,187 / 0,791 / 90,0 % | 0,536 / −0,067 / 38,3 % | 0,273 / 0,445 / 60,0 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 0,5B en `bfloat16` ocupa aproximadamente 1 GB de pesos, mas el adaptador LoRA (unos pocos MB) y el overhead de activaciones y cache KV. En la practica, el conjunto cabe comodamente por debajo de 2 GB de VRAM para el rango de secuencias usado (truncado a 384 tokens).
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el autor reporta ~59 ms por juicio en una RTX 3060. Tarjetas como RTX 3060, RTX 4060, RTX 4090, L4 o T4 son mas que suficientes para esta carga. GPU de datacenter como A100 o H100 solo tendrian sentido para servir muchas peticiones concurrentes.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con 4 GB o mas de VRAM; tambien es viable en CPU para cargas de baja concurrencia, aunque sin cifras de latencia publicadas para ese escenario.
-- Opciones de despliegue: `transformers` + `peft` segun el ejemplo del autor (carga del modelo base en `bfloat16` y `PeftModel.from_pretrained`). Para servicio de alto rendimiento se puede fusionar el adaptador con el modelo base y servir con vLLM, TGI o llama.cpp/Ollama tras convertir a GGUF; el autor no documenta configuraciones de despliegue alternativas.
-- Latencia y throughput: ~59 ms por juicio en RTX 3060 (dato unico publicado). No hay cifras de throughput (juicios por segundo) ni de latencia en otros hardware. Como referencia orientativa, con esa latencia un unico flujo secuencial permitiria del orden de 15-17 juicios por segundo en esa GPU, aunque el dato de paralelismo por batching no esta publicado.
+- VRAM estimada: el adaptador LoRA anade ~1,1 M de parametros (unos pocos MB) al modelo base Qwen2.5-0.5B-Instruct; en bf16 el conjunto completo ocupa aproximadamente 1 GB, y en fp32 unos 2 GB.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; el autor reporta 23 ms por lote de 32 en una RTX 3060.
+- Cabe en GPU de consumo: si, en RTX 3060, RTX 4060, RTX 4090 y equivalentes; tambien en CPU, aunque el autor estima que la ruta caliente actual ronda 1 s y que una version GGUF la reduciria a unos 50 ms en hosts solo-CPU.
+- Opciones de despliegue: PyTorch con PEFT (PeftModel + base), vLLM o TGI para servir el modelo fusionado, llama.cpp/Ollama tras fusionar el LoRA en los pesos base y convertir a GGUF (no publicado; el autor lo lista como direccion futura).
+- Latencia y throughput: 23 ms por lote de 32 en RTX 3060; el profesor API tarda aproximadamente 1.007 ms por elemento, unas 43 veces mas lento por unidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Jev-Gate Student B | ~0,5B + adaptador LoRA r=16 | uso truncado a 384 tokens en el ejemplo del autor | MAE 0.187 / Pearson 0.791 / acuerdo 90,0 % (n=60) | apache-2.0 | Hugging Face, 0 descargas, 0 likes |
-| Qwen2.5-0.5B-Instruct (base, sin adaptador) | ~0,5B | no disponible en la informacion proporcionada | MAE 0.536 / Pearson -0.067 / acuerdo 38,3 % (n=60) | apache-2.0 (modelo base de Qwen) | Hugging Face, ampliamente adoptado |
-| Profesor "Jev" (API de juicios tipados) | no disponible | no disponible | usado como referencia de destilacion; metricas no publicadas | no disponible | API, no disponible como pesos |
-| Otros rerankers compactos de la misma categoria | no disponible | no disponible | sin comparativa publicada en la informacion proporcionada | no disponible | no disponible |
+| Jev-Gate Student B | 1,1 M (LoRA) + 0,5 B base | no disponible | Juez de relevancia memoria-consulta | Apache-2.0 | Hugging Face (adaptador) |
+| Qwen2.5-0.5B-Instruct sin ajuste | 0,5 B | no disponible | Generacion general | Apache-2.0 | Hugging Face |
+| Jev 1.13 (profesor via API) | no disponible (profesor de 32B segun la model card) | no disponible | Juez de relevancia tipado | no disponible | API en OpenRouter |
+| bge-reranker-base (etapa previa de la cascada) | no disponible | no disponible | Cross-encoder de reranking | no disponible | Hugging Face / ONNX int8 |
 
-No se dispone de comparaciones publicadas con otros rerankers o cross-encoders de rango similar en la informacion proporcionada.
+La comparacion directa con el profesor y con el base sin ajuste esta cuantificada en la tabla de benchmarks; frente al cross-encoder solo se conoce su papel en la cascada (banda de corte 0,08/0,01), no sus metricas en este conjunto.
 
 ## Limitaciones y advertencias
 
-- Riesgo de sobreajuste a la plantilla: el modelo se evalua con un prompt muy concreto ("Memory: ... Query: ... Question: Is this memory relevant for answering the query? Answer yes or no with confidence."). Cambiar el formato o el idioma del prompt puede degradar la calibracion, ya que el juicio se extrae de la probabilidad de un unico token.
-- Evaluacion muy reducida: los resultados declarados provienen de 60 ejemplos retenidos. La mejora frente al modelo base es grande, pero la muestra es pequena y no se publican intervalos de confianza ni analisis por subgrupos.
-- Corpus de destilacion no auditado: la informacion disponible no detalla la composicion, el tamano ni la cobertura del dataset `jev-distill-corpus`, ni los sesgos que pueda arrastrar el profesor del que se destila. Es un riesgo real de heredar sesgos sistematicos de anotacion.
-- Uso restringido a una tarea: no es un modelo conversacional ni generativo util. Emplearlo como LLM general producira resultados pobres, ya que el adaptador esta entrenado para una unica senal de clasificacion.
-- Limites de contexto operativos: el ejemplo de uso trunca a 384 tokens y a 600 caracteres de memoria. Pasajes largos se recortan, con la consiguiente perdida de informacion relevante al final del texto.
-- Politica fail-open: el autor indica explicitamente fail-open ante errores. En produccion, esto implica que un fallo del juez deja pasar memoria potencialmente irrelevante en lugar de bloquearla; conviene revisar esa decision segun el caso de uso.
-- Umbral fijo de 0,5: no se documenta ningun procedimiento de calibracion por dominio ni curvas de precision/recall frente al umbral.
-- Idiomas: el adaptador no declara idiomas soportados y la plantilla esta en ingles; su comportamiento en castellano no esta verificado.
-- Adopcion nula y trazabilidad limitada: el repositorio figura con 0 descargas, 0 likes y un tamano de 0,0 GB, con fecha de creacion registrada 2026-09-18. Es un artefacto experimental sin validacion externa independiente.
-- Licencia: apache-2.0 en el adaptador, pero conviene verificar la licencia y las condiciones de uso del modelo base `Qwen/Qwen2.5-0.5B-Instruct` antes de un despliegue comercial.
+- Es un juez binario especializado: no genera texto, no soporta tool calling ni razonamiento multi-paso, y usarlo fuera de la tarea de relevancia producira resultados sin sentido.
+- El prompt esta fijado en ingles y el pasaje se trunca a 600 caracteres; pasajes mas largos o consultas en otros idiomas no estan evaluados.
+- Riesgo de calibracion en la banda gris: su MAE alli es 0,275 frente a 0,205 del profesor, precisamente la zona donde se usa en produccion.
+- Dependencia de la distribucion del corpus de destilacion: el conjunto de entrenamiento son 60.000 filas de un corpus puntuado por un profesor concreto; sesgos del profesor se transfieren al estudiante.
+- El repositorio publicado tiene 0 descargas y 0 likes, y el proyecto se describe como cerrado; no hay garantias de mantenimiento ni de soporte.
+- Los logs de produccion que el autor menciona como futuro corpus de reentrenamiento son privados y no se publican, lo que limita la reproducibilidad de esas mejoras.
+- No se publican pesos fusionados ni GGUF, de modo que el despliegue requiere cargar el base y aplicar el adaptador con PEFT.
+- No hay informacion sobre sesgos demograficos, linguisticos o de dominio; la licencia Apache-2.0 permite uso comercial, pero la ausencia de evaluaciones de robustez aconseja validacion propia antes de produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SargeDev/jev-gate-student-b
 - Dataset de destilacion: https://huggingface.co/datasets/SargeDev/jev-distill-corpus
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Resultados de la busqueda web: no se han encontrado enlaces relevantes al modelo; los resultados devueltos corresponden a dominios no relacionados (sothailand.com) y se han descartado.
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

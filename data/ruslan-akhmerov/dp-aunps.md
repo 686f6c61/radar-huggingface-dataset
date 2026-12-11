@@ -2,53 +2,55 @@
 
 ## Resumen
 
-DP-AuNPs es un repositorio publicado en Hugging Face por el usuario Ruslan-Akhmerov bajo licencia MIT. El nombre sugiere un artefacto relacionado con nanopartículas de oro (AuNPs, del inglés *gold nanoparticles*) y con las siglas DP, posiblemente *differential privacy* o *diffusion policy*, aunque la model card no proporciona ninguna descripción, arquitectura ni contexto de uso que permita confirmarlo. El repositorio tiene un tamaño de 0,4 GB, lo que resulta compatible con un conjunto de pesos de pequeño o mediano tamaño, pero no se especifica el formato de los archivos ni su contenido.
+DP-AuNPs es un potencial interatómico de aprendizaje automático (machine-learning potential, MLP) específico para oro, desarrollado por Ruslan Akhmerov, Oleg Nedopekin e Irina I. Piyanzina. Se basa en el marco Deep Potential Smooth Edition (DeepPot-SE) y en el ecosistema DeePMD-kit, y está entrenado para reproducir energías y fuerzas DFT-PBE del oro en fases volumétricas, celdas deformadas, superficies con defectos, oro líquido y nanopartículas de oro.
 
-No se dispone de información sobre la arquitectura, el número de parámetros, la longitud de contexto, los idiomas soportados ni los datos de entrenamiento. La model card únicamente incluye la declaración de licencia MIT, sin secciones descriptivas, ejemplos de uso ni referencias a publicaciones. Tampoco se han registrado descargas ni interacciones en el momento de la consulta, lo que indica que se trata de un repositorio recién creado o de muy baja difusión.
+No es un modelo de lenguaje: es un potencial interatómico pensado para simulaciones de dinámica molecular atomística con LAMMPS y DeePMD-kit. Su relevancia radica en que permite sustituir cálculos DFT de referencia por un potencial entrenado que reproduce esas energías y fuerzas con un coste computacional mucho menor, cubriendo un dominio amplio (bulk FCC, superficies, líquido y nanopartículas) dentro de un único modelo.
 
-Por todo ello, esta ficha se limita a documentar los metadatos disponibles y a señalar explícitamente los datos que faltan. Cualquier evaluación de capacidades, rendimiento o idoneidad para producción requeriría inspeccionar directamente los archivos del repositorio y contactar con el autor.
+El repositorio contiene únicamente los pesos finales del modelo entrenado; los checkpoints intermedios no se conservaron. El código de entrenamiento y la construcción del conjunto de datos están en el repositorio de GitHub asociado.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio ocupa 0,4 GB; no se detalla el formato de los archivos) |
+| Arquitectura | Deep Potential Smooth Edition (DeepPot-SE), tipo `se_e2_a`, DeePMD-kit |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (potencial interatómico, no modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (inglés en documentación; el modelo opera sobre estructuras atómicas) |
+| Licencia | apache-2.0 (la model card menciona "other / see the GitHub repository and paper") |
+| Formato de pesos | pesos DeePMD-kit (repo de 0.4 GB); no disponible el detalle exacto de ficheros |
+| Elemento soportado | Au únicamente (`type_map = ["Au"]`) |
+| Librería | deepmd-kit |
+| Tamaño del repositorio | 0.4 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer, un modelo de difusión, un modelo de mezcla de expertos o cualquier otra familia arquitectónica. El nombre "DP-AuNPs" podría apuntar a un modelo de difusión aplicado a nanopartículas de oro, pero esta interpretación es especulativa y no está respaldada por documentación alguna.
+El modelo emplea la arquitectura DeepPot-SE (`se_e2_a`) de DeePMD-kit, un esquema de potencial interatómico basado en descriptores locales del entorno atómico que se combinan mediante redes neuronales para predecir la energía total y las fuerzas. Está especializado en un único elemento, el oro (`type_map = ["Au"]`), lo que concentra toda la capacidad del modelo en la física del Au.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni sobre innovaciones técnicas como decodificación especulativa o mecanismos de atención lineal. Toda esta información figura como no disponible.
+El entrenamiento se realizó sobre datos de referencia DFT-PBE que cubren fases volumétricas (FCC y celdas deformadas/tensionadas), superficies y defectos superficiales, oro líquido y nanopartículas de oro, según la model card. No se especifican en la información disponible el número de configuraciones, el número de tokens equivalente ni detalles sobre el esquema de muestreo del dataset. Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal, que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- No se han documentado capacidades de generación de texto, razonamiento, código, matemáticas o visión.
-- No hay evidencia de soporte de *tool calling* o *function calling*.
-- No se describe soporte para agentes ni razonamiento multi-paso.
-- No se especifican capacidades multilingües.
-- No se mencionan modos especiales como *thinking mode*, visión o audio.
-
-La ausencia de estas capacidades en la documentación no implica que el modelo carezca de ellas, pero impide afirmar lo contrario sin una inspección directa de los pesos y del código asociado.
+- Predicción de energías y fuerzas para configuraciones atómicas de oro dentro del dominio de entrenamiento.
+- Simulación de oro volumétrico FCC y de celdas sometidas a tensión o deformación.
+- Modelado de superficies de oro y defectos superficiales.
+- Simulación de oro líquido.
+- Estudio de nanopartículas de oro: morfología y estabilidad.
+- Simulación de formación de vacantes, fusión y expansión térmica dentro del dominio de entrenamiento.
+- Integración con LAMMPS mediante DeePMD-kit para dinámica molecular.
+- No soporta tool calling, agentes ni razonamiento multi-step: no es un modelo generativo.
+- No cubre propiedades electrónicas, ópticas, plasmónicas ni de estados excitados.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin conocer la naturaleza del artefacto. El nombre del repositorio sugiere un posible vínculo con simulación o modelado de nanopartículas de oro, lo que podría orientar aplicaciones en ciencia de materiales, pero se trata de una hipótesis no verificada. A continuación se indican escenarios que requerirían confirmación previa:
-
-- Investigación en ciencia de materiales: si el repositorio contiene un modelo predictivo de propiedades de nanopartículas de oro, podría emplearse en experimentos de simulación, pero no hay documentación que lo confirme.
-- Reproducción de experimentos: un investigador podría clonar el repositorio para inspeccionar los archivos y determinar su utilidad, dado que la licencia MIT permite su uso y modificación.
-- Evaluación comparativa: serviría como punto de partida para comparar con otros modelos del mismo dominio, una vez identificada su arquitectura.
-- Integración en pipelines de investigación: solo si se documenta una interfaz de inferencia clara, actualmente inexistente.
-- Docencia y formación: podría utilizarse como ejemplo de repositorio con licencia permisiva, aunque sin model card descriptiva su valor pedagógico es limitado.
-- Auditoría de licencias: la licencia MIT facilita su incorporación en proyectos comerciales, pero la falta de especificaciones impide evaluar su idoneidad técnica.
-
-En todos los casos, la recomendación es contactar con el autor o inspeccionar los archivos antes de comprometer recursos.
+- Simulación de dinámica molecular de oro volumétrico: se usaría el potencial en LAMMPS con DeePMD-kit para reproducir energías y fuerzas DFT-PBE en celdas FCC y deformadas, sustituyendo cálculos DFT costosos en simulaciones de mayor escala.
+- Estudio de superficies y defectos: permite simular superficies de Au con defectos para analizar su estabilidad y comportamiento estructural, un escenario para el que el modelo fue entrenado explícitamente.
+- Simulación de fusión y expansión térmica: el potencial cubre oro líquido y procesos de fusión, por lo que puede emplearse en estudios de transiciones de fase y propiedades térmicas dentro del dominio.
+- Cálculo de energía de formación de vacantes: adecuado para estimar la energetica de defectos puntuales en Au mediante relajaciones y dinámica molecular.
+- Estudio de morfología y estabilidad de nanopartículas de oro: el modelo fue entrenado con nanopartículas, lo que permite explorar su estabilidad estructural en simulaciones atomísticas.
+- Cribado de configuraciones estructurales: al ser mucho más rápido que DFT, puede usarse para generar y relajar grandes conjuntos de estructuras de Au antes de una validación DFT selectiva.
+- Simulaciones a gran escala de sistemas de Au: integrado en LAMMPS, permite escalar a tamaños de sistema y tiempos de simulación inabarcables con DFT, siempre dentro del dominio de entrenamiento.
 
 ## Benchmarks y rendimiento
 
@@ -56,28 +58,30 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros y la arquitectura.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamaño del modelo; el repositorio de 0,4 GB sugiere que los pesos podrían caber en GPUs de consumo, pero se ignora si se trata de pesos completos o de un subconjunto.
-- Opciones de despliegue: no disponible; no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros motores de inferencia.
+- VRAM estimada para inferencia: no disponible. Al ser un potencial interatómico de DeePMD-kit, el coste depende del tamaño del sistema y del número de átomos, no de una ventana de contexto.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; DeePMD-kit puede ejecutarse en CPU y GPU, pero no se documentan requisitos concretos.
+- Opciones de despliegue: LAMMPS con DeePMD-kit (según la model card); otras opciones no documentadas.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado ningún modelo comparable, ya que se desconoce la categoría, el tamaño y la tarea del artefacto. Cualquier comparación con modelos de lenguaje, difusión u otros dominios sería especulativa.
+No disponible. La información proporcionada no incluye otros potenciales interatómicos de Au con los que comparar parámetros, dominio de entrenamiento o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card descriptiva: no hay información sobre arquitectura, entrenamiento, datos ni evaluación.
-- Riesgo elevado de uso inadecuado: sin documentación, es imposible verificar sesgos, alucinaciones o comportamientos indeseados.
-- Idiomas y contexto desconocidos: no se puede garantizar soporte para ningún idioma ni ventana de contexto concreta.
-- Licencia MIT: permite uso comercial, modificación y redistribución, pero no exime de responsabilidad al usuario sobre el contenido o los resultados del modelo.
-- Repositorio sin descargas ni interacciones: no hay evidencia de validación por parte de la comunidad.
-- Posible ambigüedad del nombre: "DP-AuNPs" podría referirse a dominios muy distintos; conviene confirmar con el autor antes de asumir su propósito.
-- Fecha de creación futura (2026-11-01): el metadato indica una fecha posterior a la actual, lo que podría deberse a un error de registro o a una programación del repositorio; conviene verificarlo.
+- El potencial es específico de Au: no debe usarse en sistemas que contengan otros elementos.
+- No reproduce propiedades electrónicas, ópticas, plasmónicas ni de estados excitados.
+- No está pensado para entornos de transferencia de carga o electroquímicos.
+- Fuera de rango en presiones o temperaturas muy alejadas de los datos de entrenamiento.
+- Las predicciones cuantitativas de virial o tensión requieren validación adicional.
+- No debe usarse cuando se requiera precisión experimental sin un benchmark previo.
+- La model card indica licencia "other / see the GitHub repository and paper", mientras que la ficha de Hugging Face figura como apache-2.0; conviene verificar la licencia efectiva antes de un uso comercial.
+- Solo se conservan los pesos finales; no hay checkpoints intermedios para reproducir el entrenamiento desde el repositorio.
+- Riesgo de alucinación y sesgos: no aplica en el sentido habitual de modelos de lenguaje; el riesgo equivalente es la extrapolación fuera del dominio de entrenamiento.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Ruslan-Akhmerov/DP-AuNPs
-
-No se han encontrado otros enlaces relevantes (papers, blogs, repositorios de código o demos) en la información proporcionada.
+- Hugging Face: https://huggingface.co/Ruslan-Akhmerov/DP-AuNPs
+- Repositorio de código y dataset: https://github.com/Ruslan-Akhmerov/DP-AuNPs-MLP-potential
+- Paper: "DP-AuNPs: A Machine-Learning Potential for Gold Nanoparticles Across Bulk, Surface and Liquid Phases" (no se proporciona URL directa en la información disponible)

@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Venue-Language-Lexicon-368 es un recurso léxico publicado en Hugging Face por el usuario SOTAagi2030 bajo la etiqueta `venue-lexicon-2026-09`. No es un modelo de lenguaje neuronal, sino un artefacto de datos orientado a la normalización de cadenas exactas: contiene 8 mapeos canónicos, 1 candidato obsoleto y 5 términos de admisión rechazados, distribuidos en 3 idiomas activos. Su propósito declarado es servir de base para reemplazos deterministas mediante el fichero `lexicon/canonical-mappings.json`.
+Venue-Language-Lexicon-368 es un recurso léxico publicado en Hugging Face por el usuario SOTAagi2030 bajo la etiqueta `accessibility`. No se trata de un modelo de lenguaje neuronal, sino de un artefacto de datos orientado a la normalización determinista de cadenas de texto en el contexto de "venue language" (probablemente terminología asociada a sedes, recintos o localizaciones). El paquete declara la release `venue-lexicon-2026-09` y contiene 8 mapeos canónicos, 1 candidato obsoleto y 5 términos de admisión rechazados, distribuidos en 3 idiomas activos.
 
-El recurso se enmarca en las categorías `accessibility` y `lexicon`, lo que sugiere un uso como capa de normalización previa o posterior a sistemas de procesamiento de lenguaje, por ejemplo para unificar variantes de nombres de sedes, recintos o topónimos antes de tareas de búsqueda, indexación o accesibilidad. Al tratarse de un conjunto de mapeos exactos y no de un modelo generativo, no dispone de arquitectura neuronal, parámetros, ventana de contexto ni pesos en el sentido habitual.
+La relevancia del recurso es acotada: al no ser un modelo generativo, no dispone de parámetros, arquitectura transformer, ventana de contexto ni pesos entrenados. Su utilidad se limita a la sustitución exacta de cadenas mediante el fichero `lexicon/canonical-mappings.json`, lo que lo hace apropiado para pipelines de normalización de texto donde se requiere reproducibilidad estricta y ausencia de alucinación.
 
-La relevancia de este artefacto es acotada y muy específica: resulta útil como componente auxiliar en pipelines deterministas donde se requiere consistencia terminológica, pero no cubre generación de texto, razonamiento ni ninguna capacidad cognitiva. La información pública disponible es mínima (sin model card extendida, sin licencia declarada y sin métricas), por lo que cualquier evaluación de idoneidad para producción debe hacerse con cautela y verificando el contenido real del repositorio.
+Dado que la model card es extremadamente escueta y no publica métricas, idiomas concretos, licencia ni formato de pesos, esta ficha refleja únicamente lo declarado por el autor y marca como "no disponible" todo aquello que no se especifica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (recurso léxico, no modelo neuronal) |
+| Arquitectura | no disponible (recurso léxico, no es un modelo neuronal) |
 | Parametros totales | no disponible (no aplica) |
-| Parametros activos | no disponible (no aplica) |
+| Parametros activos | no aplica |
 | Longitud de contexto | no disponible (no aplica) |
 | Tipos de cuantizacion | no disponible (no aplica) |
 | Idiomas soportados | 3 idiomas activos (no se especifican cuáles) |
 | Licencia | no disponible |
-| Formato de pesos | JSON (`lexicon/canonical-mappings.json`); no hay pesos neuronales |
+| Formato de pesos | no disponible; el recurso se distribuye como fichero JSON (`lexicon/canonical-mappings.json`) |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de red neuronal ni proceso de entrenamiento. El recurso es un lexicón de mapeos de cadena exacta: 8 correspondencias canónicas, 1 candidato sustituido y 5 términos rechazados en la fase de admisión. La versión declarada es `venue-lexicon-2026-09`, lo que indica un ciclo de publicación periódico y un control de versiones por fecha.
+No hay arquitectura neuronal. El recurso es un lexicón de mapeos exactos entre cadenas, empaquetado como JSON. La model card indica la existencia de 8 mapeos canónicos, 1 candidato marcado como obsoleto ("superseded") y 5 términos rechazados en la fase de admisión ("rejected intake terms"), lo que sugiere un proceso de curaduría manual con criterios de aceptación y descarte.
 
-No se documenta el proceso de curación, las fuentes de origen de los términos, los criterios de admisión ni el procedimiento que distingue entre mapeos canónicos, candidatos obsoletos y términos rechazados. Tampoco se especifica si los mapeos son sensibles a mayúsculas, a normalización Unicode o a variantes diacríticas, aspectos críticos en un lexicón de reemplazo determinista.
+No se documenta ningún proceso de entrenamiento, conjunto de datos de origen, número de tokens, ni técnicas de alineación (RLHF, DPO). La única innovación declarada es la naturaleza determinista del reemplazo: al ser mapeos exactos, la salida es reproducible y no introduce variabilidad estocástica.
 
 ## Capacidades
 
-- Normalización determinista de cadenas exactas mediante el fichero `lexicon/canonical-mappings.json`.
-- Cobertura de 3 idiomas activos para los 8 mapeos canónicos declarados.
-- Trazabilidad de decisiones léxicas: separa mapeos canónicos, candidatos obsoletos y términos rechazados.
-- Integración sencilla en pipelines como tabla de sustitución previa a indexación o búsqueda.
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión ni audio.
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- No es un modelo multilingüe generativo; su multilingüismo se limita a los términos listados.
+- Normalización determinista de cadenas mediante reemplazo exacto según `lexicon/canonical-mappings.json`.
+- Cobertura de 3 idiomas activos (sin especificar).
+- Gestión de términos obsoletos (1 candidato superseded) y de términos rechazados (5), lo que permite auditar qué entradas no se admitieron.
+- No soporta generación de texto, razonamiento, código, matemáticas ni visión.
+- No dispone de tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No implementa modo thinking ni capacidades multimodales.
 
 ## Casos de uso
 
-- Normalización de nombres de sedes y recintos: usar los 8 mapeos canónicos para unificar variantes exactas antes de indexar eventos o ubicaciones en un motor de búsqueda, garantizando coincidencias deterministas.
-- Capa de accesibilidad en formularios: aplicar sustituciones exactas sobre entradas de usuario para corregir variantes conocidas de términos de recinto y mejorar la consistencia de lectores de pantalla y validaciones.
-- Preprocesado en pipelines de datos: insertar el lexicón como paso previo a tareas de deduplicación o entity resolution, aprovechando que los reemplazos son deterministas y auditables.
-- Control de calidad terminológico: emplear la lista de términos rechazados y candidatos obsoletos para documentar decisiones de normalización en un glosario interno.
-- Enriquecimiento de catálogos: mapear variantes exactas de nombres de venue a su forma canónica en bases de datos de eventos, entradas o reservas.
-- Pruebas de regresión: usar los mapeos como fixtures en tests automatizados que verifiquen que un pipeline de normalización produce las cadenas canónicas esperadas.
+- Normalización de terminología en formularios de accesibilidad: aplicar los 8 mapeos canónicos para unificar variantes de escritura de nombres de sedes o recintos antes de enviarlos a un backend, garantizando resultados idénticos en cada ejecución.
+- Preprocesado en pipelines de datos: usar el JSON como paso previo a la indexación o al análisis, sustituyendo cadenas exactas sin riesgo de alteraciones semánticas introducidas por un modelo generativo.
+- Auditoría de admisión de términos: revisar la lista de 5 términos rechazados para entender qué variantes se descartaron y por qué, útil en revisiones de calidad de datos.
+- Gestión de obsolescencia: el candidato superseded permite rastrear sustituciones históricas y mantener compatibilidad con versiones anteriores del lexicón.
+- Tests de regresión en sistemas de normalización: al ser determinista, el recurso sirve como fixture en pruebas automatizadas que verifican que un pipeline produce exactamente las cadenas canónicas esperadas.
+- Documentación de referencia multilingüe: los 3 idiomas activos permiten mantener una tabla de correspondencias controlada para equipos que trabajan en distintas lenguas sobre el mismo dominio de "venue language".
 
 ## Benchmarks y rendimiento
 
@@ -52,11 +52,11 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el recurso es un fichero JSON de mapeos y no requiere GPU.
-- GPU recomendadas: no aplica.
-- Cabe en cualquier entorno, incluido hardware de gama baja o funciones serverless, dado el tamaño reducido del lexicón (8 mapeos canónicos).
-- Opciones de despliegue: carga directa del JSON en la aplicación, inclusión en un servicio de normalización, o empaquetado como dependencia de datos en un pipeline ETL.
-- Latencia y throughput: no disponibles; dependerán de la implementación de la búsqueda en el diccionario, no del recurso en sí.
+- VRAM estimada: no aplica; el recurso es un fichero JSON de pequeño tamaño y no requiere GPU.
+- GPU recomendadas: ninguna; la carga se realiza en CPU.
+- Cabe en cualquier entorno, incluidos dispositivos de gama baja y sistemas embebidos.
+- Opciones de despliegue: lectura directa del JSON desde cualquier lenguaje (Python, JavaScript, etc.); no requiere vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; dependen del tamaño final del fichero y de la implementación del reemplazo, no del recurso en sí.
 
 ## Comparativa con modelos similares
 
@@ -64,14 +64,16 @@ No disponible. No se han identificado en la información proporcionada recursos 
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no puede emplearse para tareas de inferencia neuronal.
-- Cobertura muy reducida: 8 mapeos canónicos y 3 idiomas activos, insuficiente para normalización a escala general.
-- Licencia no declarada: no se puede confirmar el uso comercial ni la redistribución del recurso.
-- Sin documentación sobre criterios de curación, fuentes ni sensibilidad a mayúsculas, Unicode o diacríticos.
-- Riesgo de obsolescencia: incluye 1 candidato sustituido y 5 términos rechazados que no deben aplicarse como reemplazos.
-- Sin métricas de calidad ni validación publicada; requiere auditoría manual del contenido antes de usarlo en producción.
-- Autoría y mantenimiento sin historial verificable (0 descargas, 0 likes en el momento de la consulta).
+- No es un modelo de lenguaje: no genera texto ni razona; cualquier expectativa de inferencia neuronal es incorrecta.
+- Cobertura muy reducida: solo 8 mapeos canónicos y 3 idiomas activos, insuficiente para dominios amplios.
+- Licencia no especificada: no puede asumirse uso comercial sin confirmación del autor.
+- Idiomas no identificados: la model card no indica qué tres lenguas cubre, lo que impide evaluar su idoneidad para un proyecto concreto.
+- Sin métricas ni validación publicada: no hay evidencia de precisión, cobertura o calidad de los mapeos.
+- Riesgo de desactualización: la release `venue-lexicon-2026-09` está fechada y puede quedar obsoleta sin un proceso de mantenimiento declarado.
+- Repositorio sin descargas ni likes y con fecha de creación futura respecto a la información habitual: conviene verificar la integridad y procedencia del recurso antes de integrarlo en producción.
+- El reemplazo exacto no cubre variantes morfológicas, errores tipográficos ni diferencias de Unicode salvo que estén explícitamente mapeadas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SOTAagi2030/Venue-Language-Lexicon-368
+- Fichero de mapeos citado en la model card: `lexicon/canonical-mappings.json` (ruta dentro del repositorio, sin URL directa publicada)

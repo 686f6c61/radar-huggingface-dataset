@@ -2,92 +2,85 @@
 
 ## Resumen
 
-SAM 2.1 Hiera Tiny para imágenes estáticas en CVAT es un checkpoint derivado de facebook/sam2.1-hiera-tiny, publicado por el usuario strangelab. No se trata de un modelo reentrenado, sino de una poda de los módulos de memoria de vídeo del SAM 2.1 original de Meta, conservando los pesos FP32 que utiliza el interactor de imágenes estáticas de CVAT. El resultado es un modelo de segmentación interactiva por prompts (puntos positivos y negativos) orientado exclusivamente a imágenes fijas, sin capacidad de seguimiento temporal.
+SAM 2.1 Hiera Tiny para imágenes estáticas en CVAT (strangelab/sam2.1-hiera-tiny-cvat-image-only) es una variante derivada del modelo Segment Anything Model 2.1 de Meta, concretamente del checkpoint facebook/sam2.1-hiera-tiny. Lo publica el usuario strangelab y está pensado para la segmentación interactiva de imágenes fijas dentro de la herramienta de anotación CVAT, usando puntos positivos y negativos como entrada. No se han reentrenado pesos: la release elimina los módulos de memoria de vídeo del modelo original y conserva los pesos FP32 que emplea el interactor de imagen estática de CVAT.
 
-La relevancia práctica es acotada pero concreta: elimina los módulos de memoria de vídeo que el flujo de trabajo de imágenes estáticas de CVAT no necesita, reduciendo la descarga de pesos de 155,9 MB a 125,8 MB (un 19,3% menos). El autor reporta que el interactor de CPU de CVAT devolvió máscaras binarias idénticas píxel a píxel en 197 pasos de clic sobre 48 imágenes de validación de COCO, con secuencias de clic fijas.
+El modelo resuelve un problema de despliegue concreto: el checkpoint upstream ocupa 155,9 MB y esta versión reducida baja a 125,8 MB (un 19,3% menos), manteniendo máscaras binarias idénticas píxel a píxel en las pruebas del autor (197 de 197 pasos de clic sobre 48 fotos de validación de COCO). Con 31.441.233 parámetros y un repositorio de 0,1 GB, es un modelo ligero orientado a inferencia en CPU.
 
-El modelo emplea la arquitectura SAM 2 con backbone Hiera tiny, con 31.441.233 parámetros totales y un repositorio de 0,1 GB. Se distribuye bajo licencia Apache-2.0, igual que el modelo original, y se integra mediante las clases `Sam2Model` y `Sam2Processor` de Transformers.
+Es relevante para equipos que anotan datasets de imagen en CVAT y quieren un interactor SAM 2.1 con menos almacenamiento y sin necesidad de GPU. Se distribuye bajo licencia Apache-2.0, igual que el modelo original, y es compatible con la librería transformers mediante las clases Sam2Model y Sam2Processor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SAM 2 (Segment Anything Model 2) con backbone Hiera tiny, sin módulos de memoria de vídeo |
+| Arquitectura | SAM 2.1 con backbone Hiera Tiny, variante de imagen estática (sin módulos de memoria de vídeo) |
 | Parametros totales | 31.441.233 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de segmentación de imágenes, no generativo) |
-| Tipos de cuantizacion | no disponible (el checkpoint conserva pesos FP32) |
-| Idiomas soportados | no disponible (no procesa lenguaje; los prompts son puntos sobre la imagen) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de segmentación de imagen, no de texto) |
+| Tipos de cuantizacion | no disponible; la release conserva pesos FP32 |
+| Idiomas soportados | no disponible (no aplica, modelo de visión) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
-| Tarea | mask-generation (segmentación interactiva por puntos) |
-| Modelo base | facebook/sam2.1-hiera-tiny |
-| Tamano del repo | 0,1 GB |
-| Descarga de pesos | 125,8 MB (frente a 155,9 MB del original) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una derivación estructural del SAM 2.1 Hiera Tiny de Meta. SAM 2 combina un codificador de imagen basado en el backbone jerárquico Hiera con un decodificador de máscaras guiado por prompts, y en su versión completa incorpora un módulo de memoria que permite el seguimiento de objetos a lo largo de secuencias de vídeo. Esta versión elimina precisamente esos módulos de memoria, conservando la parte del codificador de imagen y el decodificador de prompts necesarios para la segmentación de imágenes estáticas.
+El modelo parte de facebook/sam2.1-hiera-tiny, un segmentador de imágenes y vídeo de Meta basado en un backbone Hiera jerárquico y un mecanismo de prompts con puntos. Esta release concreta no reentrena ni ajusta pesos: elimina los módulos de memoria de vídeo del checkpoint original y mantiene los pesos FP32 del interactor de imagen estática. La consecuencia práctica es un checkpoint un 19,3% más pequeño (de 155,9 MB a 125,8 MB) que reproduce exactamente las máscaras del modelo upstream en el escenario probado.
 
-No hubo entrenamiento ni ajuste fino: el autor indica explícitamente que no se modificaron los pesos y que se parte de los pesos originales de Meta (revisión de431c4043854a71d8101e17995dfe596bf101a5). La innovación es, por tanto, de empaquetado y poda de módulos, no de aprendizaje. La validación reportada es de equivalencia funcional: con secuencias de clic fijas, el interactor de CPU de CVAT produjo máscaras binarias idénticas píxel a píxel en los 197 pasos de clic registrados sobre 48 imágenes de validación de COCO.
+El autor documenta una validación con secuencias de clic fijas sobre 48 fotos de validación de COCO, comparando las máscaras generadas con las del checkpoint original: las 197 máscaras binarias coincidieron píxel a píxel. No se detalla la composición del dataset de entrenamiento original ni procesos de RLHF o DPO, porque no aplican a este tipo de modelo ni se documentan en la información disponible.
 
 ## Capacidades
 
-- Segmentación interactiva de imágenes estáticas mediante puntos positivos y negativos que refinan la máscara de forma iterativa.
-- Generación de máscaras binarias de objetos a partir de prompts de clic, adecuada para anotación asistida.
-- Integración con el interactor SAM2 de CVAT para trabajos de anotación en imágenes fijas.
-- Compatibilidad con la librería Transformers mediante `Sam2Model` y `Sam2Processor`.
-- Ejecución en CPU: el autor documenta el uso con `device=cpu` en el interactor de CVAT.
-- No soporta seguimiento de vídeo: los módulos de memoria han sido eliminados, por lo que para el rastreador de vídeo SAM2 debe usarse el checkpoint original.
-- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, visión descriptiva, tool calling, agentes ni multilingüismo.
+- Segmentación interactiva de imágenes estáticas a partir de puntos positivos y negativos.
+- Generación de máscaras binarias de alta calidad para objetos individuales.
+- Integración nativa con CVAT como interactor CPU para tareas de autoanotación.
+- Compatibilidad con transformers mediante Sam2Model y Sam2Processor.
+- Comportamiento idéntico al checkpoint upstream en máscaras de imagen estática (validado en 197 pasos de clic).
+- No incluye seguimiento de vídeo: para el tracker de vídeo SAM2 debe usarse el checkpoint upstream.
+- No dispone de tool calling, capacidades de agente ni procesamiento de texto.
+- Capacidades multilingües: no aplica.
 
 ## Casos de uso
 
-- Anotación asistida en CVAT sobre imágenes fijas: el modelo se registra como interactor SAM2 con `model_id=strangelab/sam2.1-hiera-tiny-cvat-image-only` y `device=cpu`, y el anotador refina la máscara con clics positivos y negativos dentro del trabajo de anotación.
-- Etiquetado de datasets de visión por computador: permite generar máscaras de instancias en lotes de imágenes estáticas para entrenar modelos de segmentación posteriores, reduciendo el tiempo de anotación manual.
-- Segmentación en entornos sin GPU: al ejecutarse en CPU con un checkpoint de 125,8 MB, encaja en estaciones de trabajo de anotación sin acelerador dedicado.
-- Despliegue en pipelines de preetiquetado: puede integrarse como paso de generación de máscaras iniciales que luego se revisan humanamente, gracias a su bajo coste de almacenamiento y descarga.
-- Herramientas de edición de imagen con selección por clic: la lógica de puntos positivos y negativos sirve para implementar selección de objetos en aplicaciones de retoque o recorte.
-- Prototipado e investigación en segmentación promptable: al ser un derivado ligero y con licencia permisiva, es útil para experimentar con el flujo de SAM 2 en imágenes sin cargar los módulos de vídeo.
-- Validación de equivalencia en flujos de anotación: sirve como sustituto directo del checkpoint completo en configuraciones de CVAT donde solo se anotan imágenes, con menor peso de descarga.
+- Anotación asistida en CVAT: el equipo configura el interactor con model_id=strangelab/sam2.1-hiera-tiny-cvat-image-only y device=cpu, y los anotadores refinan máscaras con clics positivos y negativos dentro de la interfaz.
+- Preetiquetado de datasets de imagen: se generan máscaras iniciales para objetos de interés y se corrigen manualmente, reduciendo el tiempo de anotación frente a la delineación manual.
+- Segmentación en entornos sin GPU: al estar pensado para CPU y ocupar 125,8 MB, puede ejecutarse en estaciones de trabajo modestas o servidores sin acelerador.
+- Despliegue con almacenamiento restringido: la reducción del 19,3% en el peso del checkpoint facilita distribuir el modelo en contenedores o imágenes de agente con límites de tamaño.
+- Segmentación de imágenes médicas o satelitales en flujos de anotación: sirve como primer paso para delimitar regiones de interés que después revisa un experto.
+- Integración en pipelines de datos: mediante transformers se pueden generar máscaras por lotes a partir de coordenadas de clic definidas programáticamente.
+- Prototipado de aplicaciones de edición de imagen: selección de objetos por clic para recortes, rellenos o composición.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor únicamente reporta una prueba de equivalencia funcional: máscaras binarias idénticas píxel a píxel en 197 pasos de clic sobre 48 imágenes de validación de COCO, usando el interactor de CPU de CVAT con secuencias de clic fijas.
+No se han publicado resultados de benchmarks en la información disponible. El autor solo documenta la equivalencia funcional con el checkpoint upstream: 197 de 197 pasos de clic con máscaras idénticas sobre 48 fotos de validación de COCO, y una reducción del tamaño del checkpoint de 155,9 MB a 125,8 MB.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 31,4 millones de parámetros en FP32 el checkpoint ocupa 125,8 MB, por lo que la huella de memoria es muy reducida.
-- GPU recomendadas: no disponible; el autor documenta y valida la ejecución en CPU.
-- Cabe en cualquier GPU de consumo: el tamaño del checkpoint (125,8 MB) es muy inferior a la memoria de cualquier GPU consumer actual, aunque no se han publicado requisitos oficiales de VRAM.
-- Opciones de despliegue: interactor SAM2 de CVAT (documentado por el autor), Transformers con `Sam2Model` y `Sam2Processor`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles; solo se documenta que el interactor de CPU de CVAT produjo resultados idénticos al checkpoint original en la prueba de equivalencia.
+- VRAM estimada para inferencia: no disponible; el modelo está diseñado para ejecutarse en CPU.
+- GPU recomendadas: no se especifican; cualquier GPU con suficiente memoria para un modelo de 31,4 millones de parámetros sería sobrada, pero el caso de uso documentado es CPU.
+- Cabe en GPU de consumo: sí, por tamaño, aunque la release está optimizada para CPU.
+- Opciones de despliegue: CVAT con el agente de autoanotación (parámetros model_id y device=cpu), transformers (Sam2Model y Sam2Processor).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Tipo | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| strangelab/sam2.1-hiera-tiny-cvat-image-only | 31.441.233 | no aplica | Segmentación interactiva de imágenes estáticas | Apache-2.0 | Hugging Face |
-| facebook/sam2.1-hiera-tiny | no disponible en la informacion proporcionada | no aplica | Segmentación interactiva de imágenes y seguimiento de vídeo | Apache-2.0 | Hugging Face |
-| SAM 2.1 (otras variantes de tamano) | no disponible en la informacion proporcionada | no aplica | Segmentación interactiva de imágenes y vídeo | Apache-2.0 | Hugging Face |
-
-La comparación directa más relevante es con el checkpoint original de Meta: misma arquitectura base y mismos pesos, pero el derivado elimina los módulos de memoria de vídeo, reduce la descarga un 19,3% y queda restringido a imágenes estáticas. Para vídeo debe usarse el original.
+| strangelab/sam2.1-hiera-tiny-cvat-image-only | 31.441.233 | SAM 2.1 imagen estática | no aplica | Apache-2.0 | Checkpoint reducido (125,8 MB), validado para CVAT en CPU |
+| facebook/sam2.1-hiera-tiny | no disponible en la información | SAM 2.1 imagen y vídeo | no aplica | Apache-2.0 | Checkpoint upstream (155,9 MB), incluye módulos de memoria de vídeo |
+| Otros modelos SAM 2.1 de mayor tamaño | no disponible | SAM 2.1 | no aplica | Apache-2.0 | No se dispone de datos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- No soporta seguimiento de vídeo: los módulos de memoria han sido eliminados; para el rastreador SAM2 de vídeo hay que usar el checkpoint original de facebook/sam2.1-hiera-tiny.
-- No es un modelo de lenguaje: no procesa texto ni responde a prompts en lenguaje natural; la interacción es mediante puntos sobre la imagen.
-- La validación de equivalencia se limita a 48 imágenes de COCO y 197 pasos de clic con secuencias fijas; no constituye una evaluación exhaustiva de calidad de segmentación.
-- No se han publicado métricas de precisión de máscaras (IoU, etc.) ni benchmarks en la información disponible.
-- El modelo tiene un número muy bajo de descargas (25) y ningún like, lo que sugiere una adopción limitada y poca validación por parte de la comunidad.
-- Sesgos conocidos: no documentados en la información disponible; al heredar los pesos de SAM 2.1, podría arrastrar los sesgos del dataset de entrenamiento original, no especificados aquí.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero la segmentación puede producir máscaras incorrectas ante objetos ambiguos, oclusiones o imágenes de baja calidad, requiriendo revisión humana.
-- Licencia Apache-2.0: permite uso comercial y modificación, con obligación de conservar el aviso de licencia y atribución; conviene verificar las condiciones del modelo base de Meta.
-- Para producción, fijar la revisión concreta del checkpoint y validar el comportamiento en el dominio de imágenes propio antes de sustituir el modelo original.
+- Solo cubre imágenes estáticas: no sirve como tracker de vídeo; para ese caso debe usarse el checkpoint upstream facebook/sam2.1-hiera-tiny.
+- La validación de equivalencia se limita a 48 fotos de COCO y 197 pasos de clic; no se garantiza comportamiento idéntico en otros dominios de imagen.
+- No se han publicado evaluaciones de sesgo ni de robustez fuera del conjunto de prueba del autor.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero la segmentación puede producir máscaras incorrectas en objetos ambiguos o de bajo contraste.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base de Meta.
+- Para producción en CVAT, fijar la versión del checkpoint y del agente, ya que el autor no documenta un proceso de mantenimiento a largo plazo.
+- El repositorio tiene un uso muy bajo (32 descargas, 0 likes) en el momento de la consulta, lo que reduce la evidencia de uso en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/strangelab/sam2.1-hiera-tiny-cvat-image-only
 - Modelo base: https://huggingface.co/facebook/sam2.1-hiera-tiny
-- Revisión de pesos originales usada: https://huggingface.co/facebook/sam2.1-hiera-tiny/tree/de431c4043854a71d8101e17995dfe596bf101a5
+- Pesos originales referenciados: https://huggingface.co/facebook/sam2.1-hiera-tiny/tree/de431c4043854a71d8101e17995dfe596bf101a5
 - Documentación de configuración del interactor SAM2 en CVAT: https://docs.cvat.ai/docs/annotation/auto-annotation/ai-models/

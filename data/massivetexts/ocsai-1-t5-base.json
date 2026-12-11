@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "massivetexts/ocsai-1-t5-base",
+  "slug": "massivetexts-ocsai-1-t5-base",
+  "author": "massivetexts",
+  "url": "https://huggingface.co/massivetexts/ocsai-1-t5-base",
+  "created_at": "2026-12-11T18:44:04.000Z",
+  "updated_at": "2026-12-11T18:48:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers.js",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "t5",
+    "text2text-generation",
+    "en",
+    "base_model:google-t5/t5-base",
+    "base_model:quantized:google-t5/t5-base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1364236647,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": "google-t5/t5-base",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

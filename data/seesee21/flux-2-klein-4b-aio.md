@@ -2,88 +2,90 @@
 
 ## Resumen
 
-FLUX.2 [klein] 4B AIO es un reempaquetado "todo en uno" del modelo de generación de imágenes FLUX.2 [klein] 4B desarrollado por Black Forest Labs, publicado por el usuario SeeSee21 en Hugging Face. El término "klein" significa "pequeño" en alemán y hace referencia a la variante compacta de la familia FLUX.2, pensada para ejecutarse en GPU de consumo con requisitos de VRAM reducidos. Este reempaquetado integra en un único archivo safetensors el UNet, el codificador de texto (basado en Qwen3) y el VAE, eliminando la necesidad de descargar y cargar componentes por separado.
+FLUX.2-klein-4B-AIO es un checkpoint "todo en uno" (AIO) del modelo de generacion de imagenes FLUX.2 [klein] 4B de Black Forest Labs, reempaquetado y convertido por el usuario SeeSee21. El archivo integra en un unico fichero safetensors los tres componentes necesarios para la inferencia: la UNet de difusion, el codificador de texto Qwen3 y el VAE. Esto elimina la necesidad de descargar y cablear por separado cada componente en ComfyUI, lo que simplifica notablemente el despliegue.
 
-El modelo está orientado a generación texto-a-imagen, edición imagen-a-imagen y generación multi-referencia, con un flujo de inferencia destilado de 4 a 6 pasos que, según el autor, permite inferencia por debajo del segundo en hardware moderno. Está optimizado para resolución nativa de 1024×1024 y se distribuye bajo licencia Apache 2.0, lo que lo hace apto para uso comercial sin restricciones adicionales.
+El modelo base, FLUX.2 [klein] 4B, es la variante compacta (aproximadamente 4.000 millones de parametros en la UNet) de la familia FLUX.2. Segun la model card, esta disenado para generacion texto-a-imagen e image-to-image con un regimen de pocos pasos (4 a 6) y CFG 1.0, lo que permite generaciones del orden de "sub-second" en hardware adecuado. Soporta ademas edicion de imagen y generacion multi-referencia, capacidades tradicionalmente reservadas a modelos mucho mayores.
 
-La relevancia de esta ficha radica en dos factores: por un lado, la disponibilidad de cuatro variantes de precisión (FP8, FP16, BF16 y NVFP4) que cubren desde GPU antiguas hasta las más recientes con soporte para formatos de 4 bits; por otro, el formato AIO simplifica enormemente el despliegue en ComfyUI y otros entornos de inferencia. El repositorio, de 8,2 GB, se encontraba en proceso de subida en el momento de la consulta (6 de noviembre de 2026), por lo que algunos archivos podrían no estar disponibles todavía.
+La relevancia de este reempaquetado radica en su licencia Apache-2.0 (libre para uso personal y comercial) y en la disponibilidad de cuatro precisiones (FP8, FP16, BF16 y NVFP4), lo que permite ajustar el consumo de VRAM desde unos 5,7 GB hasta unos 15 GB segun el fichero elegido. Es, por tanto, una opcion atractiva para desarrolladores que quieren integrar generacion de imagenes en produccion con hardware modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión FLUX.2 (UNet + codificador de texto Qwen3 + VAE) |
-| Parametros totales | 4B (según nomenclatura del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
+| Arquitectura | Modelo de difusion (UNet) con codificador de texto Qwen3 y VAE, empaquetados en un unico checkpoint AIO |
+| Parametros totales | Aproximadamente 4.000 millones en la UNet (modelo base "klein 4B"); total del conjunto no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | FP8, FP16, BF16, NVFP4 |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (checkpoint AIO para ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde al modelo FLUX.2 [klein] 4B de Black Forest Labs, un modelo de difusión que combina un UNet con un codificador de texto basado en Qwen3 y un VAE. El reempaquetado AIO fusiona los tres componentes en un único archivo safetensors, de modo que el usuario solo necesita cargar un checkpoint para realizar inferencia. El modelo base es una versión destilada por pasos (step-distilled), lo que permite generar imágenes en 4-6 pasos con CFG fijado a 1.0, en lugar de los 20-50 pasos típicos de los modelos de difusión no destilados.
+El modelo base FLUX.2 [klein] 4B emplea una arquitectura de difusion basada en UNet, acompanada de un codificador de texto Qwen3 y un VAE. La variante AIO reempaqueta los tres componentes en un solo fichero safetensors, manteniendo las precisiones indicadas por el autor: en el fichero FP8 la UNet y el codificador de texto van en FP8 mientras el VAE se mantiene en BF16; en FP16 ambos van en FP16 con VAE en BF16; en BF16 todo va en BF16; y en NVFP4 la UNet va en NVFP4, el codificador de texto en una mezcla FP4 y el VAE en BF16.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO en el modelo base. El autor indica que la versión FP8-AIO es la recomendada para la mayoría de usuarios por su equilibrio entre tamaño (~7,7 GB) y calidad, mientras que la BF16-AIO (~15 GB) está pensada para máximo calidad en GPU RTX 30xx/40xx/50xx, y la NVFP4-AIO (~5,7 GB) para máxima velocidad en GPU Blackwell (RTX 50xx). La variante FP16-AIO (~15 GB) se ofrece para compatibilidad con GPU más antiguas (GTX 10xx, RTX 20xx).
+El modelo esta destilado para funcionar con muy pocos pasos de muestreo (4 a 6) y CFG 1.0, lo que reduce drasticamente el coste computacional por imagen. La model card no proporciona detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones de decodificacion especulativa ni mecanismos de atencion lineal. La informacion disponible se limita a los parametros de inferencia recomendados: 4-6 pasos, CFG 1.0 (descrito como critico), sampler euler, scheduler simple o normal, resolucion nativa 1024x1024 y sin necesidad de prompt negativo.
 
 ## Capacidades
 
-- Generación texto-a-imagen (T2I) con resolución nativa de 1024×1024.
-- Edición imagen-a-imagen (I2I).
-- Generación multi-referencia (combinación de múltiples imágenes de referencia).
-- Inferencia rápida en 4-6 pasos gracias a la destilación por pasos.
-- Compatibilidad con LoRA para ajuste fino sobre la versión base.
-- Integración con ComfyUI mediante checkpoint AIO.
-- Soporte de cuantización NVFP4 para GPU Blackwell con aceleración de 4 bits.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso (es un modelo de imagen, no de lenguaje).
+- Generacion de imagen a partir de texto (text-to-image) con resolucion nativa de 1024x1024.
+- Edicion de imagen (image-to-image) y generacion multi-referencia.
+- Generacion en pocos pasos (4 a 6) con CFG 1.0, adecuada para flujos de trabajo de baja latencia.
+- Integracion con ComfyUI mediante el nodo Load Checkpoint, sin necesidad de cargar componentes por separado.
+- Soporte de cuatro precisiones que cubren desde GPUs consumer antiguas (FP16) hasta Blackwell (NVFP4).
+- No se documentan capacidades de tool calling, agentes, vision de entrada ni audio; es un modelo exclusivamente de generacion de imagenes.
+- Capacidad multilingue limitada al ingles segun la model card.
 
 ## Casos de uso
 
-- Generación rápida de imágenes para prototipado: con 4-6 pasos y CFG 1.0, el modelo permite iterar sobre prompts en segundos, adecuado para explorar ideas de diseño antes de pasar a modelos de mayor calidad.
-- Edición de imágenes en flujos de trabajo creativos: la capacidad I2I permite modificar imágenes existentes (cambiar estilo, añadir elementos) sin regenerar desde cero, útil en retoque y postproducción.
-- Generación multi-referencia para consistencia de personajes: combinar varias imágenes de referencia permite mantener rasgos coherentes en ilustraciones y cómics, un caso típico en estudios de animación y creación de contenido.
-- Despliegue en ComfyUI para artistas y creadores: el formato AIO elimina la gestión de componentes separados, lo que simplifica la instalación en entornos de escritorio con GPU de consumo.
-- Generación de imágenes en producción con licencia permisiva: al ser Apache 2.0, puede integrarse en productos comerciales (apps, webs, herramientas de diseño) sin obligaciones de atribución adicionales.
-- Ajuste fino con LoRA: la versión base está pensada para fine-tuning, permitiendo adaptar el modelo a estilos o dominios concretos (por ejemplo, un estilo de marca o un tipo de producto).
-- Inferencia de baja latencia en GPU Blackwell: la variante NVFP4 permite generaciones en ~2 segundos con 4 pasos, adecuada para aplicaciones interactivas en tiempo real.
+- Prototipado rapido de generacion de imagenes en ComfyUI: al ser un unico fichero, el desarrollador carga el checkpoint y genera en 4-6 pasos, lo que acelera la iteracion en fases de diseno y pruebas.
+- Generacion de imagenes en produccion con hardware modesto: el fichero FP8 (~7,7 GB) o NVFP4 (~5,7 GB) permite desplegar en GPUs consumer, reduciendo el coste de infraestructura frente a modelos de mayor tamano.
+- Edicion de imagenes por lotes: la capacidad image-to-image permite aplicar transformaciones consistentes sobre un conjunto de imagenes con un coste por imagen bajo gracias al regimen de pocos pasos.
+- Creacion de contenido para marketing y redes sociales: la generacion multi-referencia permite mantener coherencia de estilo o sujeto entre varias imagenes de una misma campana.
+- Integracion en pipelines automatizados de ComfyUI: el formato AIO simplifica el despliegue en servidores headless donde se quiere minimizar la gestion de dependencias entre UNet, codificador y VAE.
+- Experimentacion con cuantizaciones en Blackwell: el fichero NVFP4 permite evaluar el rendimiento de FP4 en RTX 50xx para flujos de generacion de alta velocidad.
+- Educacion y demostraciones: la licencia Apache-2.0 y el bajo consumo permiten usar el modelo en talleres y entornos docentes sin restricciones comerciales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta una métrica de rendimiento de inferencia para la variante NVFP4 en GPU Blackwell: "Prompt executed in 2.08 seconds" con 4 pasos y ~2.65 it/s. No se proporcionan datos de FID, CLIP score ni comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la variante FP8-AIO (~7,7 GB) requiere aproximadamente 8-10 GB de VRAM; la NVFP4-AIO (~5,7 GB) requiere alrededor de 6-8 GB; las variantes FP16/BF16 (~15 GB) requieren en torno a 16 GB o más.
-- GPU recomendadas: RTX 50xx (Blackwell) para NVFP4; RTX 30xx/40xx/50xx para BF16; GTX 10xx y RTX 20xx para FP16.
-- Cabe en GPU de consumo: sí, especialmente las variantes FP8 y NVFP4 en GPU con 8-12 GB de VRAM.
-- Opciones de despliegue: ComfyUI (formato checkpoint AIO), con workflows incluidos en el repositorio. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a modelos de difusión).
-- Latencia y throughput: ~2,08 segundos por prompt con 4 pasos y ~2,65 it/s en GPU Blackwell con NVFP4 (dato del autor). No se dispone de datos para otras variantes.
+- VRAM estimada para inferencia: aproximadamente 5,7 GB (NVFP4), 7,7 GB (FP8), 15 GB (FP16 y BF16), segun el tamano de cada fichero.
+- GPU recomendadas: RTX 50xx (Blackwell) para el fichero NVFP4; RTX 30xx/40xx/50xx para BF16; GTX 10xx y RTX 20xx para FP16 por compatibilidad.
+- Cabe en GPU consumer: si, en todas las variantes indicadas; el fichero NVFP4 esta restringido a RTX 50xx.
+- Opciones de despliegue: ComfyUI mediante el nodo Load Checkpoint (flujo documentado). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: la model card menciona generacion "sub-second" con 4-6 pasos, pero no se proporcionan cifras concretas de latencia ni throughput por GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base es FLUX.2 [klein] 4B de Black Forest Labs, pero no se han incluido datos de rendimiento ni especificaciones de alternativas como SDXL, FLUX.1 o variantes de Stable Diffusion 3.5 para establecer una comparación cuantitativa.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| FLUX.2-klein-4B-AIO (este) | ~4B (UNet) | No disponible | Apache-2.0 | safetensors AIO | Hugging Face, Civitai |
+| FLUX.2-klein-4B (base) | ~4B (UNet) | No disponible | Apache-2.0 | safetensors | Hugging Face (black-forest-labs) |
+| Otras variantes FLUX.2 de mayor tamano | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| FLUX.2 [klein] 4B AIO | 4B | no disponible | Apache 2.0 | Hugging Face, Civitai |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+La informacion proporcionada no incluye datos de rendimiento de modelos alternativos que permitan una comparacion cuantitativa fiable. La comparacion se limita al modelo base del que deriva este reempaquetado.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; al ser un modelo de imagen, puede heredar sesgos del dataset de entrenamiento del modelo base.
-- Riesgo de alucinación: propio de los modelos generativos de imagen; puede producir anatomía incorrecta, texto ilegible o elementos incoherentes, especialmente con prompts complejos.
-- Limitaciones de idioma: el modelo está etiquetado únicamente para inglés (`en`), por lo que los prompts en otros idiomas pueden degradar la calidad.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de Black Forest Labs y de los componentes (Qwen3) incluidos.
-- Caveat de producción: en el momento de la consulta (6 de noviembre de 2026) los archivos de pesos aún se estaban subiendo, por lo que la disponibilidad completa no estaba garantizada.
-- Resolución nativa limitada a 1024×1024; no se documenta soporte para resoluciones superiores.
-- CFG debe fijarse a 1.0 de forma estricta; otros valores pueden degradar la calidad según el autor.
-- No se documentan capacidades de texto, razonamiento ni tool calling, por lo que no debe confundirse con un modelo de lenguaje.
+- El modelo solo declara soporte de ingles; los prompts en otros idiomas pueden degradar la calidad del resultado.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
+- Riesgo de alucinacion visual (elementos incoherentes, texto mal renderizado) inherente a los modelos de difusion; no se aportan metricas al respecto.
+- El fichero NVFP4 solo funciona en GPUs RTX 50xx (Blackwell); usarlo en otras arquitecturas no es viable.
+- CFG 1.0 se describe como valor critico; desviarse de el o de los 4-6 pasos puede producir resultados deficientes.
+- Aunque la licencia es Apache-2.0, conviene verificar las condiciones del modelo base de Black Forest Labs antes de un despliegue comercial a gran escala.
+- El repositorio tiene 46,6 GB y 0 descargas en el momento de la consulta; es un reempaquetado de terceros, no una publicacion oficial del autor original.
+- No se proporcionan garantias de mantenimiento ni soporte por parte del autor del reempaquetado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SeeSee21/FLUX.2-klein-4B-AIO
-- Civitai (checkpoint AIO): https://civitai.red/models/2327389/flux2-klein-aio
-- Civitai (versión FP8): https://civitai.com/models/2457796/flux2-klein-aio
-- Workflow AIO-T2I-V1: https://civitai.red/models/2327746
 - Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+- Perfil del autor: https://huggingface.co/SeeSee21
+- Civitai (modelo): https://civitai.red/models/2327389
+- Civitai (workflow): https://civitai.red/models/2327746
+- YouTube: https://www.youtube.com/@SeeSee-AI
+- GitHub: https://github.com/seesee75-commits

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "bthdonohue/glaze-me-qwen3-8b-lora",
+  "slug": "bthdonohue-glaze-me-qwen3-8b-lora",
+  "author": "bthdonohue",
+  "url": "https://huggingface.co/bthdonohue/glaze-me-qwen3-8b-lora",
+  "created_at": "2026-12-11T16:23:21.000Z",
+  "updated_at": "2026-12-11T16:36:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "lora",
+    "persona",
+    "qwen3",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen3-8B",
+    "base_model:adapter:Qwen/Qwen3-8B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 38821546,
+  "storage_human": "39 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-8B",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

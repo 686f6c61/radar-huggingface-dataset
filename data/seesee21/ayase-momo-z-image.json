@@ -47,16 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Ayase Momo - SeaArt AI Model",
-      "url": "https://www.seaart.ai/models/detail/cs2mf05e878c739r09r0",
-      "snippet": "Explore Ayase Momo model on SeaArt AI. Transform your idea into professional-quality AI-generated images and videos with our free, easy-to-use platform."
-    },
-    {
-      "title": "SeeSee21 (Sebastian) - Hugging Face",
-      "url": "https://huggingface.co/SeeSee21",
-      "snippet": "I’m currently working on several AI-related projects, including optimized checkpoints, streamlined workflows, and custom LoRAs. I also enjoy creating AI-generated images ..."
-    }
-  ]
+  "sources": []
 }

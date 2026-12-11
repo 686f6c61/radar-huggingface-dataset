@@ -2,94 +2,91 @@
 
 ## Resumen
 
-nllb-600M-lora es un adaptador LoRA entrenado sobre el modelo base facebook/nllb-200-distilled-600M, desarrollado por el usuario RousingSea7309 y publicado en Hugging Face. Su propósito es la traducción automática a nivel de frase entre inglés (en), francés (fr), árabe (ar) y suajili (sw), cubriendo las seis direcciones bidireccionales que implican al inglés: en-fr, fr-en, en-ar, ar-en, en-sw y sw-en. No se ofrecen direcciones directas entre lenguas no inglesas.
+nllb-600M-lora es un adaptador LoRA publicado por RousingSea7309 sobre el modelo de traduccion automatica facebook/nllb-200-distilled-600M. El adaptador especializa el modelo base para traduccion a nivel de frase entre ingles (en), frances (fr), arabe (ar) y suajili (sw), cubriendo las seis direcciones que conectan cada uno de esos idiomas con el ingles (en-fr, fr-en, en-ar, ar-en, en-sw, sw-en). El modelo base es un transformer encoder-decoder seq2seq de 600 millones de parametros derivado de la familia NLLB-200 de Meta.
 
-El modelo hereda la arquitectura transformer encoder-decoder de NLLB-200 distilled, con aproximadamente 600 millones de parámetros, y añade un adaptador de bajo rango (LoRA) de rango 8 sobre las proyecciones de atención y las capas feed-forward. El adaptador ocupa unos 0,3 GB en el repositorio, lo que lo hace muy ligero de distribuir y de aplicar sobre el modelo base.
+El interes de esta publicacion es acotado: se trata de un ajuste fino de bajo rango (r=8, alpha=64) aplicado sobre proyecciones de atencion y capas feed-forward, con un conjunto de datos mixto de hasta 20.000 pares por direccion procedente de OPUS-100, News Commentary y corpus de suajili (MAFAND-MT, entre otros). El resultado es un adaptador ligero (repo de 0,3 GB) que se fusiona con el modelo base para producir un unico modelo de traduccion.
 
-Su relevancia práctica es acotada pero clara: permite especializar un traductor multilingüe ya existente en un conjunto reducido de pares de lenguas con un coste de entrenamiento bajo, y ofrece una vía para mejorar el rendimiento en suajili e inglés-suajili, un par con menos recursos que los europeos. La licencia del adaptador no está disponible y los datos de entrenamiento incluyen fuentes con restricciones no comerciales, lo que condiciona su uso en producción.
+La relevancia practica es limitada por su naturaleza experimental: no hay resultados de evaluacion publicados en el repositorio en el momento de redactar esta ficha, la licencia no esta declarada y parte de los datos de entrenamiento son no comerciales. Resulta util como ejemplo reproducible de ajuste LoRA para traduccion multilingue de bajo coste, no como sustituto de un sistema de traduccion en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (base: NLLB-200 distilled) con adaptador LoRA |
-| Parametros totales | ~600 M (modelo base); el adaptador LoRA añade un conjunto reducido de pesos de bajo rango |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base NLLB-200 usa segmentos de hasta 512 tokens; no confirmado para este adaptador) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | en, fr, ar, sw (solo direcciones con el ingles: en-fr, fr-en, en-ar, ar-en, en-sw, sw-en) |
-| Licencia | No disponible (los datos de entrenamiento incluyen MAFAND-MT, CC BY-NC 4.0, no comercial) |
-| Formato de pesos | safetensors (adaptador PEFT); el modelo base se descarga por separado |
-| Libreria | peft |
-| Tamano del repositorio | 0,3 GB |
-| Pipeline | translation |
+| Arquitectura | Transformer encoder-decoder (seq2seq) con adaptador LoRA sobre el modelo base NLLB-200 distilled |
+| Parametros totales | 600 M en el modelo base; el adaptador LoRA anade un numero no especificado de parametros entrenables (r=8) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (el modelo base NLLB-200 usa segmentos de hasta 512 tokens; el autor no lo declara) |
+| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; el modelo base admite cuantizacion estandar de transformers) |
+| Idiomas soportados | en, fr, ar, sw (direcciones en-fr, fr-en, en-ar, ar-en, en-sw, sw-en) |
+| Licencia | no disponible (la model card advierte que las licencias de los datos de entrenamiento difieren y no se verificaron; MAFAND-MT es CC BY-NC 4.0) |
+| Formato de pesos | safetensors (adaptador PEFT, subcarpeta `best_model`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre facebook/nllb-200-distilled-600M, un transformer encoder-decoder con atención completa y tokenización basada en SentencePiece con códigos de lengua NLLB (eng_Latn, fra_Latn, arb_Arab, swh_Latn). El ajuste se realiza mediante LoRA con r=8, alpha=64 y dropout de 0,05 sobre las proyecciones q_proj, k_proj, v_proj, out_proj, fc1 y fc2. Los hiperparámetros óptimos reportados son learning rate 0,00025719142025384657 y warmup_ratio 0,018485445552552705.
+El adaptador se aplica sobre facebook/nllb-200-distilled-600M, un transformer encoder-decoder con tokenizador SentencePiece y tokens de idioma NLLB (eng_Latn, fra_Latn, arb_Arab, swh_Latn) que se fuerzan como token BOS del decodificador. El ajuste emplea LoRA con r=8, alpha=64 y dropout de 0,05 sobre las proyecciones q_proj, k_proj, v_proj, out_proj, fc1 y fc2. Los hiperparametros reportados son learning rate 2,57e-4 y warmup ratio 0,0185.
 
-Los datos de entrenamiento alcanzan hasta 20.000 pares por dirección, mezclando ambas direcciones de cada par. Las fuentes son opus-100, news-commentary, MAFAND-MT (en-suajili), nllb-en-sw-20k (limitado a 6.000 filas) y en-sw-processed (limitado a 6.000 filas). El preprocesado incluye filtros de longitud en tokens y de ratio de longitud, filtros de marcado, identificación de lengua con fastText, deduplicación y eliminación de pares que contengan frases del conjunto de test. La pérdida de validación final es 1,2304432392120361, que el autor advierte explícitamente que es un proxy y no una medida de calidad de traducción.
+Los datos de entrenamiento combinan hasta 20.000 pares por direccion (ambas direcciones de cada par idiomatico) procedentes de OPUS-100, News Commentary, MAFAND-MT (suajili), nllb-en-sw-20K (limitado a 6.000 filas) y en-sw-processed (limitado a 6.000 filas). El pipeline de limpieza incluye filtros de longitud en tokens y de ratio de longitud, filtros de marcado, identificacion de idioma con fastText, deduplicacion y eliminacion de pares que contuvieran frases del conjunto de test. La perdida de validacion final reportada es 1,2304, que el propio autor califica de proxy y no de medida de calidad de traduccion.
 
 ## Capacidades
 
-- Traducción de texto a nivel de frase en seis direcciones: en-fr, fr-en, en-ar, ar-en, en-sw y sw-en.
-- Uso del token de lengua destino forzado mediante forced_bos_token_id, requisito imprescindible para que la generación apunte a la lengua correcta.
-- Decodificación con búsqueda por haces (num_beams=4 en el ejemplo de uso) y max_new_tokens configurable.
-- Integración con el ecosistema Hugging Face Transformers y PEFT: carga del adaptador, merge_and_unload y evaluación en modo eval.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
-- No se documentan capacidades multilingües más allá de los cuatro idiomas indicados.
+- Traduccion de texto a nivel de frase en seis direcciones: en-fr, fr-en, en-ar, ar-en, en-sw y sw-en.
+- Generacion con decodificacion por haz (num_beams=4 en el ejemplo de uso) y control explicito del idioma destino mediante forced_bos_token_id.
+- Uso como adaptador PEFT fusionable (`merge_and_unload`) para obtener un modelo unico sin sobrecarga en inferencia.
+- No soporta tool calling ni function calling.
+- No esta orientado a razonamiento multi-paso ni a uso como agente.
+- No dispone de modo thinking ni de capacidades de vision o audio.
+- Cobertura multilingue limitada estrictamente a los cuatro idiomas entrenados; el modelo base cubre mas idiomas en zero-shot, pero el adaptador no los ha visto.
 
 ## Casos de uso
 
-- Traducción de noticias y comunicados en inglés a francés o árabe: el adaptador se entrenó con news-commentary y opus-100, por lo que el registro periodístico es el más alineado con los datos. Se usaría dividiendo el texto en frases y aplicando el token de lengua destino correspondiente.
-- Localización de documentación técnica en inglés a francés: con frases cortas y terminología estable, el modelo base distilled más el adaptador ofrece una alternativa ligera frente a servicios en la nube, ejecutable en una sola GPU.
-- Traducción inglés-suajili en contextos de cooperación y ONG: el ajuste incluye MAFAND-MT y datos de Global Voices, lo que lo hace útil para contenido informativo y de actualidad en suajili, aunque con calidad variable según el dominio.
-- Traducción árabe-inglés de titulares y párrafos breves: al ser un modelo a nivel de frase, encaja en pipelines que segmentan primero y traducen después, por ejemplo en agregadores de noticias.
-- Prototipado y evaluación de sistemas de traducción: sirve como línea base ajustada frente al modelo zero-shot para experimentos académicos, dado su bajo coste de entrenamiento y su tamaño reducido.
-- Generación de subtítulos o transcripciones traducidas: con frases cortas y control del número de tokens de salida, puede integrarse en herramientas de subtitulado entre inglés y francés o suajili, siempre con revisión humana.
-- Filtrado y normalización multilingüe en pipelines de datos: traducción de muestras en suajili o árabe al inglés para su clasificación posterior con modelos monolingües.
+- Traduccion de titulares y frases sueltas en ingles, frances, arabe y suajili: el modelo esta entrenado a nivel de frase, por lo que encaja en pipelines que segmentan primero el texto y traducen unidad a unidad.
+- Prototipado rapido de un servicio de traduccion bilingue: al ser un adaptador de 0,3 GB sobre un modelo de 600 M, se puede desplegar en una sola GPU consumer para pruebas internas.
+- Generacion de subtitulos o transcripciones traducidas: la entrada por frases cortas y la decodificacion por haz permiten procesar lineas de subtitulo de forma independiente.
+- Localizacion de contenido periodistico en suajili: parte de los datos de entrenamiento provienen de News Commentary y MAFAND-MT (dominio noticias), lo que alinea el modelo con ese registro.
+- Investigacion sobre ajuste LoRA en traduccion: sirve como referencia reproducible de hiperparametros (r=8, alpha=64, lr 2,57e-4) y de pipeline de limpieza de corpus para experimentos academicos.
+- Base para un ajuste posterior en un dominio especifico: el adaptador se puede fusionar con NLLB-200 distilled y reentrenar sobre datos propios de un vertical concreto (legal, medico) partiendo de una especializacion ya existente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que la evaluación con chrF++ por dirección frente al modelo base zero-shot se publicará en la carpeta `results/` del repositorio, pero no se aportan cifras. La única métrica disponible es la pérdida de validación (1,2304432392120361), que no equivale a calidad de traducción.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la evaluacion chrF++ por direccion frente al modelo base zero-shot se publicara en la carpeta `results/` del repositorio, pero no se proporcionan cifras. La perdida de validacion (1,2304) no constituye una medida de calidad de traduccion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 600 M parámetros en fp32 ocupa aproximadamente 2,4 GB de pesos; en fp16 unos 1,2 GB. El adaptador LoRA añade una cantidad marginal. Con overhead de activaciones, una GPU con 4-8 GB de VRAM es suficiente para inferencia en fp16.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para comodidad (RTX 3060, RTX 4060, RTX 4090, A100, H100). Para entrenamiento del adaptador, una GPU de 16-24 GB es suficiente dado el tamaño del modelo y el rango LoRA.
-- Cabe en GPU de consumo: sí, en tarjetas consumer con 8 GB o más, incluyendo portátiles de gama media-alta con fp16.
-- Opciones de despliegue: Transformers con PEFT (flujo documentado por el autor), y previsiblemente vLLM o TGI tras fusionar el adaptador con merge_and_unload y exportar el modelo completo. No se documenta soporte GGUF ni Ollama en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el modelo base de 600 M en fp16 requiere aproximadamente 1,2-1,5 GB de VRAM; en int8 baja a unos 0,7-1 GB, y en 4 bits a menos de 0,5 GB. El adaptador LoRA anade una sobrecarga minima (repo de 0,3 GB).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema. Para lotes grandes conviene una GPU con 8 GB o mas.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer moderna (GTX 1650 en adelante), e incluso en CPU para inferencia de baja concurrencia.
+- Opciones de despliegue: transformers + PEFT (flujo documentado por el autor), vLLM y TGI para servir el modelo fusionado, y llama.cpp/Ollama solo si se convierte previamente a GGUF (no hay conversion publicada).
+- Latencia y throughput estimados: no disponibles; al tratarse de un modelo de 600 M con decodificacion por haz de 4, la latencia por frase sera del orden de decenas de milisegundos en GPU moderna, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RousingSea7309/nllb-600M-lora | ~600 M + LoRA | No disponible | en, fr, ar, sw (con inglés) | No disponible | Adaptador especializado; requiere el modelo base |
-| facebook/nllb-200-distilled-600M | ~600 M | No disponible | 200 lenguas | CC BY-NC 4.0 | Modelo base zero-shot; el adaptador parte de él |
-| Helsinki-NLP/opus-mt-en-sw | ~75 M | No disponible | en-sw | No disponible | Modelo dedicado más pequeño para un solo par |
-| facebook/m2m100_418M | ~418 M | No disponible | 100 lenguas | No disponible | Alternativa multilingüe de tamaño similar |
+| nllb-600M-lora (este) | 600 M + LoRA | no disponible | en, fr, ar, sw | no disponible | Hugging Face, 0 descargas |
+| facebook/nllb-200-distilled-600M | 600 M | 512 tokens (aprox.) | 200 idiomas | CC BY-NC 4.0 | Hugging Face, ampliamente usado |
+| Helsinki-NLP/opus-mt-en-fr (y variantes) | ~77 M por par | 512 tokens (aprox.) | un par por modelo | CC BY 4.0 (segun variante) | Hugging Face |
+| facebook/m2m100_418M | 418 M | 1024 tokens (aprox.) | 100 idiomas | MIT | Hugging Face |
 
-La comparación se limita a datos públicos de los modelos citados; no se dispone de métricas de calidad comparables para este adaptador.
+La comparacion con el modelo base es la mas directa: este adaptador restringe el soporte a cuatro idiomas y seis direcciones a cambio de una especializacion que no esta cuantificada con metricas publicas. Frente a los modelos OPUS-MT por par, ofrece un unico checkpoint multilingue pero con menor ligereza por direccion. Frente a m2m100_418M, la licencia del adaptador es incierta, lo que es un inconveniente relevante para uso comercial.
 
 ## Limitaciones y advertencias
 
-- Modelo a nivel de frase: es necesario segmentar artículos y textos largos en frases antes de traducir; no está diseñado para párrafos completos.
-- El árabe genera salidas aproximadamente 1,8 veces más largas en tokens que el inglés, por lo que conviene mantener las frases origen cortas al traducir hacia árabe.
-- Los datos de suajili mezclan noticias (MAFAND-MT, Global Voices) y texto general, con calidad y dominio variables.
-- No hay evaluación humana ni resultados de chrF++ publicados en la información disponible; la pérdida de validación no es una medida fiable de calidad.
-- La licencia del adaptador no está disponible y los datos de entrenamiento no tienen licencias verificadas en su totalidad; MAFAND-MT es CC BY-NC 4.0 (no comercial), por lo que debe comprobarse cada fuente antes de un uso comercial.
-- Riesgo de alucinación y de traducciones inexactas en dominios alejados de los datos de entrenamiento (noticias y texto general), especialmente en suajili.
-- No cubre direcciones entre lenguas no inglesas (por ejemplo, fr-ar o fr-sw).
-- El token de lengua destino debe forzarse explícitamente; omitirlo produce salidas en la lengua equivocada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación por parte de la comunidad.
+- Modelo a nivel de frase: es necesario segmentar articulos o parrafos en frases antes de traducir; no esta disenado para documentos largos.
+- El arabe produce salidas aproximadamente 1,8 veces mas largas en tokens que el ingles, por lo que conviene mantener las frases origen cortas al traducir hacia arabe.
+- Los datos de suajili mezclan noticias y texto general, con calidad y dominio variables.
+- No hay evaluacion humana ni resultados chrF++ publicados; la perdida de validacion no es un indicador fiable de calidad.
+- La licencia del adaptador no esta declarada y las licencias de los datos de entrenamiento no se verificaron; MAFAND-MT es CC BY-NC 4.0 (no comercial), lo que impide asumir uso comercial sin revisar cada fuente.
+- Riesgo de alucinacion y de traducciones incorrectas en dominios alejados de los datos de entrenamiento (noticias y texto general).
+- Cobertura limitada a cuatro idiomas y seis direcciones; no se ha entrenado para otras combinaciones aunque el modelo base las soporte en zero-shot.
+- El repositorio registra 0 descargas y 1 like, sin senales de validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RousingSea7309/nllb-600M-lora
+- Modelo en Hugging Face: https://huggingface.co/RousingSea7309/nllb-600M-lora
 - Modelo base: https://huggingface.co/facebook/nllb-200-distilled-600M
-- Dataset opus-100: https://huggingface.co/datasets/Helsinki-NLP/opus-100
-- Dataset news-commentary: https://huggingface.co/datasets/Helsinki-NLP/news_commentary
+- Dataset OPUS-100: https://huggingface.co/datasets/Helsinki-NLP/opus-100
+- Dataset News Commentary: https://huggingface.co/datasets/Helsinki-NLP/news_commentary
 - Dataset MAFAND-MT (LAFAND-MT): https://raw.githubusercontent.com/masakhane-io/lafand-mt/main/data/json_files/en-swa/train.json
-- Dataset nllb-en-sw-20k: https://huggingface.co/datasets/ArmelRandy/nllb_en_sw_20K
+- Dataset nllb-en-sw-20K: https://huggingface.co/datasets/ArmelRandy/nllb_en_sw_20K
 - Dataset en-sw-processed: https://huggingface.co/datasets/amaniopia/en-sw-processed
+- Libreria PEFT: https://github.com/huggingface/peft

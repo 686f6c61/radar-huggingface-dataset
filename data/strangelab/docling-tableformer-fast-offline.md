@@ -2,95 +2,97 @@
 
 ## Resumen
 
-Docling Fast TableFormer for offline PDF tables es un paquete de artefactos de inferencia publicado por el usuario strangelab que reúne los cinco ficheros de modelo necesarios para ejecutar el modo Fast de extracción de tablas de Docling sobre PDF con texto embebido, sin conexión a red. No es un modelo entrenado desde cero: es una selección curada de pesos upstream de docling-project (el modelo de layout Heron y TableFormer V1 Fast) empaquetada para su uso en sistemas air-gapped. El bundle pesa 317,12 MB frente a los 530,00 MB de la caché estándar de Docling para ese mismo modo, una reducción del 40,2 %, manteniendo los bytes originales de cada artefacto.
+Docling Fast TableFormer for offline PDF tables es un paquete de artefactos de inferencia publicado por el usuario strangelab que reúne los cinco ficheros de modelo que Docling carga en su modo Fast de extracción de tablas, pensado para su uso en sistemas sin conexión. No es un modelo entrenado desde cero, sino una selección curada de pesos upstream: el modelo de layout Heron de docling-project y el modelo TableFormer V1 Fast, ambos redistribuidos byte a byte sin modificaciones. Su valor está en reducir el peso de la descarga inicial de 530,00 MB a 317,12 MB, un 40,2 % menos, manteniendo la salida idéntica al modelo stock instalado.
 
-El problema que resuelve es operativo: Docling descarga sus modelos en tiempo de ejecución, lo que rompe despliegues en entornos sin salida a internet o con requisitos de reproducibilidad estricta. Este repositorio permite prefijar los artefactos y apuntar el CLI a un directorio local con `--artifacts-path`, limitando la carga a los ficheros que realmente se usan en modo Fast con texto embebido (sin OCR y sin modo Accurate).
+El paquete resuelve un problema operativo concreto: desplegar la conversión de PDF a Markdown o JSON con Docling en entornos air-gapped, contenedores mínimos o pipelines con presupuesto de almacenamiento ajustado, sin arrastrar el conjunto completo de modelos que Docling descarga por defecto. Está limitado al modo Fast con texto embebido en el PDF y sin OCR, es decir, documentos digitales nativos y no escaneos.
 
-Es relevante ahora porque la conversión de documentos a Markdown/JSON para pipelines RAG y de agentes exige extracción fiable de tablas, y la mayoría de soluciones dependen de descargas en caliente. El paquete está pensado para Docling 2.154.0 y se distribuye con licencias duales CDLA Permissive 2.0 y Apache 2.0, heredadas de los artefactos upstream.
+La relevancia es acotada pero práctica: no aporta capacidades nuevas de reconocimiento, sino que empaqueta y verifica la ruta de inferencia exacta para un caso de uso muy extendido en extracción documental. El repositorio ocupa 0,3 GB y se distribuye bajo licencias CDLA Permissive 2.0 y Apache 2.0, heredadas de los componentes originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline Docling: modelo de layout Heron + TableFormer V1 Fast (reconocimiento de estructura de tablas) |
+| Arquitectura | Pipeline de dos etapas: modelo de layout (docling-layout-heron) y reconocedor de estructura de tablas TableFormer V1 Fast |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuyen los pesos upstream en safetensors, sin recuantizar) |
+| Longitud de contexto | no disponible (procesa paginas de PDF completas, sin ventana de tokens declarada) |
+| Tipos de cuantizacion | no disponible (se distribuyen los pesos upstream en safetensors sin recuantizar) |
 | Idiomas soportados | no disponible |
 | Licencia | CDLA Permissive 2.0 y Apache 2.0 |
-| Formato de pesos | safetensors (repositorio etiquetado con `safetensors`), mas ficheros de configuracion del bundle |
-| Tamano del repositorio | 0,3 GB (317,12 MB en cinco ficheros de modelo) |
-| Version de Docling soportada | 2.154.0 |
-| Pipeline declarado | image-to-text |
-| Libreria | docling |
+| Formato de pesos | safetensors |
+| Tamano del bundle | 317,12 MB (5 ficheros) frente a 530,00 MB del cache stock |
+| Libreria de inferencia | docling (probado con docling 2.154.0) |
+| Pipeline en Hugging Face | image-to-text |
+| Modos soportados | table-mode fast, sin OCR, PDF con texto embebido |
 
 ## Arquitectura y entrenamiento
 
-El bundle no define una arquitectura propia: agrupa dos componentes de Docling. El primero es el modelo de layout `docling-layout-heron`, que segmenta la pagina y localiza regiones (texto, tablas, figuras). El segundo es `TableFormer V1 Fast`, un modelo de reconocimiento de estructura de tablas que predice la organizacion de filas, columnas y celdas a partir de la region detectada. Ambos se ejecutan en cadena dentro del pipeline de conversion de Docling.
+El paquete no define arquitectura propia: agrupa dos modelos de la familia Docling. El primero es docling-layout-heron, un detector de layout de pagina que localiza regiones documentales, entre ellas las tablas. El segundo es TableFormer V1 Fast, un reconocedor de estructura tabular que, a partir del recorte de una tabla, predice la rejilla de celdas, sus spans y la asignacion de contenido. TableFormer es un transformer especifico de estructura de tablas, no un modelo generativo de lenguaje, y su variante Fast prioriza latencia sobre precision frente al modo Accurate.
 
-No se proporcionan en la informacion disponible datos sobre el corpus de entrenamiento, numero de tokens, composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se detalla la innovacion arquitectonica interna de TableFormer mas alla de su identificacion como variante "Fast". La contribucion tecnica de este repositorio es el empaquetado: selecciona exclusivamente los ficheros que Docling carga en modo Fast con texto embebido, eliminando artefactos de OCR y de modo Accurate, y conserva los bytes originales de cada peso.
-
-El autor declara una verificacion de consistencia: el modelo upstream Fast se ejecuto sobre 34 paginas completas en Docling 2.154.0, correspondientes a tres informes anuales y cuatro paginas de stress presupuestario de EE. UU., comparando la salida con el modelo Fast instalado de forma estandar.
+No se ha publicado informacion sobre volumen de datos de entrenamiento, composicion del dataset ni procesos de alineacion como RLHF o DPO en la informacion disponible. El autor declara que los cinco ficheros conservan los bytes originales de los repositorios upstream, por lo que no hay reentrenamiento, destilacion ni ajuste fino en este paquete. La unica aportacion tecnica es la seleccion del subconjunto de artefactos que carga el modo Fast y la verificacion de equivalencia: se ejecutaron 34 paginas completas de tres informes anuales y cuatro paginas de stress de presupuestos de EE. UU. en Docling 2.154.0, comparando la salida con el modelo Fast instalado.
 
 ## Capacidades
 
-- Extraccion de tablas en PDF con texto embebido, en modo Fast, generando estructura de tabla (filas, columnas, celdas).
-- Deteccion de layout de pagina mediante el modelo Heron, necesaria para localizar tablas antes de su reconocimiento.
-- Conversion de documentos a Markdown y JSON a traves del CLI de Docling (`--to md --to json`).
-- Operacion completamente offline una vez descargados los artefactos, apta para sistemas air-gapped.
-- Integracion nativa con el CLI de Docling mediante `--artifacts-path`, sin parchear la libreria.
-- No soporta OCR: el bundle esta limitado a PDF con capa de texto.
-- No cubre el modo Accurate de Docling ni el procesamiento de escaneos.
-- No se documentan capacidades de tool calling, agentes, razonamiento multilingue ni modos de pensamiento; el pipeline es image-to-text especializado en documentos.
+- Deteccion de layout de pagina en PDF digitales, incluyendo localizacion de regiones de tabla.
+- Reconocimiento de estructura de tablas: filas, columnas, celdas fusionadas y asignacion de contenido a celdas.
+- Conversion de PDF a Markdown y a JSON mediante la CLI de Docling.
+- Ejecucion completamente offline una vez descargados los artefactos, apta para entornos air-gapped.
+- Procesamiento de PDF con capa de texto embebida, sin necesidad de OCR.
+- No soporta tool calling ni function calling: no es un modelo de lenguaje.
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de modo thinking ni etiquetas think.
+- No procesa vision general, audio ni imagenes fuera del dominio documental.
+- Capacidades multilingues: no documentadas; el reconocimiento es estructural y depende del texto embebido en el PDF.
 
 ## Casos de uso
 
-- Despliegue en entornos air-gapped: descarga previa del bundle en una maquina con red y traslado del directorio a un sistema aislado; Docling arranca con `--artifacts-path docling-fast-models` sin intentar contactar con Hugging Face, lo que encaja en administraciones publicas y banca con restricciones de salida.
-- Pipelines RAG sobre informes financieros: extraccion de tablas de memorias anuales a Markdown para indexarlas en un almacen vectorial; el modo Fast prioriza velocidad y el bundle cubre exactamente los artefactos de ese modo, reduciendo el espacio en disco del contenedor.
-- Procesamiento por lotes de documentacion contractual: conversion masiva de PDF con texto a JSON estructurado en un job nocturno, con tiempos de arranque predecibles al no haber descargas en caliente.
-- Reproducibilidad en investigacion: fijar la version de Docling (2.154.0) y los bytes exactos de los pesos permite repetir experimentos de extraccion de tablas con resultados identicos meses despues.
-- Contenedores de tamano reducido: al recortar 212,88 MB respecto a la cache estandar, se disminuye la imagen Docker y el tiempo de arranque en frio de servicios de conversion documental.
-- Cumplimiento y auditoria documental: conversion local de PDF presupuestarios y regulatorios sin enviar documentos a servicios externos, manteniendo la trazabilidad de los artefactos usados mediante el manifiesto `config.json`.
-- Preprocesado para agentes documentales: generar representaciones Markdown de tablas que alimenten a un LLM posterior, separando la fase de parsing (este bundle) de la fase de razonamiento.
+- Conversion de informes anuales a Markdown en pipelines internos: el bundle cubre el modo Fast con texto embebido, de modo que un proceso batch puede transformar PDF corporativos en Markdown estructurado sin salida a Internet y con 317,12 MB de artefactos en la imagen de contenedor.
+- Despliegue en entornos air-gapped: descarga previa de los cinco ficheros y ejecucion con `--artifacts-path` permite operar en redes aisladas, algo habitual en banca, defensa o administracion publica.
+- Reduccion de tamano de imagen Docker: sustituir el cache stock de 530,00 MB por el bundle de 317,12 MB rebaja el peso de la capa de modelos un 40,2 %, lo que acelera el arranque en frio y el escalado horizontal.
+- Extraccion de tablas de presupuestos y documentos financieros: el autor valido el paquete sobre paginas de presupuestos de EE. UU. y estados financieros, un dominio donde la estructura tabular es densa y las celdas fusionadas son frecuentes.
+- Indexacion documental para RAG: generar JSON con la estructura de tablas preservada antes de trocear y embeder, de modo que las respuestas del sistema de recuperacion mantengan la relacion fila-columna.
+- Procesamiento en el borde o en estaciones de trabajo sin GPU: el modo Fast esta pensado para latencia contenida y no requiere acelerador, lo que permite ejecutarlo en portatiles o servidores de CPU para lotes pequenos.
+- Conformidad y auditoria documental: al conservar los bytes upstream y las licencias originales, el paquete simplifica la trazabilidad de componentes en revisiones de cumplimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente reporta una verificacion cualitativa de consistencia sobre 34 paginas (tres informes anuales y cuatro paginas de stress presupuestario) comparando con el modelo Fast instalado, sin cifras de precision, latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente reporta una verificacion de consistencia sobre 34 paginas completas (tres informes anuales y cuatro paginas de stress de presupuestos de EE. UU.) ejecutadas en Docling 2.154.0, sin cifras de precision, latencia ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; por el tamano del bundle (317,12 MB de pesos) es compatible con GPU de gama consumer, aunque no se publican cifras de memoria pico.
-- GPU recomendadas: no especificadas por el autor. Dado el tamano reducido de los modelos de layout y TableFormer, cualquier GPU con soporte CUDA para PyTorch es suficiente en la practica; no se documentan requisitos minimos.
-- Compatibilidad con GPU consumer: previsiblemente si, al tratarse de modelos de vision de menos de 0,5 GB en total, aunque no hay confirmacion explicita en la model card.
-- Opciones de despliegue: CLI de Docling (`python -m pip install 'docling==2.154.0'`) con `--artifacts-path`; descarga via `hf download`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de pipeline.
-- Latencia y throughput: no disponibles. El modo Fast esta disenado para ser mas rapido que Accurate, pero no se aportan medidas.
+- VRAM estimada: no disponible; el bundle no declara requisitos de GPU y el modo Fast esta disenado para ejecucion en CPU.
+- GPU recomendadas: no disponible. Al no requerir acelerador, cualquier GPU compatible con PyTorch serviria, pero no hay datos publicados.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano de 317,12 MB de artefactos, aunque no hay confirmacion oficial.
+- Almacenamiento: 317,12 MB para los cinco ficheros de modelo, mas el espacio de la instalacion de Docling y sus dependencias.
+- Opciones de despliegue: CLI de Docling con `--artifacts-path`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Contexto | Licencia | Enfoque |
+| Modelo | Tipo | Tamano de artefactos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| strangelab/docling-tableformer-fast-offline | Bundle de artefactos Docling (Heron + TableFormer Fast) | 317,12 MB | no disponible | CDLA Permissive 2.0 + Apache 2.0 | Extraccion offline de tablas en PDF con texto |
-| docling-project/docling-models (upstream) | Repositorio upstream de modelos Docling | Incluye todos los modos (Fast, Accurate, OCR) | no disponible | CDLA Permissive 2.0 | Conjunto completo de artefactos Docling |
-| docling-project/docling-layout-heron (upstream) | Modelo de layout | no disponible | no disponible | Apache 2.0 | Deteccion de regiones de pagina |
+| strangelab/docling-tableformer-fast-offline | Bundle offline de layout y TableFormer Fast | 317,12 MB | no disponible | CDLA Permissive 2.0 y Apache 2.0 | Hugging Face |
+| docling-project/docling-models (TableFormer V1 Fast) | Modelo upstream de estructura de tablas | Incluido en el cache stock de 530,00 MB | no disponible | CDLA Permissive 2.0 | Hugging Face |
+| docling-project/docling-layout-heron | Modelo upstream de layout | Incluido en el cache stock de 530,00 MB | no disponible | Apache 2.0 | Hugging Face |
+| Modo Accurate de Docling | Ruta de mayor precision con OCR | Superior al cache Fast | no disponible | Segun componentes | Docling |
 
-La diferencia principal frente a los repositorios upstream es el alcance: este bundle contiene solo los cinco ficheros que Docling carga en modo Fast con texto embebido, mientras que los upstream incluyen artefactos adicionales para OCR y modo Accurate. No se dispone de datos de rendimiento comparativo con alternativas de extraccion de tablas de otros ecosistemas.
+La comparativa se limita al ecosistema Docling porque no se dispone de datos de modelos alternativos de reconocimiento de estructura tabular en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo funciona con PDF que tengan capa de texto embebida; los escaneos requieren OCR, que este bundle no incluye.
-- No cubre el modo Accurate de Docling; quien necesite mayor precision en tablas complejas debera usar el conjunto completo de artefactos.
-- Versionado estricto: el autor valida con Docling 2.154.0; otras versiones pueden esperar rutas o ficheros distintos y fallar al resolver los artefactos.
-- No es un modelo entrenado ni afinado por el autor: cualquier sesgo o limitacion de Heron y TableFormer se hereda sin cambios.
-- Riesgo de errores de estructura en tablas con celdas combinadas, tablas anidadas o maquetacion atipica; no se publican tasas de error.
-- Ausencia de datos de benchmarks, idiomas soportados y requisitos de hardware en la model card, lo que dificulta estimar calidad y coste antes de desplegar.
-- Popularidad nula en el momento del registro (0 descargas, 0 likes): no hay validacion de la comunidad sobre el bundle.
-- Licencias duales (CDLA Permissive 2.0 y Apache 2.0) heredadas de los upstream; conviene revisar ambas antes de uso comercial y conservar los ficheros `LICENSE-Apache-2.0.txt` y `LICENSE-CDLA-Permissive-2.0.txt`.
-- El autor no ofrece garantias de mantenimiento ni actualizaciones tras cambios en Docling.
+- Solo cubre el modo Fast con texto embebido: no sirve para PDF escaneados ni para el modo Accurate, que requiere el conjunto completo de modelos y OCR.
+- No es un modelo de lenguaje: no genera texto libre, no razona y no admite tool calling ni agentes.
+- Riesgo de error estructural en tablas complejas: celdas fusionadas, tablas sin bordes o layouts irregulares pueden producir rejillas incorrectas, y el modo Fast prioriza velocidad sobre precision.
+- Sesgos: no documentados; al depender del texto embebido, hereda los sesgos y errores del documento original.
+- Idiomas: no se declaran idiomas soportados; el rendimiento en alfabetos no latinos o en documentos multilingues no esta verificado.
+- Licencias: CDLA Permissive 2.0 y Apache 2.0 permiten uso comercial, pero conviene revisar las condiciones de cada componente upstream y conservar los ficheros de licencia incluidos.
+- Mantenimiento: el paquete esta vinculado a Docling 2.154.0; cambios en los artefactos que carga el modo Fast en versiones posteriores pueden invalidar la seleccion de ficheros.
+- Repositorio de terceros: publicado por un usuario independiente, no por docling-project, con 57 descargas y sin likes en el momento de la consulta.
+- Verificacion limitada: la equivalencia se comprobo sobre 34 paginas, una muestra reducida que no garantiza paridad en todos los dominios documentales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/strangelab/docling-tableformer-fast-offline
-- Modelo de layout Heron (upstream, Apache 2.0): https://huggingface.co/docling-project/docling-layout-heron/tree/8f39ad3c0b4c58e9c2d2c84a38465abf757272d8
-- TableFormer V1 Fast (upstream, CDLA Permissive 2.0): https://huggingface.co/docling-project/docling-models/tree/fc0f2d45e2218ea24bce5045f58a389aed16dc23/model_artifacts/tableformer/fast
+- Repositorio en Hugging Face: https://huggingface.co/strangelab/docling-tableformer-fast-offline
 - Documentacion de Docling sobre prefetch y uso offline: https://docling-project.github.io/docling/usage/advanced_options/#model-prefetching-and-offline-usage
+- Modelo de layout Heron (Apache 2.0): https://huggingface.co/docling-project/docling-layout-heron/tree/8f39ad3c0b4c58e9c2d2c84a38465abf757272d8
+- TableFormer V1 Fast (CDLA Permissive 2.0): https://huggingface.co/docling-project/docling-models/tree/fc0f2d45e2218ea24bce5045f58a389aed16dc23/model_artifacts/tableformer/fast

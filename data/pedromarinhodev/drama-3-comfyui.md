@@ -2,95 +2,101 @@
 
 ## Resumen
 
-Drama-3-ComfyUI es una conversión de pesos del modelo de texto a voz Drama 3 de Fish Audio, empaquetada por PedroMarinhoDev para funcionar con los nodos nativos de su extensión ComfyUI-Drama3. Se trata de un modelo de 35.000 millones de parámetros orientado a síntesis de voz, clonación de voz, diálogo multi-hablante y control de matices mediante indicaciones en línea como `[sighs]`, `[whispers]` o `[pause]`. Su rasgo diferencial es que está diseñado para ejecutarse en GPU con tan solo 8 GB de VRAM.
+Drama 3 es un modelo de texto a voz (TTS) de 35B parámetros desarrollado por Fish Audio, distribuido en formato compatible con los nodos nativos de ComfyUI a través del repositorio `PedroMarinhoDev/Drama-3-ComfyUI`. El modelo clona voces a partir de unos pocos segundos de audio, interpreta diálogos con hasta 16 hablantes distintos y sigue indicaciones interpretativas escritas en el propio texto, como `[sighs]` o `[deadpan]`. Esta ficha cubre la redistribución cuantizada del modelo base `fishaudio/drama-3`, no el modelo original.
 
-El modelo emplea una arquitectura de mezcla de expertos (MoE) en la que aproximadamente el 90 % de los parámetros son expertos enrutados. Cada frame de audio activa únicamente 8 de los 256 expertos de una capa, de modo que los nodos mantienen la mayor parte de los expertos en la RAM del sistema y solo cachean en la GPU los que están en uso. El códec de audio es un componente separado del modelo principal.
+La relevancia de esta versión concreta reside en el empaquetado: el repositorio ofrece cuatro ficheros únicos que contienen el modelo completo, diferenciados por el formato de almacenamiento de los expertos enrutados (que representan el 90% de los parámetros), más un fichero de códec separado. Esto permite ejecutar un modelo de 35B en tarjetas NVIDIA desde 8 GB de VRAM, algo inviable con los pesos originales en bf16.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo TTS de 35B en hardware de gama de consumo, a cambio de requerir entre 32 y 48 GB de RAM del sistema según la cuantización elegida. La conversión conserva los pesos de expertos originales de Fish Audio en FP8 byte a byte junto a las capas bf16 del checkpoint, y ofrece tres variantes cuantizadas para adaptarse a distintos presupuestos de memoria.
+La actualización de noviembre de 2026, alineada con los pesos de Fish Audio del 29 de octubre de 2026, corrige problemas de estabilidad en la generación: de 120 tomas de prueba, las completas pasan de 69 a 108 y las tomas que quedaban en silencio caen de 48 a 1. El modelo está publicado bajo la Fish Audio Community License, lo que condiciona su uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) para texto a voz; códec de audio separado |
+| Arquitectura | Transformer con mezcla de expertos (MoE); los expertos enrutados constituyen el 90% de los parametros |
 | Parametros totales | 35B |
-| Parametros activos | No disponible de forma explicita; la model card indica que cada frame de audio usa 8 de los 256 expertos de una capa y que el 90 % del modelo son expertos enrutados |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP8 en expertos (pesos originales), W6A8 y W4A8 en expertos; capas del checkpoint en bf16; códec en fp32 |
-| Idiomas soportados | No disponible de forma oficial; la model card incluye muestras en ingles y portugues |
-| Licencia | Fish Audio Community License (`license: other`) |
-| Formato de pesos | safetensors |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8 en expertos con resto en bf16; INT8 en expertos con resto en bf16; W6A8 en expertos con resto en bf16; W4A8 en expertos con resto en bf16 |
+| Idiomas soportados | no disponible |
+| Licencia | Fish Audio Community License (etiquetada como `other` en Hugging Face) |
+| Formato de pesos | safetensors (ficheros unicos para ComfyUI) y codec safetensors separado de 1,6 GB |
+| Tamano del repositorio | 270,6 GB |
+| Pipeline | text-to-speech |
+| Modelo base | fishaudio/drama-3 (relacion: quantized) |
 
 ## Arquitectura y entrenamiento
 
-Drama 3 es un modelo de texto a voz construido sobre una arquitectura de mezcla de expertos, en la que en torno al 90 % de los parámetros corresponden a expertos enrutados. El enrutado es disperso: para cada frame de audio se activan 8 expertos de los 256 disponibles en una capa. Esta dispersión es la que permite que el modelo completo de 35B resida mayoritariamente en RAM y que la GPU solo mantenga una caché de los expertos en uso, reduciendo el requisito de VRAM a partir de 8 GB. El sistema se complementa con un códec de audio independiente que se distribuye como archivo aparte.
+Drama 3 es un modelo de texto a voz de 35B parámetros con arquitectura de mezcla de expertos. La práctica totalidad de la capacidad paramétrica reside en los expertos enrutados, que representan aproximadamente el 90% del total. La distribución de este repositorio no modifica la arquitectura, sino únicamente la precisión con la que se almacenan esos expertos: FP8, INT8, W6A8 y W4A8, siempre manteniendo el resto de componentes en bf16. El códec de audio se distribuye por separado (1,6 GB) y es común a los cuatro ficheros de modelo.
 
-Esta ficha corresponde a una conversión de pesos, no a un modelo entrenado desde cero. PedroMarinhoDev ha reempaquetado los pesos de `fishaudio/drama-3` para los nodos nativos de ComfyUI-Drama3, manteniendo los expertos en FP8 tal y como los distribuye Fish Audio y las capas del checkpoint en bf16. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO, ya que esos datos no aparecen en la información proporcionada.
+No se dispone de información sobre el volumen de datos de entrenamiento, la composición del corpus, ni si se aplicaron técnicas de RLHF o DPO. La model card del repositorio redistribuido no detalla el proceso de entrenamiento del modelo base. La innovación técnica destacable de esta distribución es la capacidad de mantener los expertos en memoria del sistema mientras el resto del modelo reside en VRAM, con velocidades medidas en una RTX 4090 que van de 2,7× tiempo real (FP8 en 24 GB) a 3,8× (W4A8 en 24 GB). La versión W4A8 alcanza 1,0× tiempo real en 8 GB con la tarjeta parcialmente ocupada por otro proceso.
 
 ## Capacidades
 
-- Generación de voz a partir de texto (text-to-speech) con voces inventadas desde el propio prompt, sin necesidad de una referencia de audio.
-- Clonación de voz a partir de un clip corto: la model card muestra la clonación de una voz creada por el propio modelo a partir de una única línea.
-- Diálogo multi-hablante mediante etiquetas como `<|speaker:0|>` y `<|speaker:1|>`, con reparto automático de voces cuando no se proporcionan referencias (el ejemplo incluye cinco hablantes).
-- Control de matices mediante indicaciones en línea: `[sighs]`, `[whispers]`, `[pause]`, `[laughs]`, `[singing]`, además de indicaciones descriptivas del estilo, como `[dramatic dungeon master]` o `[brave, too loud]`.
-- Canto, con indicaciones como `[singing, grand operatic]` y variaciones de intensidad.
-- Etiquetado de idioma en la propia indicación, por ejemplo `[Brazilian football fan, building tension, Portuguese]`.
-- Transcripción de audio mediante el modelo complementario Qwen3-ASR-ComfyUI, distribuido por el mismo autor para generar transcripciones.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo especializado en audio.
+- Síntesis de voz a partir de texto con calidad de narración e interpretación.
+- Clonación de voz a partir de unos pocos segundos de audio de referencia.
+- Diálogo con hasta 16 hablantes distintos en una misma generación, delimitados mediante etiquetas como `<|speaker:0|>` y `<|speaker:1|>`.
+- Control interpretativo mediante indicaciones escritas en el texto: `[sighs]`, `[chuckles]`, `[deadpan]`, `[suspicious]`, `[laughing]`, `[lowering his voice, confidential]`, `[triumphant]`, `[pause]`, entre otras.
+- Generación de voces inventadas por el propio modelo, además de la clonación de voces reales.
+- Integración con ComfyUI mediante nodos nativos del proyecto ComfyUI-Drama3.
+- No se documentan capacidades de tool calling, razonamiento multi-paso ni procesamiento de visión o audio de entrada más allá de la referencia de voz para clonación.
 
 ## Casos de uso
 
-- Doblaje y localización de contenido: el modelo permite generar voces consistentes para un mismo personaje a lo largo de distintos fragmentos, con control del idioma mediante etiquetas y matices mediante indicaciones en línea, lo que facilita adaptar guiones a otros idiomas manteniendo la interpretación.
-- Producción de audiolibros y ficción sonora: con clonación de voz y diálogo multi-hablante, un único narrador o varios personajes pueden reproducirse con voces diferenciadas, y las indicaciones de `[whispers]` o `[pause]` permiten marcar la dramatización directamente en el texto.
-- Generación de voces para videojuegos y campañas de rol: el ejemplo de cinco hablantes muestra que el modelo puede repartir voces de forma automática, útil para prototipar NPC o campañas de mesa sin contratar actores de voz en fases tempranas.
-- Accesibilidad y lectura de textos: conversión de documentos largos a audio con control de pausas y énfasis, aprovechando el códec separado y el flujo de trabajo de ComfyUI para automatizar la generación por lotes.
-- Prototipado rápido de personajes en pipelines creativos: al integrarse como nodos de ComfyUI v0.40 o superior sin necesidad de `pip install`, se puede insertar en grafos existentes de generación de imagen o vídeo para producir bandas sonoras o voces de forma iterativa.
-- Investigación en síntesis de voz: las tres variantes de cuantización (FP8, W6A8 y W4A8) permiten estudiar el impacto de la compresión de expertos en la calidad y la estabilidad de la generación, comparando los pesos originales con versiones más agresivas.
-- Generación de voces sintéticas para previsualización de guiones: sustituir lecturas de mesa por voces generadas antes de la grabación final, reduciendo costes de producción en fases de validación.
+- Audiolibros y ficción sonora: el modelo interpreta indicaciones como `[sighs]` o `[lowering his voice, confidential]` insertadas en el texto, lo que permite generar narraciones con matices interpretativos sin edición manual posterior de cada fragmento.
+- Podcasts y diálogos dramatizados: con soporte para hasta 16 hablantes y etiquetas de turno, se puede generar un episodio completo con voces clonadas distintas y cambios de registro por intervención.
+- Doblaje y localización de contenido: la clonación de voz a partir de pocos segundos permite mantener la identidad vocal de un narrador original en nuevas versiones de guion, útil en documentales y material formativo.
+- Prototipado de personajes para videojuegos: los nodos de ComfyUI permiten iterar sobre guiones con direcciones interpretativas dentro de un flujo de trabajo visual, generando tomas de prueba rápidas antes de la grabación definitiva.
+- Accesibilidad y lectura en voz alta: la ventana de contexto no está documentada, pero el modelo puede narrar textos extensos por tramos con una voz clonada consistente, manteniendo el timbre entre fragmentos.
+- Contenido formativo y corporativo: generación de locuciones para cursos o presentaciones con una voz de marca clonada, ejecutable en tarjetas de 8 GB, lo que reduce el coste de infraestructura frente a alternativas de mayor VRAM.
+- Investigación en síntesis de voz: los cuatro formatos de cuantización permiten estudiar el impacto de la precisión de los expertos en la calidad y estabilidad de la generación, con métricas de tomas completas y silencios publicadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas objetivas como MOS, WER, similitud de hablante ni comparaciones numéricas con otros sistemas TTS. La única información cualitativa aportada es que la variante W4A8 «falls silent more often with real voice clips» (se queda en silencio con más frecuencia al usar clips de voz reales) y que W6A8 no presentó tomas en silencio en 16 pruebas de clonación.
+No se han publicado resultados de benchmarks en la información disponible.
+
+Los únicos datos de rendimiento publicados son de velocidad y estabilidad, medidos en una RTX 4090 con los expertos en memoria del sistema:
+
+| Fichero | Tamano | RAM del sistema | 24 GB | 12 GB | 8 GB |
+|---|---|---|---|---|---|
+| drama3_fp8experts_bf16 | 38,6 GB | ~48 GB | 2,7× | 1,0× | 0,6× |
+| drama3_int8experts_bf16 | 38,7 GB | ~48 GB | 2,7× | 1,5× | 0,9× |
+| drama3_w6a8experts_bf16 | 32,7 GB | ~40 GB | 3,2× | 1,3× | 0,7× |
+| drama3_w4a8experts_bf16 | 24,6 GB | ~32 GB | 3,8× | 2,0× | 1,0× |
+
+La velocidad se expresa en segundos de habla decodificados por segundo; 1,0× equivale a tiempo real. Las cifras de 12 GB y 8 GB se obtuvieron con el resto de la tarjeta ocupada por otro proceso. En estabilidad, sobre 120 tomas de prueba con las mismas semillas, la versión actual completa 108 frente a 69 de la anterior, y las tomas en silencio bajan de 48 a 1. Una historia de dos voces de diez minutos pasa de 225 s a 111 s de generación.
 
 ## Requisitos de hardware
 
-- VRAM: el autor indica un mínimo de 8 GB, ya que los expertos se mantienen en RAM del sistema y solo se cachea en la GPU la parte activa.
-- RAM del sistema: entre 32 y 48 GB según el archivo. FP8 requiere aproximadamente 48 GB, W6A8 unos 40 GB y W4A8 unos 32 GB.
-- Almacenamiento: el repositorio completo ocupa 97,4 GB; el archivo FP8 pesa 38,6 GB, W6A8 32,7 GB, W4A8 24,6 GB y el códec 1,6 GB. Hay que descargar además el códec en todos los casos.
-- GPU recomendadas: no disponible. La model card no enumera modelos concretos de GPU, solo el umbral de 8 GB de VRAM.
-- Compatibilidad con GPU de consumo: sí, según el autor, en tarjetas desde 8 GB de VRAM, siempre que el sistema disponga de la RAM indicada.
-- Opciones de despliegue: nodos personalizados de ComfyUI (ComfyUI-Drama3, requiere ComfyUI v0.40 o superior, sin `pip install`) y descarga mediante la CLI `hf download`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM mínima: 8 GB con el fichero W4A8, según las pruebas del autor; 12 GB con INT8; 24 GB con FP8 para máximo rendimiento.
+- RAM del sistema: ~32 GB con W4A8, ~40 GB con W6A8, ~48 GB con FP8 e INT8, ya que los expertos se mantienen en memoria del sistema.
+- GPU recomendadas: RTX 4090 (24 GB) para el mejor rendimiento; tarjetas de 12 GB y 8 GB funcionan con los ficheros cuantizados, con la salvedad de que las pruebas se hicieron con la tarjeta parcialmente ocupada.
+- Cabe en GPU de consumo: sí, desde una RTX 4090 hasta tarjetas de 8 GB con W4A8.
+- Despliegue: nodos nativos de ComfyUI del proyecto ComfyUI-Drama3; es necesario actualizar los nodos antes de cargar los ficheros nuevos, ya que las versiones anteriores los rechazan con el error `unexpected ['line_head.weight']`.
+- Almacenamiento: el repositorio completo ocupa 270,6 GB, aunque solo es necesario descargar un fichero de modelo (24,6 a 38,7 GB) más el códec (1,6 GB).
+- Latencia y throughput: 3,8× tiempo real con W4A8 en 24 GB; 1,0× tiempo real con W4A8 en 8 GB y con FP8 en 12 GB.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros modelos TTS en la información proporcionada, por lo que la comparación se limita a las variantes incluidas en este repositorio y al modelo base.
-
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| fishaudio/drama-3 (original) | 35B | No disponible | Pesos originales de Fish Audio | Fish Audio Community License | Hugging Face |
-| Drama-3-ComfyUI FP8 | 35B | No disponible | Expertos FP8 originales + capas bf16 | Fish Audio Community License | Hugging Face (38,6 GB) |
-| Drama-3-ComfyUI W6A8 | 35B | No disponible | Expertos W6A8 + capas bf16 | Fish Audio Community License | Hugging Face (32,7 GB) |
-| Drama-3-ComfyUI W4A8 | 35B | No disponible | Expertos W4A8 + capas bf16 | Fish Audio Community License | Hugging Face (24,6 GB) |
-| Otros modelos TTS open source (XTTS, F5-TTS y similares) | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base `fishaudio/drama-3` es la referencia directa, pero no se detallan sus especificaciones ni las de alternativas de la misma categoría (TTS con clonación de voz y control interpretativo). Los datos de parámetros, contexto, rendimiento y licencia de posibles competidores no están disponibles en la información consultada.
 
 ## Limitaciones y advertencias
 
-- La licencia es la Fish Audio Community License, no una licencia de código abierto estándar. Es imprescindible revisar los términos del archivo LICENSE antes de cualquier uso comercial, ya que la información disponible no detalla las condiciones.
-- La variante W4A8 puede quedarse en silencio con más frecuencia al clonar voces reales, según advierte el propio autor; W6A8 no presentó ese problema en 16 pruebas de clonación, pero se trata de una muestra reducida.
-- No hay benchmarks publicados, por lo que la calidad objetiva del modelo en términos de naturalidad, inteligibilidad o similitud de hablante no está cuantificada.
-- Los idiomas soportados no están documentados oficialmente; solo se han verificado muestras en inglés y portugués, por lo que el comportamiento en castellano u otros idiomas no está garantizado.
-- La ficha no incluye información sobre sesgos, alucinaciones ni estabilidad a lo largo de generaciones largas.
-- La clonación de voz plantea riesgos éticos y legales evidentes: es necesario contar con consentimiento explícito de la persona cuya voz se clona y cumplir la normativa aplicable sobre datos biométricos y derechos de imagen.
-- El despliegue depende de ComfyUI v0.40 o superior y de nodos personalizados; no es un modelo que se pueda servir directamente con motores de inferencia convencionales como vLLM o TGI según la información disponible.
-- El consumo de recursos es elevado en RAM de sistema (hasta 48 GB en la variante FP8), lo que puede superar la capacidad de muchas estaciones de trabajo.
-- El repositorio ocupa 97,4 GB, un coste de almacenamiento considerable si se descargan todas las variantes.
-- Este repositorio es una conversión de pesos con 0 descargas y 0 likes en el momento de la consulta; conviene verificar su mantenimiento y contrastar con el repositorio original `fishaudio/drama-3`.
+- Licencia Fish Audio Community License: no es una licencia de código abierto estándar y establece condiciones específicas para uso comercial que deben revisarse en el fichero LICENSE antes de desplegar el modelo en producción.
+- El repositorio es una redistribución cuantizada de un modelo de terceros; la responsabilidad sobre los pesos originales y sus condiciones recae en Fish Audio.
+- No se documentan los idiomas soportados, por lo que no se puede garantizar calidad multilingüe ni confirmar el comportamiento en castellano.
+- No se dispone de información sobre sesgos de género, acento, edad o etnia en las voces clonadas o generadas.
+- Riesgo de alucinación acústica: el modelo puede generar vocalizaciones no solicitadas, silencios o artefactos; la propia model card reporta que 1 de cada 120 tomas de prueba quedaba en silencio tras la actualización.
+- La clonación de voz plantea riesgos de suplantación de identidad y requiere consentimiento explícito de la persona cuya voz se clona; la model card cita únicamente voces de dominio público y corpus con licencia CC BY.
+- Dependencia de versión: los ficheros nuevos exigen nodos actualizados de ComfyUI-Drama3; con nodos antiguos fallan al cargar.
+- Los expertos residen en RAM del sistema, por lo que el rendimiento depende tanto de la VRAM como de la memoria y el ancho de banda del sistema.
+- No hay datos publicados sobre latencia de primera respuesta, límites de longitud de texto de entrada ni comportamiento con guiones muy largos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/PedroMarinhoDev/Drama-3-ComfyUI
-- Modelo base original: https://huggingface.co/fishaudio/drama-3
-- Nodos en GitHub: https://github.com/PedroMarinhoDev/ComfyUI-Drama3
-- Página de muestras: https://pedromarinhodev.github.io/ComfyUI-Drama3/
-- Modelo complementario de transcripción (Qwen3-ASR): https://huggingface.co/PedroMarinhoDev/Qwen3-ASR-ComfyUI
+- Repositorio en Hugging Face: https://huggingface.co/PedroMarinhoDev/Drama-3-ComfyUI
+- Modelo base: https://huggingface.co/fishaudio/drama-3
+- Repositorio de nodos ComfyUI-Drama3: https://github.com/PedroMarinhoDev/ComfyUI-Drama3
+- Página de demostración: https://pedromarinhodev.github.io/ComfyUI-Drama3/
+- Ficheros de la primera versión: https://huggingface.co/PedroMarinhoDev/Drama-3-ComfyUI/tree/main/v1
+- Corpus VCTK (CSTR, Universidad de Edimburgo): https://datashare.ed.ac.uk/handle/10283/3443
+- Película de dominio público citada en las muestras: https://archive.org/details/gov.dod.dimoc.29761

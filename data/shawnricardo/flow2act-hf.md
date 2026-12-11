@@ -2,47 +2,48 @@
 
 ## Resumen
 
-Flow2Act es un modelo de investigación orientado a la anticipación de movimiento con fundamento geométrico ("geometrically grounded motion anticipation") para tareas de actuación robótica. Lo desarrolla un equipo académico encabezado por Lijun Guo y Haoyu Zhao, con afiliaciones de Wuhan University, The Chinese University of Hong Kong, NIO, University of Hong Kong y Nanjing University. El repositorio de Hugging Face (`ShawnRicardo/Flow2Act-HF`) está publicado por el usuario ShawnRicardo y, en el momento de la consulta, presenta 0 descargas, 0 likes y un tamaño de 0.0 GB, lo que indica que no contiene pesos publicados ni artefactos descargables.
+Flow2Act es un modelo de política (policy) para robótica encarnada desarrollado por un consorcio académico liderado por la Wuhan University, junto con The Chinese University of Hong Kong, Hong Kong Embodied AI Lab, Beihang University, University of Hong Kong y Nanjing University. El modelo aborda el problema de la anticipación de movimiento geométricamente fundamentada: en lugar de predecir acciones directamente, aprende a anticipar desplazamientos 2D/3D y profundidad antes de emitir comandos motores, lo que mejora la generalización espacial en tareas de manipulación.
 
-La propuesta técnica que describe la model card se apoya en tres elementos: un historial de decisión disperso ("sparse decision history"), consultas de futuro aprendibles ("learnable future queries") y supervisión de profundidad junto con desplazamientos 2D/3D, todo ello conectado a un "action expert". El objetivo declarado es aprender a actuar anticipando movimiento fundamentado geométricamente, un planteamiento habitual en políticas visomotoras para manipulación robótica.
+El repositorio de Hugging Face (ShawnRicardo/Flow2Act-HF) contiene el checkpoint de inferencia en formato OpenPI (EMA policy), junto con la configuración de inferencia, estadísticas de normalización y tokenizer. Se distribuye como pesos `safetensors` con un tamaño de repositorio de 28,9 GB, lo que sugiere un modelo de escala media-grande orientado a inferencia robótica de alta fidelidad.
 
-La relevancia actual del proyecto es principalmente documental y de seguimiento de línea de investigación: no hay pesos, no hay licencia declarada, no hay idiomas declarados y no hay pipeline definido. Cualquier evaluación práctica del modelo queda bloqueada hasta que el autor publique artefactos y documentación adicional.
+La relevancia actual reside en su enfoque de "decisiones escasas en el historial" combinado con consultas futuras aprendibles y supervisión geométrica densa, una línea de investigación activa en políticas visuomotoras. No obstante, la información pública disponible es limitada: no se especifican parámetros, contexto, licencia ni idiomas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (la model card menciona historial de decisión disperso, consultas de futuro aprendibles y un "action expert"; no se especifica la familia de arquitectura) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | No disponible (el repositorio ocupa 0.0 GB; no hay safetensors, GGUF ni checkpoints publicados) |
+| Arquitectura | Política visuomotora basada en transformer con consultas futuras aprendibles y experto de acción (detalles exactos no disponibles) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors) |
+| Idiomas soportados | no disponible (modelo de acción, no de lenguaje) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (checkpoint OpenPI con configuración y estadísticas de normalización) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un pipeline con cuatro componentes visibles: un historial de decisión disperso, consultas de futuro aprendibles, supervisión de profundidad y de desplazamientos 2D/3D, y un módulo denominado "action expert". La figura de arquitectura (`assets/pipeline.png`) sugiere un esquema de anticipación de movimiento en el que el modelo predice desplazamientos geométricos y los utiliza para generar acciones. No se especifica si el backbone es un transformer, un modelo híbrido o una arquitectura específica para robótica, ni se detalla el mecanismo de atención.
+La arquitectura, según el diagrama del repositorio, se compone de un historial de decisiones escaso (sparse decision history), consultas futuras aprendibles (learnable future queries), supervisión de profundidad y desplazamientos 2D/3D, y un experto de acción (action expert). El modelo anticipa movimiento geométricamente fundamentado antes de generar la acción, lo que constituye su innovación central frente a políticas que predicen acciones de forma directa.
 
-No hay información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO, el régimen de preentrenamiento ni las innovaciones de decodificación. Tampoco se documentan detalles sobre el espacio de acciones, la frecuencia de control o el tipo de observaciones (RGB, profundidad, propriocepción). Todo ello debe considerarse no disponible.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco se detallan innovaciones adicionales como decodificación especulativa o atención lineal. El checkpoint publicado es una política EMA (exponential moving average) para inferencia mediante OpenPI.
 
 ## Capacidades
 
-- Anticipación de movimiento con fundamento geométrico: la arquitectura descrita predice desplazamientos 2D/3D y profundidad, lo que sugiere capacidades de razonamiento espacial y estimación de movimiento.
-- Actuación robótica: la presencia de un "action expert" apunta a la generación de acciones motoras, presumiblemente en entornos de manipulación.
-- Historial de decisión disperso: el modelo está diseñado para operar con un historial de decisiones incompleto o submuestreado, lo que puede favorecer el control en tiempo real.
-- Consultas de futuro aprendibles: mecanismo para representar estados futuros, orientado a la planificación a corto plazo.
-- Generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes multi-paso y capacidades multilingües: no disponible. No hay evidencia en la información proporcionada de que el modelo soporte estas capacidades.
+- Anticipación de movimiento geométricamente fundamentada: predicción de profundidad y desplazamientos 2D/3D como paso intermedio hacia la acción.
+- Generación de acciones motoras para control robótico (manipulación encarnada).
+- Inferencia mediante servidor OpenPI (`scripts/serve_policy_flow2act.py`).
+- Integración con el código `Flow2Act-openpi` y su entorno de política.
+- Capacidades de lenguaje, tool calling, agentes multi-paso, multilingüismo o visión general: no documentadas en la información disponible.
+- Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Investigación en políticas visomotoras: el modelo serviría como base para experimentos de anticipación de movimiento en manipulación robótica, aprovechando la supervisión de profundidad y desplazamientos 2D/3D descrita en la model card.
-- Planificación a corto plazo en robótica: las consultas de futuro aprendibles permiten representar estados futuros y podrían emplearse para seleccionar acciones en horizontes cortos, siempre que se publiquen los pesos.
-- Control con historial disperso: el diseño con historial de decisión disperso encaja en escenarios donde las observaciones o decisiones previas no están disponibles a alta frecuencia, como sistemas embebidos con limitaciones de ancho de banda.
-- Reproducción de resultados académicos: el repositorio y la página del proyecto permiten a otros grupos replicar el pipeline una vez se liberen los artefactos.
-- Evaluación comparativa de métodos de anticipación geométrica: el modelo puede servir como referencia en estudios que comparen supervisión de profundidad frente a supervisión puramente visual.
-- Integración en simuladores de robótica: el "action expert" podría conectarse a entornos simulados para validar políticas antes de un despliegue físico, condicionado a la disponibilidad de pesos y a la documentación del espacio de acciones.
+- Manipulación robótica de precisión: el modelo anticipa desplazamientos 3D antes de actuar, lo que resulta adecuado para tareas de ensamblaje o colocación donde la geometría espacial es crítica.
+- Control visuomotor en entornos cambiantes: la supervisión de profundidad permite adaptar la acción a variaciones de perspectiva sin reentrenamiento específico.
+- Investigación en políticas encarnadas: sirve como checkpoint de referencia para reproducir y comparar el enfoque de anticipación geométrica frente a políticas directas.
+- Despliegue en servidor de inferencia: mediante el script OpenPI se puede servir la política en un puerto para integrarla en un bucle de control robótico.
+- Evaluación de generalización espacial: útil para estudiar cómo la anticipación de movimiento mejora la transferencia a nuevas configuraciones de escena.
+- Prototipado en laboratorio de robótica: el formato safetensors y la configuración OpenPI facilitan la carga del checkpoint en pipelines de investigación existentes.
 
 ## Benchmarks y rendimiento
 
@@ -50,29 +51,31 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se conocen parámetros ni formato de pesos).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; el repositorio no contiene pesos ni configuración de inferencia.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible con precisión; el repositorio de 28,9 GB sugiere que la carga completa en precisión nativa requiere al menos ~30 GB de VRAM, aunque no se confirma el número de parámetros.
+- GPU recomendadas: no disponible. Por el tamaño del checkpoint, se infiere la necesidad de GPU de datacenter (A100, H100) o GPUs consumer de gama alta con suficiente VRAM, pero no hay confirmación oficial.
+- Cabe en GPU consumer: no confirmado; probablemente solo en modelos con 24 GB o más si se aplica cuantización, no documentada.
+- Opciones de despliegue: servidor OpenPI mediante `scripts/serve_policy_flow2act.py` con el entorno de política `Flow2Act-openpi`. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de política).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (políticas visomotoras con anticipación geométrica) con especificaciones verificables.
+No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparación rigurosa con otras políticas visuomotoras.
 
 ## Limitaciones y advertencias
 
-- El repositorio de Hugging Face no contiene pesos (0.0 GB), por lo que el modelo no es ejecutable tal como está publicado.
-- No se declara licencia, lo que impide determinar si el uso comercial está permitido; en ausencia de licencia, debe asumirse reserva de derechos por defecto.
-- No se declaran idiomas soportados ni pipeline, lo que limita la integración con herramientas estándar de Hugging Face.
-- No hay información sobre sesgos, riesgo de alucinación o limitaciones de contexto; al tratarse de un modelo de actuación, los fallos se traducirían en acciones incorrectas en el entorno físico, con riesgos de seguridad asociados.
-- No se documentan protocolos de evaluación, lo que impide validar las afirmaciones de la model card.
-- La fecha de creación del repositorio (2026-11-16) y la ausencia de descargas o likes sugieren un estado muy temprano de publicación; la información puede cambiar sin previo aviso.
+- Información pública muy limitada: no se especifican parámetros, contexto, licencia ni idiomas, lo que dificulta la evaluación previa al uso.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; debe consultarse con los autores antes de cualquier despliegue productivo.
+- Modelo especializado en robótica: no es un modelo de lenguaje general; no debe emplearse para tareas de texto, código o razonamiento lingüístico.
+- Riesgo de alucinación geométrica: al predecir profundidad y desplazamientos, errores en la anticipación pueden propagarse a la acción final.
+- Dependencia de la configuración OpenPI y del entorno `Flow2Act-openpi`: el checkpoint no es autónomo sin el código y las estadísticas de normalización asociadas.
+- Sesgos y limitaciones de contexto o idioma: no documentados en la información disponible.
+- Sin resultados de benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/ShawnRicardo/Flow2Act-HF
-- Página del proyecto: https://shawnricardo.github.io/Flow2Act.github.io/
+- Hugging Face: https://huggingface.co/ShawnRicardo/Flow2Act-HF
+- Paper (arXiv): https://arxiv.org/abs/2611.39834
+- Project page: https://shawnricardo.github.io/Flow2Act.github.io/
 - Código: https://github.com/ShawnRicardo/Flow2Act
-- Página personal del primer autor: https://shawnricardo.github.io/
-- Página personal del segundo autor: https://maxwell-zhao.github.io/
+- Página del autor principal: https://shawnricardo.github.io/
+- Página del coautor: https://maxwell-zhao.github.io/

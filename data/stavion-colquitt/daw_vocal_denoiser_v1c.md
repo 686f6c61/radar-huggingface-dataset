@@ -2,101 +2,108 @@
 
 ## Resumen
 
-DAW Vocal Denoiser v1c es un modelo de reduccion de ruido para voz cantada y hablada, disenado para su uso dentro de estaciones de trabajo de audio digital (DAW). Lo desarrolla Stavion-Colquitt, un autor individual, y se publica bajo licencia MIT. Su proposito es limpiar tomas vocales grabadas en salas sin tratamiento acustico, eliminando ruido de fondo sin eliminar la voz, manteniendo una latencia algorítmica de 10 ms que lo hace apto para monitorizacion en tiempo real.
+DAW Vocal Denoiser v1c es un modelo de reduccion de ruido y mejora de voz cantada disenado para produccion musical en estaciones de trabajo de audio digital (DAW). Lo desarrolla Stavion-Colquitt, un autor independiente, y se distribuye en formato ONNX con licencia MIT. El modelo resuelve el problema de eliminar ruido de fondo en tomas vocales manteniendo la naturalidad de la senal, con un enfoque causal y de baja latencia que permite su uso en tiempo real dentro de un flujo de produccion musical.
 
-Tecnicamente es un modelo pequeno (1,25 millones de parametros) que opera sobre la magnitud del espectrograma con ventanas asimetricas de analisis y sintesis, una capa lineal, LayerNorm y una GRU de dos capas con 256 unidades ocultas que predice una mascara de magnitud sigmoide. Conserva la fase ruidosa original y trabaja a 48 kHz mono. Se distribuye en formato ONNX para inferencia en tiempo real y como checkpoint PyTorch.
+Tecnicamente es una red neuronal pequena (1,25 millones de parametros) que opera a 48 kHz en mono, con una latencia algoritmica de 10 ms gracias a ventanas de analisis de 32 ms y sintesis de 10 ms con salto de 5 ms. Su consumo en CPU es de aproximadamente 0,24 ms por bloque de 5 ms en ONNX Runtime sobre CPU de escritorio, lo que da un factor de tiempo real de 0,048. La version 1c se distingue de la v1 por un reentrenamiento con aproximadamente cuatro veces mas grabaciones vocales del propio autor, buscando especializarse en su voz, microfonos y salas.
 
-La version v1c amplia el entrenamiento con aproximadamente cuatro veces mas material vocal propio del autor (de 38,8 a unos 202 minutos), manteniendo el mismo numero de pasos que v1 (108.779). La relevancia actual es que ofrece una alternativa ligera, ejecutable en CPU y con licencia permisiva para tareas de limpieza vocal en produccion musical, donde los modelos generativos grandes resultan excesivos o demasiado lentos.
+La relevancia de esta ficha radica en que es un ejemplo de modelo de audio de dominio muy especifico, con evaluacion honesta de limitaciones (incluida una fuga de datos de entrenamiento documentada) y metricas objetivas publicadas (SI-SDR, SDR, PESQ-WB, ViSQOL, FAD-MERT). No es un modelo de lenguaje ni un modelo multimodal general, sino una herramienta de procesado de audio orientada a un caso de uso concreto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de prediccion de mascara de magnitud: STFT con ventanas asimetricas, capa lineal, LayerNorm, GRU de 2 capas (256) y mascara sigmoide |
-| Parametros totales | 1,25 millones (1.25M) |
+| Arquitectura | Red neuronal causal para mejora de voz (detalle de capas no disponible; se menciona GRU en la version v1b) |
+| Parametros totales | 1,25 millones |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; procesamiento por tramas de 5 ms de salto (ventanas de analisis de 32 ms y sintesis de 10 ms) |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX y PyTorch sin cuantizaciones publicadas) |
-| Idiomas soportados | no disponible (procesa audio, no texto; entrenado con voz cantada y hablada) |
+| Longitud de contexto | no aplica (procesado por bloques de 5 ms) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (procesa audio, no texto) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`daw_denoiser.onnx`) y PyTorch (`daw_denoiser.pth`) |
+| Formato de pesos | ONNX (exportado desde PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el esquema de v1. Aplica una STFT con ventanas asimetricas de analisis (32 ms) y sintesis (10 ms) con salto de 5 ms, lo que permite reconstruccion de baja latencia. Sobre la magnitud comprimida aplica una capa lineal, LayerNorm y una GRU de dos capas con 256 unidades ocultas que genera una mascara de magnitud sigmoide; la fase ruidosa se conserva sin modificar. El ONNX de una sola trama recibe magnitud `[1, 1, 769]` y estado GRU `[2, 1, 256]`, y devuelve la mascara y el nuevo estado.
+El modelo es una red causal de mejora de voz que procesa audio a 48 kHz en mono con ventanas de analisis de 32 ms, sintesis de 10 ms y salto de 5 ms, lo que produce una latencia algoritmica de 10 ms. La model card menciona que la version v1b emplea una GRU de mayor tamano, lo que sugiere que la familia de modelos se basa en capas recurrentes, aunque la arquitectura exacta de v1c no se detalla en la informacion disponible. El modelo se exporta a ONNX con una paridad respecto a PyTorch de 113,6 dB.
 
-El entrenamiento usa perdida espectral comprimida combinada con STFT multirresolucion, optimizador AdamW, calentamiento mas decaimiento coseno y EMA de 0,999. La ejecucion principal consta de 47.079 pasos y una extension de 61.700 pasos (recalentada a 3e-4 y coseno hasta 1e-5), sumando 108.779 pasos en total, realizados en una RTX 4060 y una RTX 2060. Los datos incluyen las tomas vocales propias de v1 (38,8 min, 8 canciones), 1.246 tomas nuevas del autor (163,7 min, 30 canciones), VocalSet (CC BY 4.0), voz limpia y ruido del DNS Challenge, sangrado de auriculares simulado y datos sinteticos (respuestas al impulso de sala, ecualizacion aleatoria, ruido blanco y rosa, zumbido de 50/60 Hz). La mezcla usa SNR de 0 a 40 dB, un 10% de ejemplos solo limpios y un 30% con sala sintetica aplicada a entrada y objetivo, todo a 48 kHz mono.
+El entrenamiento combino aproximadamente 39 minutos de tomas vocales propias del autor (8 canciones) con el dataset de canto VocalSet (CC BY 4.0), voz limpia y ruido del DNS Challenge, y simulacion de sangrado de auriculares. La version 1c anadio 1.246 tomas vocales propias adicionales (163,7 minutos de canto de 30 canciones), alcanzando unos 202 minutos de datos propios en 38 canciones. El entrenamiento total fue de 108.779 pasos (47.079 en la ejecucion principal mas 61.700 en una extension con recalentamiento a 3e-4 y decaimiento coseno hasta 1e-5) sobre una RTX 2060. No se menciona uso de RLHF ni DPO, ya que no es un modelo de lenguaje.
 
 ## Capacidades
 
-- Reduccion de ruido en voz cantada y hablada grabada en salas sin tratar.
-- Procesamiento en tiempo real por bloques de 240 muestras (5 ms) con latencia algorítmica de 10 ms.
-- Inferencia en CPU con ONNX Runtime (0,24 ms por bloque de 5 ms, factor de tiempo real 0,048).
-- Procesamiento offline de archivos completos mediante `process_file`.
-- Paridad entre ONNX y PyTorch de 113,6 dB.
-- No soporta tool calling, agentes, vision, audio generativo ni capacidades multilingues de texto.
+- Reduccion de ruido en tomas vocales cantadas, preservando la naturalidad de la voz.
+- Procesado en tiempo real con latencia algoritmica de 10 ms.
+- Funcionamiento causal, apto para integracion en cadenas de audio en vivo dentro de una DAW.
+- Procesado a 48 kHz en mono.
+- Pasa tomas limpias practicamente sin alteracion (SI-SDR de paso directo de 51,1 dB en v1c final).
+- Exportacion a ONNX para despliegue en CPU de escritorio con bajo coste computacional.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Limpieza de tomas vocales en produccion musical: el modelo elimina ruido de fondo de grabaciones hechas en habitaciones domesticas antes de mezclar, conservando la fase original para no alterar el timbre.
-- Monitorizacion en directo dentro de una DAW: con 10 ms de latencia algorítmica y 0,24 ms de computo por bloque, puede insertarse en una cadena de monitorizacion sin introducir retardo perceptible.
-- Preprocesado de voces para podcasts y locucion: reduce zumbidos, hiss y ruido ambiental de grabaciones con microfonos economicos en entornos no tratados.
-- Limpieza por lotes de bibliotecas de muestras vocales: el modo offline permite procesar archivos completos de 48 kHz mono de forma automatizada.
-- Integracion en plugins o aplicaciones de audio: al distribuirse en ONNX, puede embeberse en herramientas de escritorio o servidores sin dependencia de GPU.
-- Reduccion de sangrado de auriculares en tomas de voz: el entrenamiento incluye sangrado simulado, lo que ayuda en grabaciones donde el interprete escucha la mezcla por auriculares.
-- Prototipado de pipelines de mejora de voz en investigacion: su tamano reducido y su licencia MIT facilitan experimentacion y comparacion con modelos mayores.
+- Limpieza de tomas vocales en produccion musical: el modelo elimina ruido de fondo de grabaciones de estudio o domésticas antes de la mezcla, con latencia de 10 ms que permite monitorizacion en tiempo real dentro de la DAW.
+- Seguimiento en directo con monitoreo: al ser causal y consumir 0,24 ms por bloque de 5 ms, puede insertarse en una cadena de audio en vivo sin introducir latencia perceptible.
+- Preprocesado antes de afinacion o compresion: una toma vocal ya limpia mejora la eficacia de procesos posteriores como autotune o dinamica.
+- Restauracion de grabaciones con ruido de fondo: util para recuperar tomas antiguas o grabadas en entornos no tratados acusticamente.
+- Reduccion de sangrado de auriculares: el entrenamiento incluye simulacion de bleed, por lo que puede atenuar la senal de monitores que se cuela en el microfono.
+- Procesado por lotes en CPU: al ser un modelo pequeno en ONNX, puede ejecutarse en servidores sin GPU para limpiar bibliotecas de tomas vocales.
+- Integracion en herramientas de codigo abierto: la licencia MIT permite incorporarlo en plugins o pipelines propios sin restricciones de uso comercial.
 
 ## Benchmarks y rendimiento
 
-| Metrica | v1 | v1c |
-|---|---|---|
-| Ganancia SI-SDR en dev, checkpoint publicado | +2,39 dB (paso 77.000) | +2,57 dB (paso 108.779) |
-| Ganancia SI-SDR maxima en dev durante entrenamiento | +2,39 dB | +2,59 dB (paso 95.000) |
-| Pasos de entrenamiento | 108.773 | 108.779 (47.079 principal + 61.700 extension) |
-| Datos vocales propios de entrenamiento | 38,8 min, 8 canciones | unos 202 min, 38 canciones |
+Resultados en el conjunto de test retenido (180 clips ruidosos mas 20 clips limpios de paso directo), con mezcla de ruido del split de desarrollo a 0-40 dB SNR y semilla fija:
 
-| Propiedad de tiempo real | Valor |
-|---|---|
-| Frecuencia de muestreo | 48 kHz mono |
-| Latencia algorítmica | 10 ms (ventanas de analisis de 32 ms y sintesis de 10 ms, salto de 5 ms) |
-| CPU por bloque de 5 ms (ONNX Runtime, CPU de escritorio) | 0,24 ms (factor de tiempo real 0,048) |
-| Paridad ONNX frente a PyTorch | 113,6 dB |
+| Version | SI-SDR (dB) | SDR (dB) | PESQ-WB | ViSQOL | FAD-MERT (menor mejor) | Paso directo limpio SI-SDR (dB) |
+|---|---|---|---|---|---|---|
+| Entrada ruidosa | 19,04 | 19,02 | 2,37 | 3,53 | 1,732 | |
+| v1 | 22,95 | 23,70 | 3,05 | 3,97 | 0,419 | 45,6 |
+| v1c tras ejecucion principal (47k pasos) | 23,05 | 23,65 | 2,97 | 3,96 | 0,513 | 50,3 |
+| v1c final (108.779 pasos) | 23,27 | 23,85 | 3,03 | 3,98 | 0,485 | 51,1 |
 
-La evaluacion sobre el conjunto de test no se ha ejecutado todavia; la model card solo reporta cifras de dev.
+Comparacion por voz, v1c final frente a v1 (pareado, media mas menos IC del 95 por ciento):
+
+| Voz | SI-SDR (dB) | SDR (dB) | PESQ-WB | ViSQOL |
+|---|---|---|---|---|
+| Voz del autor (86 clips) | +0,95 ± 0,67 | +0,62 ± 0,57 | +0,02 ± 0,02 | +0,03 ± 0,02 |
+| Otras voces, VocalSet (94 clips) | -0,27 ± 0,27 | -0,29 ± 0,24 | -0,05 ± 0,02 | -0,02 ± 0,04 |
+
+En el conjunto de desarrollo, v1c alcanza una ganancia de SI-SDR de +2,57 dB frente a +2,39 dB de v1, con el mismo numero de pasos. La model card advierte de una fuga de datos de entrenamiento detectada el 25 de noviembre de 2026: aproximadamente 334 de los 360 archivos de los dos cantantes de test de VocalSet acabaron en el lado de entrenamiento, por lo que la mitad VocalSet del test no era completamente no vista. Un reentrenamiento sin esa copia (v1_clean) mostro cambios de -0,15 ± 0,24 dB en SI-SDR, sin evidencia medible de inflacion de resultados, aunque solo se reentreno v1 y con una sola semilla.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: viable en tiempo real con ONNX Runtime; 0,24 ms por bloque de 5 ms en CPU de escritorio.
-- VRAM estimada: no disponible; el modelo es de 1,25M parametros y esta pensado para ejecucion en CPU.
-- GPU recomendadas: no requiere GPU; el entrenamiento se realizo en RTX 4060 y RTX 2060.
-- Cabe en cualquier GPU consumer e incluso en entornos sin GPU.
-- Opciones de despliegue: ONNX Runtime (via `stream.py`), PyTorch (via `model.py`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: latencia algorítmica de 10 ms; factor de tiempo real 0,048 en CPU de escritorio.
+- VRAM estimada para inferencia: no aplica en CPU; en GPU el modelo es muy pequeno (1,25 M de parametros) y cabe en cualquier GPU moderna, aunque no se publican requisitos especificos de VRAM.
+- GPU recomendadas: el entrenamiento se realizo en una RTX 2060; para inferencia no se requiere GPU.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer, aunque el despliegue recomendado es en CPU.
+- Opciones de despliegue: ONNX Runtime en CPU de escritorio (0,24 ms por bloque de 5 ms, factor de tiempo real 0,048); el modelo se exporta desde PyTorch.
+- Latencia y throughput: latencia algoritmica de 10 ms; factor de tiempo real de 0,048 en CPU de escritorio, lo que deja margen amplio para procesado en tiempo real.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos en la informacion disponible. Como referencias de categoria podrian citarse herramientas de reduccion de ruido como RNNoise o modelos del DNS Challenge, pero no se dispone de datos comparativos medidos en esta ficha.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| DAW Vocal Denoiser v1c | 1,25 M | no aplica (audio por bloques) | MIT | Hugging Face, ONNX | Especializado en la voz del autor; mejor en sus tomas, ligeramente peor en otras voces |
+| DAW Vocal Denoiser v1b | mayor que v1c (GRU mas grande) | no aplica | MIT | Hugging Face | Mejor precision segun la model card |
+| DAW Vocal Denoiser v1d | no disponible | no aplica | MIT | Hugging Face | Lookahead de 5 ms, misma calidad con la mitad de CPU |
+| DAW Vocal Denoiser v1 | 1,25 M | no aplica | MIT | Hugging Face, GitHub | Mejor opcion generalista para otras voces |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DAW Vocal Denoiser v1c | 1,25M | no aplica (tramas de 5 ms) | MIT | ONNX y PyTorch en Hugging Face |
-| Alternativas de la categoria | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks de modelos de terceros en la informacion proporcionada para una comparacion cuantitativa mas amplia.
 
 ## Limitaciones y advertencias
 
-- Elimina ruido, no reverb; no esta disenado para desreverberar.
-- No probado con distorsion intensa ni con SNR inferior a 0 dB; el sangrado muy fuerte puede persistir.
-- Solo admite mono a 48 kHz; otras frecuencias deben remuestrearse antes.
-- La evaluacion sobre el conjunto de test no se ha realizado; las cifras publicadas son de dev.
-- Entrenado principalmente con la voz y las salas del autor, lo que puede limitar la generalizacion a otras voces y entornos.
-- El modelo card declara el uso de asistencia de IA (Claude) para codigo y documentacion, con revision humana de todas las decisiones.
-- Licencia MIT: permite uso comercial, pero no se ofrece garantia alguna sobre el rendimiento en produccion.
-- Riesgo de artefactos o sobre-suavizado en pasajes vocales muy dinamicos no representados en los datos de entrenamiento.
+- Fuga de datos de entrenamiento documentada: parte de los cantantes de test de VocalSet estaban en el conjunto de entrenamiento, lo que afecta a la mitad VocalSet de la evaluacion; el autor la documenta y mitiga parcialmente con un reentrenamiento de control.
+- Especializacion excesiva: v1c mejora en la voz del autor pero empeora ligeramente en otras voces (-0,27 dB de SI-SDR en VocalSet frente a v1), por lo que para uso generalista se recomienda v1.
+- Riesgo de sobreajuste a microfonos, salas y estilo vocal concretos del autor.
+- Solo procesa audio mono a 48 kHz; no soporta otros formatos o frecuencias de muestreo de forma nativa.
+- No es un modelo de lenguaje: no tiene capacidades de texto, razonamiento, codigo ni tool calling.
+- La licencia MIT permite uso comercial sin restricciones, pero el dataset VocalSet subyacente tiene licencia CC BY 4.0 y debe respetarse si se redistribuyen datos derivados.
+- La validacion se limita a un unico reentrenamiento y una sola semilla, por lo que no puede descartarse un efecto pequeno de la fuga.
+- No se publican datos de cuantizacion ni de rendimiento en GPU.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Stavion-Colquitt/DAW_Vocal_Denoiser_v1c
-- Version v1: https://huggingface.co/Stavion-Colquitt/DAW_Vocal_Denoiser
-- Codigo de entrenamiento: https://github.com/Stavion-Colquitt/Daw-Vocal-Denoiser-v1c
-- Dataset VocalSet: https://zenodo.org/records/1442513
-- DNS Challenge: https://github.com/microsoft/DNS-Challenge
+- Version v1b: https://huggingface.co/Stavion-Colquitt/DAW_Vocal_Denoiser_v1b
+- Version v1d: https://huggingface.co/Stavion-Colquitt/DAW_Vocal_Denoiser_v1d
+- Demo A/B en vivo: https://huggingface.co/spaces/Stavion-Colquitt/Realtime_Denoisers
+- Repositorio GitHub: https://github.com/Stavion-Colquitt/Daw-Vocal-Denoiser
+- Codigo y metricas de v1c: https://github.com/Stavion-Colquitt/Daw-Vocal-Denoiser/tree/main/versions/v1c
+- Auditoria de la fuga de datos: https://github.com/Stavion-Colquitt/Daw-Vocal-Denoiser#known-issue-a-training-data-leak-and-how-big-it-was
+- Tablero del proyecto: https://github.com/users/Stavion-Colquitt/projects/2

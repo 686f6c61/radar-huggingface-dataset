@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "Boehringer-Ingelheim/crps-solubility-pretrained",
+  "slug": "boehringer-ingelheim-crps-solubility-pretrained",
+  "author": "Boehringer-Ingelheim",
+  "url": "https://huggingface.co/Boehringer-Ingelheim/crps-solubility-pretrained",
+  "created_at": "2026-12-10T08:15:17.000Z",
+  "updated_at": "2026-12-11T14:31:21.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "crps_solubility",
+    "feature-extraction",
+    "chemistry",
+    "solubility",
+    "graph-neural-network",
+    "uncertainty",
+    "crps",
+    "custom_code",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 5,
+  "trending_score": 0,
+  "parameters": 11112342,
+  "parameters_human": "11.1M",
+  "storage_bytes": 44461592,
+  "storage_human": "44 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Boehringer Ingelheim - Life Forward",
+      "url": "https://www.boehringer-ingelheim.com/",
+      "snippet": "Nov 9, 2026 · Inside our company culture: Employee experiences at Boehringer Ingelheim Employees explain how our culture, …Read more"
+    },
+    {
+      "title": "Boehringer Ingelheim France | Boehringer Ingelheim FR",
+      "url": "https://www.boehringer-ingelheim.com/fr",
+      "snippet": "Jun 10, 2026 · Travailler chez Boehringer Ingelheim Rejoignez-nous pour vous développer, collaborer, innover et contribuer à …Read more"
+    },
+    {
+      "title": "Découvrez les Opportunités d'Emploi - Boehringer Ingelheim",
+      "url": "https://jobs.boehringer-ingelheim.com/?locale=fr_FR",
+      "snippet": "Découvrez un monde d'opportunités chez Boehringer Ingelheim. Rejoignez notre équipe et contribuez à améliorer la santé humaine …Read more"
+    }
+  ]
+}

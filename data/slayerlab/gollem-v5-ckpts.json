@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "TWINSET Milano - Digital Store | Official site",
-      "url": "https://www.twinset.com/it-it/outlet/",
-      "snippet": "Non è possibile visualizzare una descrizione perché il sito non lo consente."
-    },
-    {
-      "title": "www.twinset.com",
-      "url": "https://www.twinset.com/it-it/abbigliamento/outlet/",
-      "snippet": "Non è possibile visualizzare una descrizione perché il sito non lo consente."
-    },
-    {
-      "title": "Twinset outlet - Privé by Zalando",
-      "url": "https://www.zalando-prive.it/twinset-outlet/",
-      "snippet": "TWINSET outlet, la sezione proposta da Privé by Zalando, ti permetterà di acquistare capi d'abbigliamento nei quali femminilità ed …"
-    },
-    {
-      "title": "Twinset Outlet Donna - GIGLIO.COM",
-      "url": "https://www.giglio.com/it-it/outlet/outlet-donna/twinset_d/",
-      "snippet": "Scopri gli sconti della nostra sezione outlet Twinset donna e acquista capi di abbigliamento e accessori firmati dalle migliori marche …"
-    },
-    {
-      "title": "Outlet abbigliamento TWIN SET |【FINO A -80%】Online su Micolet.it",
-      "url": "https://www.micolet.it/twin-set",
-      "snippet": "Compra borse, scarpe, abiti Twin Set a prezzi bassi da Micolet Italia. Approfitta di offerte e SALDI su vestiti e maglie firmati Twin Set …"
-    }
-  ]
+  "sources": []
 }

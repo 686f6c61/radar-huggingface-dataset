@@ -2,58 +2,55 @@
 
 ## Resumen
 
-Qwen3-VL-8B-STR es un modelo de vision-lenguaje (VLM) especializado en reconocimiento de texto en escena (scene text recognition, STR), publicado por el usuario tysirai en Hugging Face. Parte de la base arquitectonica Qwen3-VL de 8 mil millones de parametros y se ha ajustado especificamente para la tarea de transcribir texto presente en imagenes del mundo real: rotulos, senalizacion, matricula, carteles y texto en fotografias. La model card lo etiqueta como "hosted" y "v2", con licencia Apache-2.0 tanto para codigo como para pesos.
+Qwen3-VL-8B-STR es un modelo de vision-lenguaje (VLM) especializado en reconocimiento de texto en escena (scene text recognition, STR), publicado por el usuario tysirai en Hugging Face. Parte de la base del modelo Qwen3-VL de 8.000 millones de parametros y se presenta como una version ajustada y empaquetada para la tarea concreta de image-to-text sobre imagenes con texto. El autor lo distribuye bajo el identificador tysirai/Qwen3-VL-8B-STR, version v2, con licencia Apache-2.0 tanto para el codigo como para los pesos.
 
-El modelo resuelve un problema acotado pero critico en pipelines de vision documental y analisis de imagenes: la lectura fiable de texto en condiciones no controladas (perspectiva, iluminacion, curvatura, multiples orientaciones). Frente a un OCR clasico, al estar construido sobre un VLM conserva capacidad de razonamiento visual y contexto linguistico, lo que ayuda en cadenas ambiguas o degradadas.
+El modelo resuelve el problema de transcribir texto presente en imagenes del mundo real: rotulos, senalizacion, matricula, texto curvo, multi-orientado o artistico. Frente a un OCR clasico, un VLM de este tipo puede manejar variabilidad visual y contextos complejos, y el autor reporta resultados declarados en el conjunto de benchmarks STR mas habituales (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, entre otros).
 
-Es relevante ahora porque la familia Qwen3-VL ha demostrado un salto cualitativo en tareas de grounding visual, y este ajuste concreto reporta resultados competitivos en los benchmarks clasicos de STR (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80) ademas de en conjuntos mas dificiles como Union14M-L y TextZoom. El repositorio aparece con un tamano de 0.0 GB, lo que sugiere que los pesos podrian no estar alojados directamente o que la publicacion es reciente e incompleta.
+Es relevante ahora porque el reconocimiento de texto en escena sigue siendo un cuello de botella en digitalizacion documental, accesibilidad y pipelines de datos, y porque el modelo se publica con una model card que incluye un model-index con resultados medibles y un leaderboard propio del autor. La informacion disponible sobre arquitectura interna, datos de entrenamiento y contexto es escasa: la model card no detalla estos aspectos y el repositorio aparece con un tamano de 0.0 GB, lo que sugiere pesos alojados externamente o no descargables directamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (VLM) basado en Qwen3-VL |
-| Parametros totales | aproximadamente 8 mil millones (segun el nombre del modelo; cifra no confirmada en la model card) |
+| Arquitectura | no disponible (basado en Qwen3-VL, VLM transformer; detalles no publicados) |
+| Parametros totales | 8B (segun el nombre del modelo; no confirmado en la model card) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento no revelados |
-| Formato de pesos | safetensors |
-| Tarea | str/recognition (reconocimiento de texto en escena) |
-| Libreria | tysirai |
-| Version | v2 |
+| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento no divulgados |
+| Formato de pesos | safetensors (tag del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna mas alla de identificarlo como un VLM construido sobre Qwen3-VL-8B. Por el nombre y la familia base, se trata de un transformer multimodal con codificador visual y decodificador de lenguaje, ajustado para la tarea de image-to-text orientada a transcripcion de texto en escena. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO.
+La informacion publicada no detalla la arquitectura interna mas alla de que se trata de un VLM derivado de Qwen3-VL y orientado a image-to-text. El nombre indica un modelo de 8.000 millones de parametros, pero la model card no confirma el conteo, la longitud de contexto ni si emplea atencion completa o alguna variante. Tampoco se especifica si el ajuste se realizo mediante fine-tuning supervisado, RLHF o DPO.
 
-Un dato relevante y explicitamente declarado es que los datos de entrenamiento figuran como "undisclosed" (no revelados), mientras que codigo y pesos se publican bajo Apache-2.0. Esta asimetria es importante para evaluaciones de procedencia y cumplimiento. Tampoco se documentan innovaciones tecnicas especificas del ajuste (por ejemplo, decodificacion especulativa, atencion lineal o modulos de grounding) mas alla de la herencia de la arquitectura Qwen3-VL.
+Respecto a los datos de entrenamiento, el campo training_data figura como "undisclosed" (no divulgado). El autor declara la version v2 del modelo y un leaderboard propio (TysirAI str board 2026.6) con un identificador de ejecucion concreto (run badfd53d63fb506f), lo que aporta trazabilidad a los resultados pero no informa sobre la composicion del dataset de entrenamiento ni sobre el numero de tokens utilizados.
 
 ## Capacidades
 
-- Reconocimiento de texto en escena (STR): transcripcion de palabras y cadenas de texto presentes en imagenes, tarea principal del ajuste.
-- Procesamiento image-to-text: entrada de imagen con salida de texto, segun el pipeline declarado en el model-index.
-- Manejo de texto en condiciones dificiles: los benchmarks reportados incluyen conjuntos con curvatura, orientacion multiple y variaciones artisticas (Union14M-L), lo que sugiere robustez frente a deformaciones.
-- Herencia de Qwen3-VL: al derivar de un VLM general, cabe esperar capacidades de comprension visual y razonamiento linguistico, aunque la model card no las detalla ni las garantiza tras el ajuste.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; los benchmarks reportados son de texto en ingles (IIIT5K, SVT, IC13, IC15, etc.).
-- Capacidades especiales (modo thinking, audio, video): no disponible.
+- Reconocimiento de texto en escena (STR): transcripcion de texto contenido en imagenes, tarea principal del modelo.
+- Image-to-text: pipeline declarado en Hugging Face, orientado a generar la cadena de texto reconocida a partir de la imagen.
+- Manejo de texto curvo, multi-orientado y artistico: los benchmarks declarados incluyen subconjuntos especificos de Union14M-L (curve, multi-oriented, artistic).
+- Robustez ante variaciones de iluminacion y perspectiva: inferida de los resultados en SVT, SVTP y TextZoom, aunque no se documenta explicitamente.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (idiomas no declarados).
+- Capacidades especiales (modo thinking, vision, audio): vision como entrada; no se documentan otras.
 
 ## Casos de uso
 
-- Digitalizacion de senalizacion y rotulos: el modelo puede transcribir texto en fotografias de carteles, paneles y avisos capturados en movilidad, apoyandose en su entrenamiento sobre conjuntos con perspectiva y orientacion variable (SVTP, Union14M-L multi-oriented).
-- Lectura de matriculas y placas: con un 90,23 % de word accuracy en SVTP (conjunto de texto en perspectiva), resulta adecuado para pipelines de identificacion de matriculas en imagenes no frontales, siempre con validacion posterior.
-- Extraccion de texto en documentos fotografiados: en TextZoom reporta 86,02 % de word accuracy, lo que lo hace util para leer capturas de documentos con distintos niveles de zoom y resolucion.
-- Analisis de imagenes de redes sociales y contenido generado por usuarios: el rendimiento en COCO-Text-V2 (66,2 % word accuracy) permite filtrar y extraer texto de imagenes naturales, aunque con margen de error que exige revision.
-- Procesamiento de texto artistico y estilizado: con 78,33 % en el benchmark artistic de Union14M-L, puede emplearse en moderacion o catalogacion de imagenes con tipografia decorativa.
-- OCR asistido en entornos con texto curvo: el 89,49 % en el benchmark curve de Union14M-L lo hace viable para leer texto sobre superficies curvas (etiquetas, envases, senalizacion vial).
-- Preprocesado para sistemas de extraccion de informacion: usar el modelo como primer paso de transcripcion antes de un modulo de NER o de un LLM de razonamiento, aprovechando su base VLM.
+- Digitalizacion de documentacion y facturas: el modelo puede transcribir texto impreso en imagenes de documentos; su rendimiento declarado en IIIT5K (94,27 % de word accuracy) lo hace adecuado para texto limpio y bien alineado.
+- Lectura de senalizacion y rotulos en imagenes urbanas: con un 94,13 % en SVT y un 90,23 % en SVTP, es util para extraer texto de fotografias tomadas en exteriores con cierta variabilidad de perspectiva.
+- Reconocimiento de texto en imagenes de baja calidad o comprimidas: el resultado en IC13 (90,78 %) y IC03 (92,16 %) sugiere utilidad en capturas heredadas o escaneos antiguos.
+- Procesamiento de texto artistico o estilizado: el 78,33 % en el subconjunto artistic de Union14M-L permite abordar logotipos, carteles y tipografias decorativas, aunque con mayor tasa de error.
+- Extraccion de texto en imagenes multi-orientado y curvo: los subconjuntos curve (89,49 %) y multi-oriented (84,44 %) lo hacen apto para carteles inclinados, senalizacion vial o texto sobre superficies curvas.
+- Preprocesado en pipelines de datos para entrenamiento de otros modelos: transcripcion masiva de imagenes con texto para generar pares imagen-texto, con la cautela de que el rendimiento en escenas muy densas (COCO-Text-V2, 66,2 %) es limitado.
+- Accesibilidad: descripcion y lectura en voz alta de texto presente en imagenes para usuarios con discapacidad visual, siempre que se combine con un motor de sintesis de voz.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados) en el leaderboard TysirAI STR board 2026.3:
+Resultados declarados por el autor (no verificados de forma independiente) sobre el leaderboard TysirAI str board 2026.6:
 
 | Dataset | Word accuracy (%) | 1 - NED (%) |
 |---|---|---|
@@ -71,40 +68,40 @@ Resultados declarados por el autor del modelo (no verificados) en el leaderboard
 | Union14M-L multi-oriented | 84,44 | 93,35 |
 | Union14M-L artistic | 78,33 | 92,70 |
 
-El dato de SVHN (34,75 %) es notablemente bajo en comparacion con el resto y conviene tenerlo en cuenta: SVHN contiene digitos de numeros de casa en fotografias de Street View, un dominio muy distinto al texto de escena tipico. No se han publicado en la informacion disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K) ni comparaciones directas con otros modelos STR.
+El dato de SVHN (34,75 % de word accuracy) es llamativamente bajo en comparacion con el resto y conviene tratarlo con cautela: podria reflejar una configuracion de evaluacion distinta o una limitacion real en digitos de matricula. No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks de razonamiento general en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de aproximadamente 8 mil millones de parametros en BF16 se situaria en torno a 16-18 GB, y en cuantizacion de 8 bits alrededor de 8-10 GB (estimacion orientativa, no confirmada por el autor).
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, una GPU de 24 GB (RTX 4090, A10G, L4 con cuantizacion) seria el minimo razonable para BF16.
-- Compatibilidad con GPU de consumo: previsiblemente si en GPUs de 24 GB o superiores con cuantizacion, aunque no hay confirmacion oficial.
-- Opciones de despliegue: no disponible; al ser un modelo "hosted" con libreria propietaria (tysirai), no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible de forma oficial. Para un modelo de 8B en precision FP16 se puede estimar en torno a 16-18 GB, y en cuantizacion de 4 bits en torno a 5-6 GB, pero son estimaciones genericas no confirmadas por el autor.
+- GPU recomendadas: no especificadas. Por tamano, una A100 40 GB o H100 son holgadas; una RTX 4090 (24 GB) deberia bastar en FP16.
+- Cabe en GPU de consumo: previsiblemente si en RTX 4090 y en tarjetas de 16 GB o mas con cuantizacion, aunque no hay confirmacion oficial.
+- Opciones de despliegue: no se documentan. La libreria declarada es "tysirai" (no estandar), lo que puede complicar el uso con vLLM, llama.cpp, Ollama o TGI sin adaptacion.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparaciones directas publicadas en la informacion proporcionada. Como referencia de categoria, este modelo se situa en el segmento de VLMs de aproximadamente 8 mil millones de parametros especializados en STR, donde los competidores habituales serian modelos OCR dedicados (por ejemplo, PaddleOCR o TrOCR) y VLMs generales de tamano similar (Qwen2.5-VL-7B, InternVL2-8B). No obstante, no se aportan datos numericos de esos modelos en la informacion disponible para establecer una comparativa rigurosa.
+No se dispone de datos de comparacion en la informacion proporcionada. Como referencia cualitativa, la familia Qwen3-VL original (de Alibaba) cubre tareas generales de vision-lenguaje, mientras que este modelo se presenta como una especializacion en STR; sin embargo, no se han publicado en la informacion disponible los resultados de los modelos base para comparar de forma directa.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3-VL-8B-STR | aprox. 8B | no disponible | Apache-2.0 | Hugging Face (hosted) |
-| Alternativas STR/VLM | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tysirai/Qwen3-VL-8B-STR | 8B (segun nombre) | no disponible | STR / image-to-text | Apache-2.0 | Hugging Face |
+| Qwen3-VL (base) | no disponible en esta ficha | no disponible | VLM general | no disponible en esta ficha | Hugging Face |
+| Otros STR especializados | no disponible | no disponible | STR | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Datos de entrenamiento no revelados ("undisclosed"), lo que dificulta auditar sesgos, procedencia y posibles contaminaciones con los conjuntos de evaluacion.
-- Resultados de benchmarks declarados por el autor y marcados como no verificados; deben tomarse con cautela.
-- Rendimiento muy bajo en SVHN (34,75 % word accuracy), lo que indica poca generalizacion a texto numerico en imagenes tipo Street View.
-- Rendimiento moderado en COCO-Text-V2 (66,2 %), lo que sugiere limitaciones en texto pequeno o en escenas naturales complejas.
-- No se documentan idiomas soportados; los benchmarks son de texto en ingles, por lo que el rendimiento en castellano u otros idiomas no esta garantizado.
-- No se especifican la longitud de contexto ni los formatos de cuantizacion, lo que complica planificar el despliegue en produccion.
-- El repositorio figura con 0.0 GB de tamano, lo que podria indicar que los pesos no estan disponibles directamente o que la publicacion esta incompleta.
-- Licencia Apache-2.0 permite uso comercial de codigo y pesos, pero la procedencia de los datos de entrenamiento queda fuera de esa garantia.
-- Riesgo de alucinacion inherente a los VLMs: puede generar texto plausible no presente en la imagen, especialmente con imagenes de baja calidad.
-- Solo 65 descargas y 0 likes en el momento de la consulta: ecosistema de validacion muy limitado.
+- Resultados no verificados: todas las metricas del model-index estan marcadas como verified: false y proceden del leaderboard del propio autor.
+- Rendimiento bajo en SVHN (34,75 %): el modelo parece tener dificultades con digitos de matricula o texto numerico en escenas, un caso de uso frecuente.
+- Rendimiento limitado en escenas densas: COCO-Text-V2 con 66,2 % de word accuracy indica que el texto en entornos complejos y con muchas instancias sigue siendo un punto debil.
+- Datos de entrenamiento no divulgados: no se puede evaluar la composicion del dataset, el sesgo ni la cobertura idiomatica.
+- Idiomas no declarados: no hay garantia de soporte multilingue mas alla de lo que sugieran los benchmarks (mayoritariamente en ingles).
+- Riesgo de alucinacion: como VLM generativo, puede producir transcripciones plausibles pero incorrectas, especialmente en imagenes borrosas o con tipografias extranas.
+- Licencia Apache-2.0 permite uso comercial, pero el campo training_data "undisclosed" impide conocer posibles restricciones de los datos originales.
+- Repositorio de 0.0 GB y libreria no estandar ("tysirai"): la descarga y el despliegue pueden requerir pasos adicionales no documentados.
+- Fecha de creacion futura (2026-12-04) en los metadatos: conviene verificar la vigencia y el estado real del repositorio antes de usarlo en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/Qwen3-VL-8B-STR
-- Leaderboard de resultados STR: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.3
-- Paper de referencia citado en los tags (arXiv:2511.21631): https://arxiv.org/abs/2511.21631
+- Leaderboard de resultados STR: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.6
+- Paper de referencia citado en los tags (arxiv:2511.21631): https://arxiv.org/abs/2511.21631

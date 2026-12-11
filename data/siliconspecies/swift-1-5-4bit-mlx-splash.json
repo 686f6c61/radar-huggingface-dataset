@@ -46,11 +46,5 @@
   "renamed_to": "SiliconSpecies/Swift-1.5-Qwen3.8-27B-Splash",
   "renamed_at": "2026-11-11T03:53:11.950Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Sign in - Google Accounts - Google Chrome",
-      "url": "https://chrome.google.com/sync",
-      "snippet": "Not your computer? Use a private browsing window to sign in. Learn more about using Guest modeRead more"
-    }
-  ]
+  "sources": []
 }

@@ -2,78 +2,79 @@
 
 ## Resumen
 
-`Phoonnx/vocoders-tts-arabic-vocos` es un modelo de voz (vocoder) publicado por Phoonnx dentro de su colección `Phoonnx/phoonnx-vocoders`, en la carpeta `tts-arabic-vocos`. No es un modelo de lenguaje ni un sistema TTS completo: es un componente de síntesis de voz que convierte representaciones acústicas intermedias en forma de onda de audio, orientado a la síntesis de árabe. El repositorio se distribuye en formato ONNX y está pensado para ejecutarse con la librería `phoonnx`, un motor de TTS de código abierto mantenido por TigreGotico.
+El modelo `Phoonnx/vocoders-tts-arabic-vocos` es un vocoder (sintetizador de forma de onda) empaquetado para la librería de síntesis de voz ONNX `phoonnx`, desarrollada por el proyecto TigreGotico. El vocoder original procede de `nipponjo/tts-arabic-onnx`, un sistema TTS en árabe, y aquí se distribuye en formato ONNX listo para su uso dentro del ecosistema phoonnx/OVOS. Su función es convertir representaciones acústicas intermedias (mel-espectrogramas u otra representación latente) en audio muestreado, que es la etapa final de cualquier pipeline TTS.
 
-El modelo es relevante para quien construye pipelines de TTS en árabe con despliegue ligero: al estar exportado a ONNX, puede ejecutarse en CPU o GPU mediante ONNX Runtime sin depender de PyTorch, lo que facilita su integración en servicios de producción. El tamaño del repositorio es de aproximadamente 0,1 GB, coherente con un vocoder de tamaño reducido.
+El modelo está orientado exclusivamente al idioma árabe (`ar`), según se deduce del nombre de la carpeta del repositorio upstream, y se clasifica dentro de la colección "Vocoders" de Phoonnx. El repositorio es de pequeño tamaño (0,1 GB), lo que es coherente con un vocoder ligero tipo Vocos, aunque la model card no confirma explícitamente la arquitectura exacta más allá de la etiqueta genérica "Vocoders".
 
-La información publicada es muy escasa: la model card no detalla arquitectura, parámetros, contexto (no aplica en un vocoder), idiomas exactos ni licencia concreta. Esta ficha refleja únicamente lo disponible y marca como "no disponible" todo aquello que el autor no documenta.
+La relevancia de este artefacto es operativa más que científica: permite integrar un vocoder árabe en el stack phoonnx sin necesidad de reentrenar ni convertir manualmente los pesos desde el repositorio original de nipponjo. No obstante, la información publicada es muy escasa (sin benchmarks, sin especificaciones de muestreo, sin licencia registrada) y el propio autor advierte de que no hay ninguna voz emparejada a este vocoder en el índice de phoonnx, por lo que su utilidad práctica directa queda condicionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (vocoder; arquitectura concreta no documentada) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de audio, no de texto) |
-| Tipos de cuantización | no disponible (pesos en ONNX; cuantizaciones adicionales no documentadas) |
-| Idiomas soportados | árabe (según el nombre de la carpeta `tts-arabic-vocos`); variantes regionales no disponibles |
-| Licencia | `other` (la model card no especifica la licencia de esta carpeta) |
+| Arquitectura | Vocoder (familia "Vocoders" según la colección de Phoonnx); arquitectura interna concreta no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica a un vocoder) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | `ar` (árabe), según la carpeta del modelo upstream |
+| Licencia | `other` (sin licencia registrada; consultar el release upstream) |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del vocoder (si es un HiFi-GAN, un Parallel WaveGAN, un modelo basado en difusión u otra familia), ni sobre el número de parámetros, la composición del dataset de entrenamiento, el número de horas de audio utilizadas ni si se aplicaron técnicas de destilación o cuantización. La única información estructural disponible es que los ficheros conservan las rutas del repositorio original `Phoonnx/phoonnx-vocoders`, lo que indica que este repositorio es una extracción de una carpeta de una colección mayor.
+La información disponible no detalla la arquitectura interna del vocoder. La model card lo etiqueta genéricamente como "Vocoders" y lo vincula a la colección homónima de Phoonnx, pero no especifica si se trata de un Vocos, un HiFi-GAN, un NSF o una variante híbrida. Tampoco se documentan el número de parámetros, la frecuencia de muestreo de salida, el tipo de representación de entrada (mel-espectrograma, features latentes, etc.) ni el tamaño del repositorio más allá de los 0,1 GB declarados.
 
-Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o mecanismos de streaming. Al tratarse de un vocoder, su función es la etapa final del pipeline TTS: recibe features acústicas producidas por un modelo acústico y genera la señal de audio. La calidad final dependerá del modelo acústico y del fonemizador que se emparejen con este vocoder, no solo de este componente.
+Respecto al entrenamiento, no hay datos sobre el corpus utilizado, el número de horas de audio, la composición del dataset, ni si se aplicaron técnicas de destilación, cuantización o poda antes de la exportación a ONNX. El autor original es `nipponjo`, y el empaquetado para phoonnx lo realiza `Phoonnx`. No se documentan innovaciones técnicas destacables (decodificación especulativa, atención lineal, etc.), lo cual es esperable en un vocoder de este tipo.
 
 ## Capacidades
 
-- Conversión de features acústicas a forma de onda de audio (etapa de vocoder dentro de un pipeline TTS).
-- Síntesis de voz en árabe, según la denominación de la carpeta `tts-arabic-vocos`.
-- Ejecución mediante ONNX Runtime, con despliegue potencial en CPU y GPU.
-- Integración con el motor `phoonnx` (librería `phoonnx`, repositorio `TigreGotico/phoonnx`).
-- No incluye identificadores de voz propios: la model card indica explícitamente que este repositorio no define voice ids y que las voces de otros repositorios utilizan estos ficheros.
-- No se documentan capacidades de tool calling, agentes, razonamiento multietapa ni procesamiento multimodal, que no aplican a un vocoder.
+- Conversión de representaciones acústicas intermedias a forma de onda de audio (etapa final de un pipeline TTS).
+- Soporte del idioma árabe (`ar`) según la carpeta del modelo upstream.
+- Ejecución en formato ONNX, lo que permite inferencia en CPU y GPU mediante ONNX Runtime.
+- Integración con la librería phoonnx y, por extensión, con el ecosistema OVOS.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio de entrada ni modo thinking, ya que no son aplicables a un vocoder.
+- No se documenta soporte multilingüe más allá del árabe.
 
 ## Casos de uso
 
-- Síntesis de voz en árabe en un pipeline `phoonnx`: el vocoder se usa como última etapa para generar audio a partir de las features acústicas producidas por el modelo acústico correspondiente, emparejado con una voz de otro repositorio de la colección.
-- Despliegue en servidores sin GPU: al estar en ONNX, puede ejecutarse con ONNX Runtime en CPU, lo que permite ofrecer TTS en infraestructura convencional con requisitos de memoria reducidos (repositorio de ~0,1 GB).
-- Integración en aplicaciones de lectura en voz alta en árabe: lectura de artículos, documentos o notificaciones, siempre que se disponga del modelo acústico y la voz adecuados.
-- Generación de audio para asistentes conversacionales en árabe: el vocoder aporta la etapa de síntesis dentro de un asistente que gestione el reconocimiento y la comprensión por separado.
-- Localización de contenido: conversión de textos árabes en audio para vídeos, pódcast o material formativo, combinando este vocoder con un frontend de normalización de texto árabe.
-- Prototipado e investigación en TTS árabe: al ser un componente aislado y ligero, facilita experimentar con distintos modelos acústicos manteniendo fijo el vocoder.
-- Pruebas de integración en entornos embebidos o de bajos recursos mediante ONNX Runtime, sujeto a la verificación de latencia y calidad en el hardware objetivo.
+- Síntesis de voz en árabe dentro de phoonnx: el vocoder se usaría como etapa final de un pipeline TTS que ya disponga de un modelo acústico árabe compatible, convirtiendo las features intermedias en audio reproducible.
+- Integración en asistentes OVOS en árabe: al estar empaquetado para phoonnx, puede incorporarse a un asistente de voz basado en OVOS que necesite salida de audio en árabe, siempre que se resuelva el emparejamiento con una voz compatible.
+- Pruebas de pipeline TTS en investigación: útil para validar la cadena completa (texto → fonemas → features → audio) en árabe sin tener que convertir manualmente los pesos desde el repositorio de nipponjo.
+- Despliegue en entornos con ONNX Runtime: al ser un modelo ONNX de 0,1 GB, puede ejecutarse en dispositivos con recursos limitados (Raspberry Pi, CPUs modestas) si la latencia lo permite.
+- Evaluación comparativa de vocoders árabes: sirve como referencia para comparar calidad de audio frente a otros vocoders de la colección Phoonnx, aunque no haya benchmarks publicados.
+- Base para fine-tuning o reempaquetado: al ser un artefacto ONNX, puede servir como punto de partida para experimentos de cuantización o integración en nuevos pipelines, aunque la falta de licencia clara limita su uso comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El tamaño del repositorio (~0,1 GB) sugiere un modelo pequeño que probablemente quepa en memoria de CPU, pero no se documentan requisitos oficiales.
-- GPU recomendadas: no disponibles. Al ser ONNX, es compatible con ejecución en GPU mediante ONNX Runtime, pero el autor no especifica modelos recomendados (A100, H100, RTX 4090 u otros).
-- GPU de consumo: no confirmado por el autor; por el tamaño del repositorio es plausible que funcione en GPU de consumo, pero debe validarse empíricamente.
-- Opciones de despliegue: ONNX Runtime y la librería `phoonnx`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para un vocoder.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; por el tamaño del repositorio (0,1 GB) es plausible que quepa en GPUs de gama baja, pero no hay confirmación oficial.
+- GPU recomendadas: no disponible.
+- ¿Cabe en GPU consumer? No confirmado; el tamaño del artefacto sugiere que sí, pero la falta de especificaciones impide asegurarlo.
+- Opciones de despliegue: ONNX Runtime (formato nativo), phoonnx (librería de referencia) y, por extensión, el ecosistema OVOS. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un vocoder.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparación rigurosa con otros vocoders (por ejemplo, HiFi-GAN, Parallel WaveGAN u otros vocoders para árabe).
+No disponible. La model card no proporciona información sobre otros vocoders comparables, y no se dispone de datos de rendimiento, parámetros ni contexto para establecer una comparación rigurosa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Documentación mínima: la model card no describe arquitectura, entrenamiento, parámetros ni rendimiento, lo que dificulta evaluar su calidad antes de integrarlo.
-- Licencia ambigua: la licencia figura como `other` y la model card indica que no se nombra licencia para esta carpeta. Antes de un uso comercial es imprescindible contactar con el autor o revisar el repositorio original `Phoonnx/phoonnx-vocoders`.
-- Dependencia de otros componentes: el modelo no define voice ids; requiere un modelo acústico y una voz de otro repositorio de la colección para funcionar en un pipeline completo.
-- Cobertura lingüística limitada: está orientado al árabe según el nombre de la carpeta; no se documentan variantes dialectales ni calidad por región.
-- Sin datos de sesgos ni de alucinación: no se han publicado evaluaciones de sesgos, naturalidad, inteligibilidad ni robustez frente a entradas ruidosas.
-- Sin garantías de producción: al no haber benchmarks ni métricas de latencia, cualquier despliegue en producción debe acompañarse de una evaluación propia (MOS, WER de inteligibilidad, latencia en el hardware objetivo).
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validación externa.
+- La licencia es `other` y no hay licencia registrada; el propio autor recomienda consultar el release upstream antes de cualquier uso, especialmente comercial.
+- La model card advierte explícitamente de que el índice de voces de phoonnx no empareja ninguna voz con este vocoder, lo que limita su uso directo sin trabajo adicional de integración.
+- No se documentan sesgos conocidos, pero al ser un modelo entrenado presumiblemente con un corpus árabe concreto, podría heredar sesgos de ese dataset (no confirmado).
+- Riesgo de alucinación: no aplica en el sentido habitual de modelos de lenguaje, pero un vocoder puede generar artefactos audibles si las features de entrada no son compatibles.
+- Limitación de idioma: solo se declara árabe (`ar`); no hay soporte multilingüe documentado.
+- Ausencia de benchmarks y de especificaciones técnicas (frecuencia de muestreo, parámetros, tipo de entrada) dificulta la evaluación de calidad y la planificación de producción.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vocoders-tts-arabic-vocos
-- Repositorio de la colección: https://huggingface.co/Phoonnx/phoonnx-vocoders
-- Repositorio del motor phoonnx: https://github.com/TigreGotico/phoonnx
+- Modelo upstream: https://huggingface.co/nipponjo/tts-arabic-onnx
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- Colección Vocoders de Phoonnx: https://huggingface.co/collections/Phoonnx/vocoders-6af8eab202014765d7fce3c9

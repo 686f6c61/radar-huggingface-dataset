@@ -2,88 +2,87 @@
 
 ## Resumen
 
-qaatin-english-minilm es una conversión a ONNX Runtime del modelo de embeddings de frases sentence-transformers/all-MiniLM-L6-v2, publicada por el usuario ShaunDier como artefacto de soporte para su proyecto Qaatin, disponible en GitHub. No se trata de un modelo entrenado desde cero ni de un fine-tuning: el autor indica explicitamente que son "the same weights", es decir, los pesos originales de MiniLM-L6-v2 exportados al formato ONNX para su uso con ONNX Runtime.
+qaatin-english-minilm es una conversión a ONNX del modelo de embeddings de frases sentence-transformers/all-MiniLM-L6-v2, publicada por el usuario ShaunDier para su uso dentro del proyecto Qaatin. No se trata de un modelo nuevo entrenado desde cero, sino de una redistribución de los mismos pesos del MiniLM original con un cambio de empaquetado: la tabla de embeddings queda almacenada por separado en un fichero `embeddings.npy` y el grafo `model.onnx` recibe directamente `inputs_embeds` junto con `attention_mask`, devolviendo un vector por cada word piece cuya media constituye el vector de la frase.
 
-La particularidad tecnica de esta conversion es que la tabla de embeddings de palabras se almacena por separado en un fichero `embeddings.npy`, de modo que puede leerse desde disco bajo demanda. El grafo `model.onnx` acepta como entradas `inputs_embeds` (filas de esa tabla) y `attention_mask`, y devuelve un vector por cada word piece; el vector de frase se obtiene calculando la media de esos vectores. Esto difiere del pipeline habitual de sentence-transformers, donde la tokenizacion y la lookup de embeddings forman parte del grafo.
+El modelo hereda por tanto las características del MiniLM-L6-v2 original: un transformer encoder de 6 capas y aproximadamente 22,7 millones de parámetros, con una longitud máxima de secuencia de 256 tokens y una dimensión de embedding de 384. Está pensado para generar representaciones densas de frases en inglés, útil en tareas de búsqueda semántica, similitud y clustering de textos.
 
-El modelo es relevante unicamente como pieza de infraestructura para el citado proyecto Qaatin: no aporta capacidades nuevas respecto al original, no tiene pipeline declarado en Hugging Face, registra cero descargas y cero likes, y su repo ocupa aproximadamente 0,1 GB. Para cualquier uso de embeddings de frases en produccion conviene acudir directamente al modelo base original o a sus exportaciones ONNX mantenidas por terceros.
+Su relevancia es limitada y muy específica: el repositorio tiene 0 descargas y 0 likes, un tamaño de 0,1 GB, y no aporta mejoras de rendimiento ni de calidad respecto al modelo base. Resulta interesante únicamente para quienes necesiten la variante con tabla de embeddings externa que exige el proyecto Qaatin, o para estudiar una conversión ONNX con separación de pesos. La licencia es Apache 2.0, igual que la del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (MiniLM, derivado de all-MiniLM-L6-v2) exportado a ONNX |
-| Parametros totales | no disponible (el modelo base MiniLM-L6-v2 ronda los 22,7 M, dato no confirmado en la informacion proporcionada) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el tag `base_model:quantized:sentence-transformers/all-MiniLM-L6-v2` sugiere una variante cuantizada del base, sin detalle del esquema) |
-| Idiomas soportados | no disponible (el nombre del repo indica "english", pero la model card no declara lista de idiomas) |
+| Arquitectura | Transformer encoder (MiniLM, 6 capas), exportado a ONNX |
+| Parametros totales | aproximadamente 22,7 millones (heredados de all-MiniLM-L6-v2; no confirmado en la model card) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 256 tokens (límite del modelo base; no indicado en la model card) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (según el nombre del repositorio y el modelo base; no declarado en la model card) |
 | Licencia | apache-2.0 |
-| Formato de pesos | ONNX (`model.onnx`) mas tabla de embeddings en NumPy (`embeddings.npy`) |
+| Formato de pesos | ONNX (`model.onnx`) más tabla de embeddings en `embeddings.npy` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base sentence-transformers/all-MiniLM-L6-v2, un encoder Transformer de tipo MiniLM orientado a generar embeddings de frases. Esta publicacion no incluye entrenamiento adicional: el autor afirma que se mantienen los mismos pesos y que el artefacto se genera con el script `tools/build_models.py` del repositorio Qaatin.
+La arquitectura es la del MiniLM-L6-v2 de sentence-transformers: un transformer encoder de 6 capas con atención multi-cabeza, dimensión oculta de 384 y alrededor de 22,7 millones de parámetros, entrenado originalmente con destilación de conocimiento a partir de modelos mayores y afinado para producir embeddings de frases mediante objetivos de similitud. La model card no aporta información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO; esos datos pertenecen al modelo base y no se reproducen aquí.
 
-La innovacion respecto al pipeline convencional es puramente de despliegue: la tabla de embeddings de tokens se externaliza en `embeddings.npy` para permitir lectura desde disco bajo demanda, y el grafo ONNX se limita a consumir `inputs_embeds` y `attention_mask`, produciendo un vector por word piece cuya media constituye el embedding de frase. No se documentan en la informacion disponible ni el volumen de tokens de entrenamiento, ni la composicion del dataset, ni si hubo RLHF o DPO, ni tecnicas como decodificacion especulativa o attention linear.
+La innovación de esta publicación es puramente de empaquetado. El grafo ONNX no incluye la capa de embedding como operación interna: recibe `inputs_embeds`, es decir, las filas de la tabla de embeddings correspondientes a los tokens de entrada, junto con `attention_mask`. La tabla completa se guarda aparte en `embeddings.npy` y puede leerse de disco bajo demanda, lo que reduce la memoria residente del grafo y permite gestionar el vocabulario de forma independiente. La salida es un vector por word piece y el vector de frase se obtiene calculando su media. El artefacto se genera con el script `tools/build_models.py` del proyecto Qaatin.
 
 ## Capacidades
 
-- Generacion de embeddings de frases y de fragmentos de texto: el grafo devuelve un vector por word piece y el vector de frase es su media.
-- Busqueda semantica y similitud entre textos, heredadas del modelo base MiniLM-L6-v2.
-- Ejecucion con ONNX Runtime, lo que permite inferencia fuera de PyTorch.
-- Carga diferida de la tabla de embeddings desde disco mediante `embeddings.npy`.
-- Generacion de texto: no disponible.
-- Razonamiento, codigo y matematicas: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el nombre del repo apunta a ingles, sin declaracion explicita).
-- Vision, audio o modo "thinking": no disponible.
+- Generación de embeddings de frases en inglés, con vectores de dimensión 384.
+- Similitud semántica entre pares de textos mediante producto escalar o coseno de los vectores medios.
+- Búsqueda semántica y recuperación densa sobre colecciones de documentos.
+- Clustering y agrupación de textos por proximidad en el espacio de embeddings.
+- Deduplicación y detección de near-duplicates en corpus textuales.
+- Inferencia con ONNX Runtime, lo que facilita el despliegue en CPU y en entornos sin PyTorch.
+- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión ni audio: es exclusivamente un modelo de representación.
+- No dispone de modo de razonamiento ni de etiquetas think.
 
 ## Casos de uso
 
-- Busqueda semantica en aplicaciones con ONNX Runtime: el modelo permite calcular embeddings de consultas y documentos sin dependencia de PyTorch, integrandose en servicios ya desplegados con el runtime de ONNX.
-- Deduplicacion y agrupamiento de textos: los vectores de frase permiten calcular similitud coseno para agrupar registros duplicados o near-duplicates en pipelines de datos.
-- Recuperacion aumentada (RAG) en entornos con recursos limitados: al tratarse de un encoder pequeno (repo de 0,1 GB), puede ejecutarse en contenedores ligeros para indexar y recuperar fragmentos de documentacion.
-- Clasificacion de texto por similitud con prototipos: los embeddings pueden compararse contra vectores de referencia para etiquetar tickets, correos o comentarios sin entrenar un clasificador adicional.
-- Uso dentro del proyecto Qaatin: el artefacto esta disenado especificamente para ese proyecto, que puede cargar `model.onnx` y `embeddings.npy` conforme a su flujo de inferencia.
-- Experimentacion con exportacion ONNX: sirve como referencia para estudiar el patron de tabla de embeddings externalizada y comparar su comportamiento frente al pipeline estandar de sentence-transformers.
+- Búsqueda semántica en documentación técnica: indexar los fragmentos con este modelo y recuperar los más próximos a la consulta del usuario mediante similitud coseno; el límite de 256 tokens obliga a trocear los documentos en pasajes cortos.
+- Deduplicación de un corpus de tickets o incidencias: calcular el embedding de cada texto y agrupar los que superen un umbral de similitud para fusionar registros repetidos.
+- Clasificación de textos por proximidad a prototipos: construir un vector medio por categoría y asignar cada nuevo texto a la clase más cercana, sin necesidad de entrenar un clasificador adicional.
+- Filtrado previo en un pipeline RAG: usar el modelo como recuperador ligero en CPU antes de pasar los candidatos a un reranker o a un modelo generativo de mayor tamaño.
+- Moderación y agrupación de comentarios: agrupar mensajes similares para revisión manual y detectar campañas de spam con texto casi idéntico.
+- Despliegue en entornos con recursos limitados: al ejecutarse con ONNX Runtime y mantener la tabla de embeddings fuera del grafo, encaja en servicios en contenedor sin GPU y con presupuesto de memoria ajustado.
+- Evaluación de similitud entre pares de frases en inglés en tareas internas de control de calidad de traducciones o resúmenes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas propias ni comparaciones con el modelo base, y al tratarse de una conversión de pesos sin reentrenamiento los resultados deberían coincidir con los de sentence-transformers/all-MiniLM-L6-v2, pero no se aportan cifras que lo confirmen.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repo completo ocupa aproximadamente 0,1 GB, lo que sugiere un modelo de pequeno tamano.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; por el tamano del artefacto, es plausible que quepa en cualquier GPU de consumo, pero este extremo no esta confirmado en la informacion proporcionada.
-- Opciones de despliegue: ONNX Runtime, segun indica la libreria declarada (`onnx`).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el repositorio ocupa 0,1 GB; la inferencia cabe holgadamente en menos de 1 GB de memoria, incluso en CPU.
+- GPU recomendadas: no requiere GPU. Cualquier GPU consumer (GTX 1060, RTX 2060, RTX 3060, RTX 4090) puede ejecutarlo, pero no aporta ventaja significativa frente a CPU para lotes pequeños.
+- Cabe en cualquier GPU consumer y en Raspberry Pi o instancias cloud de gama baja, siempre que se disponga de ONNX Runtime.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C# o Java), con integración en el proyecto Qaatin mediante `tools/build_models.py`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de embeddings de este tipo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ShaunDier/qaatin-english-minilm | no disponible | no disponible | apache-2.0 | ONNX + embeddings.npy | Conversion para el proyecto Qaatin, sin pipeline declarado |
-| sentence-transformers/all-MiniLM-L6-v2 | no disponible en la informacion proporcionada | no disponible | apache-2.0 (modelo base del anterior) | safetensors / PyTorch | Modelo original de embeddings de frases |
-| Otras exportaciones ONNX de MiniLM-L6-v2 | no disponible | no disponible | no disponible | ONNX | Alternativas mantenidas por terceros, no evaluadas aqui |
+| qaatin-english-minilm | ~22,7 M | 256 tokens | ONNX + embeddings.npy | Apache 2.0 | Hugging Face (0 descargas) |
+| sentence-transformers/all-MiniLM-L6-v2 | ~22,7 M | 256 tokens | safetensors, PyTorch | Apache 2.0 | Hugging Face, ampliamente usado |
+| sentence-transformers/all-MiniLM-L12-v2 | ~33 M | 256 tokens | safetensors, PyTorch | Apache 2.0 | Hugging Face |
+| BAAI/bge-small-en-v1.5 | ~33 M | 512 tokens | safetensors, PyTorch, ONNX | MIT | Hugging Face |
 
-No se dispone de datos de rendimiento que permitan comparar metricas entre estas opciones.
+La comparación se limita a parámetros, contexto, formato y licencia porque no hay datos de rendimiento publicados para esta conversión. Frente al MiniLM-L6-v2 original, la única diferencia es el empaquetado ONNX con tabla de embeddings externa; frente a bge-small-en-v1.5, este último ofrece el doble de contexto y una licencia MIT más permisiva, a costa de un tamaño algo mayor.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: solo produce embeddings; no sirve para tareas de generacion de texto, codigo o razonamiento.
-- Al conservar los pesos del modelo base, arrastra los sesgos y limitaciones de all-MiniLM-L6-v2, aunque la model card no documenta sesgos concretos.
-- La model card no declara lista de idiomas; el sufijo "english" del nombre sugiere orientacion al ingles, sin confirmacion.
-- El formato exige gestionar dos artefactos (`model.onnx` y `embeddings.npy`) y implementar la media de vectores por word piece para obtener el embedding de frase; no es un pipeline plug-and-play de sentence-transformers.
-- El tag `base_model:quantized:sentence-transformers/all-MiniLM-L6-v2` apunta a una variante cuantizada del base, pero no se especifica el esquema de cuantizacion ni su impacto en calidad.
-- Sin pipeline declarado, cero descargas y cero likes: no hay evidencia de uso en produccion ni de validacion por terceros.
-- Licencia apache-2.0, que permite uso comercial con las obligaciones habituales de atribucion y aviso; conviene verificar tambien la licencia del modelo base.
-- No hay datos publicados de latencia, throughput ni benchmarks que respalden su comportamiento frente al modelo original.
+- Es una conversión de pesos, no un modelo nuevo: no corrige ni mejora los sesgos del MiniLM-L6-v2 original, que pueden reflejar sesgos de género, raza o nacionalidad presentes en los datos de entrenamiento del modelo base.
+- Los embeddings no generan texto, por lo que no hay riesgo de alucinación en el sentido habitual, pero sí de recuperar pasajes irrelevantes si los umbrales de similitud no se calibran.
+- Límite de 256 tokens: los textos más largos deben trocearse, y el vector medio pierde información sobre la estructura interna de la frase.
+- El modelo está orientado al inglés; no se declara soporte multilingüe y su uso con textos en castellano degradará la calidad de los embeddings.
+- La licencia Apache 2.0 permite uso comercial, pero conviene conservar el aviso de licencia y la atribución al modelo base.
+- El repositorio tiene 0 descargas y 0 likes y fue creado en noviembre de 2026; no hay evidencia de mantenimiento ni de validación por terceros, por lo que no es recomendable para producción sin verificar la equivalencia numérica con el modelo base.
+- La API de inferencia es no estándar: exige pasar `inputs_embeds` y `attention_mask` en lugar de `input_ids`, lo que rompe la compatibilidad con pipelines de sentence-transformers y requiere adaptar el código cliente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ShaunDier/qaatin-english-minilm
+- Repositorio en Hugging Face: https://huggingface.co/ShaunDier/qaatin-english-minilm
 - Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
-- Repositorio del proyecto Qaatin: https://github.com/ShaunDier/qaatin
+- Proyecto Qaatin: https://github.com/qaatin/qaatin

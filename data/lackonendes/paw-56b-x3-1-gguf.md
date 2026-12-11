@@ -2,115 +2,109 @@
 
 ## Resumen
 
-PAW-56B-X3.1 es una cuantizacion del modelo Qwen4-35B-A3B (Qwen, arquitectura MoE con 35,5 B de parametros activos) publicada por el usuario lackonendes. No es un modelo nuevo, sino un empaquetado GGUF en dos piezas: un tronco denso (base) y un overlay de expertos que se puede intercambiar para mover el punto de calidad/tamano sin tocar el tronco. El objetivo declarado es ejecutar el modelo completo con sus 256 expertos en una unica RTX 3090 de 24 GB a la ventana de contexto nativa de 262.144 tokens.
+PAW-56B-X3.1 es una cuantización GGUF del modelo Qwen4-35B-A3B (Qwen), publicada por el usuario lackonendes. Se trata de un empaquetado que divide los pesos en un tronco denso (base) y un conjunto de superposiciones de expertos en distintos regímenes de bits por peso (bpw), de modo que el modelo pueda ejecutarse en una única GPU de consumo. El autor declara que el objetivo es correr el modelo completo con contexto de 262.144 tokens en una RTX 3090 de 24 GB.
 
-La innovacion tecnica es el codec `m3_trellis` (basado en EXL3 de exllamav3, codebook mul1) re-codificado experto a experto, que requiere un fork especifico del motor (TRUSS, rama `q4lite`); llama.cpp estandar no puede leer estos tensores. El autor reporta 155 tok/s de generacion con el drafter MTP adjunto y unos 3.900 tok/s de prefill en una 3090, con 1,2 GiB de VRAM libres a 4,0 bpw.
+La innovación principal es el uso de un códec de cuantización basado en retículas (trellis-codec) para los tensores de expertos enrutados, junto con una tabla de n-gramas PLE (20.500 millones de parámetros) que se suma al recuento de parámetros. El modelo base Qwen4-35B-A3B es una arquitectura MoE con 35.500 millones de parámetros activos; el paquete completo declara 56.000 millones contando la tabla PLE.
 
-Es relevante porque demuestra que un MoE de ~56 B (contando la tabla PLE de n-gramas de 20,5 B filas) puede servirse en hardware de consumo con contexto completo, algo que normalmente exige A100/H100. La licencia es Apache 2.0 y el modelo base es Qwen4-35B-A3B.
+El modelo requiere un motor de inferencia específico, TRUSS (rama `q4lite`), ya que llama.cpp estándar no puede leer los tensores de expertos `m3_trellis`. El autor reporta 155 tok/s de generación con el borrador MTP adjunto y unos 3.900 tok/s de prefill en una RTX 3090 con contexto completo. La licencia es Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (base Qwen4-35B-A3B) con tabla PLE de n-gramas; cuantizacion trellis `m3_trellis` |
-| Parametros totales | 4.105.236.480 (dato safetensors del repo); 56,0 B "as shipped" contando la tabla PLE de 20,5 B filas segun el autor |
-| Parametros activos | 35,5 B (modelo base Qwen4-35B-A3B) |
-| Longitud de contexto | 262.144 tokens (ventana entrenada) |
-| Tipos de cuantizacion | 2,0 / 2,5 / 3,0 / 3,5 / 4,0 bpw (overlays expertos) + base Q8_0 tronco e int8 en tabla PLE + drafter MTP a 4,0 bpw |
-| Idiomas soportados | no disponible (la model card no los detalla; heredados del base Qwen4) |
+| Arquitectura | MoE (modelo base Qwen4-35B-A3B) con códec trellis para expertos |
+| Parámetros totales | 56.000 millones (según model card, incluyendo tabla PLE de 20.500 millones); 4.105.236.480 según safetensors del repo |
+| Parámetros activos | 35.500 millones (modelo base) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantización | 2.0, 2.5, 3.0, 3.5, 4.0, 6.0 y 8.0 bpw (superposiciones de expertos); base en Q8_0 + tabla PLE int8 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dos ficheros: base + overlay; drafter MTP opcional) |
+| Formato de pesos | GGUF (base + superposición de expertos + borrador MTP opcional) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen4-35B-A3B, un transformer con mezcla de expertos (256 expertos segun la model card) y 35,5 B de parametros activos. PAW-56B-X3.1 no reentrena nada: es una re-codificacion de los pesos BF16 originales a un formato trellis por experto. La pieza "base" contiene el tronco denso en Q8_0 y la tabla PLE de n-gramas en int8 (22,24 GiB); el overlay contiene solo los expertos enrutados a la tasa elegida (de 7,65 GiB a 2,0 bpw hasta 15,15 GiB a 4,0 bpw). Cada pack conserva los 256 expertos, de modo que la calidad depende unicamente de la tasa de bits de los expertos enrutados.
+El modelo subyacente es Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) de 35.500 millones de parámetros activos. La model card no detalla la composición del dataset de entrenamiento, el número de tokens ni si hubo fases de RLHF o DPO; esos datos no están disponibles en la información proporcionada.
 
-El codec procede de EXL3 (exllamav3, codebook mul1) y se re-codifica por experto para el motor TRUSS/llama-paw. Se anade un bloque MTP (multi-token prediction) opcional, tambien trellis-encoded a 4,0 bpw, que actua como drafter especulativo: el modelo objetivo verifica cada token propuesto, por lo que la salida es exacta (byte-identical 8/8 en 8 prompts greedy). La tasa de aceptacion reportada es del 24-41 % con 3-5 drafts y del 65-71 % con 1 draft. No hay datos de composicion del dataset ni de RLHF/DPO en la informacion disponible (se heredan del base).
+La contribución técnica del paquete PAW-56B-X3.1 es el códec de cuantización trellis (`m3_trellis`) aplicado a los tensores de expertos enrutados, con decodificadores K1–K4 en la rama pública de TRUSS y K5–K8 en un parche no publicado. El paquete separa un tronco denso (Q8_0) y una tabla PLE int8 de 20.500 millones de parámetros, que se abren junto con una superposición de expertos. Incluye además un bloque MTP (multi-token prediction) opcional que actúa como borrador especulativo: el modelo objetivo verifica cada token propuesto, por lo que la salida es exacta. El autor reporta que el borrador acelera la decodificación entre 1,3 y 1,5 veces.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento (heredados del base Qwen4-35B-A3B).
-- Generacion de codigo: la model card incluye demos de codigo three.js/WebGL generado en un solo tiro (escenas de 100k y 200k voxels).
-- Contexto largo: ventana nativa de 262.144 tokens, util para repos completos o documentos extensos.
-- Decodificacion especulativa con drafter MTP integrado (aceleracion 1,3-1,5x en decode).
-- Tool calling / function calling: no confirmado explicitamente en la model card; depende de las capacidades del base Qwen4 (no disponible como dato verificado).
-- Soporte de agentes multi-paso: el autor menciona "real agent traffic" y recomienda el pack de 4,0 bpw para uso con agentes, pero no detalla capacidades especificas de agente.
-- Multilingue: no disponible (no se listan idiomas).
-- Vision: no soportada (texto unicamente, sin torre de vision).
+- Generación de texto y razonamiento con contexto largo de hasta 262.144 tokens.
+- Generación de código: el autor reporta demos de escenas three.js/WebGL generadas en un solo paso a partir de un prompt de texto.
+- Decodificación especulativa mediante bloque MTP opcional (borrador de 3 tokens, min-p 0,5).
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; la model card menciona tráfico real de agentes (respuestas de 100–2.000 tokens) en las mediciones de rendimiento.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Servicio de inferencia en una sola GPU de consumo: desplegar Qwen4-35B-A3B completo (256 expertos) en una RTX 3090 de 24 GB a contexto completo de 262k, ideal para laboratorios o desarrolladores sin acceso a A100/H100.
-- Generacion de codigo frontend/WebGL: el modelo produce escenas three.js completas en un solo paso, segun los demos; util para prototipado de visualizaciones 3D.
-- Analisis de repositorios o codebases largos: con 262k tokens de contexto se puede cargar un repositorio mediano y hacer preguntas cross-file sin trocear.
-- Agentes de codigo en produccion: el pack de 4,0 bpw esta recomendado para trafico de agente (respuestas de 100-2.000 tokens a 134,8 tok/s con drafter), adecuado para pipelines de edicion de codigo.
-- Investigacion sobre cuantizacion trellis: el repo sirve como referencia para estudiar el codec `m3_trellis`, la mezcla de expertos por tasa de bits y el impacto de KL/top-1 en calidad.
-- Despliegue con VRAM ajustada: con el pack de 2,0 bpw (7,65 GiB) caben 4,1 GiB libres a 262k, permitiendo servir en GPUs de 16 GB o menos con perdida de calidad controlada (top-1 92,98 %).
-- Evaluacion comparativa de motores: comparar TRUSS frente a llama.cpp/vLLM estandar para modelos MoE cuantizados con codecs exoticos.
+- Generación de código en producción: el modelo puede integrarse en pipelines que requieran contexto largo (hasta 262.144 tokens) para analizar repositorios completos o ficheros extensos, con decodificación especulativa que acelera la generación en una sola RTX 3090.
+- Generación de escenas 3D y WebGL: el autor demuestra la generación de escenas three.js de 100.000 y 200.000 vóxeles en un solo paso, útil para prototipado rápido de visualizaciones interactivas.
+- Asistentes de código con ventana de contexto extensa: gracias al contexto completo en una GPU de 24 GB, se pueden mantener conversaciones multi-turno con ficheros de gran tamaño sin truncar.
+- Despliegue en hardware de consumo: investigadores con una RTX 3090 pueden ejecutar un MoE de 35.500 millones de parámetros activos con todos los expertos enrutados residentes en GPU, sin necesidad de clústeres multi-GPU.
+- Procesamiento de documentos largos: la ventana de 262.144 tokens permite analizar informes, libros o bases de código completas en una sola pasada.
+- Experimentación con cuantización trellis: el paquete sirve como banco de pruebas para evaluar el compromiso calidad/tamaño de las distintas superposiciones (de 2,0 a 8,0 bpw) mediante métricas KL y top-1 frente al modelo BF16.
+- Servicio de inferencia de baja latencia: con 155 tok/s de generación y unos 3.900 tok/s de prefill en una 3090, es adecuado para servicios interactivos con requisitos moderados de throughput.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| KL media (4.088 tokens de codigo, 8x1.024, ctx 1.024) a 4,0 bpw | 0,0303 |
-| KL media a 3,5 bpw | 0,0367 |
-| KL media a 3,0 bpw | 0,0432 |
-| KL media a 2,5 bpw | 0,0486 |
-| KL media a 2,0 bpw | 0,0788 |
-| Top-1 agreement a 4,0 bpw | 95,74 % |
-| Top-1 agreement a 3,5 bpw | 95,87 % |
-| Top-1 agreement a 3,0 bpw | 95,69 % |
-| Top-1 agreement a 2,5 bpw | 95,11 % |
-| Top-1 agreement a 2,0 bpw | 92,98 % |
-| Generacion greedy 4,0 bpw sin drafter | 100,9 tok/s |
-| Generacion greedy 4,0 bpw con drafter | 155,3 tok/s |
-| Respuestas 100-2.000 tokens sin/con drafter | 83,4 / 134,8 tok/s |
-| Respuestas >=2.000 tokens sin/con drafter | 72,3 / 94,8 tok/s |
-| Prefill | ~3.900 tok/s |
-| VRAM libre a 262k y 4,0 bpw | 1,2 GiB |
-| VRAM libre a 262k y 2,0 bpw | 4,1 GiB |
+La model card proporciona métricas de fidelidad de cuantización (KL medio y top-1 frente al modelo BF16 sobre 4.088 tokens de código reservados, 8 × 1.024, contexto 1.024) y de velocidad en una RTX 3090 con TRUSS.
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las metricas de KL y top-1 son frente al modelo BF16 en tokens de codigo, no frente a benchmarks academicos.
+| Superposición | bpw | Tamaño | KL medio | Top-1 |
+|---|---:|---:|---:|---:|
+| 8.0 | 8,000 | 30,15 GiB | 0,0314 | 96,23 % |
+| 6.0 | 6,000 | 22,65 GiB | 0,0288 | 96,45 % |
+| 4.0 (recomendada) | 4,000 | 15,15 GiB | 0,0303 | 95,74 % |
+| 3.5 | 3,500 | 13,27 GiB | 0,0367 | 95,87 % |
+| 3.0 | 3,000 | 11,40 GiB | 0,0432 | 95,69 % |
+| 2.5 | 2,500 | 9,52 GiB | 0,0486 | 95,11 % |
+| 2.0 | 2,000 | 7,65 GiB | 0,0788 | 92,98 % |
+
+Rendimiento en una RTX 3090 (24 GB) con TRUSS, contexto 262.144:
+
+| Configuración | Generación (tok/s) | Prefill (tok/s) |
+|---|---:|---:|
+| 4.0 bpw sin borrador | 100,9 | ~3.900 |
+| 4.0 bpw con borrador MTP | 155,3 | ~3.900 |
+| 4.0 bpw, respuestas 100–2.000 tokens, con borrador | 134,8 | no disponible |
+| 4.0 bpw, respuestas ≥2.000 tokens, con borrador | 94,8 | no disponible |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: base 22,24 GiB + overlay de 7,65 GiB (2,0 bpw) a 15,15 GiB (4,0 bpw); el drafter MTP anade 0,43 GiB.
-- GPU recomendada: RTX 3090 (24 GB) es el objetivo declarado y medido; tambien cabe en RTX 4090 (24 GB), A100 40/80 GB y H100.
-- Consumer GPU: si, en 3090/4090 con el pack de 2,0 bpw (7,65 GiB de overlay, 4,1 GiB libres a 262k). Con 4,0 bpw quedan 1,2 GiB libres en una 3090.
-- Despliegue: exclusivamente TRUSS (rama `q4lite`, compilacion con CUDA arch 86); llama.cpp estandar no lee los tensores `m3_trellis`. No compatible con vLLM, TGI ni Ollama en la informacion disponible.
-- Latencia/throughput: 155 tok/s decode con drafter, ~3.900 tok/s prefill en una 3090; carga inicial ~40 s.
-- Nota: solo se puede usar un overlay por servidor; cambiar de tasa de bits exige reiniciar con otro `TRUSS_EXPERT_OVERLAY`.
+- VRAM estimada: la superposición de 4,0 bpw (15,15 GiB) más la base (22,24 GiB) requiere seleccionar el punto de calidad; con 4,0 bpw el autor reporta 1,2 GiB de VRAM libre a contexto completo en una RTX 3090. La superposición de 2,0 bpw deja 4,1 GiB libres a 262.144 tokens.
+- GPU recomendadas: RTX 3090 (24 GB) es el objetivo declarado y medida de referencia. Las superposiciones de 6,0 y 8,0 bpw no caben en 24 GB y requieren una GPU más RAM de host.
+- Cabe en GPU de consumo: sí, en RTX 3090 con las superposiciones de 2,0 a 4,0 bpw. Las de 6,0 y 8,0 bpw requieren GPU + RAM de host y el parche K5–K8 de TRUSS, no publicado.
+- Opciones de despliegue: TRUSS (rama `q4lite`), requerido para leer los tensores `m3_trellis`. llama.cpp estándar no es compatible. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: 155 tok/s de generación con borrador MTP y 100,9 tok/s sin él; prefill de ~3.900 tok/s a 4,0 bpw. Con 6,0 bpw en GPU + host: 64,7 tok/s de generación y 1.939 tok/s de prefill a 4K. Con 8,0 bpw: 47,3 tok/s de generación y 1.204 tok/s de prefill a 4K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PAW-56B-X3.1 | 35,5 B activos / 56 B shipped | 262.144 | GGUF trellis (TRUSS) | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B (base) | 35,5 B activos | 262.144 (heredado) | safetensors/BF16 | Apache 2.0 (heredada) | Hugging Face |
-| Cuantizaciones GGUF estandar de Qwen4-35B-A3B | 35,5 B activos | 262.144 | GGUF (llama.cpp) | Apache 2.0 | no disponible como dato verificado |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| PAW-56B-X3.1 (este) | 56.000 M (35.500 M activos) | 262.144 | Apache 2.0 | GGUF, requiere TRUSS |
+| Qwen4-35B-A3B (base) | 35.500 M activos | no disponible | no disponible | Hugging Face |
+| K4fit (referencia interna del autor, ≈3,7 bpw) | no disponible | 262.144 | no disponible | GGUF, TRUSS |
 
-No se dispone de datos de rendimiento de alternativas comparables en la informacion proporcionada. La comparativa se limita al modelo base y a cuantizaciones estandar del mismo; no se han verificado otras alternativas MoE de tamano similar.
+No se dispone de datos de benchmarks estándar que permitan comparar el rendimiento con alternativas de la misma categoría; la model card solo ofrece comparaciones internas entre superposiciones del propio modelo.
 
 ## Limitaciones y advertencias
 
-- Solo texto: no hay torre de vision.
-- Requiere un motor no estandar (TRUSS, rama `q4lite`); no funciona con llama.cpp, vLLM, TGI ni Ollama sin adaptacion.
-- Un unico overlay por servidor: cambiar de tasa de bits implica reiniciar el proceso.
-- Es una cuantizacion, no un modelo nuevo: la calidad depende de la tasa de bits de los expertos enrutados; a 2,0 bpw el top-1 cae al 92,98 % y la KL sube a 0,0788.
-- La ventana de 262.144 tokens es la entrenada; mas alla el modelo extrapola.
-- Riesgo de alucinacion: no documentado en la model card; se hereda del base Qwen4-35B-A3B.
-- Sesgos: no documentados; se heredan del base y del dataset de entrenamiento (no disponible).
-- Idiomas soportados: no especificados; no se puede confirmar cobertura multilingue sin consultar el base.
-- Tool calling y capacidades de agente: no confirmadas explicitamente para este empaquetado.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen4-35B-A3B y del codec EXL3 (exllamav3) antes de produccion.
-- El autor no publica benchmarks academicos (MMLU, HumanEval, GSM8K); las metricas son de fidelidad de cuantizacion, no de capacidad.
+- Requiere un motor de inferencia específico (TRUSS, rama `q4lite`); llama.cpp estándar no puede leer los tensores de expertos.
+- Las superposiciones de 6,0 y 8,0 bpw necesitan el decodificador K5–K8, que no está en la rama pública de TRUSS; esos ficheros no cargan con la compilación actual.
+- La cuantización introduce degradación: el KL medio de 4,0 bpw es 0,0303 y el top-1 95,74 %; el 90–99 % del KL restante se debe a inversiones de enrutamiento top-8 de 256 cerca de empates, por lo que la calidad mejora lentamente al subir el régimen de bits.
+- Las métricas de calidad se midieron solo sobre tokens de código; no hay datos sobre otros dominios.
+- El recuento de parámetros es ambiguo: la model card declara 56.000 millones (incluyendo tabla PLE) mientras que los safetensors del repo indican 4.105.236.480.
+- No hay información sobre sesgos, riesgo de alucinación ni limitaciones idiomáticas.
+- La licencia Apache 2.0 permite uso comercial, pero la dependencia de un motor no estándar y de parches no publicados condiciona el despliegue en producción.
+- El rendimiento reportado corresponde a una única RTX 3090; no hay datos de otras GPU ni de despliegues multi-GPU.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/lackonendes/PAW-56B-X3.1-GGUF
+- Modelo en Hugging Face: https://huggingface.co/lackonendes/PAW-56B-X3.1-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor TRUSS: https://github.com/irawanw/truss (rama `q4lite`)
-- Demo pagoda garden (100k voxels): https://huggingface.co/lackonendes/PAW-56B-X3.1-GGUF/resolve/main/assets/pagoda_100k.webm
-- Demo Eiffel garden (200k voxels): https://huggingface.co/lackonendes/PAW-56B-X3.1-GGUF/resolve/main/assets/eiffel_200k.mp4
-- Guia de serving: SERVING.md en el repositorio
-- Codec EXL3 (exllamav3): no disponible como enlace directo en la informacion proporcionada
+- Motor TRUSS: https://github.com/irawanw/truss
+- Demo pagoda garden: https://huggingface.co/lackonendes/PAW-56B-X3.1-GGUF/resolve/main/assets/pagoda_100k.webm
+- Demo Eiffel garden: https://huggingface.co/lackonendes/PAW-56B-X3.1-GGUF/resolve/main/assets/eiffel_200k.mp4

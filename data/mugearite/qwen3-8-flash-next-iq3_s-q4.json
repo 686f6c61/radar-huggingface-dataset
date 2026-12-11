@@ -42,26 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Norfolk Weather Forecast for the next 14 Days | Netweather",
-      "url": "https://www.netweather.tv/weather-forecasts/uk/14-day/21274~Norfolk",
-      "snippet": "The latest hour-by-hour weather forecast for Norfolk today, and over the next 14 days. Includes pollen count and UV index."
-    },
-    {
-      "title": "Irish Sea Weather Forecast for the next 14 Days | Netweather",
-      "url": "https://www.netweather.tv/weather-forecasts/uk/14-day/15349~Irish%20Sea",
-      "snippet": "The latest hour-by-hour weather forecast for Irish Sea today, and over the next 14 days. Includes pollen count and UV index."
-    },
-    {
-      "title": "Northumberland Weather Forecast for the next 14 Days | Netweather",
-      "url": "https://www.netweather.tv/weather-forecasts/uk/14-day/21534~Northumberland",
-      "snippet": "The latest hour-by-hour weather forecast for Northumberland today, and over the next 14 days. Includes pollen count and UV index."
-    },
-    {
-      "title": "Brighton and Hove Weather Forecast for the next 14 Days | Netweather",
-      "url": "https://www.netweather.tv/weather-forecasts/uk/14-day/35876~Brighton%20and%20Hove",
-      "snippet": "The latest hour-by-hour weather forecast for Brighton and Hove today, and over the next 14 days. Includes pollen count and UV index."
-    }
-  ]
+  "sources": []
 }

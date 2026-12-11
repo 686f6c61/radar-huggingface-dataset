@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "Rockerleo/partial-credit-c6-fact-checks",
+  "slug": "rockerleo-partial-credit-c6-fact-checks",
+  "author": "Rockerleo",
+  "url": "https://huggingface.co/Rockerleo/partial-credit-c6-fact-checks",
+  "created_at": "2026-12-11T12:23:19.000Z",
+  "updated_at": "2026-12-11T15:17:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "halo-competition",
+    "fact-verification",
+    "attribution",
+    "wice",
+    "conversational",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:finetune:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 8056404730,
+  "storage_human": "8.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Chocolat de luxe en ligne | Le Chocolat Alain Ducasse",
+      "url": "https://www.lechocolat-alainducasse.com/fr/",
+      "snippet": "Commandez en ligne le chocolat haut de gamme Alain Ducasse confectionné dans la manufacture à Paris : Ganaches origines, …"
+    },
+    {
+      "title": "Luxury French Chocolate online shop | Le Chocolat Alain Ducasse",
+      "url": "https://www.lechocolat-alainducasse.com/en/",
+      "snippet": "Order online the high-end Alain Ducasse chocolate fabricated in the manufacture in Paris: Single-origin ganaches, flavoured …"
+    },
+    {
+      "title": "Le Chocolat Alain Ducasse, Manufacture à Paris",
+      "url": "https://www.ducasse-paris.com/nos-adresses/le-chocolat-alain-ducasse-manufacture-a-paris/",
+      "snippet": "Au fond de la petite cour pavée du 40 rue de la Roquette, nous pénétrons dans un lieu singulier : la Manufacture de chocolat Alain …"
+    },
+    {
+      "title": "Alain Ducasse Chocolat - livraison et boutique - Galeries Lafayette",
+      "url": "https://gourmet.galerieslafayette.com/m/le-chocolat-alain-ducasse/",
+      "snippet": "Découvrez et commandez en ligne ces chocolats exceptionnels, fabriqués dans la Manufacture au cœur de Paris. Optez pour une …"
+    },
+    {
+      "title": "Le Chocolat Alain Ducasse, Manufacture à Paris",
+      "url": "https://www.ducasse-paris.com/en/addresses/le-chocolat-alain-ducasse-manufacture-a-paris/",
+      "snippet": "La Manufacture de Chocolat makes the conscious choice of contemporary craftsmanship while respecting tradition. In Paris, our …"
+    }
+  ]
+}

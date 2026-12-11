@@ -2,78 +2,90 @@
 
 ## Resumen
 
-Huihui-Inkling-2-Mini-abliterated-oQ4e-mtp es una variante derivada del modelo Huihui-Inkling-2-Mini, publicada por el usuario youtonghy en Hugging Face bajo licencia Apache 2.0. La nomenclatura del identificador indica tres modificaciones sobre el modelo base: un proceso de "abliteration" (eliminacion o atenuacion de las capas de rechazo alineadas), una cuantizacion etiquetada como "oQ4e" y la inclusion de "mtp", que en la practica habitual de la comunidad corresponde a multi-token prediction. El repositorio se creo y actualizo el 8 de diciembre de 2026.
+Huihui-Inkling-2-Mini-abliterated-oQ4e-mtp es una conversión cuantizada en formato MLX `oQ4e` (mixed-precision de 4 bits con asignación de bits guiada por datos) del modelo `huihui-ai/Huihui-Inkling-2-Mini-abliterated`, que a su vez es una versión "abliterated" del modelo multimodal `thinkingmachines/Inkling-2-Mini`. El modelo base es un transformer MoE disperso y "looped" de 26.400 millones de parámetros totales con aproximadamente 3.400 millones de parámetros activos por token, desarrollado por Thinking Machines Lab y publicado bajo licencia Apache 2.0. La conversión la firma el usuario `youtonghy` y está pensada específicamente para ejecutarse en Apple Silicon mediante el runtime oMLX.
 
-El modelo se distribuye como un artefacto derivado de un modelo "Mini" de la familia Inkling, de la que no se aportan detalles en la informacion disponible. La model card publicada es practicamente vacia: unicamente contiene la declaracion de licencia Apache 2.0, sin descripcion de arquitectura, datos de entrenamiento, capacidades o resultados de evaluacion. No se declaran idiomas soportados ni pipeline de uso.
+La pieza diferencial de esta conversión es que preserva intactos dos componentes que normalmente se degradan al cuantizar: el codificador visual BF16 (`vision_tower.*`) y el borrador especulativo nativo DSpark Multi-Token Prediction (`mtp.safetensors`), un drafter de 3 capas con `block_size=8` y `markov_rank=256`. La cuantización se aplica solo al modelo de lenguaje, con asignación de precisión mixta (8 bits en embeddings, cabeza de salida y proyecciones de atención; 4 bits en los expertos enrutados). El resultado es un paquete de 16,9 GB con licencia Apache 2.0, orientado a inferencia local acelerada en Mac con memoria unificada.
 
-Por tanto, esta ficha solo puede documentar de forma fiable los metadatos del repositorio. Cualquier dato sobre parametros, contexto, rendimiento o comportamiento real del modelo debe considerarse no disponible y requeriria verificacion directa descargando los pesos y ejecutando evaluaciones propias.
+Es relevante ahora porque combina tres tendencias técnicas: cuantización de precisión mixta guiada por sensibilidad por capa, decodificación especulativa sin pérdida matemática y despliegue de modelos MoE multimodales en hardware de consumo Apple. No obstante, la "abliteración" del checkpoint fuente reduce los rechazos de seguridad, lo que tiene implicaciones directas para su uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el sufijo "mtp" sugiere multi-token prediction, sin confirmar) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer MoE disperso y "looped" (`Inkling2LoopForConditionalGeneration`), 24 capas físicas con capas núcleo 6–17 repetidas 3 veces (48 visitas de capa por token), 128 expertos por capa con top-8 activos, torre de visión `inkling2_vision` |
+| Parametros totales | 26.388.646.400 (26,4 B) |
+| Parametros activos | ~3,4 B por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | cuantizacion etiquetada como "oQ4e" (sin especificar esquema ni herramienta) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | MLX `oQ4e` mixed-precision (nominal ~4,74 bpw / efectivo ~4,779 bpw en el LM), `group_size=64`, escalas en BF16; expertos enrutados en NVFP4 nativo (`group_size=16`) en capas 0–19 y Affine 4-bit en capas 20–23; visión y MTP en BF16 sin cuantizar |
+| Idiomas soportados | no disponible (el corpus de calibración es `oqe_code_multilingual`, pero no se declara lista de idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (MLX), con `mtp.safetensors` separado; repo de 16,9 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El identificador incluye el sufijo "mtp", que en la comunidad de modelos abiertos se asocia habitualmente a multi-token prediction, una tecnica de entrenamiento que predice varios tokens futuros por paso para mejorar la eficiencia de muestreo y la calidad en decodificacion especulativa, pero no hay confirmacion de que se aplique aqui.
+El modelo base es un transformer de mezcla de expertos con una innovación estructural: el "looping". De las 24 capas físicas, las capas núcleo 6 a 17 se recorren tres veces por token, lo que da 48 visitas de capa efectivas con solo 24 conjuntos de pesos. Cada capa enruta a 128 expertos con top-8 activo, lo que explica la relación entre 26,4 B parámetros totales y ~3,4 B activos. El modelo es multimodal (pipeline `image-text-to-text`) gracias a la torre de visión `inkling2_vision`, y se acompaña de un borrador especulativo nativo DSpark MTP: una red RNN-Markov de 3 capas con `block_size=8`, `markov_rank=256` y `target_layer_ids=[5, 23, 41, 48]`.
 
-Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni el procedimiento exacto de abliteration aplicado sobre el modelo base. La etiqueta "oQ4e" sugiere una cuantizacion de 4 bits con algun esquema de escalado optimizado, pero se desconoce la herramienta de cuantizacion y el formato de salida.
+Sobre el entrenamiento original del modelo base no se ofrece información en la documentación disponible (número de tokens, composición del dataset, uso de RLHF/DPO). Lo que sí se detalla es el proceso de la versión abliterated: `huihui-ai` modificó únicamente los pesos no-expertos de las capas 8 a 12, dejando intactos los expertos enrutados del MoE para preservar la geometría de estados ocultos y vocabulario, y manteniendo la compatibilidad con el drafter DSpark nativo. La conversión a `oQ4e` se hizo con oMLX v0.8.5 (`omlx.oq.quantize_oq_streaming`) y calibración con el corpus `oqe_code_multilingual` (`seq_length=512`, `micro_batch_size=4`), escalada a 388 muestras y 4.656 pasadas de capa para alcanzar el 100% de cobertura de expertos enrutados (1024/1024, con percentil 5 de activación en 3.165,4). Se recogieron y aplicaron las 65/65 entradas de imatrix.
 
 ## Capacidades
 
-- Generacion de texto: presumiblemente heredada del modelo base Huihui-Inkling-2-Mini, sin verificacion publicada.
-- Razonamiento y codigo: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Efecto de la abliteration: se espera una reduccion de las respuestas de rechazo, aunque no se documenta el metodo ni su alcance.
+- Generación de texto y conversación multi-turno (pipeline declarado `conversational`).
+- Comprensión de imagen y texto combinados (`image-text-to-text`), con codificador visual BF16 sin degradar.
+- Razonamiento y generación de código: el corpus de calibración es específicamente de código multilingüe.
+- Decodificación especulativa acelerada mediante el drafter DSpark MTP incluido, matemáticamente sin pérdida respecto a la salida del modelo objetivo.
+- Capacidades multilingües: no declaradas explícitamente; el corpus de calibración sugiere cobertura de código en varios lenguajes, pero no se especifica la lista de idiomas naturales.
+- Modo "sin censura" heredado de la abliteración: el modelo tiende a no rechazar peticiones que el modelo original rechazaría.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como la abliteration afecta a la tasa de rechazos y a la calidad general, comparando sus salidas con las del modelo base original.
-- Evaluacion de cuantizacion: al ser una variante cuantizada en 4 bits, sirve para medir la perdida de calidad frente a los pesos completos en tareas de generacion y razonamiento.
-- Pruebas de decodificacion especulativa: si el sufijo "mtp" implica multi-token prediction, puede emplearse para validar tecnicas de decodificacion acelerada en entornos de investigacion.
-- Experimentacion en local: una cuantizacion de 4 bits de un modelo "Mini" es candidata a ejecutarse en GPU de consumo, aunque el requisito exacto de VRAM no esta documentado.
-- Generacion de texto sin filtros en entornos controlados: util para estudiar el comportamiento del modelo en dominios donde las capas de rechazo interfieren con la evaluacion, siempre con supervision humana.
-- Reproduccion de pipelines de derivacion de modelos: sirve como ejemplo de cadena base, abliteration, cuantizacion y modificacion de prediccion multi-token para quienes documentan procesos similares.
+- Inferencia local multimodal en Mac: el paquete está diseñado para Apple Silicon con memoria unificada (probado en un M5 Pro de 64 GB). Se usaría con oMLX para consultas imagen-texto sin enviar datos a la nube, algo relevante para flujos con material sensible.
+- Asistencia de código en local: dado que el corpus de calibración es de código multilingüe y el modelo conserva embeddings y cabecera en 8 bits, es adecuado para autocompletado y explicación de código en un portátil o estación Mac, sin depender de API externa.
+- Prototipado de agentes con decodificación rápida: el drafter DSpark permite generar bloques de tokens especulativos y verificarlos en paralelo, lo que reduce la latencia en bucles de agente donde se encadenan muchas llamadas cortas.
+- Investigación sobre cuantización: el repo documenta con detalle la asignación de bits por componente y la sensibilidad por capa, por lo que sirve como caso de estudio reproducible para quien investigue mixed-precision en MoE.
+- Procesamiento de documentos con imagen: al conservar la torre de visión en BF16, es apto para tareas de extracción de información de capturas, formularios o diagramas en un entorno controlado.
+- Evaluación de seguridad y red-teaming: su naturaleza abliterated lo convierte en una herramienta útil para estudiar cómo se comporta un modelo sin rechazos y para calibrar filtros externos, siempre en un entorno aislado.
+- Generación de contenido sin restricciones de estilo: para aplicaciones creativas donde el modelo base rechazaría peticiones legítimas por sobrerreacción de seguridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona pruebas locales en un Apple M5 Pro con 64 GB de memoria unificada, oMLX v0.8.5, `temperature=0.0` y `max_tokens=1024`, pero el dato de throughput queda truncado en el texto proporcionado, por lo que no se puede citar una cifra fiable.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del tamano del modelo base, que no se especifica.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; una cuantizacion de 4 bits de un modelo "Mini" podria caber en tarjetas de 8 a 24 GB, pero es una estimacion sin base documentada.
-- Opciones de despliegue: no disponible; el formato de pesos no se declara, por lo que no puede confirmarse compatibilidad con llama.cpp, Ollama, vLLM o TGI.
-- Latencia y throughput: no disponible.
+- Almacenamiento: el repo ocupa 16,9 GB; se necesita ese espacio libre más margen para la caché de MLX.
+- Memoria: el paquete está pensado para Apple Silicon con memoria unificada; la prueba documentada se hizo en un M5 Pro con 64 GB. No se especifica el mínimo, pero por el tamaño del repo y la naturaleza MoE conviene disponer de al menos 32 GB de memoria unificada.
+- GPU: no aplica a CUDA; el formato es MLX y requiere Apple Silicon (series M). No hay soporte declarado para A100, H100 ni RTX 4090 en este repo.
+- Despliegue: runtime oMLX (v0.8.5 o superior), que incluye el soporte `inkling2_loop` y DSpark Lightning MTP. No se declara compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles con cifras completas en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma familia, tamano o tarea, ni datos de rendimiento que permitan una comparacion rigurosa.
+| Modelo | Parámetros | Contexto | Licencia | Formato / runtime | Notas |
+|---|---|---|---|---|---|
+| Huihui-Inkling-2-Mini-abliterated-oQ4e-mtp | 26,4 B totales / ~3,4 B activos | no disponible | Apache 2.0 | MLX / oMLX | Cuantizado 4-bit mixto, visión y MTP en BF16, abliterated |
+| huihui-ai/Huihui-Inkling-2-Mini-abliterated | 26,4 B totales / ~3,4 B activos | no disponible | Apache 2.0 | safetensors (BF16) | Checkpoint fuente sin cuantizar, abliterated |
+| thinkingmachines/Inkling-2-Mini | 26,4 B totales / ~3,4 B activos | no disponible | Apache 2.0 | safetensors | Modelo original con salvaguardas intactas |
+
+No se dispone de datos de benchmarks para comparar el rendimiento relativo entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- La model card esta practicamente vacia: no hay informacion sobre arquitectura, entrenamiento, datos ni evaluacion.
-- La abliteration elimina o atenua las capas de rechazo, lo que puede aumentar la probabilidad de generar contenido danino, sesgado o inapropiado; requiere filtros externos en produccion.
-- El riesgo de alucinacion es desconocido y no puede acotarse sin evaluaciones propias.
-- No se declaran idiomas soportados, por lo que el rendimiento en castellano es incierto.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento subyacentes podrian tener condiciones adicionales no reflejadas en este repositorio.
-- El repositorio no registra descargas ni likes, lo que impide inferir validacion por parte de la comunidad.
-- La cuantizacion en 4 bits puede degradar tareas sensibles a la precision numerica o al razonamiento largo.
-- No se debe asumir que el sufijo "mtp" implica una implementacion concreta sin verificar los archivos del repositorio.
+- La abliteración reduce los rechazos de seguridad del modelo original; puede generar contenido sensible, ofensivo o inseguro. La propia model card lo advierte explícitamente.
+- La abliteración se aplicó solo a los pesos no-expertos de las capas 8 a 12; el efecto sobre el comportamiento de seguridad puede ser parcial e impredecible según la consulta.
+- Riesgo de alucinación: no cuantificado en la información disponible, pero es un riesgo inherente a los modelos generativos y no hay evaluación publicada.
+- Solo funciona en Apple Silicon con MLX y oMLX; no es portable a CUDA ni a otros runtimes sin reconversión.
+- La cuantización 4-bit de los expertos en capas 20–23 (convertidos desde BF16) puede introducir una pérdida de calidad mayor que en las capas 0–19, que conservan los pesos NVFP4 nativos.
+- No se declara la lista de idiomas soportados ni la longitud de contexto, lo que impide garantizar su comportamiento en casos de contexto largo o lenguas distintas del inglés.
+- La licencia Apache 2.0 permite uso comercial, pero el uso de un modelo abliterated en producción conlleva responsabilidad legal y reputacional sobre el contenido generado.
+- El número de descargas (74) y la ausencia de likes sugieren una adopción muy limitada; no hay validación comunitaria extensa del comportamiento del modelo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/youtonghy/Huihui-Inkling-2-Mini-abliterated-oQ4e-mtp
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Repositorio Hugging Face: https://huggingface.co/youtonghy/Huihui-Inkling-2-Mini-abliterated-oQ4e-mtp
+- Modelo base abliterated: https://huggingface.co/huihui-ai/Huihui-Inkling-2-Mini-abliterated
+- Modelo fundacional original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Runtime oMLX: https://github.com/jundot/omlx
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

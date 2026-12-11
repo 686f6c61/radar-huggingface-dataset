@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "Miwa-Keita/zenz-v3.2-xsmall",
+  "slug": "miwa-keita-zenz-v3-2-xsmall",
+  "author": "Miwa-Keita",
+  "url": "https://huggingface.co/Miwa-Keita/zenz-v3.2-xsmall",
+  "created_at": "2026-12-11T14:45:13.000Z",
+  "updated_at": "2026-12-11T14:47:34.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gpt2",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 22511616,
+  "parameters_human": "22.5M",
+  "storage_bytes": 45030848,
+  "storage_human": "45 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

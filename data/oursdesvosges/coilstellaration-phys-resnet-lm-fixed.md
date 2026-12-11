@@ -2,110 +2,102 @@
 
 ## Resumen
 
-PhysResNet-LM v2.1 (Fixed-Shape) es un modelo de inferencia en ONNX desarrollado por el usuario Oursdesvosges para el benchmark CoilStellaration de Proxima Fusion, centrado en el diseno de bobinas para reactores de fusion de tipo stellarator. El modelo resuelve el problema inverso de generar geometrias de bobinas y corrientes a partir de una frontera de plasma dada y unos requisitos de metrica, combinando una red ResNet condicionada por FiLM con un solver analitico de Gauss-Newton / Levenberg-Marquardt embebido directamente en el grafo ONNX.
+PhysResNet-LM v5 (Fixed-Shape) es un modelo de optimización física para el diseno de bobinas de reactores de fusión tipo stellarator, desarrollado por el usuario Oursdesvosges para el benchmark CoilStellaration de Proxima Fusion. No es un modelo de lenguaje en el sentido convencional pese a su nombre: es una red neuronal physics-informed que combina un ResNet condicionado por FiLM con un solver de programación cuadrática secuencial (SQP) en punto flotante de doble precisión, empaquetado como un único fichero ONNX autocontenido de 33 MiB.
 
-La arquitectura no es un transformer de lenguaje, sino una ResNet fisicamente informada (physics-informed) que opera sobre una rejilla discreta de 44x44x192. El modelo selecciona entre una prediccion neuronal y una plantilla parametrica de filamentos conformes al plasma, y despues refina las bobinas y corrientes mediante jacobianos analiticos calculados con GEMM centrado de rango 6. El artefacto es un unico fichero `model.onnx` de 35,21 MiB (por debajo del limite de 50 MiB del benchmark), con opset 17 y ejecucion en CPU mediante `CPUExecutionProvider`.
+El modelo resuelve el problema inverso de generar geometrías de bobinas (coordenadas x, y, z y corrientes) que satisfagan simultáneamente restricciones de campo magnético, curvatura, separación entre bobinas y distancia al plasma, dado un contorno de plasma y unos requisitos de métricas. Integra un atlas conforme de inicialización, un módulo de bypass planar de holgura y un mecanismo de reparación basado en Dual-FISTA con equilibrado de filas para proyectar soluciones infactibles hacia la región factible.
 
-Su relevancia radica en que obtiene una puntuacion global de 0,9773 en el split oficial de evaluacion del benchmark, con un 87,15% de factibilidad estricta, ejecutandose exclusivamente en CPU. Esto lo posiciona como una solucion autocontenida y desplegable sin GPU para un problema de optimizacion fisica de alta dimensionalidad en el contexto de la fusion por confinamiento magnetico.
+Es relevante porque obtiene una puntuación media de 0,9915 sobre 2.771 casos del split de evaluación oficial, con un 95,78% de factibilidad estricta, ejecutándose en CPU convencional (8 vCPU) con latencias medianas de 968 ms en el estrato loose y hasta 14 s en los estratos tight. Todo el modelo cabe en un solo fichero ONNX de 33 MiB, sin ficheros de datos externos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | FiLM-conditioned physics ResNet + Dual-Init warm-start + solver ONNX Loop (Gauss-Newton / Levenberg-Marquardt) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo no generativo de texto; opera sobre rejilla 44x44x192) |
-| Tipos de cuantizacion | no disponible (artefacto ONNX float32; sin variantes cuantizadas publicadas) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | ResNet physics-informed condicionado por FiLM (3 CorrectorStage) + solver SQP Dual-FISTA en fp64, empaquetado como grafo ONNX con Loop |
+| Parámetros totales | no disponible (fichero ONNX de 33,00 MiB) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje; entradas tensoriales de contorno y métricas) |
+| Tipos de cuantización | no disponible (pesos en fp64 dentro del grafo ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no aplica (modelo numérico/físico, no lingüístico) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (opset 17, fichero unico `model.onnx`, sin sidecars `.data`) |
+| Formato de pesos | ONNX (opset 17, fichero único `phys_resnet_lm_fixed.onnx`, sin ficheros `.data` externos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia "FiLM-conditioned physics ResNet". La etapa E (`PhysResNet`, con `NFP = 3` y `N_c = 5`) decide entre la salida de la red (`x_net`) y una plantilla parametrica de filamentos conformes al plasma (`x_tmpl`) sobre una rejilla fisica discreta de 44x44x192. A continuacion, un modulo `LMRefinerModule` embebido en el grafo ONNX (con `Loop = 1` e `If = 27`) refina las bobinas y las corrientes mediante jacobianos analiticos de GEMM centrado de rango 6, con `K = 8`, `max_iters = 46`, `cg_iters = 24`, rejilla LM de 28x28x128, normalizacion de columnas de Marquardt (`col_eps = 1e-2`), `mu_min = 8e-4`, regularizacion a cero para modos `k >= 5` (`reg_to_zero = True`), una guarda de optimismo de salto de comprobacion de +0,25 y una puerta de salida temprana sobre la rejilla 44x44x192.
+La arquitectura se organiza en varias capas. En la base hay un `PhysResNet` condicionado por FiLM con tres `CorrectorStage` diferenciables, fusionado con un `ConformalAtlasInit` para el arranque en caliente. Sobre eso se apoya una capa `NeuralRegcoilLayer` en fp64 con tres multiplicadores lambda `[40, 40]`, un `PlanarFastBypassModule` de holgura analítica y un solver principal implementado como `Loop` ONNX con `K=9`, `max_iters=64`, factorización de Cholesky bloqueada en fp64 (`blocked_chol_fp64`), `lm_n_coil_pts=128`, `chk_res=48` y `chk_n_coil_pts=192`. Tras el bucle de Augmented Lagrangian se aplica una reparación SQP gated con Dual-FISTA (4 rondas, 24 iteraciones Nesterov FISTA en fp64) con equilibrado exacto de normas de fila y Jacobianos de conjunto activo Top-K puntuales sobre campo, curvatura, separación al plasma y segmentos tangentes de bobina.
 
-La disciplina de entrenamiento y ajuste se realizo estrictamente sobre `val_holdout_suite.pkl` (`N = 360` fronteras muestreadas de `split="train"`). Segun la model card, ningun dato de `split="eval"` se utilizo para entrenamiento ni para ajuste de hiperparametros. El dataset de referencia es `proxima-fusion/coilstellaration` (revision `f505cc890ff2f5cf24a6d68f4b5156d0a3fecb5c`, `bench_version=1.0`), asociado al paper arXiv:2611.12689. No se detalla en la informacion disponible el numero de tokens ni la composicion exacta del dataset de entrenamiento, dado que no es un modelo de lenguaje.
+El entrenamiento no está documentado en la información disponible (número de tokens, composición del dataset, uso de RLHF/DPO u otras técnicas). Lo que sí se especifica es la metodología de selección: el modelo se eligió estrictamente sobre `val_holdout_suite.pkl` (split de validación retenido, N=360, sin fuga del split de evaluación) como `v5w3_lmf_b2.onnx`, con una puntuación media de 0,9950 y un 97,50% de factibilidad estricta en ese conjunto. El dataset base es `proxima-fusion/coilstellaration` en la revisión `f505cc890ff2f5cf24a6d68f4b5156d0a3fecb5c`.
+
+Las innovaciones técnicas destacables incluyen: cuadratura de superficie en 4 fases con escalado por `N_c` y memoria de Jacobiano `MEMORY=3` en fp64; suelo absoluto de holgura (`abs_gap`); Hessiano look-ahead PSD desacoplado (`eps_h`); distancia bobina-bobina de segmentos tangentes 2D-BLAS con Jacobiano analítico por teorema de la envolvente; poda de simetría de imagen cercana con `NFP` dinámico y `NJ=3`; y bypass planar de círculo de holgura.
 
 ## Capacidades
 
-- Prediccion de geometrias de bobinas (`coil_x_n`, `coil_y_n`, `coil_z_n`) y corrientes (`currents`) a partir de una frontera de plasma (`boundary_r_cos`, `boundary_z_sin`) y unos requisitos de metrica (`requirement_metrics`).
-- Seleccion adaptativa entre prediccion neuronal y plantilla parametrica de filamentos conformes al plasma.
-- Refinamiento iterativo mediante solver analitico de Gauss-Newton / Levenberg-Marquardt embebido en ONNX.
-- Ejecucion exclusiva en CPU mediante `CPUExecutionProvider` (sin necesidad de GPU).
-- Soporte de configuracion de periodos de campo (`n_field_periods`) y bobinas por medio periodo (`n_coils_per_half_period`).
-- No soporta tool calling, function calling, agentes, razonamiento multi-step en lenguaje natural ni capacidades multilingues, al no ser un modelo de lenguaje.
-- No dispone de modo thinking, vision ni audio.
+- Generación de geometrías de bobinas para stellarators: produce coordenadas `coil_x_n`, `coil_y_n`, `coil_z_n` y corrientes `currents` a partir de un contorno de plasma y métricas de requisitos.
+- Satisfacción de restricciones físicas múltiples: campo magnético (`v_B`), curvatura (`v_kappa`), separación bobina-plasma (`v_cp`) y separación bobina-bobina (`v_cc`), con cumplimiento por restricción superior al 97,8% en el split de evaluación.
+- Optimización con Augmented Lagrangian en fp64: el solver interno resuelve el problema de minimización con restricciones mediante AL y reparación SQP.
+- Reparación de factibilidad: el módulo Dual-FISTA proyecta soluciones infactibles hacia la región factible mediante minimización de desplazamiento con restricciones lineales.
+- Inferencia en CPU: el grafo ONNX está diseñado para ejecutarse con `CPUExecutionProvider`, sin necesidad de GPU.
+- Compatibilidad con el runner ONNX del leaderboard de `proxima-fusion/coilstellaration`: las entradas y salidas coinciden con la interfaz oficial.
+- No soporta tool calling, agentes, razonamiento multi-paso lingüístico ni capacidades multilingües; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Diseno de bobinas para stellarators: el modelo genera geometrias de bobinas y corrientes a partir de una frontera de plasma y requisitos de metrica, lo que permite explorar configuraciones de campo magnetico sin resolver manualmente el problema inverso.
-- Optimizacion de factibilidad en pipelines de diseno: con un 87,15% de factibilidad estricta en el split oficial, puede integrarse como etapa de generacion inicial en flujos de optimizacion de reactores de fusion.
-- Evaluacion comparativa de benchmarks: sirve como submission de referencia en el benchmark CoilStellaration (`fixed_shape`), permitiendo comparar metodos de diseno de bobinas bajo una misma metrica.
-- Despliegue en entornos sin GPU: al ejecutarse con ONNX Runtime en CPU (latencia media de 1900,6 ms en 8 vCPU), es adecuado para servidores sin aceleradores o para prototipado en estaciones de trabajo.
-- Generacion de warm-starts para solvers externos: la salida del modelo puede usarse como punto de partida para optimizadores fisicos mas costosos, reduciendo el numero de iteraciones necesarias.
-- Investigacion en metodos physics-informed: la combinacion de ResNet condicionada por FiLM con jacobianos analiticos embebidos sirve como referencia reproducible para investigacion en aprendizaje fisicamente informado aplicado a fusion.
-- Validacion de plantillas parametricas: la seleccion entre `x_net` y `x_tmpl` permite estudiar cuando una plantilla fisica supera a la prediccion neuronal en distintos estratos de dificultad (`loose`, `medium`, `tight`).
+- Optimización de bobinas en diseno de stellarators: dado un contorno de plasma y unos requisitos de métricas, el modelo genera una configuración de bobinas factible que puede integrarse en un pipeline de diseno conceptual para evaluar rápidamente variantes geométricas.
+- Evaluación de factibilidad en producción de diseno: el modelo puede ejecutarse sobre lotes de contornos para filtrar configuraciones que no cumplen las restricciones físicas antes de pasar a simulaciones de mayor fidelidad, gracias a su factibilidad estricta del 95,78%.
+- Benchmarking reproducible: al ser un fichero ONNX único de 33 MiB compatible con el runner oficial, sirve como referencia reproducible en comparaciones de algoritmos de optimización de bobinas.
+- Prototipado en CPU sin GPU: equipos sin acceso a aceleradores pueden ejecutar el modelo en 8 vCPU con latencias medianas por debajo de 1 s en el estrato loose, lo que permite iterar en estaciones de trabajo convencionales.
+- Investigación en optimización con restricciones: la combinación de AL, SQP y Dual-FISTA con equilibrado de filas es reutilizable como referencia para problemas de optimización física con restricciones no lineales.
+- Integración en pipelines de CI/CD de investigación: el modelo puede ejecutarse como paso de verificación automática en repositorios de diseno de reactores, validando que las geometrías generadas cumplen las tolerancias (`<= 1e-3`) antes de fusionar cambios.
+- Educación y divulgación: el modelo permite demostrar en un entorno controlado cómo un solver physics-informed resuelve un problema inverso de diseno de bobinas con restricciones reales.
 
 ## Benchmarks y rendimiento
 
-Resultados oficiales en `split="eval"` (`bench_version=1.0`, `overall_score=0.9773`):
+Resultados oficiales del split `eval` (`bench_version=1.0`, `overall_score=0.9915`):
 
-| Track / Estrato | N | Puntuacion media | Mediana | p10 | Factibilidad >= 0.9 | Factibilidad estricta |
-|---|---:|---:|---:|---:|---:|---:|
-| `fixed_shape` | 2.771 | 0,9773 | 1,0000 | 0,9737 | 94,37% | 87,15% |
-| `fixed_shape/loose` | 1.026 | 0,9814 | 1,0000 | 1,0000 | 96,39% | 95,91% |
-| `fixed_shape/medium` | 861 | 0,9727 | 1,0000 | 0,9550 | 93,50% | 83,39% |
-| `fixed_shape/tight` | 884 | 0,9770 | 1,0000 | 0,9337 | 92,87% | 80,66% |
+| Track / estrato | N | Puntuación media | Mediana | p10 | Factibilidad >= 0.9 | Factibilidad estricta | Latencia 8 vCPU / shard |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `fixed_shape` | 2.771 | 0,9915 | 1,0000 | 1,0000 | 98,16% | 95,78% | 1740,3 ms (mediana 968,4 ms) |
+| `fixed_shape/loose` | 1.026 | 0,9991 | 1,0000 | 1,0000 | 99,71% | 99,42% | 2400,1 ms (shard) |
+| `fixed_shape/medium` | 861 | 0,9850 | 1,0000 | 1,0000 | 97,10% | 93,26% | 13095,9 ms (shard) |
+| `fixed_shape/tight` | 884 | 0,9889 | 1,0000 | 1,0000 | 97,40% | 94,00% | 14035,1 ms (shard) |
 
-Holdout de validacion (`split="train"`, `N = 360`):
+Cumplimiento por restricción (`<= 1e-3`, N=2.771): `v_cc` 99,21%, `v_cp` 97,87%, `v_kappa` 97,98%, `v_B` 98,38%, con 0 casos fallidos.
 
-| Track | N | Puntuacion media | p10 | Factibilidad >= 0.9 | Factibilidad estricta |
-|---|---:|---:|---:|---:|---:|
-| `fixed_shape` | 360 | 0,9801 | 0,9845 | 94,72% | 88,33% |
+Validación retenida sin fuga (`val_holdout_suite.pkl`):
 
-Latencia en 8 vCPU con ONNX Runtime (`CPUExecutionProvider`, `intra_op=8`, `N = 200`):
+| Track | N | Puntuación media | Factibilidad estricta |
+|---|---:|---:|---:|
+| `fixed_shape` | 360 | 0,9950 | 97,50% |
 
-| Metrica | Valor |
-|---|---|
-| Media | 1900,6 ms |
-| Mediana | 1206,8 ms |
-| p90 | 6522,3 ms |
-| Maximo | 6985,2 ms |
+No se han publicado resultados de benchmarks de modelos de lenguaje (MMLU, HumanEval, GSM8K) porque el modelo no es de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo se ejecuta en CPU mediante `CPUExecutionProvider`.
-- GPU recomendadas: no aplica (el artefacto esta disenado para CPU). No se documenta soporte de `CUDAExecutionProvider`.
-- Cabe en GPU consumer: no aplica; no requiere GPU.
-- Opciones de despliegue: ONNX Runtime (probado con `CPUExecutionProvider`, `intra_op=8`). No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI (no aplicables).
-- Latencia y throughput: media de 1900,6 ms, mediana de 1206,8 ms, p90 de 6522,3 ms y maximo de 6985,2 ms en una asignacion de 8 vCPU inactivas, medidas separadas del array de scoring Slurm de 384 workers.
-- Tamano del artefacto: 35,21 MiB (por debajo del limite de 50 MiB del benchmark), fichero unico sin sidecars `.data`.
+- VRAM: no aplica; el modelo está diseñado para ejecutarse en CPU con `CPUExecutionProvider`. El fichero ONNX ocupa 33,00 MiB, por lo que la memoria RAM necesaria es reducida (del orden de cientos de MiB incluyendo buffers del solver).
+- GPU recomendadas: no se documentan; el modelo está optimizado para CPU. Podría ejecutarse en GPU vía ONNX Runtime con `CUDAExecutionProvider`, pero no se proporcionan datos de rendimiento en ese modo.
+- CPU: el benchmark oficial usa 8 vCPU; latencias medianas de 968,4 ms en el estrato loose y hasta 14 s en los estratos tight.
+- Cabe en cualquier equipo consumer: no requiere GPU dedicada.
+- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider), compatible con el runner ONNX del leaderboard de `proxima-fusion/coilstellaration`.
+- Latencia y throughput: 1740,3 ms de media por shard en `fixed_shape` (mediana 968,4 ms); 2400,1 ms en loose, 13095,9 ms en medium y 14035,1 ms en tight.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre otros modelos comparables en la informacion proporcionada. El benchmark CoilStellaration define un track `fixed_shape` con una metrica comun, pero no se incluyen resultados de otras submissions en la documentacion disponible.
-
-| Modelo | Parametros | Contexto | Puntuacion `fixed_shape` | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PhysResNet-LM v2.1 (Fixed-Shape) | no disponible | no aplica | 0,9773 | Apache 2.0 | ONNX en Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se han identificado en la información proporcionada otros modelos comparables de la misma categoría (optimización de bobinas de stellarators con solver physics-informed empaquetado como ONNX) para establecer una comparación de parámetros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio especifico (diseno de bobinas para stellarators); no es un modelo de lenguaje ni un modelo generativo de proposito general.
-- La puntuacion se ha medido exclusivamente en el track `fixed_shape`; no se documentan resultados para otros tracks del benchmark.
-- El rendimiento depende del solver LM embebido y de hiperparametros fijados (`K = 8`, `max_iters = 46`, `mu_min = 8e-4`, etc.); cambios en la configuracion pueden alterar la factibilidad.
-- Latencia con alta variabilidad: la diferencia entre mediana (1206,8 ms) y p90 (6522,3 ms) es de mas de 5x, lo que puede afectar a despliegues con requisitos de latencia estricta.
-- No se documentan sesgos conocidos ni riesgo de alucinacion en el sentido de modelos de lenguaje; el riesgo principal es la generacion de geometrias de bobinas no factibles en estratos dificiles (factibilidad estricta del 80,66% en `tight`).
-- No se documentan limitaciones de idioma ni de contexto (no aplicables).
-- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantias; revisar los terminos del dataset `proxima-fusion/coilstellaration` para uso de datos derivados.
-- No se documenta soporte para GPU ni para otros execution providers de ONNX Runtime; el despliegue esta limitado a CPU.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que limita la validacion independiente por parte de la comunidad.
+- El modelo está especializado exclusivamente en el benchmark CoilStellaration y en el track `fixed_shape`; no es generalizable a otros problemas de optimización sin reentrenamiento.
+- No es un modelo de lenguaje: no soporta generación de texto, código, matemáticas simbólicas ni razonamiento lingüístico.
+- El rendimiento depende del estrato: la factibilidad estricta cae al 93,26% en medium y al 94,00% en tight, frente al 99,42% en loose.
+- Las latencias en los estratos medium y tight (13-14 s por shard en 8 vCPU) pueden ser prohibitivas para aplicaciones interactivas.
+- La información de entrenamiento (datos, número de ejemplos, metodología) no está documentada, lo que dificulta evaluar sesgos o generalización fuera del benchmark.
+- Aunque la licencia es Apache 2.0, el uso comercial requiere verificar la compatibilidad con la licencia del dataset `proxima-fusion/coilstellaration` y con las condiciones del benchmark.
+- El modelo se seleccionó sobre un conjunto de validación retenido de 360 casos; el rendimiento en distribuciones de plasma fuera de ese conjunto no está garantizado.
+- No se documentan sesgos físicos conocidos ni riesgos de alucinación en el sentido habitual, pero el solver puede devolver soluciones infactibles en casos límite (4,22% de casos no estrictamente factibles en `fixed_shape`).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Oursdesvosges/coilstellaration-phys-resnet-lm-fixed
-- Dataset CoilStellaration: https://huggingface.co/datasets/proxima-fusion/coilstellaration
-- Paper de referencia: arXiv:2611.12689 (https://arxiv.org/abs/2611.12689)
-- Proxima Fusion: https://huggingface.co/proxima-fusion
+- Dataset CoilStellaration de Proxima Fusion: https://huggingface.co/datasets/proxima-fusion/coilstellaration
+- Repositorio del benchmark CoilStellaration: no disponible en la información proporcionada
+- Paper o blog del modelo: no disponible en la información proporcionada
+- Demo o espacio interactivo: no disponible en la información proporcionada

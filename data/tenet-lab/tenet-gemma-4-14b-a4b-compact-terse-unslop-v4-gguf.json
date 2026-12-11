@@ -5,7 +5,7 @@
   "author": "tenet-lab",
   "url": "https://huggingface.co/tenet-lab/Tenet-Gemma-4-14B-A4B-Compact-Terse-Unslop-v4-GGUF",
   "created_at": "2026-12-07T20:12:15.000Z",
-  "updated_at": "2026-12-10T11:40:25.000Z",
+  "updated_at": "2026-12-11T10:38:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -52,7 +52,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 2026,
+  "downloads_30d": 3614,
   "trending_score": 0,
   "parameters": 15236790926,
   "parameters_human": "15.24B",

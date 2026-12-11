@@ -2,51 +2,54 @@
 
 ## Resumen
 
-Anima-Turbo-Diffusers es un paquete de pesos cuantizados del modelo de difusion texto-a-imagen Anima 1.0 Turbo, un modelo destilado de 2B parametros orientado a la generacion de ilustracion de estilo anime. El modelo original fue desarrollado por CalamitousFelicitousness y esta construido sobre la arquitectura Cosmos, combinando un denoiser de difusion con un text encoder Qwen3-0.6B y el VAE de Qwen-Image. Este repositorio, publicado por Rin247 bajo el paraguas de MECHA Forge, empaqueta los tres componentes (denoiser, text encoder y VAE) en un unico paquete listo para desplegar con la libreria `diffusers`.
+Anima-Turbo-Diffusers es un paquete de pesos cuantizados del modelo de difusion texto-a-imagen circlestone-labs/Anima (Anima 1.0 Turbo, pesos v1.1), un modelo destilado de 2.000 millones de parametros orientado a ilustracion y estetica anime. Lo publica el usuario Rin247 bajo el marco de trabajo que denomina MECHA Forge, que empaqueta en un unico repositorio los tres componentes necesarios para la inferencia: el denoiser, el codificador de texto y el VAE. El modelo base esta construido sobre la arquitectura Cosmos y emplea un codificador de texto Qwen3-0.6B junto con el VAE de Qwen-Image.
 
-La relevancia de este lanzamiento radica en su enfoque de cuantizacion weight-only en cuatro formatos (FP4, FP8, INT4 e INT8), lo que permite reducir el peso del modelo y facilitar su ejecucion en hardware mas modesto sin necesidad de reentrenar. Al estar destilado para muestreo de pocos pasos (8-12 pasos con CFG 1.0), esta pensado para generacion rapida con un estilo por defecto muy marcado, a costa de cierta diversidad creativa.
+La relevancia de esta publicacion es practica: ofrece el modelo en cuatro formatos de cuantizacion (FP4, FP8, INT4 e INT8) con todos los componentes incluidos, lo que simplifica el despliegue en entornos con memoria limitada y evita tener que localizar por separado el text encoder y el VAE. Al ser un modelo destilado para muestreo en pocos pasos (8-12 pasos con CFG 1.0), reduce de forma notable el coste computacional por imagen frente a modelos de difusion no destilados.
 
-El repositorio ocupa 10 GB e incluye los pesos en formato safetensors. No se dispone de informacion sobre licencia, idiomas soportados ni resultados de benchmarks publicados en la informacion proporcionada.
+Conviene senalar que el repositorio no incluye informacion sobre licencia, idiomas soportados ni resultados de benchmarks, y que en el momento de redactar esta ficha no registra descargas ni interacciones en Hugging Face. Se trata, por tanto, de una publicacion reciente y de nicho, cuyo interes principal reside en la cuantizacion y el empaquetado mas que en aportaciones arquitectonicas propias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusion (Cosmos-based) con denoiser, text encoder y VAE |
-| Parametros totales | 2B (denoiser) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP4, FP8, INT4, INT8 (weight-only) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Modelo de difusion texto-a-imagen basado en Cosmos (denoiser), con codificador de texto Qwen3-0.6B y VAE de Qwen-Image |
+| Parametros totales | 2.000 millones (denoiser, segun model card del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de difusion; no se especifica limite de tokens de prompt) |
+| Tipos de cuantizacion | FP4, FP8, INT4, INT8 (weight-only); VAE compartido: FP8 para FP4/FP8 e INT8 para INT4/INT8 |
+| Idiomas soportados | No disponible (el codificador de texto es Qwen3-0.6B, multilingue, pero no se declara soporte) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (libreria diffusers) |
+| Tamano del repositorio | 15,8 GB |
+| Pasos de muestreo recomendados | 8-12 |
+| CFG / guidance scale | 1.0 |
+| Resolucion | 512-1536 (pixeles totales) |
 
 ## Arquitectura y entrenamiento
 
-Anima 1.0 Turbo es un modelo de difusion texto-a-imagen destilado de 2B parametros basado en la arquitectura Cosmos. El pipeline combina tres componentes empaquetados conjuntamente: un denoiser de difusion, un text encoder Qwen3-0.6B para la codificacion de prompts y el VAE de Qwen-Image para la decodificacion latente a imagen. El proceso de destilacion permite el muestreo en pocos pasos (8-12) con guidance scale de 1.0, lo que reduce drasticamente el coste computacional por imagen en comparacion con modelos de difusion no destilados.
+El modelo base Anima 1.0 Turbo es un modelo de difusion de 2.000 millones de parametros construido sobre la arquitectura Cosmos. Se distribuye como un modelo destilado, es decir, entrenado para generar imagenes en muy pocos pasos de muestreo (la model card recomienda entre 8 y 12 pasos con CFG 1.0), lo que reduce drasticamente el numero de evaluaciones del denoiser por imagen en comparacion con un modelo de difusion convencional que requiere decenas de pasos. La model card indica que la version v1.1 de los pesos aporta mayor estabilidad y un estilo por defecto mas marcado, a costa de cierta perdida de diversidad en las salidas.
 
-La cuantizacion aplicada en este repositorio es weight-only, con cuatro variantes: FP4 (denoiser, text encoder y VAE en FP4/FP8), FP8 (todos los componentes en FP8), INT4 (denoiser y text encoder en INT4, VAE en INT8) e INT8 (todos en INT8). El VAE se comparte entre formatos: FP4 reutiliza el archivo FP8 e INT4 reutiliza el INT8. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La canalizacion completa combina tres componentes: el denoiser basado en Cosmos, un codificador de texto Qwen3-0.6B que transforma el prompt en embeddings y el VAE de Qwen-Image para decodificar el latente en imagen. Esta publicacion no aporta entrenamiento adicional: es una cuantizacion weight-only del modelo base, empaquetada en MECHA Forge con los tres componentes juntos. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen orientada a ilustracion de estilo anime y manga.
-- Generacion rapida mediante muestreo destilado de pocos pasos (8-12 pasos).
+- Generacion de imagenes texto-a-imagen con estetica anime e ilustracion, con un estilo por defecto fuerte.
+- Generacion en pocos pasos (8-12) gracias a la destilacion, con CFG 1.0.
 - Soporte de resoluciones variables en el rango de 512 a 1536 pixeles totales.
-- Estilo por defecto muy marcado (anime/ilustracion), con prompts de calidad tipo `masterpiece, best quality, score_7`.
-- Capacidad de generar escenas candidas (slice of life), fotografia de moda editorial y paisajes.
-- Soporte de tool calling / function calling: no disponible (no aplica a un modelo de difusion).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no aplica).
-- Capacidades multilingues: no disponible; el text encoder subyacente es Qwen3-0.6B, pero no se documenta el soporte idiomatico del pipeline.
+- Empaquetado de los tres componentes (denoiser, text encoder, VAE) en un unico repositorio para despliegue directo con diffusers.
+- Cuatro niveles de cuantizacion para adaptar el consumo de memoria al hardware disponible.
+- Capacidad multilingue potencial a traves del codificador Qwen3-0.6B, aunque no se declara soporte oficial de idiomas.
+- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada, audio ni modo thinking; es exclusivamente un modelo de generacion de imagen.
 
 ## Casos de uso
 
-- Generacion de ilustraciones para manga y webtoons: el modelo produce imagenes de personajes con estilo anime consistente en 8-12 pasos, adecuado para prototipado rapido de paneles y bocetos de personajes.
-- Creacion de arte conceptual para videojuegos: con resoluciones de hasta 1536 pixeles totales y un estilo ilustrado definido, sirve para generar concepts de personajes y entornos antes de pasar a produccion.
-- Generacion de portadas y material editorial: los prompts de estilo "fashion photography" y "magazine cover" permiten crear composiciones con tipografia y iluminacion cinematografica para maquetas de revistas.
-- Fondos y escenografia para animacion: la capacidad de generar paisajes (montanas, bosques, niebla) con estetica anime facilita la creacion de fondos para cortos animados.
-- Prototipado rapido en pipelines de diseno: al estar empaquetado para `diffusers` con cuantizaciones ligeras (FP4/INT8), se puede integrar en flujos de generacion por lotes en estaciones de trabajo con GPU de gama media.
-- Generacion de assets para redes sociales y contenido: la velocidad del muestreo destilado permite producir variaciones de una misma idea en segundos, util para pruebas A/B de creatividades.
-- Despliegue en entornos con VRAM limitada: las variantes FP4 e INT8 reducen el peso del denoiser y el text encoder, permitiendo ejecutar el pipeline en GPUs consumer con menos memoria que el modelo original en precision completa.
+- Generacion de ilustraciones para publicaciones y redes: con 8-12 pasos y CFG 1.0, el modelo produce imagenes de estilo anime de forma rapida, adecuado para iterar sobre prompts y generar variaciones en lote.
+- Prototipado de concept art: artistas y equipos de diseno pueden generar bocetos de personajes o escenarios (la model card incluye ejemplos de escenas de paisaje y retratos) antes de pasar a produccion manual.
+- Creacion de assets para videojuegos indie: el estilo anime consistente y el bajo coste por imagen permiten generar retratos de personajes, fondos o elementos de interfaz en volumen.
+- Despliegue en hardware de consumo: las variantes FP4 e INT4 reducen el peso del denoiser y permiten ejecutar el modelo en GPUs con memoria limitada, lo que facilita entornos de desarrollo locales.
+- Generacion de imagenes en pipelines automatizados: al estar empaquetado con diffusers y safetensors, se integra en scripts y servicios de generacion por lotes sin dependencias externas de componentes.
+- Experimentacion en investigacion sobre destilacion y cuantizacion: el repositorio ofrece cuatro formatos del mismo modelo, lo que permite comparar calidad y rendimiento entre FP4, FP8, INT4 e INT8 sobre una misma base.
+- Generacion de material editorial tematico: los ejemplos de la model card (estilo portada de revista de moda, escenas cotidianas) muestran su uso para ilustraciones con direccion de arte definida mediante prompts detallados.
 
 ## Benchmarks y rendimiento
 
@@ -54,34 +57,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio completo ocupa 10 GB, pero cada variante de cuantizacion se distribuye por separado; las variantes FP4 e INT8 reducen el peso respecto a FP8.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano del denoiser (2B) y el text encoder (0.6B), es plausible su ejecucion en GPUs consumer, pero no se confirma.
-- Cabe en GPU consumer: probable en las variantes cuantizadas (FP4, INT8), aunque no se documenta oficialmente.
-- Opciones de despliegue: libreria `diffusers` (pipeline `AnimaTextToImagePipeline`); no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI (no aplicables a difusion en la mayoria de casos).
-- Latencia y throughput estimados: no disponible; el muestreo de 8-12 pasos sugiere baja latencia relativa, pero no se aportan cifras.
+- VRAM estimada: no disponible de forma oficial. Como referencia orientativa, el repositorio completo ocupa 15,8 GB, pero el consumo real depende de la variante de cuantizacion cargada y del framework.
+- La variante FP4 (denoiser y text encoder en FP4, VAE en FP8) es la opcion de menor huella y la mas adecuada para GPUs con poca memoria; INT4 es la alternativa equivalente en enteros.
+- Las variantes FP8 e INT8 requieren mas memoria y estan pensadas para GPUs de gama alta o de centro de datos.
+- No se especifican GPUs recomendadas (A100, H100, RTX 4090, etc.) en la informacion disponible.
+- Opciones de despliegue: la libreria declarada es diffusers, por lo que el uso previsto es mediante ese ecosistema; no se confirma soporte de vLLM, llama.cpp u Ollama (no aplicables a un modelo de difusion en este formato).
+- Latencia y throughput: no disponibles. La recomendacion de 8-12 pasos con CFG 1.0 reduce el coste por imagen frente a modelos no destilados, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Anima-Turbo-Diffusers | 2B (denoiser) | no disponible | no disponible | Hugging Face (diffusers) |
-| Alternativas de difusion anime de 2B | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento ni de especificaciones completas de los modelos comparables en la informacion proporcionada, por lo que la comparacion se limita a los datos declarados del modelo base.
 
-No se dispone de informacion suficiente sobre modelos comparables de la misma categoria en la documentacion proporcionada para establecer una comparativa rigurosa con parametros, contexto, rendimiento y licencia.
+| Modelo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Anima-Turbo-Diffusers (esta ficha) | 2.000 M (denoiser) | 512-1536 pixeles totales | No disponible | Hugging Face (diffusers, safetensors) |
+| circlestone-labs/Anima (modelo base) | 2.000 M (denoiser) | No disponible | No disponible | Hugging Face |
+| Alternativas de difusion texto-a-imagen de tamano similar | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados, pero al ser un modelo entrenado para anime/ilustracion puede heredar sesgos estilisticos y de representacion del dataset de entrenamiento.
-- Riesgo de alucinacion: no aplica en el sentido textual, pero puede generar imagenes incoherentes o anatomicamente incorrectas, especialmente con prompts complejos o fuera de su dominio estilistico.
-- Limitaciones de contexto o idioma: no se documenta el soporte multilingue del text encoder Qwen3-0.6B en este pipeline; los prompts de ejemplo estan en ingles.
-- Restricciones de licencia: la licencia no esta disponible, lo que impide confirmar si se permite uso comercial. Es un riesgo critico para produccion.
-- Diversidad limitada: la model card del modelo original advierte de que el estilo por defecto es fuerte a costa de diversidad creativa.
-- Modelo destilado: el muestreo de pocos pasos con CFG 1.0 limita el control fino mediante guidance; ajustes fuera del rango recomendado pueden degradar la calidad.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de validacion por parte de la comunidad ni de resultados reproducibles.
-- Cuantizacion weight-only: puede introducir perdida de calidad respecto al modelo original en precision completa; no se documentan metricas de degradacion.
+- La model card advierte de que el estilo por defecto es fuerte y que la estabilidad de la version v1.1 se logra a costa de menor diversidad en las salidas.
+- No se declara licencia, lo que impide determinar si el uso comercial esta permitido; debe consultarse con el autor antes de cualquier despliegue en produccion.
+- No se declaran idiomas soportados; el comportamiento multilingue depende del codificador Qwen3-0.6B y no esta garantizado.
+- No hay informacion sobre sesgos del dataset de entrenamiento ni sobre filtros de seguridad o contenido.
+- Al ser un modelo de difusion, no genera texto ni razona; no debe evaluarse con metricas de LLM.
+- El repositorio no registra descargas ni interacciones, por lo que no existe validacion comunitaria del empaquetado ni de la calidad de las cuantizaciones.
+- La cuantizacion weight-only puede degradar la calidad de imagen respecto a los pesos originales; no se aportan comparaciones de fidelidad.
+- No se dispone de informacion sobre el proceso de cuantizacion (herramientas, calibracion, perdida medida).
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Rin247/Anima-Turbo-Diffusers
-- Modelo original: https://huggingface.co/CalamitousFelicitousness/Anima-1.0-Turbo-Diffusers
-- Paper, blog, repositorio o demo adicionales: no disponible en la informacion proporcionada.
+- Modelo base: https://huggingface.co/circlestone-labs/Anima

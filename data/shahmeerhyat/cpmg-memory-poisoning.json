@@ -49,16 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "4. AI Memory / Context Poisoning (Corruption) | Microsoft Learn",
-      "url": "https://learn.microsoft.com/en-us/security/zero-trust/catalog-ai-attack-techniques/ai-memory-context-poisoning",
-      "snippet": "Modern AI systems increasingly use persistent memory – long‑term context stores, grounding caches, user preference memories, vector databases, and conversation histories – to deliver more personalized, efficient, and agentic experiences. However, as soon as memory becomes part of the system’s decision‑making loop, it becomes a new, durable attack surface. Memory/Context Poisoning ..."
-    },
-    {
-      "title": "AI Agent Memory Poisoning: Attacks and Defences - nhimg.org",
-      "url": "https://nhimg.org/ai-agent-memory-poisoning-guide",
-      "snippet": "How AI agent memory poisoning works across assistant memory, project files, shared stores and RAG, with detection signals, hardening and rollback steps."
-    }
-  ]
+  "sources": []
 }

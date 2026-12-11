@@ -2,84 +2,85 @@
 
 ## Resumen
 
-deepseek-v4.1-flash-pmtp es un adaptador publicado por Polydim-Einsof (Ariel García Traba, POLYDIM-EINSOF Research Initiative) sobre el modelo base `deepseek-ai/DeepSeek-V4-1-Flash`, de la familia DeepSeek-MoE. El modelo se presenta como un adaptador basado en la variedad de Stiefel (Stiefel manifold), con una subespacio principal St(5120, 2048) sobre S^(2047) y un defecto de Stiefel de 4.09e-09 calculado en FP64 con aritmética de Neumaier. La licencia declarada es MIT.
+deepseek-v4.1-flash-pmtp es un artefacto publicado por el usuario Polydim-Einsof que se presenta explicitamente como un proyector de Stiefel continuo (Procrustes), no como un adaptador PEFT convencional. El autor indica en la model card que el repositorio no es cargable con `peft_loadable: false` y que contiene matrices de proyeccion isometrica de alta dimension (`pmtp_projection` y `stiefel_matrix`) asociadas a un protocolo propio denominado PMTP (Phantom Memory Transfer Protocol), descrito como un bus de telepatia de memoria compartida de copia cero.
 
-El repositorio tiene un tamaño de 0.0 GB, no registra descargas ni likes, y fue creado y actualizado el 10 de noviembre de 2026. La model card no incluye información sobre parámetros, longitud de contexto, datos de entrenamiento ni resultados de benchmarks. El pipeline no está disponible y los idiomas soportados no se especifican.
+El modelo base declarado es deepseek-ai/DeepSeek-V4.1-Flash, un modelo de DeepSeek sobre el que este artefacto aplicaria una alineacion geodesica entre representaciones latentes y nodos de computo. El repositorio ocupa 0,4 GB, lo que es coherente con un conjunto de matrices de proyeccion y no con pesos completos de un modelo de lenguaje. No se proporcionan parametros totales, longitud de contexto, idiomas ni datos de entrenamiento del modelo base en la informacion disponible.
 
-La relevancia del modelo radica en su enfoque matemático (adaptación sobre variedad de Stiefel con protocolo SLAB_ID y bus PmtpShmBus), orientado a razonamiento y generación de código en entornos de producción. No obstante, la ausencia de pesos verificables en el repositorio y de documentación técnica detallada limita su evaluación práctica.
+La relevancia de esta ficha es principalmente documental y de cautela: el artefacto emplea terminologia no estandar (telepatia de cero tokens, bus ALADIN:9999, retraccion polar de orden 4) y no aporta evidencias verificables de rendimiento, evaluacion ni reproducibilidad. Cualquier uso en produccion requeriria una validacion independiente del contenido del repositorio y de la licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (familia DeepSeek-MoE), adaptador sobre variedad de Stiefel St(5120, 2048) en S^(2047) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors |
+| Arquitectura | No disponible (artefacto de proyeccion Stiefel sobre el modelo base DeepSeek-V4.1-Flash; arquitectura del base no especificada) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el repositorio contiene matrices en safetensors; no se documentan cuantizaciones del base) |
+| Idiomas soportados | No disponible |
+| Licencia | other (sin terminos detallados en la informacion disponible) |
+| Formato de pesos | safetensors (`stiefel_matrix.safetensors`, tensor `pmtp_projection`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se describe como un adaptador POLYDIM/PMTP sobre el modelo base DeepSeek-V4-1-Flash. La arquitectura declarada se apoya en una subespacio principal de la variedad de Stiefel St(5120, 2048) sobre la esfera S^(2047), con un defecto de Stiefel de 4.09e-09 medido en FP64 con suma compensada de Neumaier. Se menciona soporte para instrucciones AVX2, un bus PmtpShmBus y un protocolo SLAB_ID denominado "Zero-Worm". También se citan 1.740 teoremas formales almacenados en una base de datos PostgreSQL 16 (`polydim_vec_db`).
+El artefacto se describe como un proyector de Procrustes sobre la variedad de Stiefel, con una invariante de manifold declarada ||W^T W - I_k||_F <= 1e-15 obtenida mediante retraccion polar de orden 4. En la prctica esto corresponde a matrices de proyeccion ortonormales de alta dimension que, segun el autor, alinearian representaciones latentes con nodos de computo mediante el protocolo PMTP sobre memoria compartida. El repositorio incluye ademas un paquete Python denominado `qlora_2027_core/`.
 
-No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado. Tampoco se detalla el proceso de adaptación sobre el modelo base ni las innovaciones de decodificación o atención. La información disponible es insuficiente para caracterizar el entrenamiento del modelo.
+No se documentan datos de entrenamiento, numero de tokens, composicion del dataset, ni procesos de RLHF, DPO o ajuste supervisado. Tampoco se especifica como se generaron las matrices de proyeccion ni que objective de alineacion se optimizo. La afirmacion de "telepatia de cero tokens" y el "bypass del colapso de tokens 1D" no vienen acompanadas de definiciones formales ni de referencias a literatura revisada por pares en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: la model card lo posiciona como un modelo MoE orientado a razonamiento de producción ("SOTA MoE Flash: Efficient Production Reasoning").
-- Generación de código: se declara explícitamente como modelo para generación de código en producción.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
+- Generacion de texto y conversacion: heredadas, en su caso, del modelo base DeepSeek-V4.1-Flash; no verificadas en este repositorio.
+- Alineacion de representaciones latentes: el autor declara alineacion geodesica entre espacios latentes mediante matrices de proyeccion ortonormales.
+- Protocolo PMTP: bus de memoria compartida de copia cero (ALADIN:9999) segun la model card; sin especificacion tecnica publica.
+- Tool calling y function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Generación de código en producción: el modelo se declara específicamente para generación de código, por lo que podría integrarse en pipelines de revisión o autocompletado, aunque no hay datos de rendimiento que lo respalden.
-- Razonamiento eficiente en entornos de producción: la etiqueta "Efficient Production Reasoning" sugiere su uso en tareas de razonamiento con requisitos de latencia, si bien no se aportan métricas.
-- Experimentación con adaptadores sobre variedades de Stiefel: investigadores interesados en técnicas de adaptación geométrica (POLYDIM/PMTP) pueden usar el repositorio como referencia metodológica.
-- Reproducción de los teoremas formales: los 1.740 teoremas almacenados en `polydim_vec_db` podrían servir como base para validación formal en investigación.
-- Despliegue con la etiqueta Ollama `deepseek-v4.1:flash`: la model card menciona esta etiqueta, lo que permitiría probar el modelo en entornos locales si los pesos estuvieran disponibles.
-- Evaluación comparativa de adaptadores: útil para comparar el enfoque de Stiefel frente a adaptadores convencionales (LoRA, etc.), siempre que se obtengan los pesos.
+- Auditoria de artefactos de terceros: inspeccionar el contenido de `stiefel_matrix.safetensors` y verificar la invariante de ortonormalidad declarada antes de cualquier integracion.
+- Investigacion sobre alineacion de subespacios: usar las matrices como material de estudio para experimentos de Procrustes y retraccion polar en variedades de Stiefel.
+- Reproduccion de experimentos de memoria compartida: evaluar el protocolo PMTP en un entorno aislado para contrastar las afirmaciones de copia cero.
+- Docencia sobre formatos de adaptadores: comparar este artefacto con un adaptador LoRA o un checkpoint completo para ilustrar diferencias de empaquetado y carga.
+- Pruebas de compatibilidad con el modelo base: comprobar si las matrices se pueden aplicar a DeepSeek-V4.1-Flash sin degradar la perplejidad en un conjunto de validacion propio.
+- Analisis de riesgos de cadena de suministro: revisar el paquete `qlora_2027_core/` en busca de dependencias, codigo de red o accesos a memoria compartida antes de ejecutarlo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio no contiene pesos y no se especifican parámetros).
+- VRAM para inferencia: no disponible; el repositorio pesa 0,4 GB, pero no se especifica el coste de ejecutar el modelo base.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la model card menciona la etiqueta Ollama `deepseek-v4.1:flash`; no se confirman vLLM, llama.cpp ni TGI.
-- Latencia y throughput estimados: no disponible.
+- Compatibilidad con GPU de consumo: no determinable sin especificaciones del modelo base.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; la carga se ilustra unicamente con `safetensors.torch.load_file`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| deepseek-v4.1-flash-pmtp | no disponible | no disponible | MIT | Repositorio vacío (0.0 GB) |
-| DeepSeek-V4-1-Flash (base) | no disponible | no disponible | no disponible | Referenciado como modelo base |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tipo de artefacto | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| deepseek-v4.1-flash-pmtp | Proyector Stiefel / PMTP | No disponible | No disponible | other | Hugging Face (0 descargas, 0 likes) |
+| Adaptador LoRA estandar | PEFT cargable | Depende del rango | Hereda del base | Segun autor | Amplia |
+| Checkpoint completo del base | Modelo completo | No disponible | No disponible | Segun DeepSeek | No disponible en la informacion |
 
-No se dispone de información suficiente para establecer una comparativa con alternativas concretas.
+No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene un tamaño de 0.0 GB, lo que sugiere que no contiene pesos del modelo; no es posible descargarlo ni ejecutarlo tal como está publicado.
-- No se han publicado datos de benchmarks, parámetros, contexto ni idiomas, lo que impide evaluar su rendimiento real.
-- La model card incluye terminología no estándar (PmtpShmBus, Zero-Worm SLAB_ID, polydim_vec_db) sin documentación técnica que la respalde.
-- Riesgo de alucinación: no evaluado por falta de datos.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto o idioma: no disponible.
-- Licencia MIT: permite uso comercial, pero al no haber pesos verificables, la aplicabilidad práctica es nula.
-- Cualquier uso en producción requeriría validación independiente y acceso a los pesos reales.
+- El autor declara explicitamente `peft_loadable: false`; no debe tratarse como un adaptador LoRA convencional.
+- Terminologia no estandar ("telepatia de cero tokens", "bus ALADIN:9999") sin especificacion formal ni validacion externa.
+- Ausencia total de datos de entrenamiento, evaluacion y benchmarks; no hay evidencia de mejora sobre el modelo base.
+- Licencia "other" sin terminos publicados: riesgo juridico para uso comercial hasta aclaracion.
+- Repositorio con cero descargas y cero likes; sin comunidad que haya validado el artefacto.
+- El paquete `qlora_2027_core/` no esta auditado; podria contener codigo con acceso a red o memoria compartida.
+- Riesgo de alucinacion y sesgos del modelo base no evaluados en esta configuracion.
+- No se documentan limitaciones de contexto ni de idioma.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Polydim-Einsof/deepseek-v4.1-flash-pmtp
-- DOI: https://doi.org/10.5281/zenodo.24013070
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4-1-Flash
+- Modelo base declarado: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+- Paper, blog, repositorio o demo del protocolo PMTP: no disponible

@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "Nexus-Labs/Nexus-v1.1-10M",
+  "slug": "nexus-labs-nexus-v1-1-10m",
+  "author": "Nexus-Labs",
+  "url": "https://huggingface.co/Nexus-Labs/Nexus-v1.1-10M",
+  "created_at": "2026-12-11T13:50:58.000Z",
+  "updated_at": "2026-12-11T13:51:11.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen2",
+    "text-generation",
+    "small-language-model",
+    "pretrained-from-scratch",
+    "en",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9971968,
+  "parameters_human": "10.0M",
+  "storage_bytes": 39900984,
+  "storage_human": "40 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Nexus Mods - Mods and Community",
+      "url": "https://www.nexusmods.com/",
+      "snippet": "Nexus Mods News Statistics Careers About us Premium features Discover All games All mods New mods Popular mods Trending …Read more"
+    },
+    {
+      "title": "Nexus – Magazine d’information indépendant",
+      "url": "https://www.nexus.fr/",
+      "snippet": "Nexus publie une information libre et documentée qui revisite les concepts établis en science, santé, énergie, conscience, exologie, …Read more"
+    },
+    {
+      "title": "Nexus — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Nexus",
+      "snippet": "Nexus, une revue publiée par l'Institut Nexus aux Pays-Bas, paraissant trois fois par an sous forme de livre (200 pages). Articles …Read more"
+    },
+    {
+      "title": "Mods - Nexus Mods",
+      "url": "https://www.nexusmods.com/mods",
+      "snippet": "Pick up and relocate fruit trees at any growth stage without starting over. Supports all four player-planted fruit tree types, preserves …Read more"
+    },
+    {
+      "title": "NEXUS/FRANCE - NEXUS / France",
+      "url": "https://www.nexus-france.fr/",
+      "snippet": "Pourquoi choisir NEXUS/FRANCE ? Des solutions e-santé éprouvées et un accompagnement expert pour obtenir des résultats …Read more"
+    }
+  ]
+}

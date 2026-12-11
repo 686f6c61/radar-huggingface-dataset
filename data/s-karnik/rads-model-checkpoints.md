@@ -2,47 +2,47 @@
 
 ## Resumen
 
-RADS (Reachability-Aware Diffusion Steering) es un conjunto de checkpoints asociado al articulo "Steering Away from Memorization: Reachability-Constrained Reinforcement Learning for Text-to-Image Diffusion", presentado en NeurIPS 2026 por investigadores de Stanford University y Yonsei University. El trabajo aborda el problema de la memorizacion en modelos de difusion texto-a-imagen, es decir, la tendencia de estos modelos a reproducir muestras de entrenamiento en lugar de generar contenido genuinamente nuevo.
+RADS (Reachability-Aware Diffusion Steering) es un conjunto de checkpoints de difusion texto-a-imagen desarrollado por Sathwik Karnik, Juyeop Kim, Sanmi Koyejo, Jong-Seok Lee y Somil Bansal, con afiliacion conjunta a Stanford University y Yonsei University. El modelo se presenta en el articulo "Steering Away from Memorization: Reachability-Constrained Reinforcement Learning for Text-to-Image Diffusion", aceptado en NeurIPS 2026 (arXiv:2603.00140).
 
-La propuesta tecnica combina aprendizaje por refuerzo con restricciones de alcanzabilidad (reachability) para guiar el proceso de difusion hacia regiones del espacio latente alejadas de las trayectorias memorizadas. El repositorio de Hugging Face contiene unicamente los pesos resultantes del entrenamiento (checkpoints), con un tamano total de 0,5 GB, lo que sugiere que se trata de adaptadores o pesos parciales mas que de un modelo completo desde cero.
+El objetivo del trabajo es mitigar la memorizacion en modelos de difusion texto-a-imagen mediante un esquema de aprendizaje por refuerzo con restricciones de alcanzabilidad (reachability). Es decir, se busca dirigir la generacion hacia regiones del espacio latente que evitan la reproduccion literal de imagenes de entrenamiento, reduciendo el riesgo de regurgitacion de contenido protegido o privado.
 
-Es relevante para investigadores interesados en mitigar la memorizacion y en el uso de RL para controlar modelos de difusion. No obstante, la model card es extremadamente escueta en cuanto a especificaciones tecnicas: no se declaran arquitectura base, parametros, licencia ni idiomas soportados.
+El repositorio tiene un tamano de 0,8 GB y se distribuye bajo licencia MIT con la libreria `diffusers`. La model card no especifica arquitectura base, numero de parametros, longitud de contexto textual ni idiomas soportados; solo se indica la tarea (text-to-image) y los enlaces a paper, codigo y pagina del proyecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusion texto-a-imagen; arquitectura base no especificada) |
+| Arquitectura | no disponible (checkpoints de difusion texto-a-imagen para `diffusers`; arquitectura base no especificada) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (repo de 0,5 GB; formato concreto no declarado) |
+| Licencia | MIT |
+| Formato de pesos | no disponible (repo compatible con `diffusers`, 0,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que RADS aplica aprendizaje por refuerzo con restricciones de alcanzabilidad sobre un modelo de difusion texto-a-imagen. El objetivo declarado es "steering away from memorization": desplazar las trayectorias de generacion fuera de regiones donde el modelo reproduce muestras del conjunto de entrenamiento. El metodo combina RL con un formalismo de reachability que acota las regiones del espacio de estados alcanzables durante el proceso de difusion.
+La informacion disponible indica que RADS aplica aprendizaje por refuerzo con restricciones de alcanzabilidad sobre un modelo de difusion texto-a-imagen, con el fin de alejar la generacion de regiones que reproducen ejemplos memorizados del conjunto de entrenamiento. El titulo del paper ("Steering Away from Memorization") y la descripcion de la model card confirman este enfoque de steering o guiado del proceso de difusion.
 
-No se especifican en la informacion proporcionada el modelo base sobre el que se aplica el steering, el volumen de datos de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas adicionales como RLHF o DPO. Tampoco se detalla el algoritmo de RL concreto ni los hiperparametros. El repositorio contiene unicamente checkpoints (0,5 GB), lo que sugiere pesos de adaptacion o del modulo de steering mas que un modelo de difusion completo.
+No se detallan en la informacion proporcionada el modelo base sobre el que se aplica el steering, el volumen de datos de entrenamiento, la composicion del dataset, ni los detalles del algoritmo de RL (funcion de recompensa, restricciones de alcanzabilidad concretas, uso de RLHF/DPO). Tampoco se especifican innovaciones adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de descripciones textuales (text-to-image), heredada del modelo de difusion subyacente.
-- Mitigacion de memorizacion: el steering por alcanzabilidad busca reducir la reproduccion de muestras de entrenamiento.
-- Control del proceso de generacion mediante RL con restricciones de reachability.
-- No se documentan capacidades de tool calling, agentes, vision inversa, audio ni modo de razonamiento explicito.
-- Capacidades multilingues: no disponibles.
+- Generacion de imagenes a partir de prompts de texto (pipeline `text-to-image`).
+- Mitigacion de memorizacion: el steering con restricciones de alcanzabilidad busca reducir la reproduccion literal de imagenes de entrenamiento.
+- Integracion con la libreria `diffusers`, lo que permite cargar los checkpoints en pipelines estandar de difusion.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre memorizacion en difusion: usar los checkpoints para reproducir los experimentos del paper y analizar como varia la tasa de memorizacion respecto al modelo base.
-- Generacion de imagenes con menor riesgo de fuga de datos de entrenamiento: en entornos donde reproducir contenido del dataset original plantea problemas de privacidad o derechos de autor.
-- Estudio de RL con restricciones de alcanzabilidad: emplear el codigo y los pesos como referencia para aplicar reachability a otros procesos generativos.
-- Evaluacion comparativa de metodos anti-memorizacion: contrastar RADS con tecnicas alternativas (regularizacion, deduplicacion de datos, unlearning) sobre el mismo modelo base.
-- Fine-tuning posterior: partir de los checkpoints como inicializacion para experimentos que requieran un modelo de difusion con menor tendencia a la copia literal.
-- Reproducibilidad academica: validar los resultados del articulo NeurIPS 2026 con los pesos publicados y el repositorio de codigo asociado.
+- Investigacion sobre memorizacion en difusion: util como referencia reproducible para estudiar como el RL con restricciones de alcanzabilidad afecta a la regurgitacion de datos de entrenamiento en modelos texto-a-imagen.
+- Generacion de imagenes con menor riesgo de copia: adecuado en entornos donde preocupa que el modelo reproduzca obras o rostros vistos en entrenamiento, gracias al mecanismo de steering.
+- Evaluacion comparativa de tecnicas anti-memorizacion: los checkpoints permiten medir diferencias frente a modelos de difusion sin steering en metricas de similitud con el dataset.
+- Prototipado en pipelines `diffusers`: al ser compatibles con la libreria, se pueden integrar en flujos existentes de generacion de imagenes para experimentacion.
+- Docencia y divulgacion: ejemplo practico de aplicacion de RL y teoria de alcanzabilidad a modelos generativos.
+- Auditoria de riesgos en modelos generativos: permite analizar el equilibrio entre fidelidad al prompt y diversidad respecto a ejemplos memorizados.
 
 ## Benchmarks y rendimiento
 
@@ -50,25 +50,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision. El repo ocupa 0,5 GB, lo que sugiere que los checkpoints no contienen un modelo de difusion completo; la VRAM real dependera del modelo base sobre el que se apliquen.
-- GPU recomendadas: no disponibles. Para inferencia de difusion texto-a-imagen de gran tamano se suelen requerir GPU con 16 GB o mas (RTX 4090, A100, H100), pero no se confirma en la informacion.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: no documentadas (no se indica soporte para vLLM, llama.cpp, Ollama, TGI ni Diffusers).
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio (0,8 GB) sugiere checkpoints ligeros, pero no se especifica el modelo base ni el consumo real.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; depende del modelo base no indicado.
+- Opciones de despliegue: `diffusers` (libreria declarada). No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI (orientados a LLM).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no identifica el modelo base ni metodos comparables con especificaciones verificables.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RADS (este modelo) | no disponible | no disponible | Difusion texto-a-imagen con steering anti-memorizacion | MIT | Hugging Face (`S-Karnik/rads-model-checkpoints`) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion suficiente para identificar modelos comparables de la misma categoria con datos verificables.
 
 ## Limitaciones y advertencias
 
-- La model card no declara licencia, lo que impide determinar si el uso comercial esta permitido; debe consultarse el repositorio de codigo o contactar con los autores.
-- No se especifica el modelo base, por lo que no puede evaluarse su rendimiento ni sus sesgos heredados.
-- Riesgo de alucinacion y sesgos: no documentados; al ser un modelo de difusion, los sesgos dependen del dataset del modelo base.
-- Almacenamiento de solo 0,5 GB: probablemente no contiene pesos completos; verificar compatibilidad antes de intentar cargarlo.
-- Sin descargas ni likes en el momento de la consulta: ecosistema de validacion practicamente inexistente.
-- Sin documentacion sobre idiomas soportados ni limitaciones de contexto (prompt).
-- Uso previsto aparentemente academico y de investigacion; no hay evidencia de validacion en produccion.
+- La model card no especifica el modelo base, los parametros ni el contexto, lo que dificulta evaluar su calidad y reproducibilidad sin consultar el paper.
+- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar imagenes incoherentes o no fieles al prompt; el steering anti-memorizacion podria reducir la fidelidad en algunos casos.
+- Sesgos: no documentados en la informacion disponible; cabe esperar los sesgos heredados del modelo base y del dataset de entrenamiento.
+- Idiomas: no se especifica si los prompts deben estar en ingles u otros idiomas.
+- Licencia MIT: permite uso comercial, pero conviene revisar el paper y el repositorio de codigo por si existen condiciones adicionales sobre el modelo base subyacente.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema limitado, sin validacion comunitaria amplia.
+- No se documentan garantias de robustez en produccion ni soporte de cuantizacion.
 
 ## Enlaces
 

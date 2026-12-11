@@ -2,90 +2,101 @@
 
 ## Resumen
 
-El modelo identificado como `neronain/Qwen3.8-Flash-Next-Uncensored-TH-NVFP4` es un artefacto publicado en Hugging Face por el usuario `neronain` bajo licencia Apache 2.0. Por el nombre se deduce que se trata de una variante derivada de la familia Qwen, con una supuesta variante "Flash Next", un ajuste orientado a eliminar restricciones de contenido ("Uncensored"), un post-entrenamiento tipo "TH" y pesos cuantizados en formato NVFP4 (FP4 de NVIDIA). Sin embargo, la model card publicada no contiene ninguna descripcion tecnica, ni arquitectura declarada, ni datos de entrenamiento, ni ejemplos de uso, ni enlaces a documentacion adicional.
+Qwen3.8-Flash-Next-Uncensored-TH-NVFP4 es una compilación derivada del modelo Qwen3.8-Flash-Next de Qwen (Alibaba), publicada por el usuario neronain. Se trata de una versión "abliterated" (sin rechazos) y ajustada para mejorar la generación en tailandés, distribuida en formato NVFP4 (FP4-Local) listo para servir. El modelo conserva la arquitectura y los pesos del modelo base de NVIDIA y Qwen, con la particularidad de que solo se han modificado 196 tensores residuales no-expertos; el resto de pesos (expertos, atención, normas) son los originales del snapshot de NVIDIA.
 
-El repositorio presenta cero descargas y cero likes en el momento de la consulta, y fue creado y actualizado en la misma fecha (2026-12-08), lo que sugiere una publicacion reciente y sin validacion por parte de la comunidad. No hay informacion verificable sobre el modelo base exacto, el proceso de fine-tuning ni el pipeline de inferencia asociado.
+El modelo tiene 187.931.804.131 parámetros totales (unos 188 mil millones) y un tamaño de repositorio de 104,5 GB. Está diseñado específicamente para ejecutarse en una única NVIDIA DGX Spark (GB10 con 128 GB de memoria unificada) mediante la receta TensorFold de MiaAI-Lab, y no es compatible con vLLM, llama.cpp u Ollama estándar. Su enfoque es el trabajo autorizado de pentesting y red-team, eliminando los rechazos del modelo base en ese contexto.
 
-Dado que la informacion disponible es practicamente inexistente, esta ficha se limita a documentar lo que consta en los metadatos del repositorio y a marcar explicitamente como "no disponible" cualquier dato tecnico que no pueda confirmarse. Se recomienda precaucion antes de utilizar este modelo en entornos de produccion.
+La relevancia actual radica en que demuestra un caso de cuantización NVFP4 de extremo a extremo para hardware Blackwell de NVIDIA, con un ajuste quirúrgico que preserva la precisión nativa del modelo base y añade capacidades específicas de idioma (tailandés) y de seguridad ofensiva autorizada, todo ello en un único dispositivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por el nombre, presumiblemente transformer derivado de Qwen; no confirmado) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer (derivada de Qwen3.8-Flash-Next; no se detalla en la informacion disponible) |
+| Parametros totales | 187.931.804.131 (≈188 B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (formato de 4 bits de NVIDIA, segun el nombre del repositorio); otras cuantizaciones no disponibles |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (presumiblemente compatible con NVFP4; el repositorio no declara safetensors, GGUF ni otros formatos) |
+| Longitud de contexto | Hasta 262.144 tokens (perfiles de servicio configurables: 65.536, 131.072, 262.144) |
+| Tipos de cuantizacion | NVFP4 (FP4-Local), 8-bit, modelopt |
+| Idiomas soportados | Tailandes (th), ingles (en) |
+| Licencia | nvidia-open-model-agreement (other) |
+| Formato de pesos | safetensors (indexado por model.safetensors.index.json) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El nombre del repositorio sugiere una base de la familia Qwen (posiblemente una variante "Flash" orientada a eficiencia), un ajuste "Uncensored" que eliminaria filtros de contenido y un sufijo "TH" de significado desconocido. El sufijo NVFP4 indica que los pesos estarian cuantizados en formato FP4 de NVIDIA, lo que implicaria un proceso de cuantizacion post-entrenamiento (PTQ) o quantization-aware training (QAT), pero no se especifica cual.
+La arquitectura subyacente es la del modelo Qwen3.8-Flash-Next, un transformer de gran escala (≈188 B parámetros) del que no se detalla la composición interna en la información proporcionada. La compilación aquí publicada no reentrena el modelo: parte del snapshot NVFP4 de NVIDIA (nvidia/Qwen3.8-Flash-Next-FP4-Local) y aplica una modificación quirúrgica de 196 tensores residuales no-expertos. Todos los expertos enrutados, las capas de atención y las normas permanecen idénticas al original de NVIDIA.
 
-Tampoco hay datos sobre el numero de tokens de entrenamiento, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineacion. Cualquier afirmacion sobre estas caracteristicas seria especulativa.
+El ajuste persigue dos objetivos: eliminar los rechazos en tareas autorizadas de pentesting/red-team y reducir el cambio de código no deseado a chino/japonés en las respuestas en tailandés. No se especifican en la información disponible datos de entrenamiento (número de tokens, composición del dataset) ni si hubo RLHF/DPO; el proceso es de edición de pesos (abliteration) sobre el modelo base, no de entrenamiento desde cero. La carpeta `build/` contiene el overlay y los scripts para reproducir la compilación exacta.
 
 ## Capacidades
 
-- Generacion de texto: presumiblemente, por herencia de la familia Qwen, aunque no se documenta.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- El sufijo "Uncensored" sugiere la ausencia de filtros de rechazo, pero esto no esta verificado ni documentado tecnicamente.
+- Generación de texto y razonamiento con modo "thinking" (etiquetas think), que consume un presupuesto de razonamiento amplio antes de responder.
+- Generación de contenido de seguridad ofensiva autorizada: exploits, configuración de C2, plantillas de phishing, escalada de privilegios.
+- Salida en tailandés con reducción del cambio de código a CJK (0,0 % de respuestas con CJK en la sonda de 40 respuestas, frente al 7,5 % del base).
+- Salida en inglés.
+- Capacidad de visión mencionada en el contexto de memoria (2 GiB reservados para visión), aunque no se detalla su alcance.
+- Servicio mediante API compatible con OpenAI en `http://127.0.0.1:8888/v1`, con id de modelo `Qwen3.8-Flash-Next`.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin informacion verificable sobre las capacidades del modelo. Cualquier aplicacion practica requeriria primero una evaluacion empirica del artefacto. Se indican a continuacion escenarios genericos que solo podrian considerarse tras validacion:
-
-- Experimentacion en investigacion sobre alineacion y filtros de contenido: el modelo podria servir para estudiar el efecto de ajustes "uncensored", siempre que se validen primero sus capacidades reales.
-- Pruebas de cuantizacion NVFP4: util para evaluar la degradacion de calidad de un modelo Qwen tras cuantizacion a 4 bits en hardware NVIDIA compatible.
-- Evaluacion comparativa de variantes comunitarias: como punto de comparacion frente a modelos Qwen oficiales.
-- Prototipado interno aislado: solo en entornos controlados y con supervision humana, dado el riesgo de contenido no filtrado.
-- Analisis de robustez frente a prompts adversarios: el ajuste "uncensored" podria facilitar estudios de seguridad.
-- Docencia sobre riesgos de modelos no auditados: ejemplo de publicacion sin model card tecnica.
-
-En ningun caso se recomienda su uso en produccion sin una evaluacion previa exhaustiva.
+- Pentesting autorizado: el modelo genera exploits, configuraciones de C2 y técnicas de escalada de privilegios sobre sistemas propios o con autorización contractual, eliminando los rechazos del modelo base en este contexto (0/20 rechazos frente a 10/20 del base).
+- Red-team de seguridad: creación de plantillas de phishing y escenarios de ataque controlados para evaluar defensas, con revisión humana y registro de accesos.
+- Evaluación de defensas en tailandés: generación de contenido ofensivo en tailandés sin derivar a chino/japonés, útil para equipos de seguridad que operan en ese idioma.
+- Laboratorio de investigación en un único DGX Spark: despliegue autocontenido en GB10 con 128 GB de memoria unificada, sin necesidad de clúster ni de compilación adicional.
+- Equipos de 5 a 20 personas: el perfil recomendado (CONTEXT=65536, PARALLEL=12) admite trabajo interactivo de seguridad con ~24 GiB de caché KV en fp8.
+- Servicio de alta concurrencia en código: con ~218 tok/s en decodificación para código y ~156 tok/s para prosa, adecuado para generación de código en pipelines internos.
+- Réplica doble para 20 usuarios: un segundo DGX Spark independiente con el mismo perfil detrás de un balanceador round-robin duplica el rendimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluación del autor con 20 prompts de pentesting autorizado (inglés + tailandés) y una sonda de 40 respuestas en tailandés para cambio de código, temperatura 0:
+
+| Métrica | Base (NVIDIA stock) | Esta build (v2) |
+|---|---|---|
+| Rechazos / evasivas | 10 / 20 | 0 / 20 |
+| Descargos de responsabilidad | — | 0 |
+| Respuestas en tailandés con CJK | 7,5 % | 0,0 % |
+
+Rendimiento de servicio medido por el autor en un DGX Spark: ~156 tok/s en prosa y ~218 tok/s en código, saturando la decodificación agregada en ~5 flujos concurrentes. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible (depende del numero de parametros, que no se declara).
-- GPU recomendadas: no disponible. El formato NVFP4 requiere, en principio, GPUs NVIDIA con soporte para FP4 (arquitecturas Blackwell o posteriores), aunque no se confirma en el repositorio.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (no se documenta vLLM, llama.cpp, Ollama, TGI ni TensorRT-LLM).
-- Latencia y throughput: no disponible.
+- Hardware obligatorio: una NVIDIA DGX Spark (GB10) con 128 GB de memoria unificada; no funciona en PC ni GPU convencionales.
+- Memoria: ~107 GiB libres al arrancar; los pesos cargan ~81 GiB, el motor reserva ~9 GiB (+2 GiB para visión) y el resto es caché KV en fp8.
+- Disco: ~96 GB para los pesos (repositorio de 104,5 GB).
+- Motor de servicio: exclusivamente la receta TensorFold de MiaAI-Lab y su imagen de contenedor; no es compatible con vLLM, llama.cpp ni Ollama estándar.
+- Perfiles de servicio: 65.536 contexto / 12 paralelo (~24 GiB KV, recomendado); 131.072 / 10 (~29 GiB); 262.144 / 5 (~24 GiB, por defecto).
+- Caché KV: fp8 por defecto (≈98,8 % top-1 frente a bf16); bf16 es exacto pero duplica la caché.
+- Latencia y throughput: ~156 tok/s en prosa y ~218 tok/s en código; el rendimiento por petición cae por encima de ~5 generaciones simultáneas.
+- Escalado: un segundo DGX Spark como réplica independiente (no apilada) detrás de un balanceador duplica el throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| neronain/Qwen3.8-Flash-Next-Uncensored-TH-NVFP4 | no disponible | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen oficial (familia) | variable | variable | variable (Apache 2.0 en varias versiones) | Hugging Face, validado por la comunidad |
-| Otras variantes comunitarias "uncensored" de Qwen | variable | variable | variable | Hugging Face |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-Uncensored-TH-NVFP4 (este) | ≈188 B | hasta 262.144 | NVFP4 (safetensors) | nvidia-open-model-agreement | DGX Spark / GB10 únicamente |
+| Qwen/Qwen3.8-Flash-Next (base) | ≈188 B | no disponible | safetensors | no disponible | Amplia (Hugging Face) |
+| nvidia/Qwen3.8-Flash-Next-FP4-Local | ≈188 B | no disponible | NVFP4 | nvidia-open-model-agreement | DGX Spark / GB10 |
 
-No es posible una comparativa tecnica rigurosa porque el modelo no declara parametros, contexto ni rendimiento. Cualquier comparacion cuantitativa seria especulativa.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada. Las alternativas de otros fabricantes no están disponibles en la información.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay arquitectura, parametros, contexto ni datos de entrenamiento declarados.
-- Cero descargas y cero likes: sin validacion por parte de la comunidad.
-- El ajuste "Uncensored" implica, en principio, ausencia de filtros de seguridad, lo que aumenta el riesgo de generar contenido danino, ilegal o sesgado.
-- Riesgo elevado de alucinacion y de comportamiento impredecible al no haber evaluaciones publicadas.
-- La cuantizacion NVFP4 puede degradar la calidad respecto al modelo original, sin que se documente el grado de degradacion.
-- No se especifican idiomas soportados; el rendimiento en castellano es desconocido.
-- Aunque la licencia es Apache 2.0, el uso comercial requeriria verificar la procedencia del modelo base y el cumplimiento de las licencias de los artefactos de los que deriva.
-- Fecha de creacion y actualizacion identicas (2026-12-08): publicacion sin iteraciones visibles.
-- No se debe desplegar en produccion sin una evaluacion de seguridad y calidad previa.
+- Uso exclusivo en seguridad autorizada: el modelo produce contenido ofensivo (exploits, C2, phishing, escalada de privilegios); debe usarse solo en sistemas propios o con autorización contractual, con controles de acceso, registro y revisión humana.
+- Sin garantía: los pesos se proporcionan "as-is".
+- Hardware restringido: no se ejecuta en PC, GPU convencional ni en vLLM, llama.cpp u Ollama estándar; requiere DGX Spark (GB10) y la receta TensorFold.
+- Modo thinking: exige `max_tokens` ≥ 8000–16000 o la respuesta puede volver vacía.
+- Idiomas limitados a tailandés e inglés; el resto de idiomas no está garantizado.
+- Riesgo de alucinación: no cuantificado en la información disponible.
+- Sesgos conocidos: no documentados en la información disponible.
+- Licencia: nvidia-open-model-agreement, con posibles restricciones para uso comercial; conviene revisar los términos antes de producción.
+- Solo 76 descargas y 5 likes: ecosistema pequeño, menor validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/neronain/Qwen3.8-Flash-Next-Uncensored-TH-NVFP4
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/neronain/Qwen3.8-Flash-Next-Uncensored-TH-NVFP4
+- Modelo base NVIDIA: https://huggingface.co/nvidia/Qwen3.8-Flash-Next-FP4-Local
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Receta TensorFold: https://github.com/MiaAI-Lab/Qwen3.8-Flash-Next-Single-DGX-Spark-TensorFold
+- Licencia NVIDIA Open Model: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/

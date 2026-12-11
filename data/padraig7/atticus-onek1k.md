@@ -2,47 +2,48 @@
 
 ## Resumen
 
-Atticus-onek1k es un modelo publicado en Hugging Face por el usuario Padraig7 bajo licencia MIT. La model card asociada no contiene ninguna descripcion tecnica: se reduce a la declaracion de licencia, sin informacion sobre arquitectura, tamano, datos de entrenamiento ni capacidades. El identificador "onek1k" sugiere, de forma especulativa, un contexto de 1.024 tokens o un conjunto de datos de ese tamano, pero no hay confirmacion documental.
+Atticus-onek1k es un conjunto de modelos destilados, con conciencia de heterocigosidad (heterozygote-aware), entrenados por el usuario Padraig7 sobre datos del proyecto OneK1K, un estudio de expresion genica de celulas sanguineas a nivel de celula individual (scRNA-seq) en poblacion humana. El modelo se distribuye en Hugging Face bajo licencia MIT y su repositorio ocupa aproximadamente 1,15 TB, lo que sugiere pesos de gran tamano o multiples variantes por tipo celular.
 
-En el momento de redactar esta ficha el repositorio registra cero descargas y cero likes, y no se ha publicado pipeline, idioma ni formato de pesos. Se trata, por tanto, de un artefacto sin validacion externa ni documentacion operativa, lo que impide evaluar su idoneidad para cualquier caso de uso en produccion.
+La model card es extremadamente escasa: unicamente indica que se trata de modelos "ATTICUS(+V) distilled (probabilistic)" entrenados sobre tipos celulares de sangre de OneK1K. No se especifican arquitectura, numero de parametros, contexto, idiomas ni datos de entrenamiento. La nomenclatura "atticus-onek1k" y la referencia a "probabilistic" apuntan a un modelo orientado a la prediccion de expresion genica o efectos de variantes, mas que a un modelo de lenguaje generativo de proposito general.
 
-Esta ficha se limita a recoger los unicos metadatos verificables (ID, autor, licencia, fechas) y marca como "no disponible" todo aquello que la informacion proporcionada no cubre, sin inferir datos no confirmados.
+Por su naturaleza especializada (genomica de celula unica) y la ausencia de documentacion publica, esta ficha debe interpretarse con cautela: los datos tecnicos no disponibles se marcan explicitamente como tales y no se extrapolan a partir de convenciones de modelos de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (la model card solo indica "distilled models (probabilistic)") |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (el repositorio ocupa 1150,9 GB, tamano compatible con multiples checkpoints, pero no se detalla el formato) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM o hibrida), el numero de parametros, la composicion del corpus de entrenamiento, el volumen de tokens procesados ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. La model card unicamente declara la licencia MIT.
+La informacion proporcionada no detalla la arquitectura interna del modelo. La model card describe los artefactos como "heterozygote-aware ATTICUS(+V) distilled models (probabilistic) we trained on OneK1K blood cell-types". Esto indica dos elementos: (1) el modelo incorpora informacion de heterocigosidad, es decir, distingue genotipos heterocigotos en la prediccion, y (2) se ha obtenido mediante destilacion, presumiblemente a partir de un modelo mayor de tipo ATTICUS(+V), hacia variantes mas pequenas o especializadas por tipo celular.
 
-Tampoco consta ninguna innovacion tecnica destacable (atencion lineal, decodificacion especulativa, modos de razonamiento extendido) ni documentacion sobre tokenizador o plantilla de chat.
+El conjunto de datos de entrenamiento es OneK1K, un estudio de referencia de scRNA-seq en celulas mononucleares de sangre periferica de cientos de individuos. No se especifican el numero de tokens, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO, algo esperable en un modelo de este dominio. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- No hay informacion publicada que permita confirmar capacidades de generacion de texto, razonamiento, codigo o matematicas.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta capacidad multilingue declarada.
-- No consta modo de pensamiento, vision, audio ni ninguna otra modalidad.
+- Prediccion probabilistica de expresion genica o de efectos de variantes en tipos celulares sanguineos, segun se deduce del nombre y de la referencia a "probabilistic" y "heterozygote-aware".
+- Modelado consciente de heterocigosidad: distingue genotipos heterocigotos, lo que es relevante en estudios de eQTL y en la interpretacion de variantes.
+- Destilacion multi-modelo: el repositorio parece contener variantes por tipo celular de OneK1K.
+- No se documentan capacidades de generacion de texto, razonamiento general, codigo, matematicas, vision, tool calling, agentes ni multilingueismo.
+- No se documenta un modo de razonamiento explicito (thinking mode) ni soporte de audio.
 
 ## Casos de uso
 
-- Evaluacion preliminar de artefactos: el modelo puede descargarse para inspeccionar su estructura interna (configuracion, tokenizador, pesos) antes de decidir si merece una evaluacion funcional. Es el unico uso razonable dada la ausencia de documentacion.
-- Pruebas de integracion de pipeline: util para verificar que un pipeline de carga (transformers, vLLM u otro) gestiona correctamente un checkpoint de origen desconocido.
-- Reproduccion de experimentos academicos: si el autor publica en el futuro la procedencia de los datos, podria servir como punto de partida para replicar resultados, pero hoy no es posible.
-- Analisis de licencias: al estar bajo MIT, puede estudiarse como ejemplo de publicacion de pesos con licencia permisiva en un contexto de investigacion sobre gobernanza de modelos abiertos.
-- Docencia sobre publicacion de modelos: sirve como caso practico de model card incompleta y de los riesgos de publicar artefactos sin especificaciones.
-- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion, analisis documental ni ninguna tarea que requiera calidad verificable, al no existir evidencia de rendimiento.
+- Analisis de eQTL en sangre periferica: usar las variantes destiladas para estimar el efecto de variantes geneticas sobre la expresion genica en tipos celulares concretos de OneK1K, aprovechando el modelado de heterocigosidad.
+- Priorizacion de variantes en estudios de asociacion: aplicar las predicciones probabilisticas para clasificar variantes candidatas antes de validacion experimental.
+- Investigacion en genetica de poblaciones: comparar predicciones entre tipos celulares para identificar efectos especificos de linaje celular.
+- Reproduccion de experimentos de scRNA-seq: emplear el modelo como referencia para contrastar resultados de nuevos datasets de celulas sanguineas.
+- Docencia y formacion en genomica computacional: utilizar los checkpoints como ejemplo de destilacion aplicada a datos de celula unica.
+- Integracion en pipelines de analisis bioinformatico: cargar los pesos en entornos de Python para generar predicciones por lotes sobre matrices de genotipos y expresion.
+- Exploracion de tecnicas de destilacion: estudiar el repositorio como caso practico de destilacion de modelos probabilisticos en dominio cientifico.
 
 ## Benchmarks y rendimiento
 
@@ -50,26 +51,27 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamano del modelo.
-- Opciones de despliegue: no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI sin conocer el formato de pesos.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 1150,9 GB, por lo que el conjunto completo no cabe en una sola GPU convencional y requeriria almacenamiento en disco con carga selectiva de checkpoints.
+- GPU recomendadas: no disponibles; por el volumen del repositorio, un despliegue completo exigiria infraestructura multi-GPU o almacenamiento NVMe con carga bajo demanda.
+- Compatibilidad con GPU de consumo: no confirmada; depende del tamano de cada checkpoint individual, dato no publicado.
+- Opciones de despliegue: no documentadas (no se mencionan vLLM, llama.cpp, Ollama ni TGI).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de datos sobre parametros, contexto y rendimiento impide establecer una comparacion significativa con alternativas de la misma categoria.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (prediccion de expresion genica con conciencia de heterocigosidad) ni datos de rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre datos de entrenamiento, sesgos potenciales ni evaluaciones de seguridad.
-- Riesgo elevado de alucinacion no cuantificado, al no existir benchmarks ni evaluaciones publicadas.
-- Imposibilidad de verificar el origen de los pesos y, por tanto, de descartar contaminacion de datos o problemas de licencia en el corpus subyacente.
-- Cero descargas y cero likes: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- Licencia MIT permisiva para uso comercial, pero sin garantias tecnicas que respalden su idoneidad en produccion.
-- Fechas de creacion y actualizacion identicas (2026-11-05), lo que sugiere una publicacion unica sin mantenimiento posterior.
-- Se recomienda no desplegar este modelo en entornos de produccion sin una auditoria previa de los pesos y del tokenizador.
+- Documentacion practicamente inexistente: la model card no describe arquitectura, parametros, contexto ni formato de pesos, lo que dificulta su evaluacion y reproduccion.
+- Sesgos potenciales derivados del dataset OneK1K: la composicion poblacional del estudio condiciona las predicciones y puede limitar su generalizacion a otras cohortes.
+- Riesgo de sobreajuste a los tipos celulares y condiciones experimentales de OneK1K.
+- Riesgo de predicciones erroneas o poco calibradas fuera del dominio de entrenamiento; no debe usarse con fines clinicos sin validacion independiente.
+- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte.
+- Sin datos de benchmarks ni evaluacion externa, por lo que no se puede afirmar su calidad relativa frente a alternativas.
+- El enorme tamano del repositorio (1150,9 GB) implica costes de almacenamiento y transferencia considerables.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Padraig7/atticus-onek1k
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.

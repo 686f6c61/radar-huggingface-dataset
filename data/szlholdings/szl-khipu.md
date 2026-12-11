@@ -2,98 +2,94 @@
 
 ## Resumen
 
-SZLHOLDINGS/szl-khipu es un repositorio de codigo Python (libreria numpy) que implementa un conjunto de primitivas de gobernanza de IA bajo el nombre "Governed-AI khipu". No se trata de un modelo de lenguaje preentrenado, sino de un paquete de software que ofrece un gate Lambda (Λ) de caracter consultivo, una atencion por canales contiguos llamada YARQA, un clasificador binario TinyKhipu-Nano con modo NAVIGATE/ABSTAIN, un agente de recepcion con cuatro estados (ReceiptAgent-Nano) y generacion de receipts criptograficos basados en SHA-256. Desarrollado por SZLHOLDINGS, el proyecto busca aportar transparencia y verificabilidad a los pipelines de IA, con un enfasis explicito en la honestidad: la confianza probada siempre es falsa, la energia medida no esta disponible y la unicidad de Λ permanece como conjetura abierta.
+SZL Khipu (identificador `SZLHOLDINGS/szl-khipu`) es un paquete de software en Python y NumPy publicado en Hugging Face por SZL Holdings, no un modelo de lenguaje entrenado. Su funcion es enlazar ejecuciones ("knot the run"), encadenar recibos criptograficos con sha256 y fallar de forma cerrada cuando una cadena se rompe o un eje de evaluacion queda a cero. Incluye un gate advisory denominado Lambda, una atencion experimental llamada YARQA y un esbozo de red minima (TinyKhipu-Nano) con salidas NAVIGATE/ABSTAIN.
 
-El repositorio es ligero (0.0 GB) y funciona exclusivamente en CPU con numpy, sin soporte CUDA ni GPU. Incluye una serie de formulas verificadas en Lean (exactamente 8, bajo el nombre "Locked-8") que cubren propiedades como determinismo de replay, aciclicidad de grafos, conservacion de reciprocidad y acotamiento de Kuramoto, entre otras. No hereda los benchmarks de los sistemas que "siluetea" (FlashAttention, PagedAttention, FlexAttention, SageAttention, RMSNorm), y declara explicitamente que no es un rehosting ni un fine-tune de Qwen ni de ningun otro LLM.
+El artefacto se presenta explicitamente como "Software / reference" y su model card aclara de forma reiterada que no es un checkpoint entrenado, que no es un fine-tune de Qwen, que no es un rehost de FlashAttention y que no publica ningun modelo de 1.5B. La biblioteca declarada es `numpy`, el tamano del repositorio es de 0.0 GB y no hay pesos en formato safetensors ni GGUF. Por tanto, cualquier evaluacion como modelo generativo debe descartarse: aqui no hay parametros entrenados, ni tokenizador, ni ventana de contexto.
+
+La relevancia actual es acotada y de nicho: propone un patron de "IA gobernada" basado en recibos verificables y validacion fail-closed, util para quien investigue trazabilidad de ejecuciones, pero sin capacidades de inferencia de lenguaje. Las descargas y likes son cero, y el proyecto se encuentra en fase de referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Paquete numpy (no es una red neuronal) |
-| Parametros totales | No aplicable (codigo fuente; TinyKhipu-Nano tiene unos pocos miles de floats) |
-| Longitud de contexto | No aplicable |
-| Tipos de cuantizacion | No aplicable |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | No aplicable (codigo fuente Python/numpy; exporta artefactos .npz) |
+| Arquitectura | Paquete Python/NumPy con kernels de referencia; incluye atencion experimental YARQA y una red minima TinyKhipu-Nano (no es un transformer entrenado) |
+| Parametros totales | no disponible (la red TinyKhipu-Nano se describe como "unos pocos miles de floats"; no hay recuento oficial) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (no hay pesos que cuantizar) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no hay pesos; el artefacto es codigo fuente Python (`szl_khipu/`) y metadatos |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene una arquitectura de red neuronal tradicional. En su lugar, implementa varios componentes modulares:
+El paquete implementa un kernel de cinco organos ("five-organ fail-closed kernel") vinculado al repositorio `szl-holdings/anatomy`, con componentes denominados HEART/YUYAY, YAWAR, YACHAY, OTel y el esqueleto Khipu. La atencion YARQA se describe como "contiguous canals": se atiende solo dentro del compartimento y la fuga se trata como cota. El gate Lambda es una media geometrica ponderada sobre 13 ejes Yuyay, marcada como advisory y con `proven_trust` siempre en falso.
 
-- **Λ-gate**: media geometrica ponderada sobre 13 ejes "Yuyay", con comportamiento fail-closed si cualquier eje es cero o no finito. Es consultivo y nunca otorga confianza probada.
-- **YARQA**: atencion por canales contiguos (inspirada en el termino quechua *yarqa*, canal de riego). La atencion se restringe al interior de cada compartimento; la fuga (leak) es la cota de error. Implementado en numpy, sin cuantizacion.
-- **TinyKhipu-Nano**: clasificador binario de silueta (NAVIGATE/ABSTAIN) con un filtro de identidad estricto. Su entrenamiento se realiza mediante un script que genera un receipt SHA-256 de pesos, semilla, pasos y perdida.
-- **ReceiptAgent-Nano**: compuerta de cuatro vias (HARD_DENY, DENY_DEFAULT, LAMBDA_VETO, ALLOW). El kernel es la verdad y el agente no puede anularlo.
-- **Receipts**: resumen criptografico (SHA-256) de pesos, semilla, pasos y perdida. La honestidad se reporta, la energia (joules) es null.
-
-No se proporcionan datos de entrenamiento mas alla de los mencionados (semilla y pasos configurables). El paquete incluye formulas verificadas en Lean (Locked-8) que cubren propiedades matematicas de los componentes, aunque se advierte que la verificacion numerica de laboratorio no equivale a una prueba formal completa.
+No hay entrenamiento de un modelo de lenguaje. La seccion "Flagship55 Khipu research design" es un diseno de investigacion con tres roles de especialista (YACHAY como profesor, WILLAY como guia y KHIPU como esceptico) que, segun la propia model card, no estan entrenados, cargados ni desplegados. El manifiesto contiene 13 ejemplos de dataset solo para revision y un indice separado con 91 referencias publicas fijadas por origen. Los recibos registran sha256 de pesos, semilla, pasos y perdida, con honestidad REPORTED y julios en null.
 
 ## Capacidades
 
-- Generacion de receipts criptograficos de entrenamiento (SHA-256 de pesos, semilla, pasos y perdida) para auditoria de integridad.
-- Evaluacion consultiva mediante el gate Λ: combina 13 ejes de metrica y bloquea si alguno es cero o no finito.
-- Atencion por canales contiguos (YARQA) con cota de fuga controlada, implementada en numpy.
-- Clasificacion binaria con abstencion (TinyKhipu-Nano): puede emitir NAVIGATE o ABSTAIN, con filtro de identidad estricto.
-- Compuerta de decision de cuatro estados (ReceiptAgent-Nano) que no puede ser anulada por un agente externo.
-- Verificacion de integridad de pipelines: permite comprobar que un receipt coincide con el estado actual de los artefactos.
-- Sin soporte de generacion de texto, tool calling, vision, audio ni capacidades multilingues (no es un LLM).
+- Generacion de texto: no disponible; el artefacto no incluye un modelo de lenguaje.
+- Razonamiento, codigo y matematicas: no disponible como capacidades del modelo.
+- Vision y audio: no disponibles.
+- Tool calling / function calling: no disponible como capacidad generativa; el paquete expone utilidades Python invocables.
+- Agentes y razonamiento multi-paso: no disponible; ReceiptAgent-Nano define un clasificador de cuatro clases (0=ALLOW, 1=WARN, 2=BLOCKED, 3=ESCALATE) cuya decision autoritativa sigue siendo la comprobacion determinista `rule_check`.
+- Capacidades multilingues: no disponibles.
+- Capacidad especial: encadenamiento de recibos con sha256 de pesos, semilla, pasos y perdida, y validacion fail-closed de integridad; TinyKhipu-Nano produce NAVIGATE/ABSTAIN con filtro duro de identificadores.
 
 ## Casos de uso
 
-- Auditoria de entrenamiento de modelos: generar un receipt SHA-256 que inmovilice pesos, semilla, pasos y perdida de un entrenamiento, permitiendo verificar posteriormente que no hubo manipulacion.
-- Gobernanza de decisiones de IA: utilizar el gate Λ como compuerta consultiva que combina 13 metricas de evaluacion y bloquea automaticamente si alguna es cero o no finita, garantizando un comportamiento fail-closed.
-- Verificacion de integridad en pipelines de ML: usar los receipts para comprobar que los artefactos generados (por ejemplo, .npz) no han sido alterados entre etapas.
-- Investigacion en transparencia de IA: el paquete sirve como referencia de implementacion para mecanismos de gobernanza con receipts criptograficos y compuertas de abstencion.
-- Sistemas de clasificacion con abstencion controlada: TinyKhipu-Nano puede integrarse en flujos donde una respuesta incierta debe abstenerse en lugar de arriesgar una prediccion erronea.
-- Desarrollo de atencion con canales para datos estructurados: YARQA permite atender solo dentro de compartimentos contiguos, util para datos con segmentacion conocida (por ejemplo, canales de sensores o tramas de red).
+- Auditoria de ejecuciones de entrenamiento: el paquete permite enlazar cada ejecucion y emitir un recibo con sha256 de pesos, semilla, pasos y perdida, de modo que un tercero pueda verificar la cadena sin confiar en el autor.
+- Validacion de integridad en pipelines de publicacion: el flujo `publish-hf` solo confirma una publicacion cuando la lectura inmutable del proveedor coincide byte a byte con los blobs de Git, lo que sirve como control de calidad en despliegues de artefactos.
+- Investigacion sobre IA gobernada: el gate Lambda y los 13 ejes Yuyay ofrecen un marco reproducible para estudiar politicas advisory con `proven_trust` desactivado por defecto.
+- Prototipado de clasificadores de politica: ReceiptAgent-Nano define las clases ALLOW, WARN, BLOCKED y ESCALATE, util como esqueleto para sistemas de decision que exigen que la regla determinista prevalezca sobre la prediccion aprendida.
+- Experimentacion con atencion restringida: la atencion YARQA por canales contiguos permite reproducir en NumPy el comportamiento de atencion compartimentada y medir la cota de fuga en entornos controlados.
+- Docencia y referencia: al no requerir GPU ni pesos, el paquete se puede ejecutar en CPU para ilustrar fail-closed, encadenamiento de recibos y validacion de manifiestos en cursos de ingenieria de IA.
+- Verificacion de procedencia de artefactos: `MODEL_SOURCE_BINDING.json` registra el commit, el arbol y el digest de cada fichero, lo que facilita la trazabilidad en cadenas de suministro de software.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, dado que el repositorio no es un modelo de lenguaje. La model card incluye una tabla de "honest deltas" que compara cualitativamente cada componente con sistemas de referencia:
-
-| Componente SZL | Referente | Delta honesto |
-|---|---|---|
-| TileReceipt | FlashAttention (NeurIPS 2022) | Silueta numerica de atencion fusionada por tiles; sin reclamacion de velocidad |
-| BlockWitness | PagedAttention / vLLM (SOSP 2023) | Recoleccion de KV paginada con digesto de tabla de bloques; sin tokens/s |
-| ScoreMod Fiber | FlexAttention (arXiv:2412.05496) | Ruta original de score_mod + block-mask con digesto de mascara; sin benchmarks CUDA |
-| YARQA-ATTN | SageAttention (ICLR 2025) | No es atencion cuantizada; canales contiguos con cota de fuga; GPU no disponible |
-| Governed RMSNorm | RMSNorm / LayerNorm | Coincide con una referencia y opcionalmente encadena un digesto; sin aceleracion |
-| Λ-gate | UN HDI 2010 WGM / OECD | Media geometrica ponderada sobre [0,1] con fail-closed; unicidad abierta |
-| govsign + provctl | in-toto / SLSA / Sigstore / DSSE | Envoltorio de predicados de gobernanza; confianza probada siempre falsa |
-
-No se reportan metricas de latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara explicitamente que CUDA y la medicion de energia estan UNAVAILABLE y que el paquete y los fixtures Nano no cualifican ningun checkpoint de 1.5B.
 
 ## Requisitos de hardware
 
-- CPU solamente: el paquete funciona con numpy puro; CUDA no esta disponible.
-- Python >= 3.11, dependencia minima numpy>=1.26.
-- Tamano del repositorio: 0.0 GB, por lo que los requisitos de almacenamiento son minimos.
-- No requiere GPU; puede ejecutarse en cualquier maquina con Python y numpy.
-- Opciones de despliegue: instalacion local via pip (`pip install -e .`), con extras opcionales para Gradio y torch.
-- No se proporcionan estimaciones de latencia ni throughput.
+- VRAM: no aplica; no hay pesos de modelo que cargar. La ejecucion es en CPU con NumPy.
+- GPU recomendadas: no disponibles; CUDA figura como UNAVAILABLE en la documentacion del proyecto.
+- GPU de consumo: no aplica, al no existir inferencia de red neuronal entrenada.
+- Despliegue: no procede vLLM, llama.cpp, Ollama ni TGI; el artefacto se distribuye como paquete Python (`szl_khipu/`) instalable desde el repositorio.
+- Latencia y throughput: no disponibles; no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-No aplicable. Este repositorio no es un modelo de lenguaje ni un sistema de atencion completo comparable a LLMs como Qwen, Llama o Mistral. La model card advierte explicitamente que no es un fine-tune de Qwen, no es un modelo de 1.5B y no reimplementa FlashAttention ni vLLM. Como paquete de gobernanza de IA, podria compararse conceptualmente con frameworks como in-toto o SLSA, pero no se dispone de datos cuantitativos para una comparativa rigurosa en este ficha. Se recomienda no confundir este repositorio con SZLHOLDINGS/SZL-Khipu-1.5B, que es un modelo de lenguaje de tamano 1.5B publicado por la misma organizacion en otro repositorio.
+No disponible. El artefacto no es un modelo generativo y no existe una categoria comparable de modelos de lenguaje con la que contrastarlo en parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona, no ejecuta tool calling ni tiene capacidades de vision o audio.
-- Confianza probada siempre falsa: `proven_trust` esta bloqueado a false; el sistema no ofrece garantias de confianza.
-- Energia no disponible: no se reportan mediciones de consumo electrico (joules null), evitando fabricar datos.
-- Unicidad del gate Λ abierta: la conjetura de unicidad no esta demostrada; la verificacion automatica bajo los axiomas A1-A4 es falsa.
-- Sin soporte CUDA: no hay aceleracion por GPU, lo que limita su uso en cargas pesadas.
-- No hereda benchmarks de los sistemas de referencia: las siluetas numericas no implican el rendimiento de FlashAttention, vLLM, FlexAttention, SageAttention, etc.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se debe respetar la atribucion y las condiciones de la licencia.
-- Riesgo de confusion con otros repositorios de SZLHOLDINGS: existen modelos como SZL-Khipu-1.5B y SZL-Khipu-1.5B-GGUF que son LLMs diferentes; este repositorio no los entrena ni los publica.
+- No es un modelo entrenado: la propia model card indica que el diseno Flagship55 "NOT A TRAINED MODEL" y que los roles de especialista no estan entrenados ni desplegados.
+- El gate Lambda es advisory: la Conjetura 1 figura como OPEN y `proven_trust` es siempre falso, por lo que no debe interpretarse como garantia de confianza.
+- CUDA y la medicion de energia estan marcados como UNAVAILABLE; el enlace de codigo fuente no constituye un despliegue en produccion.
+- Los fixtures Nano no cualifican un checkpoint de 1.5B; las tarjetas de SZL-Khipu-1.5B, KHIPU-R2 y ReceiptAgent 1.5B permanecen como RESEARCH y no se producen en este repositorio.
+- No es un fine-tune ni un rehost de Qwen, ni un rehost de FlashAttention; cualquier afirmacion en ese sentido seria incorrecta.
+- El indice de 91 datasets y el paquete de triada no conceden derechos sobre los datos, autoridad de entrenamiento, evaluacion independiente, publicacion ni cualificacion para produccion.
+- Licencia Apache 2.0 para el software; el arte visual Orbit se distribuye bajo CC BY 4.0 con aviso de marca separado.
+- Riesgo de alucinacion: no aplica como modelo generativo, pero el uso del paquete no valida por si mismo la veracidad de los datos que se enlacen en los recibos.
+- Idiomas soportados: no disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-khipu
-- Fuente GitHub canonica: https://github.com/szl-holdings/szl-khipu
-- Repositorio de kernels: https://huggingface.co/kernels/SZLHOLDINGS/szl-khipu-kernels
-- Articulo de referencia (FlexAttention): arXiv:2412.05496
-- Repositorio de consenso khipu (BFT): https://github.com/szl-holdings/khipu-consensus
-- Forge SZL (entrenamiento de modelos): https://github.com/szl-holdings/szl-forge
+- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-khipu
+- Kernels en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-khipu-kernels
+- Demo en Spaces (Command Lab): https://huggingface.co/spaces/SZLHOLDINGS/szl-command-lab
+- Repositorio canonico en GitHub: https://github.com/szl-holdings/szl-khipu
+- README de evidencia: https://github.com/szl-holdings/szl-khipu/blob/8d06c9333b636a86a27d88feb49097906833af30/README.md
+- Diseno de investigacion Flagship55: https://github.com/szl-holdings/szl-khipu/blob/main/docs/FLAGSHIP55_KHIPU_FABRIC.md
+- Manifiesto Flagship55: https://github.com/szl-holdings/szl-khipu/blob/main/research/flagship55/manifest.v0.json
+- Validador fail-closed: https://github.com/szl-holdings/szl-khipu/blob/main/research/flagship55/validate_manifest.py
+- Paquete de triada offline: https://github.com/szl-holdings/szl-khipu/blob/main/research/flagship55/triad_packet.py
+- Indice de 91 datasets publicos: https://github.com/szl-holdings/szl-khipu/blob/main/research/flagship55/public_dataset_index.v1.json
+- Organizacion en GitHub: https://github.com/szl-holdings
+- Repositorio anatomy: https://github.com/szl-holdings/anatomy
+- Repositorio de marca y arte: https://github.com/szl-holdings/szl-brand
+- Producto: https://a-11-oy.com
+- Pruebas: https://a11oy.net
+- Paper referenciado en tags: arxiv:2412.05496

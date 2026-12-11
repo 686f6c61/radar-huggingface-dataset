@@ -75,21 +75,21 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Multilingual PII & Secrets Redaction (29 Entities)",
-      "dataset": "Zero-Shot ai4privacy-300k (Canonical 29-Entity Mapped)",
-      "metric": "Zero-Shot PII Recall",
+      "task": "Multilingual PII & Secrets Redaction (Zero-Shot, 29 Entities)",
+      "dataset": "ai4privacy/pii-masking-300k (Zero-Shot, Canonical 29-Entity Mapped)",
+      "metric": "Zero-Shot PII Recall (%)",
       "value": 63.42
     },
     {
-      "task": "Multilingual PII & Secrets Redaction (29 Entities)",
-      "dataset": "Zero-Shot ai4privacy-300k (Canonical 29-Entity Mapped)",
-      "metric": "Zero-Shot PII F2",
+      "task": "Multilingual PII & Secrets Redaction (Zero-Shot, 29 Entities)",
+      "dataset": "ai4privacy/pii-masking-300k (Zero-Shot, Canonical 29-Entity Mapped)",
+      "metric": "Zero-Shot PII F2 (%)",
       "value": 65.8
     },
     {
-      "task": "Multilingual PII & Secrets Redaction (29 Entities)",
-      "dataset": "Zero-Shot ai4privacy-300k (Canonical 29-Entity Mapped)",
-      "metric": "Zero-Shot Typed Span F1",
+      "task": "Multilingual PII & Secrets Redaction (Zero-Shot, 29 Entities)",
+      "dataset": "ai4privacy/pii-masking-300k (Zero-Shot, Canonical 29-Entity Mapped)",
+      "metric": "Zero-Shot Typed Span F1 (%)",
       "value": 61.36
     },
     {
@@ -121,9 +121,9 @@
       "snippet": "Discover Astera's innovative LED lighting solutions. Explore professional lighting technology that combines exceptional performance, …"
     },
     {
-      "title": "Astera - Webuy - Identification",
-      "url": "https://webuy.astera.coop/",
-      "snippet": "Ce site Web utilise des cookies pour vous garder connecté et garantir que vous bénéficiez de la meilleure expérience sur notre site …"
+      "title": "Astera - AI-Powered Data Platform",
+      "url": "https://www.astera.com/",
+      "snippet": "Astera unifies ETL, data warehousing, and document automation in one no-code platform, so your team ships reliable data and AI …"
     }
   ]
 }

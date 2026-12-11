@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "julientassy/squiggle-cr-4b-mlx-4bit",
+  "slug": "julientassy-squiggle-cr-4b-mlx-4bit",
+  "author": "julientassy",
+  "url": "https://huggingface.co/julientassy/squiggle-cr-4b-mlx-4bit",
+  "created_at": "2026-12-11T16:00:54.000Z",
+  "updated_at": "2026-12-11T16:01:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "fr"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "qwen3_5",
+    "text-generation",
+    "conversational",
+    "fr",
+    "base_model:mlx-community/Qwen3.5-4B-MLX-4bit",
+    "base_model:quantized:mlx-community/Qwen3.5-4B-MLX-4bit",
+    "license:apache-2.0",
+    "4-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4205751296,
+  "parameters_human": "4.21B",
+  "storage_bytes": 2387228000,
+  "storage_human": "2.4 GB",
+  "context_length": null,
+  "base_model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

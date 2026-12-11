@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "liangwenrui/S2ST-VoiceEval",
+  "slug": "liangwenrui-s2st-voiceeval",
+  "author": "liangwenrui",
+  "url": "https://huggingface.co/liangwenrui/S2ST-VoiceEval",
+  "created_at": "2026-10-08T06:27:17.000Z",
+  "updated_at": "2026-12-11T13:00:01.000Z",
+  "license": "cc-by-sa-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "speech-to-speech",
+    "speaker-similarity",
+    "wavlm",
+    "voice-preservation",
+    "decision-model",
+    "audio-classification",
+    "zh",
+    "en",
+    "arxiv:2612.14337",
+    "license:cc-by-sa-3.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 10,
+  "trending_score": 0,
+  "parameters": 323879961,
+  "parameters_human": "323.9M",
+  "storage_bytes": 1295603692,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

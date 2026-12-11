@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "jssaluja/sggs-asr-sravaani-v5-onnx",
+  "slug": "jssaluja-sggs-asr-sravaani-v5-onnx",
+  "author": "jssaluja",
+  "url": "https://huggingface.co/jssaluja/sggs-asr-sravaani-v5-onnx",
+  "created_at": "2026-12-11T17:03:45.000Z",
+  "updated_at": "2026-12-11T17:08:24.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "onnxruntime",
+  "languages": [
+    "pa",
+    "pan"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "automatic-speech-recognition",
+    "punjabi",
+    "gurmukhi",
+    "ctc",
+    "pa",
+    "pan",
+    "base_model:jssaluja/sravaani-sggs-ncer-train-211891-epochs-21-test-2246-heads-base-first",
+    "base_model:quantized:jssaluja/sravaani-sggs-ncer-train-211891-epochs-21-test-2246-heads-base-first",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 674161522,
+  "storage_human": "674 MB",
+  "context_length": null,
+  "base_model": "jssaluja/sravaani-sggs-ncer-train-211891-epochs-21-test-2246-heads-base-first",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

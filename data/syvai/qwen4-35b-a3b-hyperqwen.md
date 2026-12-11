@@ -2,91 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-HyperQwen es una cuantizacion empaquetada del modelo Qwen4-35B-A3B de Qwen, publicada por el usuario syvai dentro del proyecto HyperQwen. No se trata de un modelo nuevo: el repositorio redistribuye los pesos de la release NVFP4 de RadixArk (RadixArk/Qwen4-35B-A3B-NVFP4) reempaquetados para que un unico RTX 3090 de 24 GB pueda servirlos mediante una pila especifica de vLLM con parches propios. La motivacion es clara: hacer ejecutable en hardware de consumo una arquitectura MoE de 56.376.690.595 parametros totales con un diseno de expertos enrutados y una tabla PLE de n-gramas de gran tamano.
+Qwen4-35B-A3B-HyperQwen es una redistribución cuantizada del modelo Qwen4-35B-A3B de Qwen (Alibaba), publicada por el usuario syvai bajo el paraguas del proyecto HyperQwen. Su objetivo es hacer viable la inferencia de un modelo MoE de gran tamaño en una única GPU de consumo de 24 GB, en concreto una RTX 3090. Para ello combina varias técnicas de cuantización: los expertos enrutados se mantienen en NVFP4 (tal como los publicó RadixArk), las capas densas y el LM head pasan a int8 weight-only, el embedding de tokens a NVFP4 y las proyecciones GDN de cada capa a int4 mediante GPTQ.
 
-La receta combina varios formatos de cuantizacion en un mismo directorio: expertos enrutados en NVFP4, capas densas y LM head en int8 weight-only (ModelOpt INT8_PB_WO, grupos de 128), embedding de tokens en NVFP4 y proyecciones de entrada y salida del bloque GDN en int4 mediante GPTQ como sidecar. Ademas incluye una capa MTP (multi-token prediction) cuantizada del mismo modo, que habilita decodificacion especulativa en el modo de un solo usuario.
+El modelo base es la versión NVFP4 de RadixArk (RadixArk/Qwen4-35B-A3B-NVFP4), a su vez derivada del Qwen/Qwen4-35B-A3B original. La nomenclatura "35B-A3B" indica un transformer de tipo mezcla de expertos (MoE) con aproximadamente 35 mil millones de parámetros totales y unos 3 mil millones activos por token, aunque el recuento real de safetensors asciende a 56.376.690.595 parámetros, presumiblemente por la inclusión de la tabla PLE de n-gramas y la capa MTP.
 
-Su relevancia es practica y limitada al ecosistema HyperQwen: el modelo solo carga en esa pila (vLLM nightly con la serie de parches del directorio qwen4 del repositorio), y no es legible por vLLM estandar, SGLang ni transformers. Para quien ya opere ese stack, ofrece cifras de rendimiento notables en una sola GPU de 24 GB; para el resto, es un artefacto de cuantizacion con dependencias muy rigidas.
+La relevancia de esta ficha radica en su enfoque de despliegue: no es un modelo nuevo, sino un empaquetado de pesos optimizado para un stack muy concreto (vLLM nightly con parches propios). El autor reporta cifras de rendimiento notables en una RTX 3090 a 270 W: unos 2.820 tok/s agregados con 96 peticiones concurrentes, y 230 tok/s en prosa, 400 en matemáticas y código y 589 en problemas de HumanEval para un solo usuario.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con capa MTP y proyecciones GDN |
-| Parametros totales | 56.376.690.595 |
-| Parametros activos | no disponible (el nombre indica 35B-A3B, pero el dato no se detalla en la informacion proporcionada) |
+| Arquitectura | Transformer MoE (familia Qwen4), con capa MTP y tabla PLE de n-gramas |
+| Parametros totales | 56.376.690.595 (recuento de safetensors); denominación comercial 35B |
+| Parametros activos | Aproximadamente 3B (según nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados y embedding), int8 weight-only ModelOpt INT8_PB_WO con grupos de 128 (capas densas y LM head), int4 GPTQ (proyecciones GDN) |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados, embedding, MTP), int8 weight-only ModelOpt INT8_PB_WO grupos de 128 (capas densas y LM head), int4 GPTQ (proyecciones GDN) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (11 shards principales, mas sidecars `ple-ngram.safetensors` y `w4_gptq.safetensors`) |
+| Formato de pesos | safetensors (11 shards principales + sidecars `ple-ngram.safetensors` y `w4_gptq.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer de mezcla de expertos (MoE) de la familia Qwen4, con 56.376.690.595 parametros totales y un diseno que incluye una capa MTP para prediccion multi-token, empleada como drafter especulativo. El repositorio anade una tabla PLE de n-gramas de 20,5 GB que se mantiene en memoria de host, y proyecciones GDN (probablemente asociadas a mecanismos de atencion lineal o hibrida, aunque la informacion no lo detalla) cuantizadas aparte en int4.
+La arquitectura subyacente es la del Qwen4-35B-A3B original: un transformer con mezcla de expertos en el que solo se activa una fracción reducida de los parámetros por token (aproximadamente 3B de 35B). El modelo incorpora además una capa MTP (multi-token prediction) y una tabla PLE de n-gramas de 20,5 GB que permanece en memoria de host. Esta ficha no aporta detalles sobre el dataset de preentrenamiento original, el número de tokens vistos ni las etapas de alineación (RLHF/DPO) del modelo base; esa información correspondería a la model card de Qwen.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO para el modelo base; esos datos corresponden a la model card de Qwen, no incluida aqui. Lo que si documenta el autor es el proceso de cuantizacion: conversion desde RadixArk/Qwen4-35B-A3B-NVFP4 en la revision b5e5f103 con el script `qwen4/scripts/convert_q4.py`, y generacion del sidecar int4 con `w4_calibrate.py` y `gptq_w4.py` sobre 311.366 tokens de calibracion compuestos por fragmentos de 14 libros de Project Gutenberg, articulos de Wikipedia en ocho idiomas, codigo Python y documentos Markdown. La innovacion tecnica destacable es el empaquetado multi-formato en un solo directorio y la integracion de un drafter MTP cuantizado para decodificacion especulativa.
+El trabajo de syvai consiste exclusivamente en la conversión y cuantización de los pesos. Partiendo de RadixArk/Qwen4-35B-A3B-NVFP4 en la revisión `b5e5f103`, se aplicó el conversor `qwen4/scripts/convert_q4.py` con las opciones `--mtp quant --lm-head int8 --embed nvfp4 --dense int8`. El sidecar int4 de las proyecciones GDN se generó con `w4_calibrate.py` y `gptq_w4.py`, calibrado sobre 311.366 tokens procedentes de fragmentos de 14 libros de Project Gutenberg, artículos de Wikipedia en ocho idiomas, código Python y documentos Markdown. La cuantización NVFP4 original fue realizada por RadixArk con NVIDIA Model Optimizer.
 
 ## Capacidades
 
-- Generacion de texto: el pipeline declarado es text-generation y el modelo se sirve mediante la API compatible con OpenAI de vLLM.
-- Razonamiento matematico y generacion de codigo: el autor reporta velocidades especificas para prosa, matematicas, codigo y problemas de HumanEval, lo que indica uso previsto en esas tareas.
-- Decodificacion especulativa: el modo `mtp` emplea la capa MTP como drafter para acelerar la respuesta de un solo usuario.
-- Servicio concurrente: el modo `conc` esta disenado para muchas peticiones simultaneas.
-- Capacidades multilingues: no disponible; la calibracion incluyo Wikipedia en ocho idiomas, pero no se documenta el soporte linguistico del modelo.
-- Tool calling, function calling, agentes, vision o audio: no disponible en la informacion proporcionada.
+- Generación de texto en modo `text-generation`, incluyendo prosa, matemáticas y código, según las métricas de velocidad reportadas por el autor.
+- Razonamiento y resolución de problemas de código: el autor mide rendimiento específico sobre problemas de HumanEval.
+- Decodificación especulativa mediante un drafter DFlash2 opcional (657 tok/s frente a 589 tok/s en HumanEval según la model card).
+- Predicción multi-token (MTP) para el modo de un solo usuario, orientado a minimizar la latencia de la primera respuesta.
+- Servicio concurrente de múltiples peticiones mediante el modo `conc`, con unos 2.820 tok/s agregados en 96 peticiones simultáneas.
+- API compatible con OpenAI a través de `vllm serve`, lo que facilita la integración con clientes existentes.
+- Capacidades multilingües: no disponibles en la información proporcionada (la calibración incluyó ocho idiomas, pero no se documenta el soporte real del modelo).
+- Tool calling, function calling, agentes y visión: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Servicio de inferencia en una sola GPU de consumo: el caso central del repositorio; un RTX 3090 de 24 GB sirve el modelo en modo concurrente con unos 2.820 tok/s sobre 96 peticiones simultaneas, adecuado para prototipos y entornos de desarrollo con presupuesto de hardware limitado.
-- Generacion de codigo interactiva: con 400 tok/s en tareas de codigo para un unico usuario, resulta viable en asistentes de autocompletado y revision en el editor, siempre que el backend sea la pila HyperQwen.
-- Resolucion de problemas matematicos y razonamiento paso a paso: la misma cifra de 400 tok/s en matematicas permite cadenas de razonamiento largas sin esperas excesivas en uso individual.
-- Evaluacion de modelos y benchmarks: el rendimiento de 589 tok/s en problemas de HumanEval (657 con el drafter DFlash2) lo hace util para ejecutar suites de evaluacion sobre grandes conjuntos de problemas en hardware modesto.
-- Despliegue de un endpoint compatible con OpenAI en local: `vllm serve` expone la API en 127.0.0.1:8000 con el nombre de modelo `qwen4`, lo que permite conectar clientes y frameworks existentes sin cambios de codigo.
-- Experimentacion con cuantizacion mixta: el repositorio sirve como referencia practica de recetas NVFP4 + int8 + int4 GPTQ sobre una arquitectura MoE, util para investigadores que estudien el impacto de cada formato en calidad y velocidad.
-- Procesamiento por lotes de texto en un solo equipo: el modo concurrente con 2.820 tok/s agregados permite trabajos de generacion masiva en una estacion de trabajo con una unica tarjeta.
+- Despliegue de un MoE de gran tamaño en hardware de consumo: el caso principal es servir Qwen4-35B-A3B en una única RTX 3090 de 24 GB, algo imposible con los pesos en precisión completa o en formatos estándar de 16 bits. El empaquetado NVFP4 + int8 + int4 reduce el peso en GPU a unos 21,7 GB más el sidecar int4 de 1,1 GB.
+- Generación de código asistida en local: con 400 tok/s en código y 589 tok/s en HumanEval para un solo usuario, es adecuado para autocompletado y generación de funciones en entornos de desarrollo sin conexión a la nube.
+- Razonamiento matemático interactivo: la velocidad de 400 tok/s en matemáticas permite cadenas de razonamiento largas con baja latencia percibida, útil en asistentes de tutoría o resolución de problemas paso a paso.
+- Servicio de chat multiusuario en una sola tarjeta: el modo `conc` con 96 peticiones concurrentes y 2.820 tok/s agregados lo hace viable para equipos pequeños o demos públicas con tráfico moderado.
+- Prototipado e investigación en cuantización: al incluir los scripts de conversión, calibración GPTQ y el stack de parches, sirve como banco de pruebas reproducible para estudiar el impacto de NVFP4, int8 e int4 en un MoE real.
+- Evaluación de decodificación especulativa: la integración del drafter DFlash2 y de la capa MTP permite medir en condiciones reales la ganancia de latencia de estas técnicas sobre un modelo de 35B.
+- Inferencia en entornos con restricciones de red o privacidad: al ejecutarse íntegramente en local con vLLM, los datos no salen de la máquina, lo que encaja en casos con requisitos de confidencialidad.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son mediciones de velocidad del autor en un RTX 3090 a 270 W. No se han publicado resultados de benchmarks de calidad (MMLU, GSM8K, etc.) en la informacion disponible.
+La model card no publica resultados de benchmarks de calidad (MMLU, GSM8K, etc.). Solo se reportan métricas de velocidad medidas por el autor en una RTX 3090 a 270 W:
 
-| Metrica | Modo | Valor |
-|---|---|---|
-| Throughput agregado (96 peticiones concurrentes) | conc | ~2.820 tok/s |
-| Prosa, un usuario | individual | 230 tok/s |
-| Matematicas y codigo, un usuario | individual | 400 tok/s |
-| HumanEval, un usuario | individual | 589 tok/s (657 tok/s con drafter DFlash2) |
+| Metrica | Valor |
+|---|---|
+| Throughput agregado (96 peticiones concurrentes, modo `conc`) | ~2.820 tok/s |
+| Velocidad un usuario, prosa | 230 tok/s |
+| Velocidad un usuario, matemáticas y código | 400 tok/s |
+| Velocidad un usuario, HumanEval | 589 tok/s |
+| Velocidad un usuario, HumanEval con drafter DFlash2 | 657 tok/s |
+
+No se han publicado resultados de benchmarks de calidad en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: una sola tarjeta NVIDIA de 24 GB; el autor cita explicitamente el RTX 3090.
+- VRAM: una única GPU NVIDIA de 24 GB es suficiente según el autor; los pesos principales ocupan 21,7 GB y el sidecar int4 añade 1,1 GB.
 - Memoria de host: 40 GB libres, necesarios en parte para la tabla PLE de n-gramas de 20,5 GB que permanece en RAM.
-- Disco: 45 GB libres para los pesos (el repositorio ocupa 43,2 GB).
-- Software: driver para CUDA 13, vLLM nightly con la serie de parches del directorio `qwen4/` (hasta su fusion, el pull request 499, rama `qwen4-35b-a3b-sm86`), y `nvcc` en PATH si se instala en venv con uv.
-- Despliegue: Docker con NVIDIA Container Toolkit (`docker compose -f qwen4/docker-compose.yml up -d`) o venv con `qwen4/install.sh` y `qwen4/serve.sh`; modos `conc` y `mtp`.
-- No compatible con vLLM estandar, SGLang ni transformers.
-- Latencia y throughput: ver tabla de benchmarks; no hay datos para otras GPU.
+- Disco: 45 GB libres para el repositorio completo (43,2 GB de tamaño de repo).
+- GPU recomendadas: RTX 3090 (configuración de referencia del autor); otras tarjetas de 24 GB como RTX 4090 o A10G no están documentadas en la información disponible.
+- Controladores: driver compatible con CUDA 13.
+- Despliegue: exclusivamente mediante vLLM nightly con la serie de parches del directorio `qwen4/` del repositorio HyperQwen. Stock vLLM, SGLang y transformers no leen estos formatos.
+- Opciones de servicio: Docker Compose (`qwen4/docker-compose.yml`, modos `conc` y `mtp`) o entorno virtual con `uv` y `nvcc` en el PATH (`qwen4/install.sh` y `qwen4/serve.sh`).
+- API: `vllm serve` expone la API compatible con OpenAI en `127.0.0.1:8000` con el nombre de modelo `qwen4`.
+- Latencia y throughput: ver tabla de benchmarks; no se dispone de datos para otras GPU.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de modelos comparables de la misma categoria, y las cifras de rendimiento del autor no son directamente comparables con las de otras pilas de inferencia.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Despliegue |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-HyperQwen (esta ficha) | ~35B (56,4B en safetensors), ~3B activos | no disponible | NVFP4 + int8 + int4 GPTQ | Apache-2.0 | Solo vLLM nightly con parches HyperQwen; 1 GPU de 24 GB |
+| RadixArk/Qwen4-35B-A3B-NVFP4 | ~35B, ~3B activos | no disponible | NVFP4 | Apache-2.0 | Stack NVFP4 compatible; requiere más VRAM que esta versión |
+| Qwen/Qwen4-35B-A3B (original) | ~35B, ~3B activos | no disponible | BF16/FP16 (presumiblemente) | Apache-2.0 | vLLM, SGLang, transformers; no cabe en 24 GB |
+
+La comparativa se limita a la cadena de derivación del propio modelo, ya que la información proporcionada no incluye datos de modelos alternativos de otros fabricantes. No se dispone de resultados de benchmarks de calidad que permitan comparar rendimiento entre estas variantes; la diferencia principal es de formato de pesos y requisitos de hardware.
 
 ## Limitaciones y advertencias
 
-- Dependencia critica de software: solo carga en la pila HyperQwen con vLLM nightly parcheado; cualquier actualizacion de vLLM, SGLang o transformers puede romper la compatibilidad.
-- Estado del codigo: la rama necesaria vive en un pull request (499) aun no fusionado en el momento de la publicacion, lo que implica riesgo de cambios o desaparicion del soporte.
-- Calidad tras cuantizacion mixta: no se han publicado evaluaciones de calidad (perplejidad, benchmarks) que cuantifiquen la perdida frente al modelo original; la calibracion int4 se hizo sobre 311.366 tokens, un volumen limitado.
-- Requisito de memoria de host poco habitual: 40 GB de RAM libres ademas de la VRAM, lo que descarta muchos equipos de consumo.
-- Idiomas: no se documenta el soporte linguistico real del modelo.
-- Sesgos y alucinacion: no hay informacion especifica en la model card; se aplican los riesgos habituales de un modelo de lenguaje sin evaluacion publicada en este repositorio.
-- Uso comercial: la licencia Apache-2.0 del empaquetado y del modelo base lo permite, pero conviene verificar las condiciones de la release NVFP4 de RadixArk y del modelo Qwen original.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente de las cifras de rendimiento.
+- Dependencia de un stack no estándar: los pesos solo cargan en una versión nightly de vLLM con los parches del repositorio HyperQwen. No funcionan en vLLM estándar, SGLang ni transformers, lo que limita la portabilidad y complica el mantenimiento a largo plazo.
+- Naturaleza experimental: al tratarse de una cuantización de terceros sobre una versión nightly, no hay garantía de estabilidad, soporte ni actualizaciones por parte de Qwen.
+- Posible degradación por cuantización: la combinación de NVFP4, int8 weight-only e int4 GPTQ puede introducir pérdida de calidad frente al modelo original en BF16, especialmente en tareas sensibles a la precisión numérica. No se han publicado evaluaciones de calidad que lo cuantifiquen.
+- Sesgos: no disponibles en la información proporcionada; se heredan los del modelo base Qwen4-35B-A3B, que no se documentan en esta ficha.
+- Riesgo de alucinación: no evaluado en la información disponible; es un riesgo inherente a los modelos de lenguaje y no se han publicado métricas específicas.
+- Idiomas: no se documenta el soporte multilingüe real, pese a que la calibración GPTQ usó textos en ocho idiomas.
+- Licencia: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen y de la cuantización NVFP4 de RadixArk, que el autor declara compatibles con Apache-2.0.
+- Requisitos de memoria de host: los 40 GB de RAM libre y la tabla PLE de 20,5 GB en host son un requisito que puede pasar desapercibido en servidores con poca memoria.
+- Contexto: no disponible; no se puede evaluar su idoneidad para tareas de ventana larga.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/syvai/Qwen4-35B-A3B-HyperQwen
-- Modelo base (NVFP4): https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Proyecto HyperQwen: https://github.com/syv-ai/HyperQwen
-- Documentacion de la pista Qwen4: https://github.com/syv-ai/HyperQwen/blob/main/qwen4/README.md
-- Pull request 499: https://github.com/syv-ai/HyperQwen/pull/499
+- Modelo base (Qwen original): https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Cuantización NVFP4 de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- Repositorio HyperQwen: https://github.com/syv-ai/HyperQwen
+- Documentación del track Qwen4 (mediciones y receta): https://github.com/syv-ai/HyperQwen/blob/main/qwen4/README.md

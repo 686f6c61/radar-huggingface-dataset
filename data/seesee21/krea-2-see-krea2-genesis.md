@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Krea 2 See-Krea2-Genesis es un ajuste fino (fine-tune) del modelo de generación de imágenes Krea 2 Turbo, desarrollado por el usuario SeeSee21 y publicado en Hugging Face. No se trata de un producto oficial de Krea.ai, sino de una adaptación personal orientada a la ilustración anime, el pixel art y la estética de consolas portátiles retro. El modelo parte de la arquitectura y el flujo de trabajo de Krea 2 Turbo, un modelo de difusión texto-a-imagen que opera con un flujo de 8 pasos y prompting en lenguaje natural.
+See-Krea2 Genesis V2 es un ajuste fino (fine-tune) de tipo text-to-image especializado en anime y estética pixel-art, construido sobre el modelo base Krea 2 Turbo de Krea.ai, Inc. Lo desarrolla el usuario independiente SeeSee21 y se distribuye bajo la Krea 2 Community License. No es un producto oficial de Krea ni está respaldado por la compañía. El modelo se publica también en Civitai bajo el nombre See-Krea2.
 
-La relevancia de este checkpoint radica en su especialización: mientras que Krea 2 Turbo es un modelo generalista, See-Krea2-Genesis V2 ha sido entrenado con material adicional para que la ilustración anime sea su dirección visual natural, incorporando dos triggers de personaje (`seesee_elf` y `seesee_kitsune`), un estilo pixel art propio y una estética inspirada en capturas de Game Boy. La versión V2 se distingue de la V1 por un entrenamiento más prolongado y a mayor resolución, con énfasis en el detalle de personajes femeninos y fondos.
+El modelo se distribuye como un conjunto de archivos de difusión (diffusion models) que requieren un text encoder Qwen3-VL y un VAE Qwen-Image como componentes separados, lo que lo integra en el ecosistema ComfyUI. Su propuesta principal es ofrecer un estilo visual propio (look pixel-art y Game Boy) mediante palabras de activación específicas, manteniendo la eficiencia del modelo base Turbo con generación en solo 8 pasos y CFG 1.0.
 
-El modelo se distribuye en formato safetensors con múltiples variantes de cuantización (BF16, fp8, int8, int4, nvfp4), lo que facilita su despliegue en distintos niveles de hardware. Está pensado para su uso en ComfyUI y su licencia es la Krea 2 Community License, que exige aceptación explícita de sus términos y de la política de uso aceptable.
+La relevancia actual radica en su enfoque en la eficiencia: ofrece versiones cuantizadas desde BF16 (26,28 GB) hasta INT4 (6,90 GB), lo que permite desplegarlo en GPUs de consumo de distintas generaciones. El repositorio ocupa 176,3 GB en total y, en el momento de la ficha, no registra descargas, aunque cuenta con 4 likes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión texto-a-imagen (base: Krea 2 Turbo) |
+| Arquitectura | Modelo de difusion (fine-tune de Krea 2 Turbo); text encoder Qwen3-VL y VAE Qwen-Image separados |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, fp8_scaled, int8, int8_convrot, int4_convrot, nvfp4 |
-| Idiomas soportados | en (inglés) |
-| Licencia | krea-2-community-license (con Acceptable Use Policy) |
-| Formato de pesos | safetensors |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible (no aplica a text-to-image; el text encoder es Qwen3-VL) |
+| Tipos de cuantizacion | BF16, INT8 ConvRot, FP8 scaled, MXFP8, NVFP4, INT4 ConvRot |
+| Idiomas soportados | en (ingles) |
+| Licencia | krea-2-community-license (con Acceptable Use Policy y acceso gated) |
+| Formato de pesos | safetensors (checkpoint; archivos de difusion separados del text encoder y VAE) |
 
 ## Arquitectura y entrenamiento
 
-See-Krea2-Genesis es un fine-tune de Krea 2 Turbo, un modelo de difusión texto-a-imagen que emplea un flujo de inferencia de 8 pasos y prompting en lenguaje natural. El autor no detalla en la model card la arquitectura interna del modelo base (tipo de backbone, número de parámetros, mecanismo de atención), por lo que estos datos no están disponibles. El modelo utiliza Qwen3-VL como componente de codificación de texto, según se indica en la cabecera de la model card.
+El modelo es un fine-tune del modelo de difusion Krea 2 Turbo, orientado a la generacion text-to-image. No se especifica en la informacion disponible el tipo exacto de arquitectura interna (por ejemplo, si es un transformer de difusion con atencion completa o algun esquema hibrido), por lo que este dato debe considerarse no disponible. La inferencia se realiza en 8 pasos con CFG 1.0 y sampler euler / simple, lo que sugiere un modelo destilado o turbo optimizado para pocos pasos.
 
-El entrenamiento de la V2 consistió en una fase más prolongada y a mayor resolución que la V1, con material centrado en ilustración anime, personajes femeninos detallados, fondos ricos, pixel art y capturas propias de Game Boy. Se incorporaron dos triggers de personaje (`seesee_elf` y `seesee_kitsune`) y se incluyeron textos en inglés y japonés, así como material de manga, aunque el autor advierte que no ha confirmado una mejora en la generación de texto legible. No se especifican el número de tokens, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO.
+El entrenamiento se ha realizado como ajuste fino sobre Krea 2 Turbo, con el objetivo de incorporar un estilo anime y pixel-art propio, incluyendo palabras de activacion dedicadas (`seesee_elf`, `seesee_kitsune`) y estilos como pixel o 16Bit. No se detallan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen con flujo de 8 pasos (herencia de Krea 2 Turbo).
-- Ilustración anime especializada: personajes femeninos detallados, fondos ricos y composiciones verticales de cuerpo completo.
-- Estilo pixel art activable mediante indicaciones como "pixel art".
-- Estética retro inspirada en Game Boy, entrenada con capturas propias del autor.
-- Dos triggers de personaje entrenados: `seesee_elf` y `seesee_kitsune`.
-- Prompting en lenguaje natural, sin necesidad de sintaxis compleja de pesos.
-- Integración con ComfyUI mediante workflows incluidos en el repositorio.
-- Soporte de texto en inglés y japonés en los prompts (sin garantía de mejora en texto legible generado).
+- Generacion de imagenes text-to-image con estetica anime y pixel-art, incluyendo un look tipo Game Boy.
+- Estilo personalizado mediante palabras de activacion: `seesee_elf` y `seesee_kitsune`.
+- Control de estilo pixel-art mediante indicaciones como `pixel` o `16Bit` en el prompt.
+- Generacion eficiente en 8 pasos con CFG 1.0, adecuada para iteracion rapida.
+- Prompts en lenguaje natural (natural-language prompts).
+- Integracion con ComfyUI mediante workflows incluidos.
+- Soporte de multiples formatos y cuantizaciones para distintos tipos de GPU.
+- No se documentan capacidades de tool calling, agentes, vision de entrada, audio ni modo de razonamiento (thinking mode); se trata de un modelo puramente generativo de imagen.
 
 ## Casos de uso
 
-- Ilustración de personajes anime para proyectos personales: el modelo está entrenado específicamente para producir personajes femeninos detallados con fondos elaborados, lo que lo hace adecuado para ilustraciones verticales de cuerpo completo en estilo semi-realista.
-- Creación de arte pixel art para videojuegos indie: la indicación "pixel art" activa un estilo entrenado específicamente, útil para sprites, escenarios y assets de estética retro.
-- Generación de arte estilo Game Boy para proyectos nostálgicos: el entrenamiento con capturas reales de Game Boy permite obtener imágenes con la paleta y limitaciones visuales de la consola.
-- Prototipado rápido de conceptos visuales en ComfyUI: el flujo de 8 pasos de Krea 2 Turbo permite iterar rápidamente sobre ideas de personajes y escenas dentro de un pipeline de ComfyUI.
-- Diseño de personajes recurrentes con triggers: los tokens `seesee_elf` y `seesee_kitsune` permiten mantener la coherencia de un personaje a través de múltiples imágenes y escenas.
-- Ilustración para publicaciones y fan art: la especialización en anime y la calidad de detalle en personajes y fondos lo hacen adecuado para ilustraciones de blog, portadas o contenido para redes.
-- Exploración de estilos visuales en investigación: útil como caso de estudio de fine-tuning sobre un modelo turbo para especializar la dirección estética.
+- Ilustracion anime para proyectos personales: el modelo genera imagenes con estetica anime coherente usando prompts en lenguaje natural y las palabras de activacion, lo que resulta adecuado para creadores que necesitan un estilo consistente sin entrenar su propio modelo.
+- Creacion de assets pixel-art para videojuegos indie: gracias a las indicaciones `pixel` o `16Bit` y al look Game Boy, se pueden generar sprites y fondos con una estetica retro coherente para prototipos.
+- Generacion rapida de conceptos en estudios pequenos: con solo 8 pasos y CFG 1.0, el modelo permite iterar bocetos visuales en segundos, lo que encaja en fases de exploracion de direccion artistica.
+- Integracion en pipelines de ComfyUI: los workflows incluidos (`See-Krea2-Ultimate-v1.1.json`) permiten automatizar la generacion dentro de flujos de trabajo existentes, reutilizando el text encoder Qwen3-VL y el VAE Qwen-Image.
+- Despliegue en GPUs de consumo: las versiones INT8 (13,15 GB), NVFP4 (7,67 GB) e INT4 (6,90 GB) permiten ejecutar el modelo en tarjetas RTX 30, 40 y 50 series, lo que facilita su uso en estaciones de trabajo locales.
+- Prototipado de contenido para redes o comunidades: la generacion de variaciones estilizadas con palabras de activacion permite producir material visual rapido para publicaciones, siempre respetando la licencia comunitaria.
+- Exploracion artistica de estilos retro: la combinacion de prompts naturales con indicaciones de pixel-art permite experimentar con esteticas de 8 y 16 bits sin necesidad de un pipeline adicional.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa aproximadamente 176 GB según la model card, aunque el tamaño del repo en Hugging Face figura como 0.0 GB porque la subida estaba en curso en el momento de la publicación.
-- VRAM estimada: no disponible de forma oficial. Las variantes de cuantización (fp8, int8, int4, nvfp4) permiten reducir los requisitos frente a BF16, pero no se especifican cifras concretas.
-- GPU recomendadas: no disponible. La disponibilidad de variantes int4 y nvfp4 sugiere compatibilidad con GPUs de consumo, pero no se confirma.
-- Despliegue: ComfyUI (workflows incluidos en el repositorio); otras opciones como vLLM, llama.cpp o TGI no aplican a un modelo de difusión de imagen.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no se especifica de forma explicita; como referencia, el peso de los archivos va de 6,90 GB (INT4 ConvRot) a 26,28 GB (BF16 master), a lo que hay que sumar el text encoder Qwen3-VL y el VAE Qwen-Image.
+- GPU recomendadas segun build: INT8 ConvRot para RTX 30-series y posteriores; FP8 scaled para RTX 40-series y posteriores; MXFP8 para GPUs NVIDIA mas recientes con soporte de MXFP8; NVFP4 para RTX 50-series (Blackwell); INT4 ConvRot para VRAM baja o descarga minima; BF16 master como referencia sin cuantizar.
+- Cabe en GPU de consumo: si, en las versiones INT8, FP8, NVFP4 e INT4, siempre que se disponga del soporte de cuantizacion correspondiente.
+- Opciones de despliegue: ComfyUI (flujo principal documentado), con carpetas especificas para `diffusion_models/`, `text_encoders/` y VAE. No se documentan otros entornos como vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo de difusion de imagen.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Especialización | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| See-Krea2-Genesis V2 | Fine-tune texto-a-imagen | Krea 2 Turbo | Anime, pixel art, Game Boy | Krea 2 Community License | Hugging Face, Civitai |
-| Krea 2 Turbo | Texto-a-imagen | — | Generalista, 8 pasos | Krea 2 Community License | Krea.ai |
-| Otros fine-tunes de Krea 2 | Texto-a-imagen | Krea 2 Turbo | Variable | Krea 2 Community License | Civitai (no disponibles en la información) |
+| See-Krea2 Genesis V2 | Fine-tune text-to-image (anime/pixel-art) | no disponible | no aplica | krea-2-community-license | Hugging Face y Civitai |
+| Krea 2 Turbo (base) | Modelo de difusion text-to-image | no disponible | no aplica | Krea 2 Community License | Hugging Face (`krea/Krea-2-Turbo`) |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de otros fine-tunes comparables en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre See-Krea2 Genesis V2 y otras alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo no es un producto oficial de Krea.ai y no está respaldado por Krea; es un fine-tune personal de SeeSee21.
-- La licencia Krea 2 Community License exige aceptación explícita de sus términos y de la Acceptable Use Policy; es responsabilidad del usuario revisar las restricciones de uso comercial.
-- El modelo solo declara soporte de inglés (`en`); el prompting en otros idiomas puede degradar la calidad.
-- El autor advierte que no ha confirmado mejoras en la generación de texto legible (letras, rotulación, textos largos), a pesar de haber incluido material con texto en inglés y japonés.
-- Riesgo de alucinación visual y de artefactos en detalles finos, como en cualquier modelo de difusión.
-- Sesgos potenciales derivados del dataset de entrenamiento (ilustración anime, personajes femeninos), no documentados por el autor.
-- El repositorio estaba en proceso de subida en el momento de la publicación (7 de noviembre de 2026), por lo que algunos archivos de pesos pueden no estar disponibles todavía.
-- No se especifican los parámetros totales ni la arquitectura interna, lo que dificulta estimar requisitos de hardware con precisión.
+- Sesgos conocidos: no documentados en la informacion disponible; al ser un fine-tune de un modelo base, puede heredar sesgos del modelo original.
+- Riesgo de alucinacion visual: como modelo generativo de imagen, puede producir detalles incoherentes o artefactos, especialmente en composiciones complejas.
+- Limitaciones de idioma: solo se declara soporte de ingles (`en`), por lo que los prompts en otros idiomas pueden degradar la calidad.
+- Restricciones de licencia: se rige por la Krea 2 Community License Agreement y la Acceptable Use Policy; el acceso es gated y requiere aceptar ambas. No es un producto oficial de Krea ni esta respaldado por la compania.
+- El prompt negativo no tiene efecto con CFG 1.0, lo que limita el control fino sobre lo que se quiere evitar.
+- Requiere componentes externos (text encoder Qwen3-VL y VAE Qwen-Image) que deben descargarse por separado.
+- Algunas versiones cuantizadas (MXFP8, NVFP4, INT4 ConvRot) requieren loaders o soporte de hardware especifico, lo que puede limitar su despliegue en equipos antiguos.
+- El modelo no cuenta con descargas registradas en el momento de la ficha, por lo que su validacion por la comunidad es limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SeeSee21/Krea-2-See-Krea2-Genesis
-- Civitai (modelo): https://civitai.com/models/2846618
-- Civitai (workflows): https://civitai.com/models/2936142
-- CivArchive: https://civarchive.com/models/2846618
-- Licencia Krea 2: https://krea.ai/krea-2-licensing
 - Modelo base: https://huggingface.co/krea/Krea-2-Turbo
+- Perfil del autor en Hugging Face: https://huggingface.co/SeeSee21
+- Civitai (modelo): https://civitai.red/models/2846618
+- Civitai (workflows): https://civitai.red/models/2936142
+- YouTube del autor: https://www.youtube.com/@SeeSee-AI
+- GitHub del autor: https://github.com/seesee75-commits
+- Informacion de licencia de Krea 2: https://krea.ai/krea-2-licensing

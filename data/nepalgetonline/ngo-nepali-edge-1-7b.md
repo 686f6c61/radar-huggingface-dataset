@@ -2,111 +2,112 @@
 
 ## Resumen
 
-`ngo-nepali-edge-1.7b` es un ajuste fino mediante LoRA del modelo base Qwen3-1.7B, desarrollado por nepalgetonline, orientado a tareas de escritura empresarial en nepalí (devanagari) con registro de cortesía. No es un chatbot generalista: es un especialista acotado a cuatro tareas concretas (transliteración de romanizado a devanagari formal, reescritura de nepalí informal o traducido automáticamente a nepalí comercial respetuoso, traducción EN↔NE con glosario fijado y pulido de mensajes cortos de tienda, WhatsApp o web). El objetivo declarado es ejecutarse en un teléfono Android de gama baja, y el autor aporta mediciones reales sobre un Redmi con MediaTek Helio G85 y 3,59 GiB de RAM.
+ngo-nepali-edge-1.7b es un ajuste fino (fine-tuning) del modelo Qwen/Qwen3-1.7B, desarrollado por Nepal Get Online (usuario `nepalgetonline`) para tareas de nepali de negocios en dispositivos de gama baja. El objetivo es claro: ofrecer las mismas cuatro tareas especializadas que su hermano mayor `ngo-nepali-llm-4b` (transliteración romanizada a devanagari, conversión a nepali formal con honoríficos, traducción EN↔NE con glosario fijo y generación de mensajes cortos de tienda/WhatsApp) en un modelo que quepa y funcione en un Android económico con menos de 4 GiB de RAM, sin compilaciones personalizadas de llama.cpp.
 
-El modelo tiene 1.720.574.976 parámetros y se distribuye en varios formatos: safetensors en bf16 (3,2 GB), un adaptador LoRA (r=32, α=64, 133 MB), GGUF Q4_K_M con calibración imatrix en nepalí (1,03 GiB), GGUF Q8_0 (1,7 GB) y variantes MLX de 4 y 8 bits para Apple Silicon. La licencia es Apache 2.0 y los idiomas soportados son nepalí e inglés.
+El modelo tiene 1.720.574.976 parámetros (1,7B) y se distribuye bajo licencia Apache-2.0 en safetensors bf16, adaptador LoRA, GGUF Q4_K_M (calibrado con imatrix nepali) y Q8_0, además de MLX 4-bit y 8-bit. Su GGUF Q4_K_M ocupa 1,03 GiB y alcanza 8,11 tok/s en un Redmi con MediaTek Helio G85 (CPU, 6 hilos), con un pico de RAM de aproximadamente 1,61 GiB. Es un especialista acotado, no un chatbot generalista, y así lo declara el autor.
 
-Su relevancia radica en dos factores: por un lado, demuestra que un modelo de 1,7B puede superar a alternativas de mayor tamaño en métricas específicas de dominio (glosario, pureza de escritura) cuando se entrena con datos y objetivos bien delimitados; por otro, cuantifica el rendimiento real en hardware de consumo muy limitado, con cifras de throughput y RAM pico que permiten decidir si es viable en producción móvil.
+La relevancia actual reside en la combinación de tamaño reducido, licencia permisiva y soporte en herramientas estándar (llama.cpp upstream y mlx-lm), lo que permite desplegar asistencia lingüística nepali offline en hardware de consumo. El autor reconoce explícitamente que un modelo mayor de Himalaya AI (E2B) le supera en precisión de honoríficos (91,55% frente a 89,20%), en salida limpia, chrF++ y exact match, pero pierde en cumplimiento de glosario (81,65% frente a 55,05%) con un archivo 3,4 veces más grande.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3), ajuste fino LoRA sobre Qwen/Qwen3-1.7B |
-| Parametros totales | 1.720.574.976 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16, GGUF Q4_K_M (con imatrix nepalí), GGUF Q8_0, MLX 4-bit, MLX 8-bit, LoRA adapter |
-| Idiomas soportados | nepalí (ne), inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (merged bf16), safetensors LoRA, GGUF, MLX |
+| Arquitectura | Transformer decoder-only (base Qwen3-1.7B), ajuste fino mediante LoRA |
+| Parametros totales | 1.720.574.976 (1,7B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen3-1.7B) |
+| Tipos de cuantizacion | bf16 (safetensors), GGUF Q4_K_M (imatrix nepali), GGUF Q8_0, MLX 4-bit, MLX 8-bit |
+| Idiomas soportados | Nepali (devanagari y entrada romanizada), ingles |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors, GGUF, MLX, adaptador LoRA |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-1.7B, un transformer decoder-only, y se entrena como ajuste fino LoRA con rango 32 y alpha 64, cuyo mejor checkpoint se publica como adaptador separado además de la versión fusionada en bf16. Los datos de entrenamiento provienen de los conjuntos CohereLabs/aya_dataset y Saugatkafley/Nepali-Roman-Transliteration, según los metadatos del repositorio. No se especifica el número total de tokens de entrenamiento ni la composición exacta del dataset, ni si hubo fases de RLHF o DPO.
+El modelo parte de Qwen/Qwen3-1.7B, un transformer decoder-only de 1,7B parámetros bajo licencia Apache-2.0, y se ajusta mediante LoRA en precisión bf16 con r=32, α=64, dropout 0,05, aplicado a las 28 capas del modelo base. El entrenamiento emplea 34.865 millones de parámetros entrenables (2,026% del total), ejecutado con `mlx-lm 0.31.2` en una Apple M5 Max de 128 GB. El schedule comprende 3 épocas (3.480 iteraciones), batch efectivo de 16, LR coseno de 1e-4 a 2e-6 y un pico de memoria de 19,06 GB. El checkpoint publicado corresponde a la iteración 2320 (2,0 épocas), el punto de menor pérdida de validación (0,277); la pérdida repuntó en la tercera época (0,296 al final), por lo que se descartó.
 
-La innovación técnica destacable no está en la arquitectura sino en el proceso de cuantización y evaluación: el GGUF Q4_K_M se calibra con una matriz de importancia (imatrix) específica para nepalí, lo que según el autor mantiene el rendimiento del 4 bits a la altura del bf16 en glosario, cortesía y limpieza de salida, mientras que la variante MLX 4-bit sin calibrar pierde 11,01 puntos porcentuales en glosario. El formato de prompt es fijo: sin system prompt, instrucción y texto en un único turno de usuario separados por una línea en blanco, con el modo de razonamiento desactivado (etiquetas think desactivadas).
+Los datos de entrenamiento son los mismos 9.662 registros que el modelo de 4B (9.281 de entrenamiento y 381 de validación): 4.865 filas propias de Nepal Get Online, 3.997 filas de `CohereLabs/aya_dataset` (Apache-2.0) y 800 de `Saugatkafley/Nepali-Roman-Transliteration` (MIT). Se excluyeron explícitamente FLORES, IndicAlign y filas de benchmarks para evitar contaminación. La cuantización Q4_K_M se calibró con un imatrix específico de nepali, lo que según el autor mantiene el GGUF de 4 bits a la altura de bf16 en glosario, honoríficos y salida limpia; la versión MLX 4-bit sin calibrar perdió 11,01 puntos porcentuales de glosario.
 
 ## Capacidades
 
-- Transliteración de nepalí romanizado a devanagari formal con registro de cortesía (तपाईं).
-- Reescritura de nepalí informal o traducido automáticamente a nepalí comercial respetuoso, eliminando palabras de origen hindi y aplicando grafías estándar.
-- Traducción inglés-nepalí y nepalí-inglés con glosario fijado (por ejemplo, फाराम en lugar de फर्म, भुक्तानी en lugar de पेमेन्ट).
-- Pulido de mensajes cortos de tienda, WhatsApp y web manteniendo el significado y el tono cálido y respetuoso.
-- Conservación de nombres de marca (eSewa, Khalti, WhatsApp) en escritura latina.
-- Generación de texto en nepalí e inglés; no se documentan capacidades de código, matemáticas, visión ni audio.
-- No se documenta soporte de tool calling ni de razonamiento multi-paso; el modelo se describe explícitamente como especialista acotado, no como chatbot general.
+- Generación de texto conversacional en nepali (devanagari) e inglés.
+- Transliteración de nepali romanizado a devanagari con registro formal (तपाईं).
+- Conversión de nepali casual o traducido automáticamente a nepali de negocios respetuoso con honoríficos.
+- Traducción bidireccional inglés ↔ nepali con glosario fijo (glossary-locked).
+- Redacción de mensajes cortos para tienda, WhatsApp y sitios web.
+- Ejecución en dispositivo (on-device) en Android de gama baja mediante llama.cpp upstream, sin compilación personalizada.
+- Soporte de inferencia con `enable_thinking=False` para respuestas directas sin etiquetas think.
+- Compatible con text-generation-inference y endpoints compatibles según los tags del repositorio.
+- No se documentan capacidades de tool calling, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Atención al cliente por WhatsApp en nepalí: el modelo convierte mensajes romanizados o informales de clientes en respuestas comerciales pulidas con registro de cortesía, adecuado porque su entrenamiento se centra exactamente en ese par de transformaciones y funciona en un móvil de gama baja con 1,61 GiB de RAM pico.
-- Traducción de materiales comerciales EN→NE con terminología consistente: útil para fichas de producto, correos y páginas web donde el glosario fijado evita inconsistencias terminológicas entre documentos.
-- Normalización de catálogos de tienda: pulido de descripciones cortas y mensajes promocionales manteniendo el significado, con salida en devanagari correcto y pureza de escritura del 98,72 % en la variante Q4_K_M.
-- Asistencia sin conexión en dispositivos Android: al caber en 1,03 GiB y ejecutarse en llama.cpp sobre arm64-v8a a 8,11 tok/s con 6 hilos, sirve para apps de comercio o mensajería que operan en redes intermitentes.
-- Preprocesado de datos para pipelines NLP en nepalí: la transliteración romanizado→devanagari y la limpieza de texto traducido automáticamente pueden usarse como paso previo a otros modelos o índices de búsqueda.
-- Despliegue en Apple Silicon para edición de textos: la variante MLX 8-bit (1,7 GB, 234,9 tok/s en un M5 Max) permite integrar el pulido de mensajes en herramientas de escritorio sin depender de la nube.
-- Generación de respuestas plantilla para pequeños comercios: mensajes breves de confirmación de pedido, agradecimiento o aviso, donde la latencia de aproximadamente 1,30 palabras nepalíes por segundo en móvil es suficiente para textos cortos.
+- Atención al cliente por WhatsApp en nepali: el modelo gestiona mensajes cortos multi-turno con registro respetuoso, adecuado para respuestas rápidas donde la latencia de 8,11 tok/s en móvil es suficiente para textos breves.
+- Traducción de catálogo de tienda EN↔NE con terminología fija: el cumplimiento de glosario del 81,65% en Q4_K_M permite mantener coherencia de marcas y términos comerciales en fichas de producto.
+- Corrección de estilo en comunicaciones comerciales: convierte borradores casuales o salidas de traducción automática en nepali formal con honoríficos, útil para correos y avisos a clientes.
+- Transliteración de mensajes romanizados: normaliza entradas escritas en caracteres latinos (frecuentes en chat nepali) a devanagari estándar para su publicación o archivo.
+- Asistente offline en terminales punto de venta o dispositivos de campo: al ocupar 1,03 GiB en Q4_K_M y requerir unos 1,61 GiB de RAM pico, puede ejecutarse en Android económico sin conexión.
+- Prototipado y evaluación de pipelines de NLP nepali: al ser Apache-2.0 y compatible con llama.cpp y mlx-lm, sirve como componente base en pruebas de integración antes de escalar al modelo de 4B.
+- Generación de respuestas automáticas en sitios web de comercios nepaleses: mensajes breves de confirmación, bienvenida o soporte con registro formal.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre un benchmark interno de 250 prompts de negocio en nepalí, decodificación greedy, sin modo de razonamiento y con el mismo scorer determinista para todos los modelos:
+Rendimiento en dispositivo (Redmi 2606FRN72Y, MediaTek Helio G85, CPU ARM de 8 núcleos, 3,59 GiB RAM, Android 17, llama-bench arm64-v8a, Q4_K_M, solo CPU):
 
-| Modelo | Tamano | Glosario (%) | Cortesia (%) | Limpieza (%) | Pureza de escritura (%) | chrF++ | BLEU | Exact match (%) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Base Qwen/Qwen3-1.7B (bf16) | 3,2 GB | 19,27 | 68,54 | 88,80 | 92,34 | 24,50 | 4,63 | 1,20 |
-| himalaya-ai/himalayagpt-0.5b-it | 0,3 GB | 30,28 | 33,33 | 74,80 | 74,04 | 21,37 | 3,80 | 2,40 |
-| himalaya-ai/himalaya-gemma-4-e2b-it (Q4_K_M) | 3,43 GB | 55,05 | 91,55 | 99,60 | 97,45 | 54,25 | 25,21 | 6,40 |
-| ngo-nepali-edge-1.7b (bf16) | 3,2 GB | 81,65 | 89,20 | 95,20 | 98,30 | 53,05 | 28,70 | 5,60 |
-| ngo-nepali-edge-1.7b (GGUF Q4_K_M) | 1,03 GiB | 81,65 | 89,20 | 95,20 | 98,72 | 52,87 | 27,73 | 5,20 |
-| ngo-nepali-edge-1.7b (MLX 8-bit) | 1,7 GB | 81,65 | 87,79 | 95,20 | 98,30 | 53,02 | 28,80 | 5,60 |
-| ngo-nepali-edge-1.7b (MLX 4-bit) | 948 MB | 70,64 | 88,73 | 94,80 | 97,02 | 49,58 | 25,48 | 5,20 |
-
-Rendimiento medido en un Redmi 2606FRN72Y (MediaTek Helio G85, 8 núcleos ARM, 3,59 GiB de RAM, Android 17) con llama-bench para arm64-v8a, solo CPU, modelo Q4_K_M:
-
-| Hilos | Prompt pp64 (tok/s) | Prompt pp128 (tok/s) | Generacion tg64 (tok/s) | RAM pico |
+| Hilos | pp64 (tok/s) | pp128 (tok/s) | Generacion tg64 (tok/s) | RAM pico |
 |---:|---:|---:|---:|---:|
-| 2 | 11,14 ± 1,39 | 12,86 ± 0,23 | 5,66 ± 0,27 | no disponible |
+| 2 | 11,14 ± 1,39 | 12,86 ± 0,23 | 5,66 ± 0,27 | — |
 | 4 | 20,37 ± 0,17 | 21,15 ± 0,04 | 7,23 ± 0,08 | 1,61 GiB |
-| 6 | 28,06 ± 0,56 | 28,81 ± 0,70 | 8,11 ± 0,09 | aprox. 1,61 GiB |
+| 6 | 28,06 ± 0,56 | 28,81 ± 0,70 | 8,11 ± 0,09 | ~1,61 GiB |
 
-Una generación en vivo en el teléfono con 4 hilos alcanzó 6,30 tok/s sin errores de memoria. El tokenizador de Qwen3 consume aproximadamente un token por carácter devanagari (6,262 tokens por palabra nepalí en el benchmark del autor, frente a 2,327 de Gemma 4), lo que a 8,11 tok/s equivale a unas 1,30 palabras nepalíes por segundo. En Apple M5 Max, las pruebas de humo registran 278,0 tok/s para GGUF Q4_K_M, 212,3 tok/s para GGUF Q8_0, 375,3 tok/s para MLX 4-bit (1,135 GB de RAM pico) y 234,9 tok/s para MLX 8-bit.
+Una generación real en el teléfono (4 hilos) alcanzó 6,30 tok/s sin errores de memoria ni cuelgues. El tokenizador de Qwen3 consume aproximadamente un token por carácter devanagari (6,262 tokens por palabra nepali en su benchmark, frente a 2,327 de Gemma 4), lo que a 8,11 tok/s equivale a unas 1,30 palabras nepali por segundo.
+
+Benchmark de negocios nepali de 250 filas (mismos prompts retenidos, decodificación greedy, `enable_thinking=False` y scorer determinista):
+
+| Modelo | Glosario | Honorificos | Tamano de archivo |
+|---|---:|---:|---:|
+| ngo-nepali-edge-1.7b Q4_K_M | 81,65% | 89,20% | 1,03 GiB |
+| Himalaya AI E2B | 55,05% | 91,55% | 3,4× mayor (3,43 GB) |
+
+El modelo E2B de Himalaya AI supera a este en honoríficos, salida limpia, chrF++ y exact match; el autor no proporciona en la información disponible los valores numéricos de esas métricas para este modelo.
 
 ## Requisitos de hardware
 
-- Inferencia en bf16: aproximadamente 3,2 GB de pesos, más overhead de activaciones y caché KV; requiere GPU con al menos 6-8 GB de VRAM para contexto moderado (estimación, no publicada por el autor).
-- GGUF Q4_K_M: 1,03 GiB de pesos; medido en un dispositivo con 3,59 GiB de RAM total y 1,61 GiB de pico durante la generación.
-- GGUF Q8_0: 1,7 GB; MLX 4-bit: 948 MB; MLX 8-bit: 1,7 GB.
-- Cabe en GPU de consumo: una RTX 4090 o RTX 3060 de 12 GB ejecuta sin problema las variantes cuantizadas; en GPUs de 8 GB también es viable en Q4_K_M o Q8_0.
-- Despliegue: llama.cpp (probado con la build b8680), mlx-lm en Apple Silicon, Transformers con safetensors, y text-generation-inference según los tags del repositorio. Ollama y vLLM no se mencionan explícitamente en la información disponible, aunque el formato GGUF es compatible con el primero.
-- Latencia y throughput: en móvil ARM de gama baja, 8,11 tok/s de generación y 28,81 tok/s de prompt con 6 hilos; en Apple M5 Max, entre 212 y 375 tok/s según formato.
+- VRAM/RAM estimada para inferencia: aproximadamente 1,61 GiB de RAM pico con GGUF Q4_K_M en CPU; el archivo Q4_K_M ocupa 1,03 GiB. Con Q8_0 y bf16 los requisitos aumentan proporcionalmente (no se detallan cifras exactas en la información disponible).
+- GPU recomendadas: no se especifican en la información disponible; el modelo está validado en CPU ARM (MediaTek Helio G85) y en Apple Silicon mediante mlx-lm (entrenado en M5 Max).
+- Cabe en GPU de consumo: sí, por tamaño (1,7B), aunque no se aportan mediciones en GPU dedicada; también cabe en móviles Android económicos con 3,59 GiB de RAM.
+- Opciones de despliegue: llama.cpp upstream (GGUF Q4_K_M/Q8_0), mlx-lm (MLX 4-bit/8-bit), transformers con safetensors, text-generation-inference y endpoints compatibles.
+- Latencia y throughput: 8,11 tok/s de generación y 28,06 tok/s de procesamiento de prompt (pp64) con 6 hilos en Helio G85; 6,30 tok/s en generación real con 4 hilos. Aproximadamente 1,30 palabras nepali por segundo en ese dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Glosario (%) | chrF++ | Licencia | Disponibilidad |
-|---|---:|---|---:|---:|---|---|
-| ngo-nepali-edge-1.7b | 1,72B | no disponible | 81,65 | 53,05 | Apache 2.0 | Hugging Face, GGUF, MLX, LoRA |
-| Qwen/Qwen3-1.7B (base) | 1,72B | no disponible | 19,27 | 24,50 | Apache 2.0 | Hugging Face |
-| himalaya-ai/himalayagpt-0.5b-it | 0,5B | no disponible | 30,28 | 21,37 | no disponible | Hugging Face; su GGUF no carga en llama.cpp b8680 |
-| himalaya-ai/himalaya-gemma-4-e2b-it | no disponible | no disponible | 55,05 | 54,25 | no disponible | Hugging Face, GGUF Q4_K_M |
+| Modelo | Parametros | Contexto | Glosario (bench 250) | Honorificos | Licencia | Formato/archivo |
+|---|---|---|---|---|---|---|
+| ngo-nepali-edge-1.7b | 1,7B | No disponible | 81,65% | 89,20% | Apache-2.0 | GGUF Q4_K_M 1,03 GiB |
+| Himalaya AI E2B | No disponible | No disponible | 55,05% | 91,55% | No disponible | 3,43 GB |
+| himalayagpt-0.5b-it | 0,5B | No disponible | No disponible | No disponible | No disponible | No carga en llama.cpp upstream (arquitectura `nanochat`) |
+| ngo-nepali-llm-4b (mismo autor) | 4B | No disponible | No disponible | No disponible | No disponible | GGUF 5,0 GB |
 
-Frente a su base, el ajuste aporta +62,38 puntos en glosario, +20,66 en cortesía, +28,55 en chrF++ y +24,07 en BLEU. Frente a himalayagpt-0.5b-it, la variante Q4_K_M lidera en todas las métricas (+51,37 en glosario, +55,87 en cortesía, +31,50 en chrF++). Frente a himalaya-gemma-4-e2b-it, con un archivo 3,4 veces mayor, el resultado es mixto: gana en glosario (+26,60), pureza de escritura y BLEU, pero pierde en cortesía, limpieza, chrF++ y exact match.
+El modelo se posiciona como la opción de menor huella que mantiene las cuatro tareas del 4B, a costa de precisión en honoríficos frente al E2B de Himalaya AI. El 0.5B de Himalaya AI no es desplegable en llama.cpp upstream según el autor, lo que limita su comparación práctica en el mismo entorno.
 
 ## Limitaciones y advertencias
 
-- Es un especialista acotado a cuatro tareas; no debe usarse como chatbot general ni para dominios fuera del nepalí comercial.
-- El tokenizador de Qwen3 gasta aproximadamente un token por carácter devanagari, lo que reduce el throughput efectivo en nepalí a unas 1,30 palabras por segundo en móvil; inadecuado para textos largos en ese hardware.
-- Riesgo de alucinación y de deriva de glosario fuera de las instrucciones exactas documentadas; el formato de prompt es fijo y no admite system prompt.
-- La variante MLX 4-bit sin calibrar pierde 11,01 puntos de glosario respecto a bf16; en Apple se recomienda MLX 8-bit.
-- No se documentan sesgos específicos, pero al entrenar sobre aya_dataset y un corpus de transliteración, puede heredar sesgos de esas fuentes.
-- No hay datos publicados sobre longitud de contexto, por lo que no se puede garantizar el comportamiento en conversaciones largas.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre exactitud lingüística en producción; se recomienda validación humana en textos sensibles.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación externa independiente.
+- Es un especialista acotado a cuatro tareas de nepali de negocios; no debe usarse como chatbot generalista ni para dominios fuera de su entrenamiento.
+- Rendimiento inferior al E2B de Himalaya AI en honoríficos (89,20% frente a 91,55%), salida limpia, chrF++ y exact match.
+- Generación lenta en texto largo: aproximadamente 1,30 palabras nepali por segundo en el teléfono de referencia; adecuado para mensajes cortos, no para documentos extensos.
+- El tokenizador de Qwen3 es ineficiente en devanagari (un token por carácter, 6,262 tokens por palabra), lo que agrava la latencia y el consumo de contexto en nepali.
+- Riesgo de alucinación no cuantificado en la información disponible; al ser un modelo de 1,7B, la fiabilidad en entradas ambiguas o fuera de distribución es limitada.
+- Sesgos conocidos: no documentados en la información proporcionada; los datos incluyen conjuntos públicos (aya_dataset, Nepali-Roman-Transliteration) cuyos sesgos no se detallan.
+- La cuantización MLX 4-bit sin calibrar pierde 11,01 puntos de glosario; se recomienda usar el GGUF Q4_K_M con imatrix o formatos superiores.
+- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre exactitud en producción; conviene validar con el scorer determinista del benchmark antes de desplegar.
+- Contexto máximo no especificado en la información disponible; debe consultarse la model card de Qwen3-1.7B para planificar conversaciones multi-turno largas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nepalgetonline/ngo-nepali-edge-1.7b
 - Modelo hermano de 4B: https://huggingface.co/nepalgetonline/ngo-nepali-llm-4b
+- Perfil del autor en Hugging Face: https://huggingface.co/nepalgetonline
+- Benchmark y leaderboard en vivo: https://nepalgetonline.com/nepali-ai/
+- Sitio del autor: https://nepalgetonline.com
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Modelo comparado himalayagpt-0.5b-it: https://huggingface.co/himalaya-ai/himalayagpt-0.5b-it
 - Dataset aya: https://huggingface.co/datasets/CohereLabs/aya_dataset
-- Dataset de transliteración: https://huggingface.co/datasets/Saugatkafley/Nepali-Roman-Transliteration
+- Dataset Nepali-Roman-Transliteration: https://huggingface.co/datasets/Saugatkafley/Nepali-Roman-Transliteration

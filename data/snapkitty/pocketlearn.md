@@ -2,95 +2,101 @@
 
 ## Resumen
 
-PocketLearn es un proyecto de arquitectura cognitiva simbólica desarrollado por Snapkitty que prescinde por completo de redes neuronales. En lugar de ajustar pesos mediante retropropagación, el sistema construye una teoría visible del conocimiento a partir de un corpus de texto, utilizando un pipeline compuesto por XML, XSLT, Prolog con inducción de lógica inductiva (ILP), Answer Set Programming (ASP) para validación y FORTH como lenguaje de ejecución final. El proyecto se autodefine con el lema "Learn = build a visible theory" (aprender es construir una teoría visible), en contraposición explícita al paradigma de aprendizaje profundo.
+PocketLearn es un proyecto de Snapkitty (Ahmad Ali Parr, Bel Esprit D'Accord Irrevocable Trust) que se presenta como una arquitectura cognitiva simbolica construida con XML, XSLT, programacion logica inductiva (ILP), Answer Set Programming (ASP) y FORTH, sin usar Python en ninguna etapa del pipeline. No se trata de un modelo de lenguaje neuronal ni de un transformer: el repositorio contiene un pipeline que tokeniza un corpus de texto, lo representa en XML, genera mediante XSLT un motor Prolog de induccion de reglas, valida las reglas inducidas con clingo y exporta un diccionario FORTH ejecutable con gforth.
 
-La relevancia de este proyecto radica en su propuesta de inspeccionabilidad total: a diferencia de un transformer, donde el conocimiento queda codificado en pesos numéricos ilegibles, PocketLearn genera artefactos legibles como ontologías XML y reglas Prolog que pueden auditarse paso a paso. El sistema es determinista, reproducible bit a bit y elimina la alucinación mediante validación ASP. No se trata de un modelo de lenguaje en el sentido convencional, sino de un experimento de ingeniería del conocimiento que combina múltiples paradigmas simbólicos clásicos.
+El objetivo declarado es que el aprendizaje sea inspeccionable y reproducible: en lugar de ajustar pesos numericos opacos, el sistema construye una teoria visible en `ontology_induced.xml`, de modo que la misma entrada XML produce el mismo FORTH bit a bit. El autor lo posiciona explicitamente como una alternativa a los transformers para tareas de induccion de vocabulario y ontologias simples, reconociendo que no descubre semantica profunda.
 
-El repositorio incluye un Makefile que orquesta el pipeline completo, y el proyecto está firmado por "Ahmad Ali Parr · Bel Esprit D'Accord Irrevocable Trust · EIN 42-697643". No se especifica licencia, tamaño de parámetros ni idiomas soportados en la información disponible.
+La relevancia practica es limitada como modelo de IA generativa: no hay pesos, no hay parametros, no hay ventana de contexto en el sentido habitual y no se publican benchmarks. Su interes es conceptual y educativo, como ejemplo de pipeline simbolico verificable y auto-descriptivo (el XSLT genera el propio motor Prolog de induccion). Los datos disponibles en la model card son escasos y no permiten caracterizar el sistema con las metricas habituales de un modelo fundacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Simbolica: XML + XSLT + ILP (Prolog) + ASP (Clingo) + FORTH |
-| Parametros totales | No aplica (no es una red neuronal) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | No disponible (el corpus de ejemplo es ingles) |
-| Licencia | No disponible |
-| Formato de pesos | No aplica (codigo fuente: XML, XSLT, Prolog, ASP, FORTH, Makefile) |
+| Arquitectura | Simbolica: pipeline XML + XSLT + Prolog (ILP) + ASP (clingo) + FORTH (gforth); sin red neuronal |
+| Parametros totales | no disponible (no aplica: no hay pesos neuronales) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; procesa corpus tokenizados en XML) |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | no disponible (el corpus de ejemplo es texto en ingles sobre terminos de programacion) |
+| Licencia | SnapKitty Tri-License (AGPL-3.0 para uso open source; licencia comercial propietaria de pago) |
+| Formato de pesos | no disponible (no hay pesos; salidas en XML, Prolog `.pl`, ASP `.asp` y FORTH `.fth`) |
 
 ## Arquitectura y entrenamiento
 
-PocketLearn implementa un pipeline de siete etapas orquestado por un Makefile. El proceso comienza con un corpus de texto plano (`sample_corpus.txt`) que se tokeniza a XML mediante un tokenizador propio de 69 tokens y 52 entradas de vocabulario. A continuacion, dos transformaciones XSLT convierten el corpus tokenizado en hechos Prolog de coocurrencia (`background.pl`) y generan un motor de induccion de logica inductiva (`ontology_induction_generated.pl`) a partir de la ontologia semilla (`ontology.xml`). El paso clave es el "meta-truco": la transformacion XSLT `ontology_to_induction.xslt` genera el motor ILP Prolog desde la propia ontologia, haciendo que el sistema sea autodescriptivo.
+El sistema no entrena una red neuronal. El pipeline, descrito en la model card, parte de `sample_corpus.txt`, que se tokeniza a `corpus_tokens.xml` (69 tokens, vocabulario de 52). A partir de ahi, una ontologia semilla (`ontology.xml`) con conceptos como `stack_op`, `compiler_word` y `meta_word` se combina con estadisticas de co-ocurrencia extraidas por XSLT hacia hechos Prolog (`background.pl`). La innovacion central es que `ontology_to_induction.xslt` genera el propio motor de ILP en Prolog (`ontology_induction_generated.pl`), que swipl ejecuta para inducir reglas del tipo `is_a(W, stack_op) :- cooccur(W, 'drop')`.
 
-El motor ILP se ejecuta con SWI-Prolog y produce reglas inducidas como `is_a(W, stack_op) :- cooccur(W, 'drop')` con puntuaciones F1. Estas reglas se incorporan a la ontologia (`ontology_induced.xml`), que luego se valida mediante ASP con Clingo para rechazar contradicciones (por ejemplo, si `dup` fuera simultaneamente `stack_op` y `compiler_word`, el sistema devolveria UNSAT). Finalmente, otra transformacion XSLT genera un diccionario FORTH ejecutable (`generated_corpus_induced.fth`) que se ejecuta con Gforth. El entrenamiento, por tanto, no consiste en ajuste de pesos sino en induccion de reglas logicas a partir de estadisticas de coocurrencia, con validacion de consistencia mediante ASP.
+Las reglas inducidas se incorporan a `ontology_induced.xml`, se validan con ASP mediante clingo (que rechaza contradicciones, por ejemplo que un termino sea simultaneamente `stack_op` y `compiler_word`) y finalmente se exportan a un diccionario FORTH (`generated_corpus_induced.fth`) ejecutable con gforth. El autor reporta valores de F1 por regla inducida (0,60 para `stack_op`, 0,75 para `compiler_word`, 0,80 para `learning_word`), aunque no se especifica el conjunto de evaluacion ni el metodo de calculo. No hay datos sobre volumen de entrenamiento, composicion del dataset ni tecnicas de RLHF o DPO, porque el paradigma no las contempla.
 
 ## Capacidades
 
-- Induccion de reglas logicas a partir de corpus de texto mediante ILP (Inductive Logic Programming) con SWI-Prolog.
-- Generacion de ontologias XML enriquecidas con nuevas membresias de clases inducidas por coocurrencia.
-- Validacion de consistencia logica mediante Answer Set Programming con Clingo, capaz de rechazar contradicciones.
-- Generacion de codigo FORTH ejecutable que incorpora el vocabulario semilla y las palabras inducidas.
-- Reproducibilidad determinista: el mismo XML de entrada produce exactamente el mismo FORTH de salida, sin depender de semillas aleatorias.
-- Inspeccionabilidad total: cada etapa del pipeline genera artefactos legibles (XML, Prolog, ASP) auditables por humanos.
-- Trazabilidad de errores: un fallo en la pila FORTH puede rastrearse hasta la linea correspondiente en `corpus_tokens.xml` y la plantilla XSLT responsable.
-- No incluye generacion de lenguaje natural, razonamiento conversacional, codigo, vision, tool calling ni capacidades multimodales.
+- Induccion de reglas logicas a partir de estadisticas de co-ocurrencia en un corpus tokenizado.
+- Representacion explicita e inspeccionable del conocimiento en XML y Prolog.
+- Validacion de consistencia logica mediante ASP (deteccion de contradicciones).
+- Generacion automatica de un motor de ILP a partir de la ontologia (auto-descripcion via XSLT).
+- Exportacion a un diccionario FORTH ejecutable.
+- Reproducibilidad bit a bit: misma entrada XML, misma salida FORTH.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso generativo, vision, audio ni modo thinking.
+- Capacidades multilingues: no disponibles; el ejemplo esta en ingles y el vocabulario es de 52 tokens.
 
 ## Casos de uso
 
-- Enseñanza de sistemas simbolicos: PocketLearn sirve como material didactico para ilustrar la diferencia entre aprendizaje conexionista y simbolico, mostrando un pipeline completo de ILP, ASP y generacion de codigo en un solo proyecto.
-- Auditoria de conocimiento en dominios restringidos: en entornos donde la explicabilidad es obligatoria (sector financiero, salud), este enfoque permite construir bases de reglas auditables a partir de corpus pequenos.
-- Prototipado de ontologias: el pipeline puede usarse para descubrir automaticamente relaciones de clase (por ejemplo, `is_a(W, stack_op)`) a partir de textos tecnicos, acelerando la creacion manual de ontologias.
-- Validacion de consistencia de conocimiento: el modulo ASP puede reutilizarse para verificar que un conjunto de reglas inducidas no contiene contradicciones logicas antes de desplegarlas en produccion.
-- Generacion de vocabularios especializados: el sistema produce un diccionario FORTH a partir de un corpus, lo que puede servir para crear lenguajes de dominio especifico (DSL) minimos y ejecutables.
-- Experimentacion en IA simbolica: investigadores pueden comparar este enfoque con tecnicas de deep learning para tareas de clasificacion simple de palabras en categorias, midiendo interpretabilidad frente a precision.
-- Demo tecnica para conferencias o talleres: el proyecto incluye un `make demo` que muestra la induccion de reglas y la generacion FORTH en segundos, ideal para demostraciones en vivo.
+- Docencia de programacion logica e ILP: el pipeline permite mostrar paso a paso como se inducen reglas a partir de co-ocurrencias y como ASP las valida, con artefactos intermedios legibles en cada etapa.
+- Prototipado de ontologias ligeras: a partir de un corpus pequeno de documentacion tecnica se puede generar una ontologia inicial con miembros inducidos y revisarla manualmente en `ontology_induced.xml`.
+- Auditoria de consistencia de taxonomias: las reglas ASP rechazan asignaciones contradictorias, lo que sirve para validar ontologias existentes antes de integrarlas en un sistema mayor.
+- Experimentos de reproducibilidad en IA simbolica: al no depender de semillas aleatorias, el mismo corpus y ontologia producen resultados identicos, util para publicaciones y pruebas de regresion.
+- Generacion de diccionarios FORTH para sistemas embebidos o entornos minimalistas donde no se quiere arrastrar un runtime de Python ni dependencias pesadas.
+- Ensenanza de XSLT aplicado a pipelines de datos: el proyecto ejemplifica transformaciones XML encadenadas que generan codigo (Prolog, ASP, FORTH) a partir de datos.
+- Comparacion conceptual simbolico frente a neuronal en articulos o seminarios sobre interpretabilidad, usando el propio codigo como material de demostracion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El proyecto no reporta metricas comparativas con modelos neuronales ni con otros sistemas simbolicos. El unico dato de rendimiento interno es la puntuacion F1 de las reglas inducidas en el ejemplo de demostracion (F1=0.60 para `stack_op`, F1=0.75 para `compiler_word`, F1=0.80 para `learning_word`), pero no hay benchmarks estandarizados como MMLU, HumanEval o GSM8K.
+La model card unicamente reporta valores de F1 por regla inducida en el ejemplo incluido, sin especificar conjunto de evaluacion ni metodologia:
+
+| Regla inducida | F1 reportado |
+|---|---|
+| `is_a(W, stack_op) :- cooccur(W, 'drop')` | 0,60 |
+| `is_a(W, compiler_word) :- cooccur(W, 'semicolon')` | 0,75 |
+| `is_a(W, learning_word) :- cooccur(W, 'statistical')` | 0,80 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No requiere GPU: el pipeline completo se ejecuta en CPU con herramientas de linea de comandos.
-- Dependencias en macOS: `libxslt`, `swi-prolog`, `clingo`, `gforth` (instalables via Homebrew).
-- Dependencias en Linux: `xsltproc`, `swi-prolog`, `gringo`, `gforth` (instalables via apt).
-- Memoria RAM estimada: inferior a 1 GB para el corpus de ejemplo incluido.
-- Disco: el proyecto ocupa unos pocos megas; los artefactos generados son archivos de texto pequenos.
-- Despliegue: se ejecuta localmente mediante `make`; no hay opciones de despliegue como vLLM, Ollama o TGI porque no es un modelo de lenguaje.
-- Latencia: el pipeline completo se ejecuta en segundos en hardware moderno, como se muestra en la salida de `make`.
+- No requiere GPU: el pipeline se ejecuta con herramientas de linea de comandos (xsltproc, swipl, clingo, gforth).
+- Dependencias en macOS: `brew install libxslt swi-prolog clingo gforth`.
+- Dependencias en Linux: `sudo apt install -y xsltproc swi-prolog gringo gforth`.
+- El demo precompilado (`make demo-prebuilt`) solo necesita gforth.
+- VRAM estimada: no aplica (0 GB de GPU).
+- Opciones de despliegue: ejecucion local via Makefile; no hay soporte de vLLM, llama.cpp, Ollama ni TGI porque no existen pesos.
+- Latencia y throughput: no disponibles; el corpus de ejemplo es de 69 tokens, por lo que el coste es despreciable.
 
 ## Comparativa con modelos similares
 
-No existe una categoria directa de comparacion con modelos de lenguaje convencionales, dado que PocketLearn no es una red neuronal. Si se compara con otros sistemas de induccion de logica inductiva clasicos:
+No hay modelos comparables directos en la categoria de modelos fundacionales, ya que PocketLearn no es un modelo neuronal. A modo de contraste conceptual con sistemas de la misma familia (IA simbolica e induccion logica):
 
-| Sistema | Tipo | Lenguaje | Licencia | Disponibilidad |
+| Sistema | Enfoque | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| PocketLearn | Pipeline ILP + ASP + FORTH | Prolog, ASP, FORTH | No disponible | Repositorio publico en Hugging Face |
-| Aleph (ILP clasico) | Induccion de logica inductiva | Prolog | Open source | Ampliamente disponible |
-| Clingo (ASP) | Answer Set Programming | ASP | MIT | Disponible como binario |
+| PocketLearn | XML + XSLT + ILP + ASP + FORTH | no aplica | no aplica | SnapKitty Tri-License (AGPL-3.0 / comercial) | Hugging Face y GitHub |
+| Aleph / Progol (ILP clasico) | Induccion logica en Prolog | no aplica | no aplica | variables segun implementacion | Amplia, academica |
+| Transformers pequenos (p. ej. modelos de menos de 1B) | Red neuronal | cientos de millones | miles de tokens | variables | Amplia |
 
-La diferencia principal con Aleph es que PocketLearn integra la generacion del motor ILP via XSLT (meta-programacion) y anade validacion ASP y generacion FORTH en un solo pipeline. Frente a Clingo, PocketLearn anade la capa de induccion de reglas y la transformacion a FORTH. No hay modelos de lenguaje comparables en parametros, contexto o rendimiento porque no aplica.
+La comparacion con transformers no es homogenea: PocketLearn ofrece inspeccionabilidad y reproducibilidad totales, pero carece de capacidad generativa, semantica profunda y cobertura linguistica.
 
 ## Limitaciones y advertencias
 
-- El propio autor reconoce que el sistema "no descubrira semantica profunda" (it won't discover deep semantics), limitandose a relaciones de coocurrencia superficiales.
-- El vocabulario es extremadamente reducido: 52 tokens en el tokenizador y 18 palabras en el FORTH generado para el corpus de ejemplo.
-- No hay soporte para lenguaje natural complejo, generacion de texto, razonamiento conversacional ni tareas de NLP modernas.
-- La licencia no esta especificada, lo que impide conocer las restricciones de uso comercial o modificacion.
-- El proyecto depende de herramientas externas (SWI-Prolog, Clingo, Gforth, xsltproc) que deben instalarse manualmente; no hay contenedores ni instalacion automatizada.
-- La fecha de creacion (2026-09-03) es futura respecto a la fecha de conocimiento actual, lo que sugiere que el proyecto podria ser experimental o especulativo.
-- No hay soporte para otros idiomas documentado; el corpus de ejemplo esta en ingles.
-- El sistema no incluye mecanismos de actualizacion incremental: cada ejecucion del pipeline parte del corpus original.
-- La atribucion a un trust (EIN 42-697643) y el lema "Omega = TRUST AND CODE" anaden una capa de opacidad sobre la gobernanza del proyecto.
+- No es un modelo de lenguaje: no genera texto libre, no responde preguntas y no mantiene conversaciones.
+- El autor reconoce explicitamente que no descubre semantica profunda; solo induce relaciones superficiales de co-ocurrencia.
+- Vocabulario de ejemplo muy reducido (52 tokens), lo que limita cualquier evaluacion de generalizacion.
+- Los valores de F1 reportados no vienen acompanados de metodologia, conjunto de test ni tamano de muestra.
+- No hay informacion sobre sesgos, pero al derivarse de un corpus minimo en ingles, cualquier sesgo del corpus se trasladaria a la ontologia inducida.
+- Riesgo de alucinacion bajo por diseno (ASP rechaza contradicciones), pero la cobertura es muy limitada y puede producir ontologias incompletas.
+- Licencia AGPL-3.0 para uso open source, con obligaciones de compartir codigo y de red; el uso comercial propietario requiere licencia de pago de Snapkitty Collective LLC.
+- Proyecto con 0 descargas y 0 likes en Hugging Face en el momento de la consulta; madurez y soporte comunitario no verificables.
+- La model card incluye afirmaciones de marketing y datos de contacto del autor que conviene tratar con cautela; no se han encontrado publicaciones revisadas por pares asociadas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Snapkitty/pocketlearn
-- Pagina de herramientas de SnapKitty: https://app.collectivekitty.com/tools
-- Sitio web de PocketLearn (posiblemente no relacionado): https://www.pocketlearn.com/
-- SWI-Prolog: https://www.swi-prolog.org/
-- Clingo (ASP): https://potassco.org/clingo/
-- Gforth: https://www.complang.tuwien.ac.at/forth/gforth/
+- Modelo en Hugging Face: https://huggingface.co/Snapkitty/pocketlearn
+- Repositorio en GitHub: https://github.com/SNAPKITTYWEST/pocketlearn
+- Licencia SnapKitty Tri-License: https://huggingface.co/Snapkitty/pocketlearn/blob/main/LICENSE.tri
+- Contacto para licencia comercial: mailto:A.parr@belespritdaccord.uk

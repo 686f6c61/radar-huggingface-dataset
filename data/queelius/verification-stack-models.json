@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "queelius/verification-stack-models",
+  "slug": "queelius-verification-stack-models",
+  "author": "queelius",
+  "url": "https://huggingface.co/queelius/verification-stack-models",
+  "created_at": "2026-11-23T22:50:05.000Z",
+  "updated_at": "2026-12-11T16:10:28.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "reinforcement-learning",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "reinforcement-learning",
+    "rlvr",
+    "latent-cot",
+    "grpo",
+    "dapo",
+    "self-supervised-learning",
+    "en",
+    "dataset:queelius/big-probs-phase1-data",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3171365217,
+  "storage_human": "3.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

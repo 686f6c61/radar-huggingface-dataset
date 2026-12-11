@@ -2,55 +2,50 @@
 
 ## Resumen
 
-Atlas-Multilingual-Router-335 es un adaptador PEFT (LoRA) publicado por el usuario SOTAagi2030 bajo licencia Apache 2.0, construido sobre el modelo base `atlas-edge-2b`. Su funcion declarada es actuar como enrutador de documentos offline para tres idiomas celtas y semiticos concretos: irlandes (GA), gales (CY) y maltes (MT), derivando cada documento a uno de los adaptadores locales compatibles de un catalogo cerrado. El paquete se distribuye como un artefacto "sellado" de la release `atlas-router-2026q3`, con un tamano de adaptador empaquetado de 59 KB.
+Atlas-Multilingual-Router-335 es un adaptador PEFT (LoRA) publicado por el usuario SOTAagi2030 bajo licencia Apache 2.0. Se presenta como un enrutador de documentos multilingue para un despliegue offline, construido sobre el modelo base `atlas-edge-2b`. Su funcion declarada es dirigir documentos en irlandes (GA), gales (CY) y maltes (MT) hacia adaptadores locales compatibles de un catalogo cerrado.
 
-El modelo no es un LLM generativo de proposito general, sino un componente de orquestacion: selecciona entre 5 entradas de catalogo compatibles y activa 3 adaptadores siguiendo un orden de ruta fijo (GA-QUAY, CY-WREN, MT-SUN). Esta especializacion lo hace relevante para pipelines de procesamiento documental multilingue en entornos sin conectividad, donde el enrutamiento debe resolverse localmente y con una huella de disco minima.
+El paquete es extremadamente pequeno: el repositorio ocupa 0.0 GB y la model card indica un tamano de adaptador empaquetado de 59 KB, lo que sugiere un conjunto de pesos LoRA de dimensiones muy reducidas. El catalogo de referencia contiene 5 entradas compatibles, de las cuales se seleccionan 3 adaptadores, con un orden de enrutamiento fijo: GA-QUAY, CY-WREN, MT-SUN.
 
-La informacion publica es muy limitada: el repositorio pesa 0.0 GB (consistente con los 59 KB del adaptador), no registra descargas ni likes, y la model card no detalla arquitectura interna, datos de entrenamiento ni evaluaciones. Todos los datos tecnicos que no aparecen en la informacion proporcionada se marcan como "no disponible".
+La relevancia de esta publicacion es limitada y de nicho: no aporta pesos completos, no documenta el modelo base, no declara idiomas soportados en los metadatos de Hugging Face y no incluye resultados de evaluacion. Debe considerarse un artefacto experimental o de demostracion mas que un modelo listo para produccion. La fecha de creacion indicada es 2026-11-03, posterior a la mayoria de referencias disponibles, lo que refuerza la cautela sobre su trazabilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT (LoRA) sobre el modelo base `atlas-edge-2b`; arquitectura del base no disponible |
-| Parametros totales | no disponible (adaptador empaquetado de 59 KB; parametros del base no disponibles) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (adaptador PEFT/LoRA sobre `atlas-edge-2b`) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se declara que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Irlandes (GA), gales (CY) y maltes (MT) como idiomas de enrutamiento; cobertura adicional no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
-| Modelo base | `atlas-edge-2b` |
-| Release | `atlas-router-2026q3` |
-| Entradas de catalogo compatibles | 5 |
-| Adaptadores seleccionados | 3 |
-| Orden de ruta | GA-QUAY -> CY-WREN -> MT-SUN |
-| Tamano del repositorio | 0.0 GB |
+| Idiomas soportados | irlandes (GA), gales (CY) y maltes (MT) segun la model card; metadatos de HF sin idiomas declarados |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria `peft`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador PEFT almacenado en safetensors y cargado mediante la libreria `peft`, pensado para combinarse con el modelo base `atlas-edge-2b`. La model card no especifica la arquitectura del base (transformer denso, MoE u otra), ni el rango y las capas objetivo del adaptador, ni la estrategia de congelacion aplicada. Tampoco se documenta si el adaptador modula las capas de atencion, las proyecciones MLP o ambas.
+La informacion disponible no describe la arquitectura interna del adaptador. Los metadatos indican que se trata de un artefacto PEFT en formato safetensors, lo que implica pesos de bajo rango que se cargan sobre el modelo base `atlas-edge-2b`. No se especifica el rango (rank), el alpha, las capas objetivo ni la estrategia de inicializacion del adaptador.
 
-No hay informacion sobre el volumen de datos de entrenamiento, la composicion del corpus (documentos irlandeses, galeses y malteses), el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. El unico dato operativo es la logica de enrutamiento: el modelo evalua documentos contra un catalogo de 5 entradas compatibles y selecciona 3 adaptadores siguiendo el orden fijo GA-QUAY, CY-WREN, MT-SUN.
+Tampoco se documentan los datos de entrenamiento: no hay numero de tokens, composicion del corpus, ni indicacion de si se aplico RLHF, DPO o ajuste supervisado. La unica informacion funcional es la logica de enrutamiento declarada (orden GA-QUAY, CY-WREN, MT-SUN) y el numero de entradas del catalogo (5 compatibles, 3 seleccionadas). No se describe ninguna innovacion tecnica como decodificacion especulativa, atencion lineal o arquitecturas hibridas. El tamano de 59 KB del adaptador empaquetado sugiere un ajuste muy ligero, probablemente orientado a una tarea de clasificacion o seleccion de adaptador mas que a generacion general.
 
 ## Capacidades
 
-- Enrutamiento de documentos en irlandes, gales y maltes hacia adaptadores locales compatibles.
-- Seleccion entre 5 entradas de catalogo, con 3 adaptadores activados por defecto.
-- Operacion offline: el paquete esta disenado para funcionar sin conectividad, en local.
-- Huella de almacenamiento minima: 59 KB de adaptador empaquetado.
-- Integracion con el ecosistema PEFT/HuggingFace para carga y combinacion con el base.
-- Generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling, function calling y razonamiento multi-paso: no disponibles en la informacion proporcionada.
+- Enrutamiento de documentos en irlandes, gales y maltes hacia adaptadores locales, segun la model card.
+- Seleccion dentro de un catalogo cerrado de 5 entradas compatibles, con 3 adaptadores elegidos.
+- Operacion offline: el paquete esta pensado para despliegue local sin dependencia de servicios externos.
+- No se declara soporte de tool calling ni function calling.
+- No se declara soporte de agentes ni razonamiento multi-paso.
+- No se declara capacidad de generacion de texto, codigo, matematicas ni vision.
+- No se declara modo de razonamiento (thinking mode) ni capacidades de audio.
+- Cobertura multilingue limitada a los tres idiomas citados; no hay evidencia de otras lenguas.
 
 ## Casos de uso
 
-- Enrutamiento documental en administraciones multilingues: un organismo con corpus en irlandes, gales y maltes puede usar el adaptador para clasificar cada documento y dirigirlo al adaptador de tratamiento adecuado, sin depender de servicios en la nube.
-- Digitalizacion de archivos historicos: en proyectos de preservacion con documentos en lenguas celtas, el router permite separar el flujo por idioma antes de aplicar OCR o traduccion especializada, manteniendo todo el procesamiento en local.
-- Despliegue en entornos air-gapped: al ser un paquete sellado de 59 KB sobre un base de 2B, encaja en equipos con recursos limitados y sin acceso a Internet, como portatiles de campo o servidores aislados.
-- Pipeline de preprocesamiento para LLMs mayores: el router actua como primera etapa que etiqueta el idioma y asigna el adaptador correspondiente, reduciendo el coste de invocar modelos grandes de forma indiscriminada.
-- Sistemas de gestion documental con requisitos de soberania de datos: al no requerir llamadas externas, cumple restricciones de residencia de datos habituales en el sector publico europeo.
-- Experimentacion academica en enrutamiento multilingue: sirve como componente reproducible para comparar estrategias de routing sobre un base de 2B con licencia permisiva.
-- Prototipado de asistentes locales para lenguas de bajos recursos: el orden de ruta fijo facilita la integracion en demos y pruebas de concepto sin infraestructura adicional.
+- Clasificacion de documentos administrativos en irlandes: el adaptador puede asignar cada documento entrante al adaptador local GA-QUAY, lo que permite separar el procesamiento linguistico sin enviar datos a la nube.
+- Triaje de expedientes en gales dentro de un flujo offline: dado un lote de documentos, el enrutador los dirige a CY-WREN antes de pasarlos al modelo especializado correspondiente.
+- Procesamiento de documentacion en maltes en entornos con conectividad restringida: el enrutamiento hacia MT-SUN permite mantener un pipeline local completo.
+- Demostracion de arquitecturas de enrutamiento multi-adaptador: util como pieza de referencia para experimentar con catalogos de adaptadores PEFT y seleccion condicional.
+- Investigacion sobre cobertura de lenguas de bajos recursos: permite estudiar como se comporta un enrutador de 59 KB sobre un modelo base de 2B en tres lenguas minoritarias europeas.
+- Prototipado de sistemas de gestion documental multilingue: sirve como componente inicial para validar la logica de seleccion antes de invertir en adaptadores mas grandes o modelos completos.
 
 ## Benchmarks y rendimiento
 
@@ -58,27 +53,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende enteramente del modelo base `atlas-edge-2b`, cuyas especificaciones no se detallan; como referencia orientativa, un modelo denso de 2B en FP16 requiere aproximadamente 4-5 GB de VRAM, en INT8 unos 2-3 GB y en INT4 alrededor de 1,5-2 GB, pero estos valores no estan confirmados para este base.
-- GPU recomendadas: no disponible. No hay datos publicados sobre GPUs validadas por el autor.
-- Compatibilidad con GPU de consumo: no confirmada. Si el base es un transformer denso de 2B, cabria en GPUs consumer con 6-8 GB o mas, pero es una inferencia no verificada.
-- Opciones de despliegue: carga via `peft` sobre el base en el ecosistema Hugging Face (Transformers). Soporte para vLLM, llama.cpp, Ollama o TGI: no disponible.
+- VRAM estimada para inferencia: no disponible para el adaptador; depende enteramente del modelo base `atlas-edge-2b`, cuyas especificaciones no se documentan.
+- GPU recomendadas: no disponibles; al tratarse de un adaptador sobre un modelo de 2B, cabria esperar viabilidad en GPU de consumo, pero no hay confirmacion en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue: la libreria declarada es `peft`, lo que implica carga mediante la pila de Hugging Face Transformers con PEFT; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio ocupa 0.0 GB y el adaptador empaquetado 59 KB, por lo que el coste de disco del adaptador es despreciable frente al del modelo base.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de enrutamiento multilingue con las mismas caracteristicas (adaptador PEFT de 59 KB sobre un base de 2B, catalogo cerrado de 5 entradas y tres idiomas especificos).
+No disponible. La informacion proporcionada no incluye modelos comparables de enrutamiento multilingue ni datos de rendimiento que permitan establecer una comparacion rigurosa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Cobertura linguistica muy restringida: solo irlandes, gales y maltes; cualquier otro idioma queda fuera del alcance declarado.
-- Catalogo cerrado de 5 entradas y 3 adaptadores: no es extensible sin reentrenamiento o rediseno del paquete.
-- Ausencia total de benchmarks, evaluaciones y datos de entrenamiento publicados: imposible validar su precision de enrutamiento antes de desplegarlo.
-- Repositorio sin descargas ni likes y creado y actualizado el mismo dia (2026-10-30): madurez y mantenimiento no verificables.
-- Dependencia critica del modelo base `atlas-edge-2b`, del que no se ofrece informacion tecnica en la model card.
-- Riesgo de alucinacion y sesgos: no evaluables por falta de documentacion.
-- Aunque la licencia es Apache 2.0, conviene verificar la licencia del modelo base antes de un uso comercial en produccion.
-- El termino "sellado" sugiere que el paquete no admite modificacion; confirmar implicaciones para ajustes posteriores.
+- Ausencia total de evaluacion: no hay benchmarks, metricas ni validacion publicada del enrutamiento.
+- Modelo base no documentado: `atlas-edge-2b` no aparece descrito en la informacion disponible, por lo que se desconoce su arquitectura, contexto y licencia real.
+- Cobertura linguistica muy estrecha: solo irlandes, gales y maltes; no apto para otros idiomas sin adaptadores adicionales.
+- Catalogo cerrado: el enrutamiento depende de 5 entradas compatibles y 3 adaptadores seleccionados, lo que limita su generalizacion.
+- Riesgo de alucinacion y de enrutamiento erroneo no cuantificado: al no haber datos de error, no puede estimarse la fiabilidad en produccion.
+- Sesgos desconocidos: no se documenta la composicion del corpus de entrenamiento ni posibles sesgos linguisticos o culturales.
+- Licencia Apache 2.0 permite uso comercial, pero la licencia del modelo base debe verificarse por separado antes de cualquier despliegue.
+- Repositorio sin descargas ni likes y con metadatos incompletos (pipeline no disponible, idiomas no declarados), lo que indica falta de validacion por parte de la comunidad.
+- Fecha de publicacion futura respecto a referencias habituales, lo que dificulta la verificacion independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SOTAagi2030/Atlas-Multilingual-Router-335
+- Modelo base citado: `atlas-edge-2b` (sin enlace disponible en la informacion proporcionada)
+- Paper, blog, repositorio o demo: no disponibles

@@ -2,93 +2,93 @@
 
 ## Resumen
 
-Qwen3-14B-RTN-W4A16-PTQ-LSS es un checkpoint cuantizado del modelo Qwen/Qwen3-14B, publicado por el usuario Sultang116 en Hugging Face. Se trata de una cuantizacion post-entrenamiento (PTQ) de solo pesos con precision de 4 bits (W4A16) generada mediante el metodo RTN (round-to-nearest, sin calibracion) con la libreria llm-compressor 0.14.0.1 y el formato compressed-tensors. El modelo base Qwen3-14B, desarrollado por Alibaba Qwen, es un transformer denso de 14.768 millones de parametros con capacidades de razonamiento, generacion de codigo y soporte multilingue.
+Qwen3-14B-RTN-W4A16-PTQ-LSS es un checkpoint cuantizado del modelo Qwen3-14B de Alibaba Qwen, publicado por el usuario Sultang116. Se trata de una cuantizacion post-entrenamiento (PTQ) de solo pesos con precision de 4 bits (W4A16), aplicada mediante el metodo RTN (round-to-nearest, sin calibracion). El resultado es un modelo derivado que reduce el espacio de almacenamiento y los requisitos de memoria respecto al original en bfloat16, manteniendo las activaciones en 16 bits.
 
-La relevancia de este checkpoint es acotada y experimental: fue producido para un estudio sobre como la cuantizacion post-entrenamiento afecta al comportamiento de modelos usados en simulacion social (prediccion de respuestas a encuestas y efectos de tratamiento), comparandolo con el modelo base en bfloat16. No esta ajustado ni evaluado para otros usos, por lo que debe considerarse un artefacto de investigacion mas que un modelo listo para produccion. La cuantizacion reduce el tamano del repositorio a 9,9 GB y mantiene las activaciones en bfloat16, con un incremento de perplejidad del 6,76 % sobre WikiText-2 respecto al base.
+El checkpoint forma parte de una coleccion controlada de experimentos (PTQ-LSS) cuyo objetivo es medir como la cuantizacion post-entrenamiento afecta al comportamiento de modelos de lenguaje usados en simulacion social, concretamente en tareas de prediccion de respuestas a encuestas y de efectos de tratamiento. Todos los checkpoints de la coleccion se generaron desde los modelos base en bfloat16 con la misma receta, datos de calibracion y versiones de herramientas, variando unicamente el metodo (RTN, GPTQ, AWQ), el numero de bits y el modelo base.
 
-La licencia es Apache-2.0, heredada de Qwen3-14B, y el checkpoint esta verificado para cargarse y generar con vLLM 0.25.0 usando el kernel Marlin.
+El modelo hereda la arquitectura y las capacidades de Qwen3-14B (transformer denso de aproximadamente 14.770 millones de parametros) y la licencia Apache-2.0. No es un modelo afinado ni evaluado para usos generales de produccion: su proposito declarado es exclusivamente la investigacion sobre cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3-14B) |
+| Arquitectura | Transformer denso (heredada de Qwen3-14B) |
 | Parametros totales | 14.768.307.200 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen3-14B) |
-| Tipos de cuantizacion | W4A16: pesos int4, grupo de 128, simetrico, observer memoryless_minmax; activaciones bfloat16; lm_head en bfloat16 |
-| Idiomas soportados | no disponible en la informacion proporcionada |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Solo pesos, 4 bits enteros (W4A16), grupo de tamano 128, simetrica, observer memoryless_minmax; activaciones en bfloat16; `lm_head` excluido y mantenido en bfloat16 |
+| Idiomas soportados | No disponible en la informacion proporcionada |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors con compressed-tensors `pack-quantized` |
+| Formato de pesos | Safetensors con compressed-tensors `pack-quantized`; compatible con vLLM |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint deriva del transformer denso Qwen3-14B de Alibaba Qwen, con 14.768 millones de parametros. La unica transformacion aplicada es una cuantizacion post-entrenamiento de solo pesos: los pesos lineales se redondean a enteros de 4 bits (RTN, sin calibracion ni datos de calibracion) con agrupacion de 128 elementos, esquema simetrico y observer memoryless_minmax, mientras que las activaciones permanecen en bfloat16. La capa lm_head se excluye de la cuantizacion y se conserva en bfloat16 para preservar la calidad de la distribucion de salida.
+El checkpoint no se ha entrenado: es una derivacion del modelo base Qwen/Qwen3-14B (revision `40c069824f4251a91eefaf281ebe4c544efd3e18`) mediante cuantizacion post-entrenamiento de solo pesos. La receta aplica RTN (round-to-nearest) sin calibracion sobre los pesos, con cuantizacion de 4 bits enteros, estrategia de grupo de tamano 128, simetria y observer `memoryless_minmax`. Las activaciones permanecen en bfloat16, por lo que el esquema es W4A16. La capa `lm_head` se excluye de la cuantizacion y se conserva en bfloat16.
 
-No se realizo ningun entrenamiento adicional, RLHF ni DPO sobre este checkpoint: es una conversion directa del modelo base en la revision 40c069824f4251a91eefaf281ebe4c544efd3e18. El proceso se ejecuto con llm-compressor 0.14.0.1 y compressed-tensors 0.19.0, y la receta exacta esta en `recipe.yaml`, con metadatos de construccion en `agent30_build.json`. El autor incluye huellas de integridad (ckpt_sha y SHA256SUMS por fichero) para verificar el checkpoint.
+Las herramientas empleadas fueron llm-compressor 0.14.0.1 y compressed-tensors 0.19.0, y el checkpoint se verifico para cargar y generar con vLLM 0.25.0 usando el kernel Marlin. El formato de almacenamiento es `pack-quantized` de compressed-tensors. La model card incluye la receta exacta (`recipe.yaml`) y metadatos de construccion (`agent30_build.json`), ademas de un fingerprint de integridad (`ckpt_sha`) y hashes SHA-256 por fichero en `SHA256SUMS`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: hereda las capacidades del Qwen3-14B base, incluyendo modo de razonamiento con etiquetas think (no verificadas especificamente tras la cuantizacion).
-- Generacion de codigo y matematicas: capacidades del modelo base, no reevaluadas en este checkpoint.
-- Soporte multilingue: heredado del base, sin evaluacion especifica en la informacion disponible.
-- Tool calling y function calling: presumiblemente heredado del base, no verificado en este checkpoint.
-- Razonamiento multi-paso y uso como agente: no evaluado en este checkpoint.
-- Capacidades de vision o audio: no disponibles (el modelo base es solo texto).
-- Uso previsto especifico: simulacion social (prediccion de respuestas a encuestas y efectos de tratamiento) en el contexto del estudio del autor.
+- Generacion de texto y razonamiento: hereda las capacidades del modelo base Qwen3-14B, aunque el autor no las evalua ni las garantiza tras la cuantizacion.
+- Codigo y matematicas: capacidades propias de Qwen3-14B, no verificadas especificamente en este checkpoint.
+- Tool calling / function calling: no documentado en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion proporcionada.
+- Capacidades multilingues: no documentadas en la informacion proporcionada.
+- Capacidades especiales (vision, audio, modo thinking): no documentadas en la informacion proporcionada.
+- Uso previsto: simulacion social (prediccion de respuestas a encuestas y de efectos de tratamiento) como variable independiente en estudios de cuantizacion.
 
 ## Casos de uso
 
-- Estudio de cuantizacion en simulacion social: el caso de uso declarado por el autor. Permite comparar el comportamiento del modelo cuantizado frente al bfloat16 en tareas de prediccion de respuestas a encuestas y estimacion de efectos de tratamiento, midiendo la deriva introducida por RTN W4A16.
-- Investigacion sobre robustez de la cuantizacion: sirve como punto de comparacion frente a otras recetas (GPTQ, AWQ a 8 y 4 bits) dentro del mismo estudio, aislando el efecto del metodo RTN sin calibracion.
-- Despliegue de bajo coste en vLLM: al ocupar 9,9 GB y cargar con vLLM 0.25.0 y kernel Marlin, puede usarse para experimentar con inferencia de un modelo de 14B en GPUs con VRAM limitada.
-- Evaluacion de perplejidad y calidad: util como referencia para medir el impacto de W4A16 RTN sobre WikiText-2 (PPL 9,228 frente a 8,643 del base) en pipelines de evaluacion propios.
-- Pruebas de integracion con compressed-tensors: sirve para validar flujos de carga y servicio de checkpoints `pack-quantized` en infraestructura basada en vLLM.
-- Reproducibilidad de experimentos: gracias a las huellas SHA-256 y a la receta publicada, permite reproducir exactamente el checkpoint en estudios academicos.
+- Estudio del impacto de la cuantizacion en simulacion social: el checkpoint sirve como celda experimental para comparar el comportamiento del modelo cuantizado frente al base en bfloat16 en tareas de prediccion de encuestas y efectos de tratamiento.
+- Comparativa de metodos de PTQ: al compartir receta, datos de calibracion y herramientas con el resto de la coleccion, permite aislar el efecto de RTN frente a GPTQ y AWQ a 4 y 8 bits.
+- Analisis de degradacion de calidad: con una perplexity de 9.228 frente a 8.643 del base (+6.76%), es util para cuantificar la perdida de calidad en funcion del metodo y el ancho de bits.
+- Despliegue de bajo coste en investigacion: al reducir el peso del repositorio a 9.9 GB y usar W4A16, permite ejecutar experimentos con menor huella de memoria que el modelo en bfloat16.
+- Reproducibilidad de resultados: la presencia de `recipe.yaml`, `agent30_build.json`, `SHA256SUMS` y `ckpt_sha` facilita replicar exactamente el checkpoint en estudios posteriores.
+- Validacion de pipelines con vLLM: sirve para probar la carga y generacion con vLLM 0.25.0 y el kernel Marlin en entornos de investigacion antes de escalar a otros checkpoints de la coleccion.
 
 ## Benchmarks y rendimiento
 
-El autor solo publica perplejidad de tokens sobre WikiText-2 raw test (ventanas no solapadas de 2048 tokens):
+La model card solo reporta perplexity de tokens sobre WikiText-2 raw test (ventanas no solapadas de 2048 tokens, siguiendo los papers de GPTQ y AWQ):
 
-| Modelo | PPL de tokens | Incremento de PPL |
+| Modelo | Token PPL | Incremento de PPL |
 |---|---|---|
-| Qwen3-14B (bf16) | 8,643 | — |
-| Este modelo (RTN W4A16) | 9,228 | +6,76 % |
+| Qwen3-14B (bf16) | 8.643 | — |
+| Este modelo (RTN W4A16) | 9.228 | +6.76% |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 10-12 GB para pesos (9,9 GB de checkpoint) mas overhead de activaciones y cache KV en bfloat16; el consumo real depende de la longitud de contexto y del tamano de lote.
-- GPU recomendadas: A100, H100 o L40S para throughput alto; el kernel Marlin esta verificado con vLLM 0.25.0.
-- GPU de consumo: cabe en GPUs con 16-24 GB de VRAM (RTX 4080, RTX 4090, RTX 3090) para contextos moderados; en 12 GB puede requerir reducir el contexto o el lote.
-- Opciones de despliegue: vLLM (soporte verificado), con `vllm serve Sultang116/Qwen3-14B-RTN-W4A16-PTQ-LSS`. Otros motores (llama.cpp, Ollama, TGI) no estan verificados en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el repositorio ocupa 9.9 GB en pesos cuantizados a 4 bits; a esto hay que sumar la cache KV y el overhead del runtime, por lo que se recomienda al menos 12-16 GB de VRAM para contextos moderados.
+- GPU recomendadas: A100, H100 o L40S para despliegues de investigacion con throughput alto; RTX 4090 (24 GB) para ejecucion en una sola GPU consumer.
+- GPU consumer: cabe en tarjetas con 16 GB o mas de VRAM (RTX 4080, RTX 4090, RTX 5090), siempre que la longitud de contexto y el batch sean moderados.
+- Opciones de despliegue: vLLM 0.25.0 con kernel Marlin (verificado por el autor); el formato compressed-tensors `pack-quantized` esta pensado para vLLM. No se documenta compatibilidad con llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Cuantizacion | PPL (WikiText-2) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (Qwen3-14B RTN W4A16) | 14,77 B | no disponible | W4A16 RTN, grupo 128 | Apache-2.0 | Hugging Face, vLLM |
-| Qwen/Qwen3-14B (base bf16) | 14,77 B | no disponible en la informacion | bf16 | Apache-2.0 | Hugging Face |
-| Otras cuantizaciones de Qwen3-14B (GPTQ, AWQ) | 14,77 B | no disponible | W4A16 / W8A16 | Apache-2.0 | Hugging Face (segun autor del estudio) |
+| Este modelo (Qwen3-14B RTN W4A16) | 14.768 M | W4A16, RTN, grupo 128 | 9.228 | Apache-2.0 | Hugging Face, vLLM |
+| Qwen3-14B (bf16) | 14.768 M | Ninguna (bfloat16) | 8.643 | Apache-2.0 | Hugging Face |
+| Otros checkpoints de la coleccion PTQ-LSS | 14.768 M (base Qwen3-14B) | GPTQ / AWQ a 4 y 8 bits | No disponible | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento en tareas para comparar con alternativas; la unica comparacion publicada es la perplejidad frente al base bf16.
+No se dispone de datos publicados de benchmarks estandar ni de comparativas con otros modelos de 14B cuantizados fuera de la coleccion del autor.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de investigacion: el autor indica explicitamente que no esta ajustado ni evaluado para usos distintos de la simulacion social; no debe asumirse calidad de produccion.
-- Degradacion por cuantizacion: incremento de perplejidad del 6,76 % en WikiText-2; RTN sin calibracion suele degradar mas que GPTQ o AWQ en tareas sensibles.
-- Sin evaluacion de tareas: no hay benchmarks de razonamiento, codigo o matematicas para este checkpoint, por lo que el impacto real de la cuantizacion en esas capacidades es desconocido.
-- Riesgo de alucinacion: heredado del modelo base y potencialmente amplificado por la cuantizacion; no medido.
-- Sesgos: heredados del modelo base Qwen3-14B; no evaluados en este checkpoint.
-- Idiomas: no se especifica la cobertura linguistica del checkpoint; se asume la del base, sin verificacion.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el autor desaconseja usos fuera del ambito de investigacion declarado.
-- Compatibilidad: verificado solo con vLLM 0.25.0 y kernel Marlin; otros motores de inferencia pueden no soportar el formato `pack-quantized`.
-- Fecha de publicacion futura (2026-12-08) en los metadatos; conviene verificar la integridad con los hashes SHA-256 antes de usarlo.
+- Perdida de calidad medible: la perplexity aumenta un 6.76% respecto al modelo base en bfloat16, lo que puede traducirse en degradaciones en tareas sensibles a la precision.
+- Uso previsto restringido: el autor lo declara como checkpoint de investigacion para simulacion social; no esta afinado ni evaluado para otros usos.
+- Sin calibracion: RTN no usa datos de calibracion, lo que suele producir peor calidad que GPTQ o AWQ a igual ancho de bits.
+- Sesgos conocidos: no documentados en la informacion proporcionada; se heredan los del modelo base Qwen3-14B.
+- Riesgo de alucinacion: no cuantificado en la informacion proporcionada; la cuantizacion puede agravarlo en tareas de generacion abierta.
+- Limitaciones de contexto e idioma: no documentadas en la informacion proporcionada.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el autor no garantiza el comportamiento del checkpoint cuantizado en produccion.
+- Caveat de produccion: no se ha validado el rendimiento en cargas de trabajo reales ni con herramientas distintas de vLLM 0.25.0 y el kernel Marlin.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sultang116/Qwen3-14B-RTN-W4A16-PTQ-LSS
+- Hugging Face: https://huggingface.co/Sultang116/Qwen3-14B-RTN-W4A16-PTQ-LSS
 - Modelo base: https://huggingface.co/Qwen/Qwen3-14B
+- Coleccion PTQ-LSS: https://huggingface.co/collections/Sultang116/ptq-lss-quantized-checkpoints-6b0ea34609df1e0aa919a10a
 - Codigo del estudio: https://anonymous.4open.science/r/ptq-lss-6112

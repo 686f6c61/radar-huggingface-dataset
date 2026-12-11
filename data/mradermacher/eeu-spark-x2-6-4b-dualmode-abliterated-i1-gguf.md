@@ -1,72 +1,90 @@
 # mradermacher/EEU-Spark-X2.6-4B-DualMode-Abliterated-i1-GGUF
 
 ## Resumen
-Este repositorio contiene cuantizaciones GGUF del modelo EEU-Spark-X2.6-4B-DualMode-Abliterated, publicadas por el usuario mradermacher, conocido por distribuir versiones cuantizadas de modelos de terceros en formato llama.cpp. No se trata de un modelo original, sino de un empaquetado de pesos ya entrenados por el autor EEU, orientado a facilitar su ejecución en hardware con recursos limitados mediante distintos niveles de compresión (Q2 a Q6, incluyendo variantes IQ).
 
-La información disponible es muy escasa: el repositorio no incluye model card propia más allá de metadatos de la herramienta de cuantización, no especifica licencia, idiomas ni pipeline, y no registra descargas ni interacciones en el momento de la consulta. El nombre sugiere un modelo de aproximadamente 4B parámetros con un modo dual (posiblemente thinking/no-thinking) y un proceso de "abliteration" orientado a eliminar rechazos de contenido.
+EEU-Spark-X2.6-4B-DualMode-Abliterated-i1-GGUF es la versión cuantizada en formato GGUF del modelo EEU-Spark-X2.6-4B-DualMode-Abliterated, desarrollado por el colectivo EEU y cuantizado por mradermacher. Se trata de un modelo de lenguaje de aproximadamente 4.100 millones de parametros (4.112.079.360 segun los pesos en safetensors) que incorpora tecnicas de "abliteration" (eliminacion de rechazos) y "biprojection" con preservacion de norma, orientadas a reducir las negativas del modelo a responder ante ciertas peticiones.
 
-Por tanto, esta ficha se limita a documentar lo verificable y marca explícitamente como "no disponible" todo aquello que no puede confirmarse a partir de la información proporcionada. Es relevante ahora porque los GGUF cuantizados son la vía habitual para desplegar modelos abiertos en GPUs de consumo, pero conviene tratar este artefacto con cautela dada la falta de documentación del autor original.
+El modelo se presenta como "dual-mode", con capacidad declarada de razonamiento y uso como agente, y con una ventana de contexto anunciada de hasta 1 millon de tokens en las etiquetas del repositorio. Esta disponible bajo licencia Apache 2.0 y soporta los idiomas ingles y chino segun la model card. La cuantizacion i1 (imatrix) permite desplegar el modelo en hardware de consumo con tamanos que van desde 1,3 GB en IQ1_S hasta aproximadamente 2,7 GB en Q4_K_M.
 
-## Especificaciones técnicas
+La relevancia de esta ficha radica en que se trata de una version optimizada para inferencia local en llama.cpp y entornos compatibles con GGUF, lo que facilita su evaluacion rapida por parte de desarrolladores que necesitan un modelo pequeno con contexto largo y capacidad de agente. No obstante, conviene advertir que la informacion tecnica publicada por el autor es escasa y que muchas especificaciones no estan verificadas de forma independiente.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer, sin confirmar) |
-| Parámetros totales | 1.772.280 según safetensors del repo (dato inconsistente con el "4B" del nombre; no disponible con certeza) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, IQ4_XS, IQ4_NL (small), Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones derivadas de safetensors del modelo original) |
+| Arquitectura | Transformer (detalles no disponibles; etiquetas indican "custom_code") |
+| Parametros totales | 4.112.079.360 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 1M tokens (segun etiqueta "1m-context"; no verificado) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, IQ4_XS, Q3_K_L, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K, IQ4_XS (imatrix i1) |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado con imatrix); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
-No se dispone de información sobre la arquitectura del modelo base. El nombre "Spark-X2.6" y el sufijo "DualMode" apuntan a un modelo con dos modos de operación (probablemente uno de razonamiento extendido y otro directo), pero no hay documentación que lo confirme. El término "Abliterated" hace referencia a una técnica de ajuste de pesos orientada a suprimir comportamientos de rechazo; no se detalla el procedimiento aplicado ni el dataset empleado.
 
-Las cuantizaciones de este repositorio se han generado con la herramienta de cuantización de llama.cpp, empleando pesos ponderados/imatrix (según los metadatos "weighted/imatrix quants"), lo que típicamente mejora la calidad de los niveles bajos de bits. No hay información sobre tokens de entrenamiento, composición del dataset, RLHF/DPO ni innovaciones técnicas del modelo original.
+La model card no detalla la arquitectura interna mas alla de las etiquetas, que apuntan a un transformer con codigo personalizado ("custom_code") y a un proceso de "abliteration" combinado con "biprojection" y preservacion de norma. La abliteration es una tecnica de modificacion de pesos que busca eliminar la direccion de rechazo en el espacio de activaciones, mientras que la biproyeccion con preservacion de norma sugiere un ajuste cuidadoso para mantener la coherencia del modelo tras la intervencion. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+
+El aspecto "dual-mode" hace referencia a la capacidad declarada de operar en dos modos (presumiblemente uno conversacional y otro de razonamiento/agente), aunque no se documenta el mecanismo concreto. La cuantizacion i1 con imatrix ha sido generada por mradermacher a partir de los pesos originales en safetensors, empleando un fichero imatrix para mejorar la calidad de las cuantizaciones de baja precision. No se dispone de informacion sobre innovaciones como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
-- Generación de texto: presumible, por tratarse de un modelo de lenguaje, aunque no hay confirmación explícita.
-- Modo dual: el nombre sugiere alternancia entre razonamiento extendido y respuesta directa; no verificado.
-- Razonamiento multi-paso: no confirmado.
-- Generación de código: no confirmado.
-- Matemáticas: no confirmado.
-- Tool calling / function calling: no disponible.
-- Capacidades de agente: no disponible.
-- Multilingüismo: no disponible.
-- Visión o audio: no disponible.
-- Efecto de la abliteración: se espera una reducción de rechazos, pero sin documentación del autor no puede caracterizarse su alcance.
+
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento declarado mediante el modo dual (etiquetas think, segun la model card).
+- Uso como agente y razonamiento multi-paso (etiqueta "agent").
+- Capacidad de contexto largo anunciada de hasta 1 millon de tokens.
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
+- Capacidades multimodales (vision, audio): no disponibles.
+- Capacidades matematicas y de codigo: no documentadas de forma especifica.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
 
 ## Casos de uso
-- Evaluación local en GPU de consumo: las variantes Q4_K_M e IQ4_XS permiten probar el modelo en tarjetas con 8-12 GB de VRAM mediante llama.cpp u Ollama, útil para experimentación rápida antes de comprometerse con el modelo original.
-- Investigación sobre abliteración: comparar el comportamiento del modelo "abliterated" frente a su versión base para estudiar cómo cambia la tasa de rechazos y la calidad en tareas sensibles.
-- Pruebas de cuantización: emplear los distintos niveles (Q2 a Q6) para medir la degradación de calidad en un mismo modelo, un caso habitual en pipelines de evaluación de llama.cpp.
-- Prototipado de chatbots con modo dual: si se confirma el modo de razonamiento, podría usarse para alternar entre respuestas rápidas y respuestas razonadas en un asistente conversacional.
-- Despliegue en entornos con memoria muy limitada: las variantes IQ2 e IQ3 permiten ejecutar el modelo en CPUs o GPUs de gama baja, a costa de pérdida de calidad.
-- Reproducción de experimentos de terceros: servir como artefacto de referencia para quienes ya trabajan con el modelo EEU-Spark-X2.6-4B-DualMode-Abliterated y necesitan pesos ligeros.
+
+- Asistente conversacional local: el modelo puede desplegarse en un portatil con GPU de consumo gracias a sus cuantizaciones de 2,5-2,7 GB (Q4_K_S, Q4_K_M), ofreciendo respuestas multi-turno sin conexion.
+- Procesamiento de documentos largos: la ventana de contexto anunciada de 1M tokens permitiria, en teoria, resumir o extraer informacion de documentos extensos, aunque la calidad en contextos muy largos no esta verificada.
+- Prototipado de agentes: la etiqueta "agent" sugiere su uso en bucles de razonamiento multi-paso para tareas de automatizacion sencillas, siempre con validacion humana.
+- Investigacion sobre alineacion y seguridad: al ser un modelo "abliterated", resulta util para estudiar el efecto de la eliminacion de rechazos en el comportamiento del modelo y en la tasa de respuestas a peticiones sensibles.
+- Despliegue en entornos con recursos limitados: las cuantizaciones IQ2/IQ3 (1,5-2,1 GB) permiten ejecucion en CPU o GPUs con poca VRAM para tareas de baja latencia y calidad aceptable.
+- Traduccion y generacion bilingue ingles-chino: el soporte declarado de ambos idiomas lo hace adecuado para tareas de traduccion o generacion de contenido en esos pares linguisticos.
+- Educacion y demostraciones: su tamano reducido facilita su uso en talleres y cursos sobre cuantizacion y despliegue de LLM.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible con precisión, ya que el recuento de parámetros de safetensors (1,77M) no concuerda con el nombre "4B". Si el modelo real ronda los 4B parámetros, las cuantizaciones Q4_K_M ocuparían aproximadamente 2,5-3 GB y las Q6_K en torno a 3,5 GB; las IQ2 se situarían por debajo de 1,5 GB.
-- GPU recomendadas: no disponible; para un modelo de ~4B, una RTX 3060 de 12 GB o superior sería suficiente en cuantizaciones Q4-Q6.
-- GPU de consumo: probablemente sí, en la mayoría de tarjetas con 6 GB o más, siempre que el tamaño real sea ~4B.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia: aproximadamente 1,3-1,5 GB en IQ1, 1,9-2,1 GB en IQ3, 2,5-2,7 GB en Q4_K, y alrededor de 3,5 GB en Q6_K (estimacion a partir del tamano de los ficheros GGUF).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4; RTX 3060, RTX 4060, RTX 4090, A100 o H100 para mayor throughput y contextos largos.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas con 4 GB o mas de VRAM; las cuantizaciones IQ2 permiten incluso ejecucion en CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; el modelo base en safetensors puede servirse con vLLM o TGI si se dispone de los pesos originales.
+- Latencia y throughput: no disponibles; dependen del hardware y de la cuantizacion elegida.
 
 ## Comparativa con modelos similares
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma familia o categoría con datos verificables.
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| EEU-Spark-X2.6-4B-DualMode-Abliterated (i1-GGUF) | 4,1B | 1M (declarado) | Apache 2.0 | GGUF | Modelo abliterated con modo dual |
+| Qwen2.5-3B / 7B (GGUF) | 3B / 7B | 32K-128K | Apache 2.0 | GGUF | Alternativa consolidada, benchmarks publicos |
+| Llama 3.2 3B (GGUF) | 3B | 128K | Llama 3.2 Community | GGUF | Buena calidad general, licencia restrictiva |
+| Phi-3.5-mini (GGUF) | 3,8B | 128K | MIT | GGUF | Fuerte en razonamiento y codigo |
+
+La comparativa es orientativa: no se dispone de benchmarks del modelo EEU que permitan una comparacion cuantitativa con estas alternativas.
 
 ## Limitaciones y advertencias
-- Falta total de model card del autor original en este repositorio: sin licencia, idiomas, contexto ni descripción de arquitectura.
-- La cifra de parámetros en safetensors (1.772.280) contradice el "4B" del nombre; conviene verificar el modelo base antes de usarlo en producción.
-- El proceso de abliteración puede degradar la calidad general y aumentar la probabilidad de respuestas dañinas o sesgadas; no hay evaluación publicada.
-- Riesgo de alucinación inherente a los modelos de lenguaje, agravado por la ausencia de benchmarks.
-- Sin garantías de soporte, mantenimiento ni actualizaciones (0 descargas, 0 likes en el momento de la consulta).
-- Uso comercial incierto: al no declararse licencia, no puede asumirse permiso de uso comercial.
-- Las cuantizaciones de 2 bits e inferiores (IQ1, IQ2) degradan notablemente la calidad; no recomendadas para tareas sensibles.
+
+- La condicion de "abliterated" implica que el modelo puede responder a peticiones que otros modelos rechazan, con el consiguiente riesgo de generar contenido danino, sesgado o inapropiado; no es recomendable su uso en produccion sin filtros adicionales.
+- Riesgo elevado de alucinacion, especialmente en cuantizaciones de muy baja precision (IQ1, IQ2) y en contextos largos.
+- La ventana de contexto de 1M tokens esta declarada en las etiquetas pero no verificada; el rendimiento real en contextos muy largos puede degradarse.
+- El soporte linguistico se limita a ingles y chino segun la model card; el rendimiento en castellano no esta garantizado.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo ni sobre la legalidad de las modificaciones de pesos.
+- La documentacion tecnica es escasa: no hay datos de entrenamiento, benchmarks ni evaluaciones independientes, lo que dificulta una evaluacion rigurosa.
+- El repositorio incluye codigo personalizado ("custom_code"), lo que puede requerir versiones especificas de transformers y aumentar el riesgo de incompatibilidades.
 
 ## Enlaces
+
 - Repositorio GGUF: https://huggingface.co/mradermacher/EEU-Spark-X2.6-4B-DualMode-Abliterated-i1-GGUF
-- Modelo original: https://huggingface.co/EEU/EEU-Spark-X2.6-4B-DualMode-Abliterated
+- Modelo base: https://huggingface.co/EEU/EEU-Spark-X2.6-4B-DualMode-Abliterated
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/EEU-Spark-X2.6-4B-DualMode-Abliterated-GGUF
+- Pagina de resumen de mradermacher: https://hf.tst.eu/model#EEU-Spark-X2.6-4B-DualMode-Abliterated-i1-GGUF
+- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

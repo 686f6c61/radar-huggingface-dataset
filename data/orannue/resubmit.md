@@ -2,81 +2,105 @@
 
 ## Resumen
 
-El repositorio `Orannue/resubmit` aloja el proyecto DiffSynth Studio, una plataforma de código abierto desarrollada por ModelScope (Alibaba) para explorar innovaciones en tecnología de generación de contenido con IA (AIGC). No se trata de un modelo único, sino de un framework que integra y unifica múltiples modelos de difusión de última generación, tanto para imagen como para vídeo, incluyendo FLUX, Wan-Video, HunyuanVideo, Stable Diffusion 3, Kolors, entre otros.
+`Orannue/resubmit` es un repositorio alojado en Hugging Face que, a pesar de su identificador, no contiene una model card propia de un modelo de lenguaje: el README publicado corresponde integramente al proyecto **DiffSynth Studio** de ModelScope. Se trata, por tanto, de un repositorio que replica o empaqueta el ecosistema de herramientas DiffSynth-Studio, orientado a la inferencia y exploracion con modelos de difusion para generacion de imagen y video, y no de un modelo transformer autoregresivo con pesos y arquitectura descritos.
 
-DiffSynth Studio se posiciona como un puente entre la comunidad open source y las nuevas arquitecturas de difusión, ofreciendo un entorno unificado para ejecutar, combinar y experimentar con estos modelos. Su relevancia actual radica en que simplifica el acceso a modelos de generación visual de vanguardia, permitiendo a investigadores y desarrolladores probar y comparar distintas aproximaciones sin necesidad de integrar cada modelo por separado. El repositorio tiene un tamaño de 96,5 GB, lo que sugiere que incluye pesos de modelos o recursos adicionales, aunque no se especifica su contenido exacto.
+El contenido referenciado cubre la integracion de numerosos modelos de difusion de terceros (Wan-Video, HunyuanVideo, CogVideoX, FLUX.1-dev, Stable Diffusion 3/XL, Kolors, StepVideo, entre otros) junto con utilidades como ControlNet, IP-Adapter, AnimateDiff, RIFE y ESRGAN. El repositorio ocupa 325,6 GB, un tamano coherente con un conjunto de pesos de difusion de alta capacidad mas que con un unico modelo.
+
+La relevancia del artefacto es limitada desde el punto de vista de evaluacion de modelos: no hay pipeline declarado, ni licencia, ni idiomas, ni parametros publicados en la informacion disponible. Cualquier uso en produccion exigiria verificar primero la procedencia y licencia de los pesos empaquetados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Framework de integración de modelos de difusión (no es un modelo único) |
-| Parametros totales | no disponible (depende del modelo de difusión integrado) |
+| Arquitectura | no disponible (el README describe un conjunto de modelos de difusion, no una arquitectura unica) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no aplica (modelo de generación visual) |
+| Longitud de contexto | no disponible (no aplica a modelos de difusion de imagen/video) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (interfaz y documentación en inglés y chino) |
-| Licencia | no disponible (el proyecto DiffSynth Studio usa Apache 2.0, pero este repositorio no lo especifica) |
-| Formato de pesos | no disponible (probablemente safetensors, pero no confirmado) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (el repositorio ocupa 325,6 GB; el README no detalla formatos) |
 
 ## Arquitectura y entrenamiento
 
-DiffSynth Studio no es un modelo entrenado, sino un framework de software que integra múltiples modelos de difusión preentrenados. Su arquitectura se basa en un sistema modular que permite cargar y ejecutar distintos modelos de generación de imágenes y vídeo, como FLUX, Wan-Video, HunyuanVideo, Stable Diffusion 3, Kolors, entre otros. El proyecto incluye también módulos auxiliares como RIFE (interpolación de fotogramas), ESRGAN (superresolución), IP-Adapter, ControlNet y AnimateDiff, lo que permite construir pipelines complejos de generación y edición visual.
+La informacion disponible no describe una arquitectura propia. El README de DiffSynth Studio menciona la integracion de modelos de difusion para sintesis de imagen y video, incluyendo familias como FLUX, Wan-Video, HunyuanVideo, CogVideoX, StepVideo, Stable Diffusion 3, Stable Diffusion XL, Kolors, Hunyuan-DiT y Stable Video Diffusion, ademas de modulos auxiliares (ControlNet, IP-Adapter, AnimateDiff, RIFE, ESRGAN).
 
-En cuanto al entrenamiento, no se aplica directamente a DiffSynth Studio, sino a los modelos individuales que integra. El framework incorpora técnicas avanzadas de gestión de memoria VRAM, como la implementada para HunyuanVideo, que permite generar vídeos de alta resolución con cantidades reducidas de memoria gráfica. También se han propuesto métodos como EliGen (control a nivel de entidad) y ArtAug (mejora estética mediante interacción síntesis-comprensión), que se integran como módulos adicionales.
+Tampoco se detallan datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF o DPO, ya que no se trata de un modelo de lenguaje. El README si menciona contribuciones tecnicas del proyecto DiffSynth, como EliGen (generacion texto-a-imagen con control a nivel de entidad mediante atencion regional), ArtAug (modulo LoRA de mejora estetica para FLUX.1-dev que incorpora la comprension visual de Qwen2-VL-72B) y una gestion avanzada de VRAM para HunyuanVideo que permite generar video a 129x720x1280 con 24 GB de VRAM o a 129x512x384 con 6 GB.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto (text-to-image) mediante modelos como FLUX, Stable Diffusion 3, Kolors y Hunyuan-DiT.
-- Generación de vídeo a partir de texto (text-to-video) con Wan-Video, StepVideo, HunyuanVideo y CogVideoX.
-- Generación de vídeo a partir de imagen (image-to-video) con HunyuanVideo-I2V y Stable Video Diffusion.
-- Edición y manipulación de imágenes con ControlNet, IP-Adapter y técnicas de inpainting.
-- Interpolación de fotogramas (RIFE) y superresolución (ESRGAN) para mejorar la calidad de vídeo.
-- Control a nivel de entidad en generación de imágenes mediante EliGen, con soporte para inpainting y fusión con LoRA.
-- Mejora estética de imágenes con ArtAug, que integra la comprensión estética de Qwen2-VL-72B en FLUX.
-- Soporte para preservación de identidad en FLUX mediante InfiniteYou.
-- Gestión avanzada de VRAM para ejecutar modelos pesados en GPUs con memoria limitada.
+- Generacion de imagen texto-a-imagen mediante los modelos de difusion integrados (FLUX, SD3, SDXL, Kolors, Hunyuan-DiT).
+- Generacion de video texto-a-video e imagen-a-video (Wan-Video, HunyuanVideo, HunyuanVideo-I2V, CogVideoX, StepVideo, Stable Video Diffusion).
+- Control espacial y estructural de la generacion mediante ControlNet.
+- Personalizacion de identidad y estilo con IP-Adapter e InfiniteYou (preservacion de identidad sobre FLUX).
+- Animacion de imagenes con AnimateDiff.
+- Interpolacion de fotogramas con RIFE y superresolucion con ESRGAN.
+- Control a nivel de entidad en la generacion (EliGen) y fusion de inpainting.
+- Mejora estetica de resultados mediante el modulo ArtAug en formato LoRA.
+- No se documentan capacidades de texto, razonamiento, codigo, tool calling ni agentes, al no tratarse de un modelo de lenguaje.
 
 ## Casos de uso
 
-- Producción audiovisual: los estudios pueden utilizar DiffSynth Studio para generar vídeos de alta calidad a partir de guiones o storyboards, combinando modelos como Wan-Video o HunyuanVideo con herramientas de interpolación y superresolución para obtener resultados profesionales.
-- Prototipado rápido de conceptos visuales: diseñadores y artistas pueden generar imágenes de referencia para campañas publicitarias, ilustraciones o concept art usando FLUX o Stable Diffusion 3, sin necesidad de configurar cada modelo por separado.
-- Investigación académica en AIGC: el framework permite a investigadores comparar el rendimiento de distintos modelos de difusión en un entorno unificado, facilitando la evaluación de nuevas arquitecturas o técnicas de control.
-- Generación de contenido para marketing personalizado: mediante IP-Adapter y ControlNet, se pueden crear variaciones de una imagen base manteniendo la identidad visual de una marca, ideal para campañas multicanal.
-- Restauración y mejora de vídeo antiguo: combinando RIFE para interpolación de fotogramas y ESRGAN para superresolución, se pueden mejorar vídeos de baja calidad o baja resolución para su uso en archivos o plataformas digitales.
-- Desarrollo de herramientas de edición creativa: desarrolladores pueden construir aplicaciones de edición de imágenes y vídeo con capacidades avanzadas de control (EliGen, InfiniteYou) integrando DiffSynth Studio como backend.
+- Prototipado de pipelines de generacion de imagen: usar DiffSynth-Studio como capa de orquestacion sobre FLUX o SD3 para comparar resultados entre modelos con una misma interfaz de inferencia.
+- Generacion de video con VRAM limitada: la gestion de memoria documentada permite producir clips de 129x512x384 en GPUs de 6 GB, lo que habilita pruebas en estaciones de trabajo modestas.
+- Postproduccion de video: combinacion de RIFE para interpolacion de fotogramas y ESRGAN para reescalado en un mismo flujo de trabajo.
+- Edicion e inpainting controlado: emplear EliGen con su pipeline de fusion de inpainting para modificar regiones concretas de una imagen manteniendo coherencia global.
+- Preservacion de identidad en retratos: aplicar InfiniteYou sobre FLUX para mantener rasgos faciales consistentes en series de imagenes.
+- Control estructural en diseno: usar ControlNet con mapas de profundidad o pose para generar variaciones de un diseno manteniendo la composicion.
+- Investigacion en generacion condicionada: el proyecto esta orientado a academia y exploracion tecnologica, por lo que sirve como base para experimentar con nuevas tecnicas de difusion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas de rendimiento para los modelos integrados, y al ser un framework, los benchmarks dependerían de cada modelo de difusión individual.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Los requisitos varían según el modelo de difusión integrado. Por ejemplo, HunyuanVideo puede generar vídeos de 129x720x1280 con 24 GB de VRAM, o 129x512x384 con solo 6 GB de VRAM, gracias a la gestión avanzada de memoria implementada en DiffSynth Studio.
-- Para modelos como FLUX o Stable Diffusion 3, se recomienda al menos 16 GB de VRAM para una generación fluida, aunque con cuantización o técnicas de offloading podría reducirse.
-- GPUs recomendadas: NVIDIA RTX 3090/4090 (24 GB), A100 (40/80 GB) o H100 para modelos de vídeo de alta resolución.
-- Es posible ejecutar en GPUs de consumo (RTX 3060, 4060) para modelos más ligeros o con resoluciones reducidas.
-- Opciones de despliegue: DiffSynth Studio se ejecuta como una biblioteca Python, con soporte para integración en pipelines personalizados. No se mencionan integraciones directas con vLLM, llama.cpp u Ollama, ya que no es un modelo de lenguaje.
-- La latencia y el throughput dependen del modelo y hardware; no se proporcionan datos específicos en la información disponible.
+- El repositorio ocupa 325,6 GB, por lo que el almacenamiento necesario para clonarlo completo es elevado.
+- VRAM: no disponible de forma agregada; el README indica que HunyuanVideo puede generar video a 129x720x1280 con 24 GB de VRAM y a 129x512x384 con 6 GB.
+- GPU recomendadas: no disponible. Los requisitos dependen del modelo de difusion concreto que se cargue.
+- Viabilidad en GPU de consumo: parcialmente documentada para HunyuanVideo con 6 GB y 24 GB de VRAM; el resto de modelos no especifica requisitos.
+- Opciones de despliegue: DiffSynth-Studio (exploracion academica) y DiffSynth-Engine (despliegue estable orientado a industria). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. DiffSynth Studio es un framework, no un modelo individual, por lo que no es directamente comparable con otros modelos de difusión. Podría compararse con otras plataformas de integración como ComfyUI o Automatic1111, pero no se dispone de información suficiente para establecer una comparativa rigurosa.
+| Herramienta | Enfoque | Modelos soportados | Licencia | Estado |
+|---|---|---|---|---|
+| DiffSynth-Studio | Exploracion academica en difusion | Wan-Video, HunyuanVideo, FLUX, SD3, CogVideoX, entre otros | no disponible en la informacion | Activo |
+| DiffSynth-Engine | Despliegue estable para industria | Los del ecosistema DiffSynth | no disponible en la informacion | Activo |
+| ComfyUI | Orquestacion de pipelines de difusion | Amplio ecosistema de difusion | no disponible en la informacion | Activo |
+| Hugging Face Diffusers | Libreria de referencia para difusion | Amplio ecosistema de difusion | no disponible en la informacion | Activo |
+
+La comparativa se limita a la naturaleza de herramienta de orquestacion; no es posible comparar parametros, contexto ni rendimiento porque el repositorio no define un modelo unico.
 
 ## Limitaciones y advertencias
 
-- Al ser un framework que integra múltiples modelos, la calidad y el comportamiento de los resultados dependen del modelo subyacente, no de DiffSynth Studio en sí.
-- No se especifica la licencia del repositorio `Orannue/resubmit`; aunque DiffSynth Studio original usa Apache 2.0, este fork o copia podría tener restricciones diferentes. Se recomienda verificar antes de uso comercial.
-- Los modelos de difusión integrados pueden presentar sesgos en la generación de imágenes, especialmente en cuanto a representación de personas, culturas o escenarios, heredados de sus datos de entrenamiento.
-- La generación de vídeo de alta resolución requiere recursos de hardware significativos; sin la gestión de VRAM adecuada, puede ser inviable en GPUs de consumo.
-- No hay garantía de soporte o mantenimiento continuo para este repositorio específico, al ser una copia o re-subida del proyecto original.
-- La documentación disponible está principalmente en inglés y chino, lo que puede limitar su accesibilidad para algunos usuarios.
+- El repositorio no contiene una model card propia: el README pertenece a DiffSynth Studio, lo que impide confirmar que los pesos alojados correspondan a ese proyecto.
+- No se declara licencia, lo que bloquea cualquier evaluacion de uso comercial sin verificacion previa.
+- No se declaran idiomas soportados ni pipeline, lo que impide validar el contenido con las herramientas estandar de Hugging Face.
+- El tamano de 325,6 GB sugiere la presencia de multiples pesos; sin un manifiesto claro existe riesgo de incluir materiales con licencias heterogeneas.
+- Al tratarse de modelos de difusion, persisten riesgos de sesgo en la generacion de imagenes y de reproduccion de estereotipos presentes en los datos de entrenamiento originales.
+- No hay informacion sobre calidad, fidelidad ni tasas de fallo en generacion.
+- La fecha de creacion indicada (2026-08-01) y la de actualizacion (2026-10-10) resultan anomalas y conviene tratarlas con cautela.
+- No se dispone de datos de benchmarks que permitan avalar el rendimiento frente a alternativas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Orannue/resubmit
-- Proyecto DiffSynth Studio original: https://github.com/modelscope/DiffSynth-Studio
-- DiffSynth Engine (versión orientada a producción): https://github.com/modelscope/DiffSynth-Engine
-- Documentación de DiffSynth Studio: https://diffsynth-studio.readthedocs.io/zh-cn/latest/index.html
-- Paper de EliGen: https://arxiv.org/abs/2501.01097
+- DiffSynth-Studio (GitHub): https://github.com/modelscope/DiffSynth-Studio
+- DiffSynth-Engine (GitHub): https://github.com/modelscope/DiffSynth-Engine
+- Documentacion de DiffSynth Studio: https://diffsynth-studio.readthedocs.io/zh-cn/latest/index.html
+- Paper EliGen: https://arxiv.org/abs/2501.01097
 - Modelo EliGen en Hugging Face: https://huggingface.co/modelscope/EliGen
+- Modelo EliGen en ModelScope: https://www.modelscope.cn/models/DiffSynth-Studio/Eligen
+- Demo EliGen Studio: https://www.modelscope.cn/studios/DiffSynth-Studio/EliGen
+- Dataset EliGen Train Set: https://www.modelscope.cn/datasets/DiffSynth-Studio/EliGenTrainSet
+- Wan-Video: https://github.com/Wan-Video/Wan2.1
+- HunyuanVideo: https://github.com/Tencent/HunyuanVideo
+- CogVideoX-5b: https://huggingface.co/THUDM/CogVideoX-5b
+- FLUX.1-dev: https://huggingface.co/black-forest-labs/FLUX.1-dev
+- Stable Diffusion 3 Medium: https://huggingface.co/stabilityai/stable-diffusion-3-medium
+- Stable Diffusion XL: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0
+- Kolors: https://huggingface.co/Kwai-Kolors/Kolors
+- StepVideo: https://github.com/stepfun-ai/Step-Video-T2V
+- EvalScope: https://github.com/modelscope/evalscope

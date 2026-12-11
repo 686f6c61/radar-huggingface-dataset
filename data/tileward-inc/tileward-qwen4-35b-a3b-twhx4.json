@@ -1,0 +1,111 @@
+{
+  "schema": 2,
+  "id": "Tileward-Inc/Tileward-Qwen4-35B-A3B-TWHX4",
+  "slug": "tileward-inc-tileward-qwen4-35b-a3b-twhx4",
+  "author": "Tileward-Inc",
+  "url": "https://huggingface.co/Tileward-Inc/Tileward-Qwen4-35B-A3B-TWHX4",
+  "created_at": "2026-12-11T17:32:00.000Z",
+  "updated_at": "2026-12-11T17:32:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "tileward",
+    "qwen4",
+    "moe",
+    "compressed",
+    "quantized",
+    "text-generation-inference",
+    "4-bit",
+    "text-generation",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "model-index",
+    "eval-results",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "MMLU (5-shot)",
+      "metric": "accuracy",
+      "value": 82.2
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "MMLU-Pro (5-shot chain of thought, thinking off)",
+      "metric": "accuracy",
+      "value": 80.6
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "GPQA Diamond (four runs)",
+      "metric": "accuracy",
+      "value": 87.2
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "AIME 2025 (eight samples a problem)",
+      "metric": "accuracy",
+      "value": 96.7
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval (prompt-level strict)",
+      "metric": "accuracy",
+      "value": 81.7
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "LiveCodeBench v6",
+      "metric": "pass@1",
+      "value": 69.7
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "BFCL v4 (500-task sample, three runs)",
+      "metric": "accuracy",
+      "value": 71.3
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "Terminal-Bench 2.0 (80 of its 89 tasks)",
+      "metric": "accuracy",
+      "value": 66.3
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "SWE-bench Verified (mean of two runs, mini-swe-agent)",
+      "metric": "resolved",
+      "value": 73.2
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "DeepSWE v1.1 (113 tasks, mini-swe-agent)",
+      "metric": "resolved",
+      "value": 48.7
+    }
+  ],
+  "sources": []
+}

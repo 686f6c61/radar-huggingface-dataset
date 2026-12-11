@@ -5,7 +5,7 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/Qwen2.5-VL-7B-Age",
   "created_at": "2026-12-07T22:33:36.000Z",
-  "updated_at": "2026-12-07T22:33:38.000Z",
+  "updated_at": "2026-12-10T16:28:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -19,10 +19,11 @@
     "vlm",
     "arxiv:2502.13923",
     "license:apache-2.0",
+    "model-index",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 20,
+  "downloads_30d": 68,
   "trending_score": 0,
   "parameters": 0,
   "parameters_human": null,
@@ -41,6 +42,121 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "FG-NET",
+      "metric": "mae",
+      "value": 4.58
+    },
+    {
+      "task": null,
+      "dataset": "FG-NET",
+      "metric": "cs@5",
+      "value": 71.84
+    },
+    {
+      "task": null,
+      "dataset": "split0",
+      "metric": "mae",
+      "value": 5.49
+    },
+    {
+      "task": null,
+      "dataset": "split0",
+      "metric": "cs@5",
+      "value": 62.31
+    },
+    {
+      "task": null,
+      "dataset": "split1",
+      "metric": "mae",
+      "value": 5.48
+    },
+    {
+      "task": null,
+      "dataset": "split1",
+      "metric": "cs@5",
+      "value": 63.7
+    },
+    {
+      "task": null,
+      "dataset": "split2",
+      "metric": "mae",
+      "value": 5.57
+    },
+    {
+      "task": null,
+      "dataset": "split2",
+      "metric": "cs@5",
+      "value": 62.8
+    },
+    {
+      "task": null,
+      "dataset": "split3",
+      "metric": "mae",
+      "value": 5.57
+    },
+    {
+      "task": null,
+      "dataset": "split3",
+      "metric": "cs@5",
+      "value": 62.31
+    },
+    {
+      "task": null,
+      "dataset": "split4",
+      "metric": "mae",
+      "value": 5.54
+    },
+    {
+      "task": null,
+      "dataset": "split4",
+      "metric": "cs@5",
+      "value": 61.83
+    },
+    {
+      "task": null,
+      "dataset": "CACD",
+      "metric": "mae",
+      "value": 5.69
+    },
+    {
+      "task": null,
+      "dataset": "CACD",
+      "metric": "cs@5",
+      "value": 56.84
+    },
+    {
+      "task": null,
+      "dataset": "APPA-REAL",
+      "metric": "mae",
+      "value": 4.33
+    },
+    {
+      "task": null,
+      "dataset": "APPA-REAL",
+      "metric": "epsilon_error",
+      "value": 0.33
+    },
+    {
+      "task": null,
+      "dataset": "APPA-REAL",
+      "metric": "cs@5",
+      "value": 71.62
+    },
+    {
+      "task": null,
+      "dataset": "age board average",
+      "metric": "cs@5, average",
+      "value": 63.76
+    },
+    {
+      "task": null,
+      "dataset": "age board average",
+      "metric": "mae, average",
+      "value": 5.27
+    }
+  ],
   "sources": []
 }

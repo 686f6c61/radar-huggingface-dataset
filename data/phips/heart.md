@@ -2,111 +2,106 @@
 
 ## Resumen
 
-HEART (Hybrid Efficient Attention with Rank-factorized bias Transformer) es una arquitectura de superresolucion de imagen (SISR, single image super-resolution) y restauracion de imagen en color real, desarrollada por Philip Hofmann (usuario Phips en Hugging Face) como parte de la suite BODY. El modelo resuelve el problema de escalar imagenes de baja calidad (incluyendo fotos reales con ruido, compresion y degradaciones) manteniendo un coste de entrenamiento e inferencia contenido, y esta pensado explicitamente para uso real en lugar de para competir en leaderboards de benchmarks.
+HEART (Hybrid Efficient Attention with Rank-factorized bias Transformer) es una arquitectura de superresolución de imagen (SISR) desarrollada por Philip Hofmann (usuario Phips en Hugging Face) como parte de la suite BODY. El modelo resuelve la restauración y el escalado de imágenes del mundo real, incluyendo fotografías ruidosas, capturas comprimidas o salidas de generadores de imágenes como Stable Diffusion, no solo downsamplings bicúbicos limpios. Su propuesta diferencial es la usabilidad práctica: un único fichero PyTorch puro que exporta a ONNX dinámico sin pasos de fusión ni checkpoints emparejados fused/unfused.
 
-La arquitectura combina atencion hibrida con un sesgo factorizado por rango (RIB, Rank-factorized bias) que sustituye las mascaras de atencion y las tablas de sesgo de posicion por un producto escalar, lo que la hace compatible con FlashAttention y SDPA. El modelo se distribuye con pesos entrenados para factores de escala 4x y 2x, exporta a ONNX dinamico directamente y se ha entrenado integramente en una unica GPU de consumo (RTX 3060 de 12 GB). La model card indica que los pesos liberados estan verificados con traiNNer-redux para entrenamiento y con ONNX Runtime para inferencia.
+La arquitectura combina atención eficiente con un sesgo factorizado por rango (RIB), sustituyendo las tablas de sesgo posicional y las máscaras de atención por un producto escalar, lo que la hace compatible con FlashAttention y SDPA. Todos los modelos publicados se entrenaron en una única GPU de consumo (RTX 3060 de 12 GB), lo que demuestra que la red es viable sin hardware de servidor. Se distribuyen variantes de escala 2x y 4x, tanto en versión de liberación como con pérdida GAN OTF entrenada sobre la cadena completa de degradaciones de Real-ESRGAN.
 
-Es relevante ahora porque ofrece una alternativa de calidad de escritorio/servidor con un flujo de trabajo simple (un solo fichero de arquitectura, exportacion ONNX sin pasos de fusion de checkpoints, entrenamiento estable en bf16 AMP) y con licencia Apache 2.0, lo que facilita su integracion en pipelines de restauracion de imagen y su uso comercial.
+El modelo es relevante para desarrolladores que necesitan un upscaler de calidad de escritorio/servidor con conversión a ONNX fiable y entrenamiento estable en bf16 AMP, sin la fragilidad de conversión que arrastran otras arquitecturas de investigación. La licencia Apache 2.0 facilita su integración comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion hibrida y sesgo factorizado por rango (HEART: Hybrid Efficient Attention with Rank-factorized bias) |
+| Arquitectura | Transformer con atención híbrida eficiente y sesgo factorizado por rango (RIB); single-file PyTorch |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no aplica (modelo de vision image-to-image; entrada RGB de cualquier tamano con H/W dinamicos) |
-| Tipos de cuantizacion | no disponible (se mencionan ejecucion en bf16 y exportacion a ONNX; no se detallan esquemas de cuantizacion) |
-| Idiomas soportados | en (segun metadatos; el modelo procesa imagenes, no texto) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen, entrada RGB de tamaño dinámico H/W) |
+| Tipos de cuantizacion | no disponible (se menciona inferencia en bf16; no se detallan cuantizaciones) |
+| Idiomas soportados | en (etiqueta de la model card; el modelo procesa imágenes, no texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoints de entrenamiento), ONNX (dinamico, para inferencia); compatible con TensorRT segun el autor (no verificado) |
+| Formato de pesos | safetensors (pretrain), ONNX (dinámico H/W); compatible con spandrel/chaiNNer previo registro |
 
 ## Arquitectura y entrenamiento
 
-HEART es un transformer de superresolucion con atencion hibrida. Su innovacion principal es el modulo RIB (Rank-factorized bias), que reemplaza las mascaras de atencion y las tablas de sesgo de posicion por un producto escalar de bajo rango. Esto elimina las consultas a tablas de sesgo y permite que la atencion sea compatible con kernels optimizados como FlashAttention y SDPA. El autor indica que la red usa i-LN (normalizacion por instancia) para mantener estable el entrenamiento en bf16 con AMP sin necesidad de trucos en fp32. La arquitectura es de fichero unico en PyTorch puro y se registra automaticamente en traiNNer-redux al copiar `heart_arch.py` en el directorio de arquitecturas.
+HEART es un transformer para superresolución de imagen única (SISR) con atención eficiente. La innovación central es RIB (sesgo factorizado por rango), que reemplaza las tablas de sesgo posicional y las máscaras de atención por un producto escalar, eliminando búsquedas de tablas y permitiendo que la atención sea compatible con FlashAttention y SDPA. Incorpora i-LN (instance LayerNorm) para mantener estable el entrenamiento con AMP en bf16 sin necesidad de trucos en fp32. La red se entrena como arquitectura estándar de traiNNer-redux copiando `heart_arch.py` en el directorio de arquitecturas; no requiere pasos especiales ni fusión de capas.
 
-En cuanto a los datos, los modelos se entrenan con la cadena completa de degradaciones de Real-ESRGAN (modelos OTF), lo que les permite restaurar fotos reales y no solo downsamples bicubicos limpios. El dataset asociado es `Phips/lucid-cc0-v2-hc-512`. La model card detalla reglas de entrenamiento concretas: `lq_size` debe ser multiplo de 32 (recomienda 96), con `noise_range: [1,15]` y `noise_range2: [1,10]`, y lote de 2 en una GPU de 12 GB. No se especifican en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si se aplicaron etapas de RLHF o DPO (no aplicables en un modelo de vision de este tipo). Todos los modelos HEART se entrenaron en una unica RTX 3060 de 12 GB.
+El entrenamiento sigue reglas estrictas derivadas de la experimentación: `lq_size` debe ser múltiplo de 32 (se recomienda 96), ya que otros tamaños como 80 enseñan al modelo una respuesta falsa de bordes reflejados que produce bandas brillantes y rejillas de tiles, agravadas con pérdida GAN. Se aplica ruido suave (`noise_range: [1,15]`, `noise_range2: [1,10]`) y batch 2 cabe en 12 GB a lq96. Las variantes OTF se entrenan sobre la cadena completa de degradaciones de Real-ESRGAN para restauración del mundo real. El dataset citado es `Phips/lucid-cc0-v2-hc-512`. No se especifican en la información disponible el número de tokens ni la composición detallada del dataset, ni si hubo RLHF/DPO (no aplica en este dominio).
 
 ## Capacidades
 
-- Superresolucion de imagen con factores de escala 4x (modelos `heart_4x_*`) y 2x (`heart_2x`).
-- Restauracion de imagenes reales: los modelos OTF estan entrenados con la cadena de degradaciones de Real-ESRGAN y manejan ruido, compresion y artefactos de fotos reales.
-- Entrada RGB de cualquier resolucion, con altura y anchura dinamicas en la exportacion ONNX.
-- Restauracion de imagenes generadas por difusion (la model card incluye un ejemplo sobre una imagen de Stable Diffusion).
-- Procesamiento por teselas (tiling) para imagenes de gran tamano, segun el flujo habitual de chaiNNer y ONNX Runtime.
-- Exportacion a ONNX dinamico en el primer intento, sin paso de fusion ni pares de checkpoints fused/unfused.
-- Compatibilidad con runtimes estandar: ONNX Runtime (verificado), TensorRT (esperado por conjunto de operaciones, no probado por el autor), chaiNNer y spandrel (requiere registrar HEART en la build).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues de texto: es un modelo puramente image-to-image.
+- Superresolución de imagen con escalas 2x y 4x sobre entradas RGB de cualquier tamaño (H/W dinámicos).
+- Restauración de imágenes del mundo real: fotos ruidosas, imágenes comprimidas y salidas de Stable Diffusion, gracias al entrenamiento OTF sobre la cadena de degradaciones de Real-ESRGAN.
+- Eliminación de ruido suave integrada en el pipeline de restauración.
+- Exportación a ONNX dinámico verificada con ONNX Runtime; compatible con TensorRT según el mismo conjunto de operadores estándar (no probado por el autor).
+- Integración con chaiNNer cargando directamente los ficheros ONNX; los safetensors requieren registro de HEART en spandrel (no upstream todavía).
+- Entrenamiento y ajuste fino accesibles: arquitectura single-file que se auto-registra en traiNNer-redux y admite warm-start desde los pretrains publicados.
+- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multimodales de texto: es un modelo puramente image-to-image.
 
 ## Casos de uso
 
-- Restauracion de fotografias antiguas o de baja calidad: el modelo aplica la cadena de degradaciones de Real-ESRGAN durante el entrenamiento, por lo que puede recuperar detalle y reducir ruido en fotos reales escaneadas o comprimidas, no solo en downsamples limpios.
-- Escalado de imagenes generadas por IA: la model card incluye ejemplos de restauracion 4x sobre salidas de Stable Diffusion; resulta util para aumentar resolucion de assets generados antes de imprimirlos o publicarlos.
-- Mejora de material de anime e ilustracion: los ejemplos publicados comparan entrada, bicubico y HEART 4x sobre imagenes de anime, un dominio donde los modelos SISR suelen mostrar diferencias visibles frente al escalado clasico.
-- Preprocesado en pipelines de vision por computador: al aceptar entradas de tamano dinamico y exportar a ONNX, puede insertarse como etapa previa en sistemas de deteccion o segmentacion que necesitan mayor resolucion de entrada.
-- Procesamiento por lotes en servidor: con ONNX Runtime o TensorRT y soporte de tiling, se puede desplegar para escalar catalogos de imagenes (e-commerce, archivos fotograficos) de forma automatizada.
-- Entrenamiento y ajuste fino propio: al ser una arquitectura de traiNNer-redux con un unico fichero, un equipo puede reentrenarla con su propio dataset y hacer warm-start desde los pretrains liberados, por ejemplo para dominios especificos como radiologia o fotografia de producto.
-- Integracion en aplicaciones de escritorio: el autor publica una app local (`nerve-app`) y demos en Hugging Face Spaces, lo que facilita prototipado y pruebas de usuario sin infraestructura dedicada.
+- Restauración de fotografías antiguas o de baja calidad: el modelo aplica la cadena completa de degradaciones de Real-ESRGAN, por lo que recupera detalle en imágenes con ruido, compresión JPEG y desenfoque real, no solo en downsamplings limpios.
+- Mejora de salidas de generadores de imagen: las variantes OTF están entrenadas para restaurar imágenes sintéticas de Stable Diffusion, corrigiendo artefactos y aumentando resolución antes de impresión o publicación.
+- Pipeline de upscaling por lotes en servidor: los ONNX dinámicos se ejecutan en ONNX Runtime sin recompilar por tamaño de entrada, lo que permite procesar lotes de imágenes de dimensiones heterogéneas en un servicio backend.
+- Integración en herramientas de edición gráfica: chaiNNer carga los ONNX directamente, de modo que el modelo se inserta en flujos de nodos de restauración y escalado sin escribir código.
+- Preparación de datasets de entrenamiento para visión: el upscaling 4x permite ampliar imágenes de baja resolución antes de usarlas como pares de entrenamiento o para aumentar la resolución efectiva de un corpus.
+- Despliegue en hardware de consumo: al entrenarse en una RTX 3060 de 12 GB y ejecutarse en bf16 con requisitos moderados, es adecuado para estaciones de trabajo de un solo usuario o aplicaciones de escritorio con GPU consumer.
+- Reentrenamiento con datos propios: un equipo puede copiar `heart_arch.py` en traiNNer-redux, ajustar el config y hacer warm-start desde el pretrain 4x para adaptar el modelo a un dominio específico (por ejemplo, imágenes médicas o satelitales) con una sola GPU de 12 GB.
 
 ## Benchmarks y rendimiento
-
-La model card reporta una comparacion directa con HAT_M en PSNR y en coste de entrenamiento e inferencia:
 
 | Metrica | HEART | HAT_M |
 |---|---|---|
 | PSNR | 25.02 dB | 25.05 dB |
 | VRAM de entrenamiento | 1.44 GB | 2.84 GB |
-| Velocidad de inferencia (bf16) | ~1.2x mas rapido | referencia |
+| Velocidad de inferencia (bf16) | ~1.2x más rápido | referencia |
 | VRAM de inferencia (bf16) | ~2.7x menor | referencia |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar adicionales (MMLU, HumanEval, GSM8K u otros no aplicables a un modelo de vision; tampoco conjuntos como Set5, Set14, Urban100 o DIV2K).
+Los datos proceden de las pruebas del autor en la model card; la diferencia de PSNR (0.03 dB) está dentro del ruido. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K no aplican a este dominio) en la información disponible.
 
 ## Requisitos de hardware
 
-- Entrenamiento verificado en una unica RTX 3060 de 12 GB con `lq_size: 96` y lote de 2; VRAM de entrenamiento reportada de 1.44 GB, muy por debajo de los 2.84 GB de HAT_M.
-- Inferencia en bf16 con aproximadamente 2.7x menos VRAM que HAT_M; el valor absoluto no se detalla en la informacion disponible.
-- Cabe en GPU de consumo: el propio autor entreno todos los modelos en una RTX 3060, por lo que tarjetas de 8-12 GB son suficientes para inferencia y entrenamiento basico.
-- GPU de servidor (A100, H100) no son necesarias; se pueden usar para mayor throughput en procesamiento por lotes.
-- Opciones de despliegue: ONNX Runtime (verificado por el autor), TensorRT (esperado, no probado), chaiNNer, spandrel (con HEART registrado en la build) y la app local `nerve-app`.
-- Latencia y throughput absolutos: no disponibles en la informacion proporcionada; solo se reporta la comparacion relativa de ~1.2x de velocidad frente a HAT_M en bf16.
+- VRAM de entrenamiento: 1.44 GB con HEART frente a 2.84 GB de HAT_M, con batch 2 a lq96 en una RTX 3060 de 12 GB.
+- VRAM de inferencia: aproximadamente 2.7 veces menor que HAT_M en bf16; el valor absoluto no se especifica en la información disponible.
+- GPU recomendadas: RTX 3060 12 GB (hardware de entrenamiento declarado), así como cualquier GPU consumer con al menos 12 GB para reentrenar; para inferencia basta con GPUs consumer de gama media.
+- Cabe en GPU consumer: sí, el autor confirma entrenamiento y ejecución en una RTX 3060 de 12 GB.
+- Opciones de despliegue: ONNX Runtime (verificado), TensorRT (mismo conjunto de operadores, no probado), chaiNNer (carga directa de ONNX), spandrel (requiere registro de la arquitectura), traiNNer-redux para entrenamiento.
+- Latencia y throughput: ~1.2x más rápido que HAT_M en inferencia bf16; no se publican valores absolutos de latencia ni imágenes por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HEART | no disponible | RGB de tamano dinamico, escala 2x y 4x | PSNR 25.02 dB; ~1.2x mas rapido y ~2.7x menos VRAM en inferencia bf16 que HAT_M | Apache 2.0 | Hugging Face (Phips/HEART), ONNX incluido |
-| HAT_M | no disponible | imagen, escala segun checkpoint | PSNR 25.05 dB; 2.84 GB VRAM de entrenamiento | no disponible en la informacion | comunidad SISR (referenciado por el autor) |
-| NERVE | no disponible | imagen, orientado a modelos pequenos y moviles | no disponible | no disponible en la informacion | Hugging Face (Phips/NERVE) |
-| ATD / DAT2 | no disponible | imagen | no disponible | no disponible en la informacion | comunidad SISR (referenciados por el autor) |
+| Modelo | Parametros | Contexto | PSNR | VRAM entrenamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| HEART | no disponible | no aplica (imagen) | 25.02 dB | 1.44 GB | Apache 2.0 | Hugging Face, ONNX dinámico |
+| HAT_M | no disponible | no aplica (imagen) | 25.05 dB | 2.84 GB | no disponible | Referencia comparativa del autor |
+| NERVE | no disponible | no aplica (imagen) | no disponible | no disponible | no disponible | Hugging Face (suite BODY) |
 
-La model card situa a HEART en el nivel de calidad de escritorio/servidor y recomienda NERVE o redes de la comunidad cuando se busca maxima PSNR en benchmarks o un modelo movil pequeno.
+NERVE es la alternativa de la misma suite orientada a modelos pequeños o móviles; HEART es el nivel de calidad de escritorio/servidor. ATD y DAT2 se citan como arquitecturas SISR comunitarias de referencia, pero no se aportan datos comparativos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no procesa texto, no soporta tool calling ni agentes; los campos de contexto e idiomas de la ficha son meramente informativos.
-- El autor advierte que HEART prioriza usabilidad real sobre metricas de leaderboard; para maxima PSNR en benchmarks recomienda otras redes.
-- Requisito estricto de entrenamiento: `lq_size` debe ser multiplo de 32 (recomendado 96); otros tamanos ensenan al modelo una respuesta falsa de bordes reflejados que produce bandas brillantes y rejilla de teselas, mas acusada con perdida GAN.
-- La exportacion a TensorRT no esta verificada por el autor, solo se espera que funcione por usar el mismo conjunto de operaciones estandar.
-- La carga de los `.safetensors` mediante spandrel requiere registrar HEART en la build de chaiNNer/spandrel; no esta en upstream, por lo que la ruta recomendada es usar los ficheros ONNX.
-- Riesgo de artefactos y alucinacion visual: como todo modelo generativo de superresolucion, puede inventar texturas o detalles plausibles que no estaban en la imagen original.
-- Sesgos: no disponibles en la informacion proporcionada; al entrenarse con un dataset CC0 de imagenes, puede heredar la distribucion y sesgos de ese corpus.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda conservar el aviso de licencia y la atribucion al autor.
-- Modelo con muy pocas descargas (0 en el momento de la consulta) y publicado recientemente; no hay validacion independiente de terceros en la informacion disponible.
+- No es un modelo de lenguaje: no soporta texto, tool calling, agentes ni razonamiento; cualquier expectativa en ese sentido es un error de categoría.
+- El tamaño de entrenamiento `lq_size` debe ser múltiplo de 32; usar otros tamaños genera bandas brillantes y rejillas de tiles visibles, especialmente con pérdida GAN.
+- La conversión a TensorRT no está probada por el autor; solo ONNX Runtime está verificado.
+- Los safetensors no cargan en chaiNNer/spandrel sin registrar HEART en la build correspondiente (no está upstream todavía).
+- No se publican parámetros totales, valores absolutos de VRAM de inferencia ni latencias, lo que dificulta el dimensionamiento preciso en producción.
+- Riesgo de alucinación de detalle: como todo modelo generativo de superresolución, puede inventar texturas plausibles no presentes en la imagen original, lo que es inaceptable en contextos forenses o médicos sin validación humana.
+- Sesgos: no se documentan sesgos específicos, pero el dataset de entrenamiento (`Phips/lucid-cc0-v2-hc-512`) condiciona el dominio; el rendimiento puede degradarse en dominios alejados (imágenes médicas, satelitales, microscopía).
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las licencias de los datos de entrenamiento y de las dependencias (traiNNer-redux, spandrel) antes de redistribuir.
+- La información disponible no detalla el número de parámetros ni la composición del dataset, lo que limita la reproducibilidad completa del entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phips/HEART
-- Ficheros del repositorio: https://huggingface.co/Phips/HEART/tree/main
 - NERVE (modelo hermano): https://huggingface.co/Phips/NERVE
 - Demo de NERVE: https://huggingface.co/spaces/Phips/nerve
 - Demo de HEART: https://huggingface.co/spaces/Phips/heart
 - Conversor de checkpoints: https://huggingface.co/spaces/Phips/nerve-convert
-- App local: https://github.com/Phhofm/nerve-app
+- Aplicación local: https://github.com/Phhofm/nerve-app
 - Entrenamiento de NERVE: https://github.com/Phhofm/nerve-train
 - Entrenamiento de HEART: https://github.com/Phhofm/heart-train
-- Coleccion de modelos del autor: https://github.com/Phhofm/models
-- Dataset: https://huggingface.co/datasets/Phips/lucid-cc0-v2-hc-512
+- Repositorio de modelos del autor: https://github.com/Phhofm/models
 - traiNNer-redux: https://github.com/the-database/traiNNer-redux
-- Paper referenciado (arxiv:2205.04437): https://arxiv.org/abs/2205.04437
-- Paper referenciado (arxiv:2504.06629): https://arxiv.org/abs/2504.06629
-- Paper referenciado (arxiv:2603.06738): https://arxiv.org/abs/2603.06738
+- Dataset: https://huggingface.co/datasets/Phips/lucid-cc0-v2-hc-512
+- Referencia HAT (paper): https://arxiv.org/abs/2205.04437
+- Referencia citada en tags: https://arxiv.org/abs/2504.06629
+- Referencia citada en tags: https://arxiv.org/abs/2603.06738

@@ -2,97 +2,87 @@
 
 ## Resumen
 
-Phantom-Falcon-40B es un modelo de generación de texto publicado en Hugging Face por el usuario Prannesshkva bajo licencia Apache 2.0. Según la model card del autor, se presenta como una distribución empresarial de 40 mil millones de parámetros que integra nativamente `phantom-cache`, un mecanismo de caché de prefijos con cuantización INT8 del estado, orientado a reducir la latencia de prefill y el consumo de VRAM en entornos multi-usuario. El autor afirma que permite reanudar prefijos de más de 4.000 tokens en menos de 1 milisegundo y reducir la memoria de estado de 16 GB a 4 GB mediante cuantización dinámica simétrica INT8.
+Phantom-Falcon-40B es un ajuste fino (fine-tune) del modelo Falcon-40B de TII UAE, publicado por el usuario Prannesshkva en Hugging Face. Segun las etiquetas de la model card, el modelo incorpora componentes propios del autor denominados AEL (ael-pro-40b) e ISOM (isom-r2), orientados a contexto largo, memoria acotada y razonamiento deliberativo. Se distribuye con pesos en safetensors y pytorch, requiere código personalizado (custom_code) para su carga y esta restringido por acceso condicional (gated) en la plataforma.
 
-Sin embargo, los datos reales de los archivos safetensors del repositorio indican que el modelo tiene únicamente 29.778.784 parámetros (aproximadamente 29,8 millones), una cifra muy inferior a los 40 mil millones anunciados. Esta discrepancia es significativa y debe tenerse en cuenta al evaluar el modelo. No se ha publicado información verificable sobre el proceso de entrenamiento, el dataset utilizado ni la arquitectura interna real más allá de las afirmaciones del autor, que menciona etiquetas como `falcon-40b`, `state-space-models` y `prefix-caching`. El tamaño del repositorio es de 57,2 GB, lo que sugiere que los pesos están almacenados en precisión completa o con algún esquema de cuantización que ocupa más espacio del esperado para 30 millones de parámetros (un modelo de ese tamaño en FP32 ocuparía unos 120 MB, no 57 GB). Esta inconsistencia adicional refuerza la necesidad de verificar el contenido real del repositorio antes de usarlo en producción.
+El modelo parte de la arquitectura Falcon-40B, un transformer decoder-only de 40.000 millones de parametros con atencion multi-query y ventana de contexto original de 2.048 tokens. El repositorio ocupa 167,5 GB y declara 41.835.970.560 parametros reales en safetensors, ligeramente por encima de los 40B nominales del modelo base. Esta pensado para generacion de texto en ingles.
 
-## Especificaciones técnicas
+La relevancia de esta ficha es limitada pero informativa: se trata de un modelo con cero descargas, tres likes y sin resultados de benchmarks publicados en la informacion disponible. La licencia CC-BY-NC-ND-4.0 prohibe el uso comercial y las obras derivadas, lo que restringe severamente su aplicabilidad en produccion. Cualquier evaluacion practica debe hacerse con cautela y verificando la model card completa en el repositorio.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el autor afirma que es una variante de Falcon-40B con integración de `phantom-cache`, pero no se ha verificado) |
-| Parametros totales | 29.778.784 (según archivos safetensors) |
-| Parametros activos | No aplica (no se ha indicado que sea un modelo MoE) |
-| Longitud de contexto | No disponible (el autor menciona prefijos de 4.000 tokens, pero no especifica la ventana máxima) |
-| Tipos de cuantizacion | INT8 (mencionado en la model card, sin detalles de implementación) |
-| Idiomas soportados | Inglés (según la etiqueta `language: en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only (base Falcon-40B) con componentes propios AEL e ISOM segun etiquetas |
+| Parametros totales | 41.835.970.560 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible con precision; las etiquetas indican "long-context" pero no se especifica el numero de tokens |
+| Tipos de cuantizacion | No disponible (el repo solo contiene safetensors y pytorch; no se listan GGUF ni AWQ) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | CC-BY-NC-ND-4.0 |
+| Formato de pesos | safetensors, pytorch; requiere custom_code |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información verificada sobre la arquitectura interna del modelo. La model card del autor indica que se trata de una "Enterprise Foundation Model" basada en Falcon-40B con integración de `phantom-cache`, un mecanismo que el autor describe como "Radix State Prefix Caching and Dynamic INT8 State Quantization for Sub-Millisecond State Space Model Serving". Esto sugiere una posible arquitectura de espacio de estado (SSM) o híbrida, pero no hay documentación técnica que lo confirme. Tampoco se especifican los datos de entrenamiento, el número de tokens procesados ni si se aplicaron técnicas de alineación como RLHF o DPO. Dado que el número real de parámetros es de aproximadamente 29,8 millones, es muy probable que el modelo no sea una variante directa del Falcon-40B original (que sí tiene 40 mil millones de parámetros), sino un modelo mucho más pequeño que reutiliza el nombre y las etiquetas por razones no aclaradas. Se recomienda inspeccionar el código remoto (`trust_remote_code=True`) y los archivos de configuración del repositorio antes de cualquier uso.
+La arquitectura base es la de Falcon-40B: un transformer decoder-only con 60 capas, atencion multi-query (MQA) y normalizacion en paralelo, entrenado originalmente por TII UAE sobre aproximadamente 1 billon de tokens de RefinedWeb. Sobre esta base, el autor declara haber aplicado un ajuste fino con modificaciones etiquetadas como AEL (ael-pro-40b) e ISOM (isom-r2), que segun los tags apuntan a contexto largo, memoria acotada y razonamiento deliberativo. No se dispone de informacion sobre el numero de tokens de ajuste, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o SFT.
+
+El modelo requiere código personalizado para cargarse, lo que implica que la implementacion de los componentes AEL/ISOM no es estandar y depende de scripts incluidos en el repositorio. No hay documentacion publica en la informacion proporcionada sobre innovaciones tecnicas concretas como decodificacion especulativa, atencion lineal o modos de pensamiento explicitos. La etiqueta "deliberative-reasoning" sugiere un modo de razonamiento extendido, pero no se detalla su funcionamiento ni si emplea etiquetas think.
 
 ## Capacidades
 
-Según la model card del autor, el modelo ofrece las siguientes capacidades:
-
-- Generación de texto y respuesta a instrucciones mediante el método `model.chat(prompt, tokenizer, max_new_tokens)`.
-- Caché de prefijos sub-milisegundo: el autor afirma que puede recuperar prefijos de documentos de más de 4.000 tokens en menos de 1 ms, reduciendo la latencia de prefill.
-- Cuantización INT8 del estado para reducir el consumo de VRAM en escenarios multi-usuario (de 16 GB a 4 GB según el autor).
-- Compatibilidad con `transformers` y `torch` sin dependencias adicionales.
-- Soporte de tool calling y agentes: no se menciona explícitamente en la model card, por lo que no se puede confirmar.
-- Capacidades multilingües: solo se declara inglés.
-
-Es importante señalar que ninguna de estas afirmaciones ha sido verificada de forma independiente. La ausencia de benchmarks públicos y la discrepancia en el número de parámetros hacen que estas capacidades deban tratarse con cautela.
+- Generacion de texto en ingles, heredada del modelo base Falcon-40B.
+- Razonamiento deliberativo segun la etiqueta "deliberative-reasoning"; sin documentacion sobre el mecanismo exacto.
+- Procesamiento de contexto largo segun la etiqueta "long-context"; sin cifra concreta de ventana.
+- Memoria acotada ("bounded-memory") como caracteristica declarada, presumiblemente para gestionar contextos extensos con coste controlado.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado; la etiqueta de razonamiento deliberativo es la unica indicacion.
+- Capacidades multilingues: limitadas al ingles segun el campo de idiomas.
+- Vision, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-Dado que el modelo real tiene aproximadamente 29,8 millones de parámetros, los casos de uso prácticos difieren notablemente de los que cabría esperar de un modelo de 40 mil millones. A partir de la información disponible, se pueden plantear los siguientes escenarios:
-
-- Prototipado rápido de aplicaciones de chat: gracias a su pequeño tamaño, el modelo puede ejecutarse en CPU o GPU de gama baja, lo que permite experimentar con pipelines de generación de texto sin grandes requisitos de hardware.
-- Educación e investigación: sirve como ejemplo de integración de técnicas de caché de prefijos y cuantización INT8 en el ecosistema `transformers`, aunque se debe validar su funcionamiento real.
-- Automatización de tareas sencillas de procesamiento de lenguaje natural: resúmenes cortos, clasificación de texto o extracción de entidades, si el modelo demuestra un rendimiento aceptable en estas tareas.
-- Desarrollo de demos y pruebas de concepto: al ser ligero, puede desplegarse en entornos con recursos limitados para validar flujos de interacción conversacional.
-- Evaluación de técnicas de optimización de inferencia: el autor afirma que `phantom-cache` reduce la latencia de prefill, lo que podría estudiarse en un entorno controlado.
-- Integración en pipelines educativos de generación de texto: para enseñar conceptos de atención, caché y cuantización.
-
-No se recomienda su uso en producción para tareas críticas sin una validación exhaustiva, dado que no hay evidencia de su rendimiento y las afirmaciones del autor son inconsistentes con el tamaño real del modelo.
+- Experimentacion academica con variantes de Falcon-40B: el modelo permite estudiar modificaciones de contexto largo y memoria acotada sobre una base conocida, util en entornos de investigacion que acepten la licencia no comercial.
+- Analisis de documentos largos en ingles: si la ventana de contexto extendida funciona segun lo declarado, podria procesar informes o articulos extensos en una sola pasada, aunque la ausencia de cifras concretas obliga a validarlo empiricamente.
+- Prototipado de razonamiento deliberativo: para equipos que quieran comparar estrategias de razonamiento extendido frente a Falcon-40B estandar en tareas de logica o matematicas.
+- Generacion de texto creativo en ingles: el modelo base tiene buena fluidez; el ajuste podria conservarla, aunque no hay evaluaciones que lo confirmen.
+- Investigacion sobre eficiencia de memoria en inferencia: la etiqueta "bounded-memory" sugiere un interes en reducir el coste de KV cache en contextos largos, relevante para estudiar tecnicas de gestion de memoria.
+- Base para experimentos de alineacion: al ser un fine-tune sobre Falcon-40B, sirve como punto de partida para estudiar como afectan ajustes posteriores al comportamiento del modelo, siempre dentro del marco no comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni ninguna otra evaluación estándar. Tampoco se han encontrado comparativas con modelos similares. Por tanto, no es posible afirmar nada sobre el rendimiento real del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Según la model card, el autor indica que el modelo puede ejecutarse en "Dual-GPU / Single A100", pero esta afirmación contradice el tamaño real de los parámetros (29,8 millones). Un modelo de ese tamaño requiere aproximadamente:
-
-- VRAM estimada: menos de 1 GB en FP32 (unos 119 MB para los pesos) y aún menos en INT8. Cualquier GPU moderna con al menos 4 GB de VRAM puede ejecutarlo sin problemas.
-- GPU recomendadas: cualquier GPU consumer (GTX 1060, RTX 2060, RTX 4090) o incluso CPU. Una A100 es excesiva.
-- Opciones de despliegue: al ser compatible con `transformers`, se puede usar con bibliotecas como vLLM, llama.cpp u Ollama, aunque no se ha confirmado la compatibilidad con estas herramientas.
-- Latencia y throughput: no se han proporcionado datos. Dado el tamaño reducido, se espera una generación rápida, pero no hay mediciones oficiales.
-
-La discrepancia entre los requisitos declarados por el autor (A100) y el tamaño real del modelo sugiere que la model card puede ser engañosa o que el repositorio contiene algo más que los pesos del modelo (por ejemplo, código adicional o archivos de gran tamaño que inflan el repo).
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 84 GB solo para pesos, mas KV cache y overhead; en la practica requiere 90-100 GB o mas.
+- VRAM estimada en cuantizacion 8 bits: alrededor de 42-45 GB; en 4 bits, alrededor de 21-25 GB, aunque no se distribuyen pesos cuantizados oficiales y habria que generarlos.
+- GPU recomendadas: A100 80GB (una o dos segun precision), H100 80GB, o configuraciones multi-GPU con 2x A6000 48GB en cuantizacion.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) en FP16; en cuantizacion 4 bits podria intentarse en una RTX 4090 o RTX 3090 con 24 GB, con rendimiento limitado y sin garantias por el custom_code.
+- Opciones de despliegue: al requerir custom_code, la carga con vLLM, TGI o llama.cpp no esta garantizada; seria necesario revisar los scripts del repositorio. Transformers con trust_remote_code es la via mas probable.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-Dado que el modelo afirma estar basado en Falcon-40B, la comparación más relevante es con el Falcon-40B original de TII. Sin embargo, las diferencias en parámetros son enormes (40B frente a 30M), por lo que no son comparables en términos de capacidad. A continuación se muestra una tabla comparativa con modelos de tamaño similar (alrededor de 30 millones de parámetros) que podrían servir como referencia:
-
-| Modelo | Parámetros | Contexto | Licencia | Uso |
-|---|---|---|---|---|
-| Phantom-Falcon-40B (este) | 29,8 M | No disponible | Apache 2.0 | Generación de texto |
-| GPT-2 Small (OpenAI) | 124 M | 1024 | MIT | Generación de texto |
-| DistilGPT2 (Hugging Face) | 82 M | 1024 | Apache 2.0 | Generación de texto |
-| TinyLlama-1.1B | 1,1 B | 2048 | Apache 2.0 | Generación de texto, chat |
-
-No se dispone de benchmarks para Phantom-Falcon-40B, por lo que no es posible comparar su rendimiento con estas alternativas. En cualquier caso, un modelo de 30M de parámetros tendrá capacidades muy limitadas en comparación con modelos de 1B o más.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Phantom-Falcon-40B | 41,8B | No disponible (etiqueta long-context) | CC-BY-NC-ND-4.0 | Gated, 0 descargas | Fine-tune con custom_code, sin benchmarks |
+| tiiuae/falcon-40b | 40B | 2.048 tokens | Apache 2.0 | Publico, ampliamente usado | Base del anterior, con benchmarks publicos |
+| tiiuae/falcon-180B | 180B | 2.048 tokens | Falcon-180B TII License | Publico | Version mayor de la familia, mayor coste de inferencia |
+| Llama-3.1-70B | 70B | 128.000 tokens | Llama 3.1 Community License | Gated, muy extendido | Alternativa de contexto largo con ecosistema maduro |
 
 ## Limitaciones y advertencias
 
-- Discrepancia grave entre el número de parámetros anunciado (40B) y el real (29,8M). Esto puede indicar un error en la model card o una intención engañosa. No se debe confiar en las afirmaciones del autor sin verificación.
-- No hay información verificada sobre la arquitectura, el entrenamiento ni los datos utilizados. El código remoto (`trust_remote_code=True`) debe inspeccionarse cuidadosamente antes de ejecutarlo, ya que podría contener comportamiento no deseado.
-- La model card menciona técnicas como `phantom-cache` y cuantización INT8, pero no se proporcionan detalles técnicos ni pruebas de su funcionamiento. No hay evidencia de que estas características estén realmente implementadas o sean efectivas.
-- El tamaño del repositorio (57,2 GB) es desproporcionado para 30 millones de parámetros, lo que sugiere que el repositorio puede contener otros archivos (por ejemplo, código, datos o pesos redundantes). Esto podría afectar al tiempo de descarga y al uso de almacenamiento.
-- No se han publicado benchmarks ni evaluaciones independientes, por lo que el rendimiento real es desconocido.
-- La licencia Apache 2.0 permite uso comercial, pero la falta de fiabilidad del modelo hace desaconsejable su uso en producción sin pruebas exhaustivas.
-- El modelo solo declara soporte para inglés, por lo que su uso en otros idiomas puede ser deficiente o fallar.
+- Licencia CC-BY-NC-ND-4.0: prohibe explicitamente el uso comercial y la creacion de obras derivadas; no es apta para produccion empresarial.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar.
+- Cero descargas y solo tres likes: no hay evidencia de validacion por parte de la comunidad.
+- Ausencia total de benchmarks: no se puede verificar el rendimiento declarado en contexto largo, memoria acotada o razonamiento deliberativo.
+- Requiere custom_code: la carga no es estandar y depende de scripts del autor, con riesgo de incompatibilidades o comportamiento no auditado.
+- Solo ingles: no soporta castellano ni otros idiomas de forma fiable.
+- Riesgo de alucinacion: inherente a los modelos de 40B sin evaluaciones publicadas; sin datos de alineacion no se puede estimar su magnitud.
+- Sesgos: no documentados; el modelo base Falcon-40B presenta sesgos conocidos de los corpus web, y el ajuste no indica mitigacion alguna.
+- Contexto: aunque se anuncia contexto largo, no se especifica la ventana real ni si el ajuste preserva la calidad en secuencias extensas.
+- Sin garantias de soporte ni mantenimiento: el repositorio no indica actividad reciente mas alla de la actualizacion de octubre de 2026.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Prannesshkva/Phantom-Falcon-40B
-- DOI Zenodo (artículo sobre phantom-cache): https://doi.org/10.5281/zenodo.22177116
-- DOI Zenodo (segundo artículo): https://doi.org/10.5281/zenodo.22177118
-- Espacio Hugging Face (Phantom-Samba-Engine): https://huggingface.co/spaces/Prannesshkva/Phantom-Samba-Engine
-- Perfil del autor: https://huggingface.co/Prannesshkva
-
-Nota: los enlaces a Zenodo y al espacio Hugging Face se mencionan en la model card, pero no se ha podido verificar su contenido.
+- Modelo base: https://huggingface.co/tiiuae/falcon-40b

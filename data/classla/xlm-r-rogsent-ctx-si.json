@@ -1,0 +1,90 @@
+{
+  "schema": 2,
+  "id": "classla/xlm-r-rogsent-ctx-si",
+  "slug": "classla-xlm-r-rogsent-ctx-si",
+  "author": "classla",
+  "url": "https://huggingface.co/classla/xlm-r-rogsent-ctx-si",
+  "created_at": "2026-12-11T08:40:21.000Z",
+  "updated_at": "2026-12-11T12:09:17.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "sl"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "xlm-roberta",
+    "text-classification",
+    "sentiment",
+    "regression",
+    "slovenian",
+    "parliamentary",
+    "dialogue",
+    "rog-dialog",
+    "context",
+    "multi-turn",
+    "causal",
+    "sl",
+    "dataset:classla/ROG-Dialog",
+    "dataset:classla/parlasent",
+    "dataset:classla/parlaspeech-SI",
+    "arxiv:2306.00419",
+    "base_model:classla/xlm-r-parlasent",
+    "base_model:finetune:classla/xlm-r-parlasent",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 559891457,
+  "parameters_human": "559.9M",
+  "storage_bytes": 2257274201,
+  "storage_human": "2.3 GB",
+  "context_length": null,
+  "base_model": "classla/xlm-r-parlasent",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Slovenian sentiment regression with causal multi-turn context (3-class collapse)",
+      "dataset": "ROG-Dialog v2 — full gold test, prev-only context-rendered (W=40)",
+      "metric": "macro F1_3",
+      "value": 0.565
+    },
+    {
+      "task": "Slovenian sentiment regression with causal multi-turn context (3-class collapse)",
+      "dataset": "ROG-Dialog v2 — full gold test, prev-only context-rendered (W=40)",
+      "metric": "Spearman ρ",
+      "value": 0.433
+    },
+    {
+      "task": "Slovenian sentiment regression with causal multi-turn context (3-class collapse)",
+      "dataset": "ROG-Dialog v2 — Chirp-3 ASR test, prev-only context-rendered (W=40)",
+      "metric": "macro F1_3",
+      "value": 0.496
+    },
+    {
+      "task": "Slovenian sentiment regression with causal multi-turn context (3-class collapse)",
+      "dataset": "ROG-Dialog v2 — Chirp-3 ASR test, prev-only context-rendered (W=40)",
+      "metric": "Spearman ρ",
+      "value": 0.358
+    }
+  ],
+  "sources": []
+}

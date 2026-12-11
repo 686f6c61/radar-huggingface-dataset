@@ -2,80 +2,95 @@
 
 ## Resumen
 
-Symbolic Morphology Engine es un motor de aprendizaje simbólico desarrollado por Snapkitty que aprende morfología verbal latina a partir de secuencias crudas de caracteres (por ejemplo `AMO`, `AMABAT`, `REGUNT`) y produce vectores booleanos de rasgos gramaticales (persona, número, tiempo, modo, voz y clase de conjugación). No es un modelo generativo de lenguaje ni un transformer: se trata de una red neuronal diferenciable construida íntegramente desde cero, sin PyTorch, TensorFlow ni diferenciación automática, donde cada derivada se calcula a mano mediante la regla de la cadena.
+Symbolic Morphology Engine es un proyecto de aprendizaje simbólico desarrollado por Snapkitty que aprende morfología verbal latina a partir de secuencias crudas de caracteres, sin utilizar ningún framework de machine learning. El sistema mapea formas verbales latinas como `AMO`, `AMABAT` o `REGUNT` a vectores booleanos de rasgos gramaticales que codifican persona, número, tiempo, modo, voz y clase de conjugación. No se trata de un modelo de lenguaje generativo al uso, sino de un experimento de ingeniería que implementa una red neuronal completa desde primitivas matemáticas, con derivadas calculadas a mano mediante la regla de la cadena y operaciones aritméticas implementadas desde cero.
 
-El proyecto se distribuye como código fuente replicado desde GitHub en seis entornos de ejecución (Rust, C#, F#, Python en coma flotante, Python a nivel de puertas NAND, y variantes mencionadas en las etiquetas como APL, BQN, Forth y Mojo). La arquitectura es deliberadamente minimalista: embeddings de caracteres de 16 dimensiones, pooling por media, una capa oculta de 32 dimensiones con activación tanh, una capa de salida de 23 dimensiones con sigmoide y un umbral de 0,5 para obtener predicciones booleanas.
+El proyecto destaca por su enfoque pedagógico y de verificación: proporciona seis implementaciones independientes del mismo motor en Rust, C#, F#, Python (aritmética de coma flotante) y Python (simulación a nivel de puertas NAND), todas sin dependencias externas más allá de la biblioteca estándar de cada lenguaje. El autor ha publicado una verificación independiente que confirma que las cifras de precisión y pérdida coinciden entre las implementaciones de Rust y Python.
 
-Su relevancia es fundamentalmente didáctica y de investigación: demuestra cómo construir un clasificador morfológico completo desde primitivas matemáticas y puertas lógicas, sirviendo como banco de pruebas multiplataforma y como material educativo sobre redes neuronales sin dependencias. Con 0 descargas y 0 likes en el momento de la consulta, se trata de un artefacto muy reciente y sin adopción comunitaria documentada.
+Es relevante ahora como referencia para quienes investigan alternativas a los frameworks convencionales, para la docencia de fundamentos de redes neuronales y para estudiar la convergencia de representaciones continuas hacia representaciones booleanas en tareas de morfología computacional. No es un modelo preentrenado ni un artefacto de inferencia listo para producción: es un repositorio de código con pesos entrenados sobre un corpus cerrado de verbos latinos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red neuronal simbolica from-scratch: embeddings de caracteres (16-dim) + mean pooling + capa oculta tanh (32-dim) + capa de salida sigmoide (23-dim) y umbral a 0,5; grafo diferenciable implementado a mano |
-| Parametros totales | no disponible (la model card describe las dimensiones por capa pero no indica el recuento total) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (procesa palabras individuales como secuencias de caracteres; no emplea ventana de contexto tipo transformer) |
-| Tipos de cuantizacion | no disponible / no aplica (no se publican pesos cuantizados) |
-| Idiomas soportados | latin (la) e ingles (en) |
+| Arquitectura | Red neuronal feedforward con embeddings de caracteres, mean pooling, capa oculta con tanh y salida sigmoide; sin framework de ML |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrada de longitud variable por palabra; corpus de verbos latinos) |
+| Tipos de cuantización | no disponible (no se distribuyen pesos cuantizados) |
+| Idiomas soportados | latín (la), inglés (en) para documentación |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | no disponible (el repositorio distribuye codigo fuente en seis runtimes; no se publican pesos en safetensors, GGUF ni formatos equivalentes) |
+| Formato de pesos | no disponible (código fuente y artefactos del repositorio; no se especifican safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se organiza en tres capas estrictas: una capa de observación que convierte la palabra latina en un array de caracteres y sus índices, una capa de aprendizaje que aplica embeddings, mean pooling, una capa oculta con tanh y una capa de salida con sigmoide, y una capa simbólica que umbraliza las salidas continuas en el rango [0, 1] para obtener rasgos gramaticales booleanos. El paso hacia adelante para una palabra `w = c₁c₂…cₙ` consiste en: búsqueda de embeddings por carácter, media de los embeddings, transformación lineal más bias, tanh, nueva transformación lineal y sigmoide.
+La arquitectura sigue una separación estricta en tres capas: observación, aprendizaje y simbólica. En la capa de observación, cada palabra latina se convierte en un array de caracteres y luego en índices enteros (por ejemplo, `AMO` se convierte en `[65, 77, 79]`). En la capa de aprendizaje, cada carácter se proyecta a un embedding aprendible de 16 dimensiones, se aplica mean pooling sobre la secuencia para obtener un vector de 16 dimensiones, se pasa por una capa oculta con activación tanh y finalmente por una capa de salida con sigmoide que produce valores continuos en [0, 1]. En la capa simbólica, esos valores se umbralizan a 0,5 para obtener predicciones booleanas de rasgos gramaticales.
 
-El entrenamiento utiliza entropía cruzada binaria contra objetivos conocidos, propagación hacia atrás mediante la regla de la cadena calculada manualmente y descenso de gradiente para actualizar parámetros. No hay reglas codificadas a mano ni palabras fijadas en el código: el sistema descubre regularidades estadísticas (raíces, sufijos, patrones posicionales) y las asigna a categorías gramaticales mediante optimización. La model card menciona una sección de generalización y otra de convergencia booleana, así como una variante a nivel de puertas NAND que simula el motor desde primitivas lógicas, pero el detalle numérico de esas secciones no está incluido en la información disponible. El corpus de entrenamiento consiste en formas verbales latinas, según lo indicado, aunque no se especifica el número de tokens ni la composición exacta del dataset.
+El entrenamiento utiliza entropía cruzada binaria contra objetivos conocidos y retropropagación calculada a mano mediante la regla de la cadena, con actualización de parámetros por descenso de gradiente. No se emplean autodiferenciación, PyTorch, TensorFlow ni scikit-learn. El corpus de entrenamiento es un conjunto cerrado de formas verbales latinas; el autor reporta 96/96 aciertos en entrenamiento y un 83,2 % en ejemplos no vistos, con una pérdida final de 9,1009e-5 tanto en Rust como en Python. La variante NAND alcanza un 83,8 % en ejemplos no vistos. La innovación técnica principal es la implementación del mismo motor en seis runtimes, incluida una simulación a nivel de puertas NAND, lo que permite comparar paradigmas de programación y verificar la reproducibilidad de los resultados.
 
 ## Capacidades
 
-- Analisis morfologico de formas verbales latinas: extrae persona, numero, tiempo, modo, voz y clase de conjugacion como vector booleano de 23 dimensiones.
-- Clasificacion simbolica con salida interpretable: las predicciones se umbralizan a TRUE/FALSE en lugar de generar texto.
-- Generalizacion a partir de caracteres crudos: aprende patrones de raiz, sufijo y posicion sin reglas explicitas codificadas.
-- Implementacion multiplataforma: misma matematica replicada en Rust, C#, F#, Python (coma flotante) y Python (simulacion a nivel de NAND), con etiquetas que ademas apuntan a APL, BQN, Forth y Mojo.
-- Ejecucion sin dependencias externas ni framework de machine learning, con derivadas calculadas manualmente.
-- Soporte de idiomas limitado a latin e ingles segun las etiquetas del repositorio.
-- No dispone de tool calling, function calling, soporte de agentes, razonamiento multi-paso, vision ni audio: no es un modelo generativo ni multimodal.
+- Clasificación morfológica de formas verbales latinas: identifica persona, número, tiempo, modo, voz y clase de conjugación a partir de secuencias de caracteres.
+- Aprendizaje desde cero sin reglas codificadas a mano: descubre patrones posicionales, raíces y sufijos mediante optimización por gradiente.
+- Convergencia hacia representaciones booleanas: las salidas continuas se umbralizan para producir rasgos gramaticales discretos.
+- Ejecución multiplataforma en Rust, C#, F#, Python (coma flotante) y Python (simulación NAND), sin dependencias externas.
+- Verificación independiente de resultados entre implementaciones (Rust y Python coinciden en precisión y pérdida).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto libre.
+- No dispone de capacidades multilingües más allá del latín como dominio de entrada y el inglés en la documentación.
+- No incluye modo de pensamiento, visión, audio ni decodificación especulativa.
 
 ## Casos de uso
 
-- Enseñanza de latin asistida: dado un verbo como `AMABAT`, el motor devuelve sus rasgos gramaticales booleanos, util para ejercicios de analisis morfologico automatico en plataformas educativas.
-- Investigacion en filologia clasica y humanidades digitales: preprocesado y etiquetado morfologico de corpus de textos latinos para anotacion gramatical a escala.
-- Material didactico sobre redes neuronales: al implementar el forward pass, la retropropagacion y el descenso de gradiente sin frameworks, sirve para explicar el funcionamiento interno de un clasificador neuronal paso a paso.
-- Benchmarking multiplataforma: permite comparar rendimiento y comportamiento numerico de la misma matematica en Rust, C#, F#, Python y simulacion NAND, con una seccion de benchmarks sobre nueve runtimes.
-- Investigacion en computacion a bajo nivel: la variante NAND reproduce el motor desde puertas logicas, util para estudiar la equivalencia entre redes neuronales y circuitos booleanos.
-- Analisis morfologico en entornos con recursos minimos: al no requerir GPU ni dependencias, puede integrarse en scripts ligeros o sistemas embebidos para procesar palabras latinas.
-- Prototipado de pipelines linguisticos: puede actuar como componente de etiquetado morfologico dentro de un sistema mayor de procesamiento de latin antes de escalar a modelos estadisticos mas grandes.
+- Docencia de fundamentos de redes neuronales: el código permite a estudiantes seguir cada derivada y cada operación aritmética desde las primitivas, sin cajas negras de frameworks, para comprender retropropagación y descenso de gradiente en un caso concreto.
+- Investigación en morfología computacional: sirve como banco de pruebas para estudiar cómo un modelo simbólico adquiere paradigmas flexivos latinos y generaliza a formas no vistas con un 83,2 % de acierto.
+- Verificación de reproducibilidad en ingeniería de ML: las seis implementaciones permiten comprobar que el mismo algoritmo produce cifras idénticas en distintos lenguajes, útil para auditar pipelines de entrenamiento.
+- Estudio de convergencia continuo-a-booleano: investigadores interesados en representaciones discretas pueden analizar cómo las salidas sigmoides se saturan hacia 0 y 1 durante el entrenamiento.
+- Enseñanza de programación comparada: el mismo motor en Rust, C#, F#, Python y NAND permite comparar paradigmas (sistemas, funcional, imperativo, scripting, puertas lógicas) con un caso de estudio único.
+- Prototipado de etiquetadores morfológicos para corpus latinos pequeños: con un corpus cerrado y sin dependencias, puede integrarse en scripts de anotación lingüística para textos latinos acotados.
+- Referencia para implementaciones sin framework en entornos restringidos: útil cuando no se permite instalar PyTorch o TensorFlow y se necesita un clasificador entrenable con solo la biblioteca estándar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card referencia una seccion de benchmarks con nueve runtimes y describe variantes de implementacion (Rust, C#, F#, Python float, Python NAND), pero no incluye cifras concretas de precision, perdida, tiempos de ejecucion ni comparaciones numericas en el material proporcionado.
+| Métrica | Rust | Python (float) | Python (NAND) |
+|---|---|---|---|
+| Precisión en entrenamiento | 96/96 | 96/96 | no disponible |
+| Precisión en ejemplos no vistos | 83,2 % | 83,2 % | 83,8 % |
+| Pérdida final | 9,1009e-5 | 9,1009e-5 | no disponible |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no es un LLM generativo sino un clasificador morfológico específico.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el motor no esta disenado para GPU y su tamano descrito (embeddings de 16-dim, capa oculta de 32-dim, salida de 23-dim) es minimo.
-- GPU recomendadas: no aplica; el sistema funciona en CPU.
-- Compatibilidad con GPU de consumo: no requiere GPU; se ejecuta en cualquier equipo capaz de compilar Rust, .NET 8, Python 3.12 o los runtimes alternativos etiquetados.
-- Opciones de despliegue: compilacion e invocacion directa del codigo fuente en cada runtime (cargo para Rust, dotnet para C#/F#, interprete de Python), sin integracion descrita con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de motor.
-- Latencia y throughput estimados: no disponible; no se aportan cifras en la informacion consultada.
+- VRAM estimada para inferencia: no disponible; el modelo es un clasificador pequeño que se ejecuta en CPU sin GPU.
+- GPU recomendadas: no aplica; no se requiere GPU para ninguna de las implementaciones.
+- Cabe en cualquier ordenador de consumo: el entrenamiento y la inferencia se ejecutan en CPU con la biblioteca estándar de cada lenguaje.
+- Opciones de despliegue: ejecución directa de los binarios o scripts de Rust, C#, F#, Python y la simulación NAND; no se contemplan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada; el corpus es reducido y el modelo es de pequeña escala.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria. Cabe senalar que este motor no es equiparable a modelos de lenguaje generativos ni a toolkits de morfologia estadistica convencionales (como analizadores basados en CRF o modelos neuronales con frameworks), por lo que una comparativa directa exigiria definir primero la metrica y el entorno de evaluacion, datos que no constan.
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Symbolic Morphology Engine | Clasificador morfológico simbólico | no disponible | no aplica | AGPL-3.0 | Hugging Face y GitHub |
+| Modelos de morfología latina basados en reglas (p. ej., analizadores flexivos) | Basados en reglas | no aplica | no aplica | variable | variable |
+| LLMs multilingües pequeños para latín | Generativos | miles de millones | miles de tokens | variable | Hugging Face |
+
+No se dispone de datos de benchmarks comparables en la información proporcionada para establecer una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Ambito restringido: cubre morfologia verbal latina segun lo descrito; no es un modelo de lenguaje general ni genera texto libre.
-- Idiomas limitados a latin e ingles, sin capacidades multilingues mas alla de esas etiquetas.
-- No se detalla el corpus de entrenamiento (numero de tokens, composicion, procedencia), lo que dificulta evaluar sesgos y cobertura.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero puede producir clasificaciones morfologicas erroneas en formas verbales poco representadas.
-- Licencia AGPL-3.0: es copyleft fuerte; el uso comercial o la integracion en servicios de red puede obligar a liberar el codigo derivado bajo los mismos terminos.
-- Artefacto sin adopcion: 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en produccion ni validacion externa.
-- Documentacion parcial en la informacion disponible: secciones como benchmarks, generalizacion, convergencia booleana y nucleo de atencion aparecen referenciadas pero su contenido no esta incluido.
-- Sin resultados de benchmarks publicados que permitan verificar su precision real.
+- Dominio muy restringido: solo clasifica morfología verbal latina sobre un corpus cerrado; no generaliza a otras lenguas ni a otras categorías gramaticales.
+- No es un modelo generativo: no produce texto, no responde preguntas y no soporta conversación.
+- Riesgo de sobreajuste al corpus de entrenamiento: el 83,2 % en ejemplos no vistos indica que una parte de las formas queda mal clasificada.
+- La licencia AGPL-3.0 impone obligaciones de copyleft fuerte: el uso comercial en servicios en red requiere liberar el código fuente derivado.
+- Sin cuantizaciones ni pesos en formatos estándar (safetensors, GGUF): la integración en pipelines convencionales de inferencia no es directa.
+- Documentación y comentarios mayoritariamente en inglés; el soporte de latín se limita a las formas del corpus.
+- No hay datos publicados sobre sesgos, latencia en producción ni comportamiento fuera de distribución.
+- El proyecto tiene cero descargas y cero likes en Hugging Face en el momento de la consulta, lo que limita la validación por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Snapkitty/symbolic-morphology
-- Repositorio GitHub: https://github.com/SNAPKITTYWEST/symbolic-morphology (commit `d23a58c`)
-- Licencia AGPL-3.0: https://www.gnu.org/licenses/agpl-3.0.html
+- Repositorio GitHub: https://github.com/SNAPKITTYWEST/symbolic-morphology
+- Verificación independiente: https://huggingface.co/Snapkitty/symbolic-morphology/blob/main/VERIFICATION.md
+- Discusiones: https://huggingface.co/Snapkitty/symbolic-morphology/discussions/new
+- Colección de lanzamientos: https://huggingface.co/collections/Snapkitty/flagship-releases-october-2026-6acd83199105403d2fc0a4f2

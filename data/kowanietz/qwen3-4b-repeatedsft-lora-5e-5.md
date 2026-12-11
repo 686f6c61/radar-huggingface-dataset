@@ -2,49 +2,56 @@
 
 ## Resumen
 
-Qwen3-4B-RepeatedSFT-LoRA-5e-5 es un adaptador LoRA publicado por el usuario kowanietz sobre el modelo base Qwen/Qwen3-4B-Base. No se trata de un modelo completo, sino de un conjunto de checkpoints LoRA (rank 32, alpha 32) entrenados mediante supervisión fina (SFT) sobre un subconjunto fijo de 3.198 trazas de razonamiento extraídas de Dolci-Think-SFT-7B. El objetivo declarado es servir como material de un estudio en curso sobre el efecto del entrenamiento repetido (múltiples épocas) sobre los mismos datos de SFT.
+Qwen3-4B-RepeatedSFT-LoRA-5e-5 es un adaptador LoRA publicado por el usuario kowanietz sobre el modelo base Qwen/Qwen3-4B-Base. No se trata de un modelo completo, sino de un conjunto de checkpoints LoRA (rank 32, alpha 32) resultantes de un estudio en curso sobre el efecto de repetir el ajuste fino supervisado (SFT) sobre un subconjunto fijo de trazas de razonamiento. El adaptador se entrena sobre 3.198 trazas del dataset Dolci-Think-SFT-7B, un corpus de razonamiento de AllenAI.
 
-El adaptador está pensado para investigadores interesados en dinámicas de sobreajuste, olvido catastrófico y degradación de capacidades de razonamiento cuando se repiten épocas sobre un dataset pequeño y fijo. Se publican checkpoints en las épocas 1, 2, 4 y 8, con la época 8 como revisión por defecto, lo que permite comparar la evolución del comportamiento a lo largo del entrenamiento repetido.
+El interes del artefacto es metodologico: el autor publica varios checkpoints correspondientes a distintas epocas (1, 2, 4, 8 y 16) para estudiar como evoluciona el modelo al repetir el mismo conjunto de datos. La epoca 8 es la revision por defecto. Ademas de los parametros LoRA, se entrenan cuatro filas de embeddings de tokens estructurales, un detalle relevante para quien quiera reproducir el entrenamiento.
 
-La relevancia actual es metodológica más que de producto: aporta un caso reproducible de SFT repetido con semilla fija (42), tasa de aprendizaje 5e-5 y tamaño de lote efectivo 4, sobre una base densa de 4.000 millones de parámetros con licencia Apache 2.0. No incluye todavía informe técnico ni código de reproducción, que el autor anuncia para el momento de la publicación.
+Al estar construido sobre Qwen3-4B-Base, hereda la arquitectura y la ventana de contexto del modelo base, pero el adaptador en si solo modifica un subconjunto pequeno de pesos. Su licencia es Apache 2.0 y el repositorio ocupa 1,3 GB, coherente con unos pesos LoRA en FP32. No se han publicado resultados de benchmarks ni la model card detalla idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3-4B-Base) con adaptador LoRA |
-| Parametros totales | 4B en el modelo base; el adaptador LoRA ocupa 1.1 GB en el repositorio |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (heredada de Qwen3-4B-Base) |
-| Tipos de cuantizacion | No disponible (el autor indica que los adaptadores conservan precisión FP32 original) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | LoRA (adaptador PEFT) sobre transformer Qwen3-4B-Base |
+| Parametros totales | no disponible (el adaptador LoRA es un subconjunto; el base tiene 4B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen3-4B-Base) |
+| Tipos de cuantizacion | no disponible (los adaptadores se conservan en FP32) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA) |
+| Rango LoRA | 32 |
+| Alpha LoRA | 32 |
+| Learning rate | 5e-5 |
+| Batch efectivo | 4 |
+| Semilla | 42 |
+| Dataset de entrenamiento | allenai/Dolci-Think-SFT-7B (subconjunto de 3.198 trazas), dakopi/dolci_think__train_3200 |
+| Epocas publicadas | 1, 2, 4, 8 (por defecto), 16 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-4B-Base, un transformer denso de 4.000 millones de parámetros. La configuración LoRA emplea rank 32 y alpha 32, con tamaño de lote efectivo 4, tasa de aprendizaje 5e-5 y semilla 42. Además de los parámetros LoRA, se entrenan cuatro filas de embeddings correspondientes a tokens estructurales, un detalle poco habitual que el autor documenta pero no detalla en la model card.
+El adaptador se aplica sobre Qwen3-4B-Base, un transformer denso de 4.000 millones de parametros. El entrenamiento consiste en SFT con LoRA de rango 32 y alpha 32, learning rate 5e-5, batch efectivo de 4 y semilla 42, sobre un subconjunto fijo de 3.198 trazas de razonamiento extraidas de Dolci-Think-SFT-7B. La particularidad del experimento es la repeticion: se publican checkpoints tras 1, 2, 4, 8 y 16 epocas sobre exactamente los mismos datos, lo que permite analizar el sobreajuste y la degradacion o mejora del razonamiento al reiterar el mismo corpus.
 
-El entrenamiento consiste en SFT repetido sobre un subconjunto fijo de 3.198 trazas de razonamiento de Dolci-Think-SFT-7B (dataset de AllenAI), con checkpoints en las épocas 1, 2, 4 y 8. No se documentan etapas de RLHF ni DPO, ni el número total de tokens vistos, ni la composición detallada del subconjunto. Los adaptadores se conservan en FP32. El autor anuncia un informe técnico y código de reproducción pendientes de publicación.
+Ademas de los parametros LoRA, se entrenan cuatro filas de embeddings de tokens estructurales, un detalle que sugiere que el autor quiso ajustar tambien tokens especiales de formato (probablemente relacionados con las etiquetas think del razonamiento). Los adaptadores se conservan en precision FP32 original. No se especifica en la informacion disponible si hubo RLHF, DPO ni tecnicas de decodificacion especulativa; el entrenamiento descrito es exclusivamente SFT con LoRA.
 
 ## Capacidades
 
-- Generación de texto condicionada al adaptador, orientada a trazas de razonamiento al estilo de Dolci-Think-SFT.
-- Razonamiento de tipo cadena de pensamiento (el dataset de entrenamiento contiene trazas de razonamiento).
-- No se documentan capacidades de tool calling ni function calling.
-- No se documentan capacidades de agentes ni razonamiento multi-paso más allá del formato de las trazas.
-- Capacidades multilingües no disponibles (no declaradas).
-- No se documentan modos especiales (thinking, visión, audio) más allá del formato de razonamiento del dataset.
+- Generacion de texto condicionada por el ajuste SFT sobre trazas de razonamiento.
+- Razonamiento multi-paso, al haber sido entrenado sobre Dolci-Think-SFT, un corpus orientado a cadenas de pensamiento.
+- Uso de etiquetas think para estructurar el razonamiento, segun el tipo de datos de entrenamiento.
+- Capacidades del modelo base Qwen3-4B-Base (generacion, codigo, matematicas) potencialmente preservadas, aunque el adaptador solo modifica un subconjunto de pesos.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Capacidades de vision o audio: no disponibles (el modelo base es de texto).
 
 ## Casos de uso
 
-- Estudio de sobreajuste por SFT repetido: comparar los checkpoints de las épocas 1, 2, 4 y 8 sobre el mismo conjunto de evaluación para medir degradación o mejora en tareas de razonamiento.
-- Reproducción de experimentos de dinámica de entrenamiento: con semilla fija y configuración documentada, permite replicar el efecto de la tasa de aprendizaje 5e-5 y el lote efectivo 4 sobre un subconjunto fijo.
-- Análisis de olvido catastrófico: evaluar capacidades generales del modelo base antes y después de aplicar el adaptador para cuantificar pérdida de rendimiento fuera de distribución.
-- Investigación sobre embeddings de tokens estructurales: el entrenamiento de cuatro filas de embeddings permite estudiar el impacto de ajustar tokens especiales junto con LoRA.
-- Base para experimentos de destilación de razonamiento: usar las trazas generadas por el adaptador como datos sintéticos para modelos más pequeños.
-- Docencia y formación en ajuste fino: ejemplo compacto (adaptador de 1.1 GB) para demostrar el flujo PEFT sobre un modelo de 4B con licencia permisiva.
-- Punto de partida para comparativas de métodos PEFT: servir de referencia frente a otros adaptadores LoRA sobre Qwen3-4B con configuraciones distintas.
+- Estudio de sobreajuste en SFT repetido: comparar los checkpoints de las epocas 1, 2, 4, 8 y 16 sobre el mismo conjunto de evaluacion para medir como evoluciona el razonamiento y cuando aparece degradacion.
+- Reproduccion de experimentos de ajuste fino: el autor publica configuracion completa (rank, alpha, learning rate, batch, semilla), lo que permite replicar el entrenamiento en un entorno con GPU unica.
+- Investigacion sobre destilacion de razonamiento: usar el adaptador como punto de partida para estudiar como un modelo de 4B absorbe trazas de razonamiento de un corpus mayor (Dolci-Think-SFT-7B).
+- Prototipado de asistentes con razonamiento explicito: desplegar el adaptador sobre Qwen3-4B-Base para generar cadenas de pensamiento en tareas de logica o matematicas basicas, con la ventaja de un modelo pequeno.
+- Base para ablaciones de hiperparametros: al estar el adaptador aislado del modelo base, se puede cargar y descargar facilmente para comparar con otros adaptadores entrenados sobre el mismo corpus.
+- Docencia y formacion: ilustrar el flujo completo de PEFT (carga del base, aplicacion del adaptador, evaluacion por epocas) en cursos de ajuste fino.
 
 ## Benchmarks y rendimiento
 
@@ -52,42 +59,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 1.1 GB; requiere cargar además Qwen3-4B-Base en memoria.
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 8-9 GB para el modelo base más overhead del adaptador y del runtime.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 5-6 GB; en 4 bits, aproximadamente 3-4 GB (estimaciones orientativas, no publicadas por el autor).
-- GPU recomendadas: A100, H100 o L40S para despliegues concurrentes; RTX 4090, RTX 3090 o RTX 4080 para uso individual en FP16.
-- Cabe en GPU de consumo con al menos 8 GB de VRAM en FP16 y en GPUs de 4-6 GB con cuantización.
-- Opciones de despliegue: vLLM y TGI con soporte de adaptadores PEFT; llama.cpp/Ollama requieren fusionar el adaptador con el modelo base y convertir a GGUF.
-- Latencia y throughput estimados: no disponibles.
+- El adaptador LoRA en si ocupa aproximadamente 1,3 GB en el repositorio, pero requiere cargar el modelo base Qwen3-4B-Base para inferencia.
+- VRAM estimada para el modelo base en FP16: en torno a 8-9 GB; en cuantizacion de 4 bits, en torno a 3-4 GB (estimacion orientativa, no confirmada en la informacion).
+- GPU recomendadas: una RTX 4090 (24 GB) o superior permite cargar el base en FP16 con margen; una RTX 3090 o 4080 tambien es suficiente para FP16. Para cuantizacion 4 bits cabe en GPUs consumer de 8 GB.
+- Despliegue: al ser un adaptador PEFT, se puede cargar con la libreria peft sobre transformers, y combinarse con vLLM o TGI si estos soportan adaptadores LoRA. llama.cpp y Ollama requeririan fusionar el adaptador con el base previamente.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3-4B-RepeatedSFT-LoRA-5e-5 | 4B (base) + LoRA rank 32 | No disponible | Apache 2.0 | safetensors (PEFT) | SFT repetido sobre 3.198 trazas; checkpoints 1/2/4/8 épocas |
-| Qwen/Qwen3-4B-Base | 4B | No disponible | Apache 2.0 | safetensors | Modelo base sin ajuste; referencia de partida |
-| Qwen/Qwen3-4B | 4B | No disponible | Apache 2.0 | safetensors | Versión instruct/chat del mismo tamaño |
-| Adaptadores LoRA SFT sobre Qwen3-4B (otros autores) | 4B (base) + LoRA | No disponible | Variable | safetensors (PEFT) | Configuraciones y datasets distintos; comparación no directa |
+| Qwen3-4B-RepeatedSFT-LoRA-5e-5 | 4B (base) + LoRA r=32 | no disponible | apache-2.0 | safetensors (PEFT) | Adaptador de investigacion sobre razonamiento |
+| Qwen/Qwen3-4B-Base | 4B | no disponible | apache-2.0 | safetensors | Modelo base sin ajuste de razonamiento |
+| Adaptadores SFT sobre Qwen3-4B (genericos) | 4B (base) + LoRA | no disponible | variable | safetensors (PEFT) | Alternativas de la comunidad; rendimiento no comparable sin benchmarks |
 
-No se dispone de datos de rendimiento comparativo publicados para este adaptador.
+No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador LoRA, no un modelo autónomo: requiere cargar Qwen3-4B-Base y aplicar el adaptador con PEFT.
-- Entrenado sobre un subconjunto pequeño y fijo (3.198 trazas) durante hasta 8 épocas: alto riesgo de sobreajuste y de degradación de capacidades generales fuera del dominio de razonamiento.
-- No hay informe técnico ni evaluación publicada; el rendimiento real es desconocido.
-- Sesgos conocidos: no documentados por el autor; hereda los del modelo base y los del dataset Dolci-Think-SFT-7B.
-- Riesgo de alucinación: no evaluado; el entrenamiento en trazas de razonamiento puede aumentar la verbosidad sin garantizar corrección.
-- Idiomas soportados no declarados; se desconoce el comportamiento multilingüe tras el ajuste.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del dataset de entrenamiento (Dolci-Think-SFT-7B) y del modelo base.
-- No apto para producción sin evaluación previa: el autor lo presenta como material de estudio, no como modelo listo para despliegue.
-- La revisión por defecto es la época 8, que probablemente es la más sobreajustada; para uso práctico podría ser preferible una época inferior.
+- Es un adaptador LoRA, no un modelo autonomo: requiere cargar Qwen3-4B-Base y la libreria peft para funcionar.
+- Entrenado sobre un subconjunto pequeno (3.198 trazas) y repetido hasta 16 epocas, lo que aumenta el riesgo de sobreajuste en las revisiones tardias.
+- No se han publicado benchmarks ni evaluaciones de calidad; el rendimiento real es desconocido.
+- Idiomas soportados no documentados; el comportamiento multilingue depende del modelo base y del corpus de entrenamiento.
+- Riesgo de alucinacion inherente a los modelos de razonamiento pequenos, no cuantificado en la informacion disponible.
+- Sesgos: no documentados; el dataset Dolci-Think-SFT puede introducir sesgos propios de su composicion.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; es un artefacto de investigacion en curso.
+- La model card indica que el informe tecnico y el codigo de reproduccion se publicaran mas adelante, por lo que parte de la metodologia aun no es verificable.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kowanietz/Qwen3-4B-RepeatedSFT-LoRA-5e-5
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base
 - Dataset principal: https://huggingface.co/datasets/allenai/Dolci-Think-SFT-7B
-- Subconjunto de entrenamiento: https://huggingface.co/datasets/dakopi/dolci_think__train_3200
-- John von Neumann Institute for Computing (NIC): https://www.john-von-neumann-institut.de/
-- Jülich Supercomputing Centre (JSC): https://www.fz-juelich.de/en/jsc
+- Dataset secundario: https://huggingface.co/datasets/dakopi/dolci_think__train_3200
+- John von Neumann Institute for Computing: https://www.john-von-neumann-institut.de/
+- Jülich Supercomputing Centre: https://www.fz-juelich.de/en/jsc

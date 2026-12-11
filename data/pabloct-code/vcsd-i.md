@@ -2,85 +2,84 @@
 
 ## Resumen
 
-VCSD-I (Modelo de Isla Cósmica) es un repositorio de investigación en cosmología computacional publicado por Pablo Cañete Trinado (usuario PabloCT-code) en Hugging Face. No se trata de un modelo de lenguaje ni de una red neuronal: es un paquete de especificación geométrica, scripts simbólicos en SymPy y simulaciones numéricas en NumPy que implementan una propuesta teórica de gravedad de Einstein-Cartan en 4D, planteada como alternativa geométrica a la materia oscura, la energía oscura y la teoría de cuerdas.
+VCSD-I (Modelo de Cosmología de Isla Cósmica) es un repositorio de investigación científica publicado por PabloCT-code en Hugging Face, no un modelo de lenguaje neuronal. Contiene la especificación geométrica, las derivaciones simbólicas y la suite de validación numérica de un modelo cosmológico basado en relatividad general covariante y gravedad de Einstein-Cartan, que prescinde de materia oscura fría y de energía oscura. El repositorio incluye documentación PDF (especificación técnica, adendas y anexos) y tres scripts de Python que reproducen los cálculos.
 
-El modelo describe el universo observable como una perturbación geométrica localizada (una "isla cósmica") inmersa en un espaciotiempo de Minkowski estático e infinito. La dinámica se articula en tres pilares: anisotropía elipsoidal tipo Bianchi I con factores de escala diferenciados, un rebote torsional cuántico-geométrico que detiene el colapso primordial en un factor de escala crítico de aproximadamente 1,252838, y un alisamiento métrico tardío que explicaría la aceleración cosmológica y las curvas de rotación galáctica sin componentes oscuros.
+El modelo describe el universo como una perturbación de alta densidad en un contenedor plano de Minkowski, con acoplamiento suave de Israel (C¹), un rebote torsional primordial en el factor de escala a_c = 3,534 × 10⁻¹⁶, inflación confinada de duración Δt_inf = 4,490 × 10⁻⁴² s y una aceleración tardía por relajación de vacíos con γ = 0,25 Gyr⁻¹. Los parámetros clave incluyen densidad primordial ρ₀ = 1,79 × 10³⁰ kg/m³, espín s₀ = 2,784 × 10²¹ J·s/m³, H0,iso = 65,83 km/s/Mpc y un umbral galáctico a₀ = 1,02 × 10⁻¹⁰ m/s².
 
-El repositorio tiene un tamaño de 0,0 GB, cero descargas y un like, creado en octubre de 2026. Es relevante únicamente como artefacto de investigación teórica reproducible, no como componente de software para producción ni como modelo desplegable. No contiene pesos, tokenizador ni pipeline de inferencia.
+Es relevante en el contexto de la cosmología teórica y la computación científica reproducible: el repositorio empaqueta derivaciones verificables con SymPy y validaciones numéricas frente a SPARC, Pantheon+ y Planck 2018. No obstante, se trata de un artefacto de investigación con cero descargas en el momento de la consulta, sin pipeline asociado y sin pesos de modelo en el sentido habitual de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo de IA; paquete de simulación numérica y simbólica (NumPy, SymPy, Matplotlib) sobre formalismo de Einstein-Cartan y Bianchi tipo I en 4D |
+| Arquitectura | No es un modelo neuronal; modelo cosmológico basado en relatividad general covariante y gravedad de Einstein-Cartan |
 | Parametros totales | no disponible (no aplica) |
 | Parametros activos | no disponible (no aplica) |
 | Longitud de contexto | no disponible (no aplica) |
 | Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | no disponible (documentación en castellano; código en Python) |
-| Licencia | MIT para el código (.py); CC-BY-4.0 para el manuscrito (.tex) y material gráfico (.png) |
-| Formato de pesos | no disponible (no hay pesos; se distribuyen scripts .py, fuente .tex y una imagen .png) |
+| Idiomas soportados | es (castellano, según la model card) |
+| Licencia | Dual: MIT para el código (.py) y CC-BY-4.0 para documentación y gráficas |
+| Formato de pesos | no disponible; el repositorio contiene PDF, scripts .py y PNG (no hay safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo. Implementa un conjunto de auditorías matemáticas y simulaciones numéricas sobre un modelo cosmológico teórico. La estructura modular incluye siete scripts: `01_dinamica_primordial.py` (cálculo iterativo de 300 pasos de H² y densidad con NumPy), `02_auditoria_rebote.py` (resolución simbólica en SymPy de la ecuación de campo en una variedad de Bianchi tipo I con cizalladura controlada σ₀), `03_perfil_curvatura.py` (validación del decaimiento de curvatura y condiciones de unión de Israel en r = R_isla), `04_alisamiento_mecanico.py` (verificación del enderezamiento exponencial hacia Minkowski), `05_optica_redshift.py` (simulación del estiramiento del frente de onda Lyman-alfa con z = 3,3500), `06_vorticidad_filamentos.py` (perfil de velocidad tangencial v_rot ∝ r⁻¹ calibrado con datos de MeerKAT) y `07_grafica_dinamica.py` (generación del gráfico de inversión métrica con Matplotlib).
+No se trata de una red neuronal, por lo que no existe arquitectura transformer, MoE ni SSM. El "modelo" es una formulación teórica de cosmología relativista que combina relatividad general con gravedad de Einstein-Cartan (torsión no nula) y un mecanismo de rebote primordial. La construcción se articula en tres piezas: un acoplamiento suave de Israel (C¹) entre regiones, un rebote torsional en a_c = 3,534 × 10⁻¹⁶, una fase inflacionaria confinada de 4,490 × 10⁻⁴² s y una etapa tardía de aceleración por relajación de vacíos con tasa γ = 0,25 Gyr⁻¹.
 
-Los parámetros de calibración base en unidades geometrizadas son: espín inicial s₀ = 0,5; cizalladura inicial σ₀ = 0,1; factor de escala crítico a_c = 1,252838; velocidad del núcleo v_núcleo = 76817,56 en el eje del filamento (r = 1). Cada script incorpora aserciones internas (`assert`) para auditar la consistencia lógica. No hay datos de entrenamiento, dataset, RLHF ni DPO porque no existe un componente de aprendizaje automático.
+No hay entrenamiento con datos ni ajuste por RLHF/DPO. La "validación" consiste en derivación simbólica exacta con SymPy (ecuación acústica y fase WKB), integración numérica de H(t) con SciPy, curvas de rotación galácticas y un espectro CMB calibrado en el formalismo de Euler-Bessel con picos en ℓ = 231, 519 y 816, además de una profundidad óptica de reionización estelar τ = 0,054. La auditoría estadística compara el modelo frente a SPARC, Pantheon+ y Planck 2018 mediante Δχ², AIC y BIC. No se especifica el número de tokens ni composición de dataset porque no aplica.
 
 ## Capacidades
 
-- Resolución simbólica de ecuaciones de campo de Einstein-Cartan en variedades de Bianchi tipo I mediante SymPy.
-- Simulación numérica de la dinámica primordial (evolución de H² y densidad) en trayectorias iterativas de 300 pasos.
-- Verificación analítica de condiciones de unión de Israel en la frontera de la isla cósmica.
-- Cálculo de perfiles de curvatura y de alisamiento métrico asintótico hacia Minkowski.
-- Simulación de redshift electromagnético (Lyman-alfa) hasta z = 3,3500.
-- Ajuste de perfiles cinemáticos de rotación (v_rot ∝ r⁻¹) contra datos astrofísicos de MeerKAT.
-- Generación de gráficos científicos de alta resolución de la inversión métrica.
-- No dispone de generación de texto, razonamiento, código, matemáticas generales, visión, tool calling, agentes ni capacidades multilingües en el sentido de un modelo de IA.
+- Reproducción de derivaciones simbólicas exactas de la ecuación acústica del plasma y de la fase WKB mediante SymPy.
+- Integración numérica de la tasa de expansión H(t) y de curvas de rotación galácticas con SciPy.
+- Generación de espectros CMB calibrados en el formalismo de Euler-Bessel.
+- Cálculo de vorticidad filamentaria y modulación cuadrupolar.
+- Análisis direccional del Punto Frío del CMB mediante efecto ISW (anexo Eridano).
+- Auditoría estadística comparativa frente a SPARC, Pantheon+ y Planck 2018 (Δχ², AIC, BIC).
+- Verificación dimensional y simbólica de las ecuaciones del modelo.
+- Producción de gráficas de validación a 300 dpi.
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento tipo thinking: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Reproducción de resultados teóricos en cosmología de Einstein-Cartan: un investigador puede clonar el repositorio, instalar NumPy, SymPy y Matplotlib, y ejecutar los siete scripts para verificar las aserciones internas y reproducir las cifras del manuscrito (a_c ≈ 1,252838, z = 3,3500).
-- Docencia de relatividad numérica: los scripts `02_auditoria_rebote.py` y `03_perfil_curvatura.py` sirven como material didáctico para ilustrar la resolución simbólica de ecuaciones de campo y las condiciones de unión en una variedad anisotrópica.
-- Validación cruzada de modelos alternativos a la materia oscura: el perfil `v_rot ∝ r⁻¹` de `06_vorticidad_filamentos.py` puede compararse con curvas de rotación observadas de MeerKAT para contrastar la hipótesis del alisamiento métrico tardío.
-- Generación de figuras para publicaciones: `07_grafica_dinamica.py` produce el gráfico de inversión métrica listo para incorporar a artículos o presentaciones bajo licencia CC-BY-4.0.
-- Auditoría de consistencia matemática: las sentencias `assert` de cada módulo permiten integrar el repositorio en un pipeline de integración continua que detecte regresiones en las derivaciones simbólicas.
-- Estudio del rebote torsional primordial: `01_dinamica_primordial.py` permite barrer parámetros (s₀, σ₀) y estudiar cómo varía el punto de anulación de H² y la inversión métrica.
-- Análisis de redshift simulado: `05_optica_redshift.py` puede adaptarse para explorar la relación entre el estiramiento del frente de onda y distintos valores de z en un espaciotiempo no estándar.
+- Reproducción de resultados cosmológicos: un investigador puede clonar el repositorio y ejecutar `vcsd1_validacion_maestra.py` para regenerar las curvas de H(t) y el espectro CMB calibrado, verificando la coherencia interna del modelo sin depender de datos propietarios.
+- Docencia de relatividad general y cosmología: los scripts de derivación simbólica permiten ilustrar en clase cómo se obtiene la ecuación acústica y la fase WKB paso a paso con SymPy.
+- Auditoría estadística de modelos alternativos: la suite `suite_vcsd1.py` calcula Δχ², AIC y BIC frente a SPARC, Pantheon+ y Planck 2018, lo que sirve como plantilla para comparar otros modelos sin materia oscura.
+- Estudio del Punto Frío del CMB: el anexo Eridano y su código asociado permiten reproducir el análisis direccional mediante efecto ISW, útil para grupos que investigan anomalías del fondo cósmico.
+- Análisis de curvas de rotación galácticas: la integración numérica con el umbral a₀ = 1,02 × 10⁻¹⁰ m/s² permite contrastar predicciones con datos de rotación de galaxias sin invocar halos de materia oscura.
+- Revisión por pares y replicación: al publicarse con DOI en Zenodo y licencia dual MIT/CC-BY-4.0, el material es citables y reutilizable en revisiones abiertas de literatura cosmológica.
+- Base para extensiones teóricas: la especificación geométrica y las adendas sirven como punto de partida para desarrollar variantes del modelo (por ejemplo, cambios en γ o en la profundidad óptica τ) y revalidarlas con la misma suite.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas comparativas, y al no ser un modelo de IA no existen evaluaciones tipo MMLU, HumanEval o GSM8K. Los únicos valores numéricos publicados son los parámetros de calibración del propio modelo físico (s₀ = 0,5; σ₀ = 0,1; a_c = 1,252838; v_núcleo = 76817,56; z = 3,3500), que no constituyen benchmarks de rendimiento computacional.
+No se han publicado resultados de benchmarks en el formato habitual (MMLU, HumanEval, GSM8K) porque no es un modelo de lenguaje. La model card reporta únicamente métricas de bondad de ajuste cosmológica (Δχ², AIC, BIC) frente a SPARC, Pantheon+ y Planck 2018, pero no se incluyen los valores numéricos en la información disponible.
 
 ## Requisitos de hardware
 
-- No requiere GPU: los scripts son cálculos NumPy, SymPy y Matplotlib ejecutables en CPU.
-- Entorno mínimo: Python 3 con `numpy`, `sympy` y `matplotlib` instalados mediante `pip`.
-- Memoria RAM: no se especifica; las simulaciones son de 300 pasos y resolución simbólica, por lo que cualquier equipo convencional es suficiente.
-- Almacenamiento: el repositorio ocupa 0,0 GB.
-- Opciones de despliegue: ejecución directa por línea de comandos (`python 01_dinamica_primordial.py`, `python 07_grafica_dinamica.py`); no aplica vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- No requiere GPU: la suite está pensada para ejecutarse en CPU con Python 3.9 o superior.
+- Dependencias: `numpy`, `scipy`, `sympy` y `matplotlib`, instalables con `pip install numpy scipy sympy matplotlib`.
+- VRAM estimada: no aplica (0 GB de VRAM dedicada).
+- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente para los cálculos simbólicos y numéricos descritos.
+- Cabe en cualquier equipo de consumo: portátil estándar, Raspberry Pi o contenedor ligero.
+- Opciones de despliegue: ejecución directa desde terminal (`python vcsd1_derivacion_simbolica.py`, `python vcsd1_validacion_maestra.py`, `python suite_vcsd1.py`); no aplica vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; dependen del tamaño de las integraciones numéricas y de la máquina, pero el repositorio ocupa 0,0 GB y los scripts son de complejidad moderada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada otros repositorios de Hugging Face comparables de la misma categoría (cosmología de Einstein-Cartan con auditorías simbólicas). Las alternativas conceptuales del ámbito (por ejemplo, códigos de cosmología numérica como CLASS o CAMB) no se han documentado en esta ficha por falta de datos en la fuente.
+No disponible. No se han identificado en la información proporcionada otros repositorios de Hugging Face comparables de modelos cosmológicos con Einstein-Cartan y validación frente a SPARC, Pantheon+ y Planck 2018. Las alternativas habituales en cosmología (por ejemplo, suites como CLASS o CAMB) son códigos de Boltzmann, no repositorios de modelos teóricos alternativos, y no se dispone de datos para una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, no razona, no responde a prompts ni puede desplegarse como servicio de inferencia.
-- Cero descargas y un único like en el momento de la consulta: no hay evidencia de validación por parte de la comunidad.
-- El repositorio tiene 0,0 GB y no incluye pesos ni artefactos binarios; solo scripts y documentación.
-- Las afirmaciones físicas del manuscrito (alternativa a materia oscura, energía oscura y teoría de cuerdas) no están contrastadas de forma independiente en la información disponible.
-- Los valores de calibración (a_c, z, v_núcleo) proceden del propio autor y no se han verificado con observaciones externas en la fuente consultada.
-- La licencia MIT cubre solo los scripts `.py`; el manuscrito `.tex` y el gráfico `.png` están bajo CC-BY-4.0, lo que exige atribución en reutilizaciones.
-- Los enlaces DOI del README aparecen como marcadores genéricos (`https://doi.org`, `https://zenodo.org`, `https://shields.io`, `https://opensource.org`, `https://python.org`) y no como URL resueltas, lo que impide verificar la publicación en Zenodo.
-- No hay información sobre revisión por pares del manuscrito.
-- Uso comercial: permitido por MIT para el código, pero sin garantías de corrección científica; no debe presentarse como software validado para producción.
+- No es un modelo de lenguaje ni de aprendizaje automático: no genera texto, código ni respuestas conversacionales; cualquier uso en ese sentido es un error de categoría.
+- Cero descargas y solo 2 likes en el momento de la consulta: no hay evidencia de adopción ni de revisión independiente por la comunidad.
+- El repositorio no incluye pesos ni artefactos de modelo; solo PDF, scripts .py y PNG. El tamaño es de 0,0 GB.
+- No se han publicado valores numéricos de los benchmarks cosmológicos en la información disponible; las afirmaciones de ajuste frente a SPARC, Pantheon+ y Planck 2018 no pueden verificarse con los datos proporcionados.
+- El modelo propone prescindir de materia oscura fría y energía oscura, lo que lo sitúa en una posición heterodoxa respecto al modelo estándar ΛCDM; requiere escrutinio independiente antes de cualquier uso en investigación publicada.
+- La licencia es dual (MIT para código, CC-BY-4.0 para documentación y gráficas); el uso comercial del código está permitido, pero la documentación exige atribución. Verificar los términos exactos antes de redistribuir.
+- Idioma de la documentación: castellano; puede limitar su difusión en comunidades internacionales.
+- Riesgo de sobreajuste teórico: los parámetros (ρ₀, s₀, H0,iso, a₀, τ, γ) están fijados y la validación se realiza contra conjuntos de datos concretos; no se documenta un análisis de sensibilidad o de incertidumbre en la información disponible.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/PabloCT-code/VCSD-I
-- DOI declarado en la model card: 10.5281/zenodo.23438356 (no verificable; el README enlaza a `https://doi.org` como marcador genérico)
-- Zenodo (referencia genérica en el README, sin URL resuelta): https://zenodo.org
-- Licencia MIT: https://opensource.org
-- Python: https://python.org
+- DOI principal (Zenodo): 10.5281/zenodo.23438356
+- Citación: Cañete Trinado, P. (2026). *Especificación Técnica y Simulación Numérica del Modelo de Isla Cósmica (VCSD-I)* (v2.1.0). Zenodo.

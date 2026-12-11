@@ -5,7 +5,7 @@
   "author": "youdotcom",
   "url": "https://huggingface.co/youdotcom/reflex-search",
   "created_at": "2026-11-20T20:00:28.000Z",
-  "updated_at": "2026-12-10T06:04:13.000Z",
+  "updated_at": "2026-12-10T22:56:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 228,
+  "downloads_30d": 336,
   "trending_score": 0,
   "parameters": 271002648,
   "parameters_human": "271.0M",

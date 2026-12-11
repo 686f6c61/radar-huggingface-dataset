@@ -2,87 +2,88 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Multilingual-Fix-LayerFit-MLX-3bit es una exportación cuantizada del modelo Qwen4-35B-A3B de Qwen, publicada por el usuario netprojects. Se trata de un derivado que combina tres intervenciones: la fusión de un adaptador LoRA de corrección multilingüe (rank 37, obra de LPFchan) en la cabeza de salida en BF16, una asignación mixta de cuantización por capas denominada LayerFit (2/3/4 bits) sobre el tronco del modelo, y una tabla n-gram cuantizada a 4 bits afín con grupo de 32. Los pesos de visión y de MTP (multi-token prediction) se conservan en BF16.
+Qwen4 35B A3B Multilingual Fix LayerFit MLX 3-bit es una derivacion cuantizada del modelo Qwen4 35B A3B de Alibaba Qwen, publicada por el usuario netprojects. Se trata de una exportacion en formato MLX (Apple Silicon) que combina tres transformaciones: la fusion de un adaptador LoRA de correccion multilingue (rank 37, autoria de LPFchan) en la cabeza de salida en BF16, una asignacion mixta de cuantizacion 2/3/4 bits sobre el tronco del modelo mediante la tecnica LayerFit, y la conservacion en BF16 de los pesos de vision y de MTP (multi-token prediction).
 
-El modelo base es un Mixture of Experts con 35B de parámetros totales y 3B activos por token, orientado a generación de texto, razonamiento y capacidades multilingües. Esta exportación concreta está pensada para ejecutarse en el ecosistema MLX de Apple (Apple Silicon), no en GPUs convencionales, lo que la hace relevante para desarrolladores que quieran desplegar un MoE de gran tamaño en hardware de Apple con requisitos de memoria reducidos.
+El modelo base es un MoE de 35B parametros con aproximadamente 3B activos por token, segun la nomenclatura A3B. Los safetensors del repositorio suman 56.823.261.843 parametros reales (incluyendo pesos no cuantizados como vision y MTP), y el repositorio ocupa 31,6 GB. La licencia es Apache 2.0.
 
-Es importante señalar que el autor advierte explícitamente de que esta exportación solo ha superado comprobaciones estructurales (paridad de bytes en la cabeza adaptada y en los tensores MTP), pero no se ha probado la calidad en tiempo de ejecución ni la calidad multilingüe sobre este derivado exacto. El recuento real de parámetros en safetensors (56.823.261.843) difiere del nominal del nombre (35B), lo que probablemente refleja la inclusión de pesos adicionales (visión, MTP, tabla n-gram) en el checkpoint.
+Su relevancia es practica: permite ejecutar un MoE de gran tamano en hardware Apple Silicon con un peso en disco reducido, incorporando una correccion multilingue pensada para preservar literales (nombres propios, URLs) en idiomas distintos del ingles. No obstante, el propio autor advierte que la calidad en tiempo de ejecucion y multilingue no se ha probado sobre esta derivacion concreta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (qwen4_moe) con pesos de visión y MTP; tronco cuantizado con asignación LayerFit mixta 2/3/4 bits |
-| Parametros totales | 56.823.261.843 (según safetensors); el nombre comercial indica 35B |
-| Parametros activos | 3B (según el nombre A3B del modelo base) |
+| Arquitectura | MoE transformer (qwen4_moe), pesos en formato MLX |
+| Parametros totales | 56.823.261.843 (safetensors reales) |
+| Parametros activos | aproximadamente 3B (denominacion A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | LayerFit mixta 2/3/4 bits en el tronco; tabla n-gram 4-bit affine (grupo 32); visión y MTP en BF16; cabeza de salida en BF16 |
-| Idiomas soportados | no disponible (el adaptador fusionado se denomina "Multilingual Fix") |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería mlx) |
+| Tipos de cuantizacion | mixta 2/3/4 bits en el tronco (LayerFit); tabla n-gram en 4 bits affine (grupo 32); vision y MTP en BF16; cabeza de salida en BF16 |
+| Idiomas soportados | no disponible (el adaptador se orienta a correccion multilingue; el ejemplo de la model card es griego) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX), repositorio de 31,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con arquitectura Mixture of Experts: 35B de parámetros totales con 3B activos por token, lo que reduce el coste computacional por paso de decodificación manteniendo una capacidad de representación elevada. El checkpoint incorpora además pesos de visión y de MTP (multi-token prediction), lo que sugiere capacidades multimodales y decodificación especulativa en el modelo original.
+El modelo base Qwen4 35B A3B es un transformer con mezcla de expertos (MoE) de 35B parametros totales y unos 3B activos por token. Sobre esa base, esta derivacion aplica una asignacion de precision no uniforme por capas (LayerFit) que combina 2, 3 y 4 bits en el tronco, mantiene la tabla n-gram en 4 bits affine con grupo 32, y conserva en BF16 los pesos de vision y de MTP. La cabeza de salida incorpora la fusion del adaptador LoRA Multilingual Fix (rank 37) de LPFchan, verificada con paridad byte a byte.
 
-Sobre esta base, el derivado aplica tres transformaciones. Primero, fusiona el adaptador LoRA "Multilingual Fix" de rank 37 (autor LPFchan) en la cabeza de salida en BF16, con el objetivo de mejorar el comportamiento multilingüe. Segundo, aplica una asignación de cuantización por capas denominada LayerFit, que asigna precisiones mixtas de 2, 3 y 4 bits al tronco según la sensibilidad de cada capa. Tercero, cuantiza la tabla n-gram a 4 bits afín con grupo de 32. Los pesos de visión y MTP se mantienen en BF16 para preservar su fidelidad.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni sobre si el modelo base empleó RLHF o DPO. El autor indica que la conversión se realizó con la versión 0.8.5 del runtime oMLX compatible con Qwen4, y que la exportación pasó comprobaciones estructurales, incluida la paridad de bytes en la cabeza adaptada y en los tensores MTP.
+Los pesos MTP corresponden a la actualizacion del checkpoint 1207 de Qwen y se conservan en BF16; el autor indica que los tensores retenidos se comprobaron byte a byte teniendo en cuenta cambios de layout del conversor. No se documenta en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO en el modelo base. La conversion se realizo con el runtime oMLX 0.8.5.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: heredadas del modelo base Qwen4-35B-A3B, con 3B de parámetros activos por token.
-- Capacidades multilingües mejoradas: el adaptador fusionado "Multilingual Fix" está diseñado para corregir el comportamiento en idiomas distintos del inglés; el ejemplo de la model card usa una consulta en griego.
-- Procesamiento multimodal: el checkpoint conserva pesos de visión en BF16, lo que apunta a capacidad de entrada de imágenes, aunque no se detalla su alcance.
-- Decodificación especulativa: el modelo incorpora pesos MTP, aunque el helper incluido desactiva explícitamente el MTP especulativo por defecto.
-- Tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento heredados del modelo base Qwen4 35B A3B.
+- Capacidades de vision, ya que los pesos del modulo visual se conservan en BF16.
+- Soporte de MTP (multi-token prediction) en los pesos, aunque el runner incluido desactiva el MTP especulativo.
+- Correccion multilingue orientada a preservar literales exactos (nombres propios y URLs) dentro de texto en otros idiomas, segun el adaptador fusionado.
+- Tabla n-gram con lookup respaldado por SSD (mmap) para acelerar la decodificacion en el helper offline.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: el formato MLX y la cuantización mixta 2/3/4 bits permiten ejecutar un MoE de gran tamaño en equipos con memoria unificada de Apple, aprovechando la asignación LayerFit para reducir el consumo de memoria del tronco.
-- Asistentes multilingües: la fusión del adaptador "Multilingual Fix" hace que este derivado sea adecuado para aplicaciones de atención al usuario en varios idiomas, como demuestra el ejemplo en griego de la model card.
-- Prototipado de investigación sobre cuantización: LayerFit constituye un caso de estudio práctico de asignación de precisión por capas en un MoE, útil para investigadores que evalúen el equilibrio entre memoria y calidad.
-- Experimentación con decodificación especulativa: aunque el helper la desactiva por defecto, los pesos MTP en BF16 permiten a desarrolladores probar configuraciones de decodificación especulativa en el runtime oMLX.
-- Tareas de visión experimental: los pesos de visión conservados en BF16 permiten explorar entradas multimodales, siempre con la advertencia de que la calidad no ha sido validada en este derivado.
-- Evaluación comparativa de derivados comunitarios: sirve como referencia para medir el impacto de la fusión de LoRA y la cuantización LayerFit frente al modelo base original.
+- Ejecucion local en Apple Silicon: el formato MLX y la cuantizacion mixta 2/3/4 bits permiten cargar el modelo en equipos con memoria unificada, usando el runner `run_qwen4.py` incluido.
+- Traduccion y redaccion multilingue con preservacion de literales: el adaptador Multilingual Fix esta disenado para mantener intactos nombres propios y URLs al generar texto en idiomas como el griego, util en localizacion de contenidos.
+- Procesamiento de documentos con componente visual: al conservarse los pesos de vision en BF16, puede emplearse en tareas de descripcion de imagenes o extraccion de informacion de capturas y PDF renderizados.
+- Prototipado de asistentes conversacionales offline: el modelo puede ejecutarse sin conexion con el procesador empaquetado, adecuado para entornos con requisitos de privacidad.
+- Experimentacion con tecnicas de cuantizacion: sirve como referencia para evaluar el impacto de LayerFit y de la cuantizacion de la tabla n-gram en la calidad de salida.
+- Evaluacion de adaptadores LoRA fusionados: util para investigadores que quieran comparar el efecto del adaptador de correccion multilingue frente al modelo base sin adaptador.
+- Generacion de codigo y matematicas: capacidades heredadas del modelo base, aunque no verificadas en esta derivacion concreta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que la calidad en tiempo de ejecución y la calidad multilingüe no se han probado sobre este derivado exacto, y remite a `UPSTREAM-ADAPTER.md` para la evaluación del autor del adaptador original.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que la calidad en tiempo de ejecucion y multilingue no se ha probado sobre esta derivacion exacta, y que la aceptacion de borradores MTP, la paridad de salida y la aceleracion no se han verificado en estas builds.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el repositorio ocupa 31,6 GB; se requiere al menos esa cantidad de memoria unificada para cargar el checkpoint completo.
-- Hardware objetivo: Apple Silicon con MLX; el helper requiere el runtime oMLX compatible con Qwen4 (versión 0.8.5 usada en la conversión).
-- GPU convencionales: no es el objetivo de esta exportación; el formato MLX no está pensado para CUDA.
-- Opciones de despliegue: MLX y el helper `run_qwen4.py` incluido, que reutiliza el runner y el procesador fijado de la build estándar de NetProjects Qwen4. El helper selecciona explícitamente `mmap` para la tabla n-gram y desactiva el MTP especulativo; los clientes MLX genéricos pueden no aplicar esas opciones.
+- VRAM o memoria unificada estimada: el repositorio pesa 31,6 GB, por lo que se necesita al menos esa cantidad de memoria para cargar los pesos, mas overhead de runtime y cache KV.
+- Hardware objetivo: equipos Apple Silicon con memoria unificada suficiente (por ejemplo, configuraciones de 48 GB o 64 GB en adelante); no esta pensado para GPUs CUDA.
+- GPU consumer: no aplica en su formato nativo MLX; para GPUs NVIDIA habria que recurrir a otras exportaciones del mismo autor (existe una build GGUF referenciada en la model card).
+- Despliegue: runtime oMLX compatible con Qwen4 (conversion con 0.8.5) y el helper `run_qwen4.py`; clientes MLX genericos pueden no aplicar los ajustes de mmap y desactivacion de MTP especulativo.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | safetensors (BF16) | apache-2.0 | Modelo original de Qwen; mayor fidelidad, mayor requisito de memoria |
-| Qwen4-35B-A3B-Multilingual-Fix-LoRA (LPFchan) | adaptador LoRA rank 37 | no disponible | LoRA | no disponible | Adaptador multilingüe sin fusionar; requiere el modelo base |
-| Este derivado (LayerFit MLX 3-bit) | 56,8B en safetensors | no disponible | safetensors MLX cuantizado | apache-2.0 | Cuantización mixta 2/3/4 bits, adaptador fusionado, orientado a Apple Silicon |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+| Qwen4 35B A3B Multilingual Fix LayerFit MLX 3-bit (este) | 56,8B reales, ~3B activos | no disponible | MLX safetensors | Apache 2.0 | Cuantizacion mixta 2/3/4 bits, adaptador multilingue fusionado |
+| Qwen4 35B A3B (base) | 35B, ~3B activos | no disponible | safetensors | Apache 2.0 | Referencia sin cuantizar ni adaptador |
+| Qwen4 35B A3B Multilingual Fix GGUF (netprojects) | 35B, ~3B activos | no disponible | GGUF | Apache 2.0 | Misma correccion multilingue, orientada a llama.cpp y GPUs |
 
 ## Limitaciones y advertencias
 
-- Calidad no validada: el autor advierte de que la calidad en tiempo de ejecución y multilingüe no se ha probado sobre este derivado exacto; solo se han verificado comprobaciones estructurales.
-- Dependencia de runtime: requiere el runtime oMLX compatible con Qwen4 y el procesador incluido; los clientes MLX genéricos pueden no aplicar la configuración de `mmap` ni la desactivación del MTP especulativo.
-- Cuantización agresiva: la asignación mixta de 2 bits en algunas capas puede degradar la calidad frente al modelo base en BF16; no hay datos publicados que cuantifiquen esa pérdida.
-- Plataforma restringida: el formato MLX limita su uso a Apple Silicon; no es directamente desplegable en CUDA ni en servidores x86 convencionales.
-- Idiomas: aunque el adaptador se denomine "Multilingual Fix", no se documenta la lista de idiomas soportados ni la cobertura real.
-- Sesgos y alucinación: no se documentan sesgos conocidos ni tasas de alucinación para este derivado; se heredan los riesgos del modelo base, no evaluados aquí.
-- Licencia: apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del adaptador original antes de producción.
-- Recuento de parámetros: la discrepancia entre el nombre (35B) y el recuento real en safetensors (56,8B) debe tenerse en cuenta al planificar memoria y despliegue.
+- La calidad en tiempo de ejecucion y multilingue no ha sido validada por el autor sobre esta derivacion concreta; solo se verificaron comprobaciones estructurales y paridad byte a byte.
+- La cuantizacion mixta 2/3/4 bits puede degradar la calidad respecto al modelo en BF16, especialmente en tareas sensibles a precision.
+- El MTP especulativo esta desactivado en el runner incluido; no se ha verificado la aceleracion ni la paridad de salida con MTP activo.
+- Clientes MLX genericos pueden no aplicar los ajustes de mmap para la tabla n-gram ni la desactivacion de MTP, lo que puede provocar comportamientos distintos.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan evaluaciones especificas de fidelidad.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Limitaciones de contexto e idiomas: no documentadas; el ejemplo de la model card es en griego, pero no se especifica cobertura idiomatica.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y del adaptador upstream.
+- Solo 90 descargas y 0 likes en el momento de la consulta; ecosistema de validacion muy limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/netprojects/Qwen4-35B-A3B-Multilingual-Fix-LayerFit-MLX-3bit
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/e45bb9529f2e6c3f4c2c91984926a3e1619f296d
-- Adaptador LoRA multilingüe original: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA/tree/b34eb577a3a488f593a992c8f7a2f82cbf940a67
+- Commit de actualizacion del checkpoint 1207: https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/e45bb9529f2e6c3f4c2c91984926a3e1619f296d
+- Adaptador LoRA Multilingual Fix (LPFchan): https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA/tree/b34eb577a3a488f593a992c8f7a2f82cbf940a67
+- Guia de ejecucion local (build GGUF del mismo autor): https://huggingface.co/netprojects/Qwen4-35B-A3B-Multilingual-Fix-GGUF/blob/main/RUN-QWEN4-LOCALLY.md

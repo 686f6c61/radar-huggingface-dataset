@@ -2,86 +2,89 @@
 
 ## Resumen
 
-cellgemma-e4b-i1-GGUF es una recuantización en formato GGUF del modelo base google/cellgemma-e4b, publicada por el usuario mradermacher. El repositorio no contiene un modelo original, sino una conversión de los pesos de Google a cuantizaciones de baja precisión (Q2 a Q6, además de variantes IQ) pensadas para inferencia local con llama.cpp y derivados. La nomenclatura "e4b" sugiere una variante de la familia Gemma con aproximadamente 4.000 millones de parámetros efectivos, aunque la model card no aporta detalles arquitectónicos.
+CellGemma E4B es un modelo de Google especializado en biología computacional y transcriptómica de célula única, publicado originalmente como `google/cellgemma-e4b`. La ficha que nos ocupa es la cuantización GGUF realizada por mradermacher bajo la etiqueta `cellgemma-e4b-i1-GGUF`, que emplea cuantización con matriz de importancia (imatrix) para preservar la calidad en tamaños reducidos. El modelo base cuenta con 7.730.531.626 parámetros (aproximadamente 7,7 mil millones) según los pesos en safetensors.
 
-El interés de esta ficha es limitado y debe interpretarse con cautela: se trata de un artefacto de cuantización derivado, con cero descargas y cero likes en el momento de la consulta, creado y actualizado en diciembre de 2026. No se dispone de información sobre licencia, idiomas, contexto ni datos de entrenamiento en la información proporcionada, por lo que muchas especificaciones quedan como "no disponible".
+El modelo está orientado a tareas de predicción de perturbaciones génicas, modelado de expresión génica y análisis de datos de célula única, según las etiquetas declaradas (single-cell, transcriptomics, perturbation-prediction, gene-expression). La etiqueta `gemma4` sugiere que se apoya en la familia Gemma 4 de Google, aunque la model card no detalla la arquitectura interna ni el contexto de entrenamiento.
 
-La relevancia práctica radica en que permite ejecutar el modelo base de Google en hardware de consumo mediante GGUF, pero al no existir model card propia, benchmarks ni documentación de licencia, cualquier uso en producción exige consultar directamente el repositorio original google/cellgemma-e4b.
+La relevancia de esta ficha radica en que ofrece versiones cuantizadas del modelo base en formato GGUF, lo que permite ejecutarlo en hardware de consumo mediante llama.cpp y herramientas compatibles, algo imposible con el modelo original en precisión completa dado el tamaño del repositorio (116 GB). La licencia Apache 2.0 facilita su uso comercial y de investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base google/cellgemma-e4b; presumiblemente transformer de la familia Gemma, sin confirmar) |
-| Parametros totales | 2.192.734 (dato reportado en safetensors; inconsistente con la denominación "e4b", ver limitaciones) |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
+| Arquitectura | no disponible (etiqueta `gemma4`; familia Gemma de Google) |
+| Parametros totales | 7.730.531.626 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, small-IQ4_NL |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones con imatrix/weighted) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-IQ3_XXS, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-IQ4_NL, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (con imatrix) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base en la documentación proporcionada. La model card únicamente indica que se trata de cuantizaciones "weighted/imatrix" del modelo google/cellgemma-e4b, generadas con un pipeline de conversión (convert_type: hf) y quantize_version 2, con tensores de salida cuantizados (output_tensor_quantised: 1). No se documentan datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación como RLHF o DPO.
+La model card de esta ficha no proporciona detalles sobre la arquitectura interna del modelo base. La etiqueta `gemma4` indica que deriva de la familia Gemma 4 de Google, pero no se especifica si se trata de un transformer denso, un modelo híbrido o una variante con atención lineal. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
 
-La innovación técnica reseñable de este repositorio es el uso de matrices de importancia (imatrix) para guiar la cuantización de las variantes IQ, lo que en la práctica de llama.cpp suele mejorar la calidad de los cuantizados de baja precisión (Q2, IQ2, IQ3) frente a cuantizaciones uniformes. No obstante, no se aportan métricas que confirmen la pérdida de calidad respecto al modelo original.
+Lo que sí se documenta es el proceso de cuantización: mradermacher ha generado cuantizaciones GGUF con matriz de importancia (imatrix) a partir de `google/cellgemma-e4b`, empleando la herramienta de cuantización de llama.cpp. El repositorio incluye también el propio fichero imatrix (`cellgemma-e4b.imatrix.gguf`, 0,1 GB) para que otros usuarios puedan generar sus propias cuantizaciones. Se indica que las cuantizaciones estáticas están disponibles en un repositorio separado (`mradermacher/cellgemma-e4b-GGUF`).
 
 ## Capacidades
 
-- Generación de texto: capacidad esperable por herencia del modelo base, sin confirmar en la documentación.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Inferencia local: capacidad efectiva del repositorio, al ofrecer cuantizaciones GGUF ejecutables con llama.cpp y compatibles con Ollama, LM Studio y otros runners basados en GGUF.
+- Análisis de datos de célula única (single-cell): el modelo está etiquetado para transcriptómica y expresión génica.
+- Predicción de perturbaciones génicas: capacidad declarada mediante la etiqueta `perturbation-prediction`.
+- Modelado de expresión génica: orientado a tareas de biología computacional.
+- Generación de texto en inglés: el modelo declara únicamente el idioma `en`.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- Inferencia local en hardware de consumo: las variantes Q4_K_M e IQ4_XS permiten ejecutar el modelo en GPUs con 8-12 GB de VRAM o en CPU con RAM suficiente, usando llama.cpp u Ollama, sin depender de servicios en la nube.
-- Prototipado rápido sin GPU dedicada: las cuantizaciones Q2_K e IQ2 permiten probar el comportamiento del modelo en portátiles, aceptando la pérdida de calidad asociada a 2-3 bits por peso.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece más de 20 variantes, lo que facilita medir el compromiso entre tamaño, velocidad y calidad para un caso concreto antes de fijar una versión.
-- Despliegue en entornos con restricciones de memoria: en dispositivos edge o contenedores con límites estrictos de RAM, las variantes IQ3 e IQ4 reducen la huella manteniendo un formato estándar GGUF.
-- Integración en pipelines de llama.cpp: al ser GGUF compatible, puede cargarse con la API de llama.cpp o servidores compatibles (llama-server) para tareas de generación de texto por lotes.
-- Reproducción de experimentos: útil para investigadores que quieran comparar el modelo base de Google con sus versiones cuantizadas bajo el mismo prompt y parámetros de muestreo.
+- Predicción de efectos de perturbaciones génicas: el modelo puede emplearse para estimar cómo cambia el perfil de expresión de una célula ante una perturbación (por ejemplo, un knockout o un fármaco), gracias a su especialización declarada en `perturbation-prediction`.
+- Análisis exploratorio de datos de scRNA-seq: dado su etiquetado en transcriptómica de célula única, puede asistir en la interpretación de matrices de expresión génica y en la identificación de patrones.
+- Investigación en biología computacional: como modelo base afinado para tareas biológicas, sirve para experimentos de modelado de expresión génica en entornos de investigación.
+- Despliegue en hardware de consumo: las cuantizaciones i1-Q4_K_M (5,6 GB) e i1-Q5_K_M (6,0 GB) permiten ejecutar el modelo en GPUs de consumo con 8-12 GB de VRAM, facilitando prototipado local sin infraestructura de datacenter.
+- Generación de hipótesis en pipelines de descubrimiento: integrable en flujos de trabajo que requieran generar texto técnico en inglés sobre resultados de expresión génica.
+- Reproducibilidad y experimentación con cuantizaciones: el fichero imatrix incluido permite a otros investigadores generar sus propias cuantizaciones y comparar calidades, útil para estudios de robustez de cuantización en modelos biológicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión, ya que el número de parámetros reportado (2.192.734) es inconsistente con la denominación "e4b". Si se asume un modelo de ~4B parámetros, una cuantización Q4_K_M ocuparía aproximadamente 2,5-3 GB, Q6_K unos 3,5 GB e IQ2 en torno a 1,5 GB; estas cifras son estimaciones y no datos confirmados.
-- GPU recomendadas: no disponible en la documentación. Por tamaño, cabría esperar ejecución en RTX 3060 12 GB, RTX 4060 Ti 16 GB o superiores si el modelo es de ~4B; sin confirmar.
-- GPU de consumo: probablemente sí para cuantizaciones Q4 e inferiores si el modelo es de ~4B, pero no confirmado.
-- Opciones de despliegue: llama.cpp, llama-server, Ollama, LM Studio y cualquier runtime compatible con GGUF.
+- VRAM estimada para inferencia (según tamaño del fichero GGUF): desde ~3,6 GB (i1-IQ1_S) hasta ~6,5 GB (i1-Q6_K), más overhead de contexto y KV cache.
+- Cuantización recomendada por el autor: i1-Q4_K_M (5,6 GB, "fast, recommended") e i1-Q4_K_S (5,5 GB, "optimal size/speed/quality").
+- GPU recomendadas: no especificadas por el autor. Por tamaño, las cuantizaciones Q4 caben en GPUs de consumo con 8 GB o más (RTX 3060 Ti, RTX 4060 Ti, RTX 3070, RTX 4070); las Q6 requieren 8-10 GB.
+- Cabe en GPU de consumo: sí, en la mayoría de cuantizaciones Q4 y Q5 con 8-12 GB de VRAM.
+- Opciones de despliegue: llama.cpp y herramientas compatibles con GGUF (Ollama, LM Studio, llama-cpp-python); el modelo base es de transformers, pero esta ficha es exclusivamente GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
+No se dispone de información sobre modelos comparables de la misma categoría (biología computacional / célula única) en la información proporcionada. Se indica "no disponible".
+
 | Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| cellgemma-e4b-i1-GGUF (este) | 2.192.734 reportados (inconsistente) | no disponible | no disponible | GGUF | Hugging Face, 0 descargas |
-| google/cellgemma-e4b (base) | no disponible | no disponible | no disponible | safetensors (presumible) | Hugging Face |
-| Otras cuantizaciones GGUF de la familia Gemma | ~2B-4B según variante | variable | heredada de Gemma | GGUF | Hugging Face |
-
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas.
+| cellgemma-e4b-i1-GGUF (esta ficha) | 7,73 B | no disponible | Apache 2.0 | GGUF | Hugging Face |
+| google/cellgemma-e4b (base) | 7,73 B | no disponible | Apache 2.0 | safetensors | Hugging Face |
+| mradermacher/cellgemma-e4b-GGUF (estáticas) | 7,73 B | no disponible | Apache 2.0 | GGUF | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Inconsistencia de parámetros: el dato de safetensors (2.192.734) no cuadra con la denominación "e4b"; podría tratarse de un error de metadatos o de un modelo mucho menor de lo que sugiere el nombre. Verificar antes de dimensionar hardware.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido. La licencia del modelo base de Google (Gemma) impone condiciones específicas que deben consultarse en google/cellgemma-e4b.
-- Sin model card propia: el repositorio solo documenta el proceso de cuantización, no las capacidades, limitaciones ni sesgos del modelo base.
-- Cero tracción: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validación por la comunidad.
-- Riesgo de alucinación: desconocido, pero inherente a los modelos de lenguaje; no hay evaluaciones publicadas.
-- Pérdida por cuantización: las variantes Q2 e IQ1/IQ2 pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso serio.
-- Idiomas y contexto sin confirmar: no se puede garantizar soporte multilingüe ni una ventana de contexto concreta.
-- Fecha de creación futura (diciembre de 2026): tratar los metadatos con escepticismo y verificar la integridad del repositorio.
+- Sesgos conocidos: no documentados en la información disponible; al ser un modelo entrenado predominantemente en inglés y datos biológicos, puede presentar sesgos en otros dominios.
+- Riesgo de alucinación: no cuantificado; como modelo generativo, puede producir afirmaciones biológicas plausibles pero incorrectas, especialmente en cuantizaciones de baja precisión (IQ1, IQ2, Q2_K).
+- Limitaciones de contexto e idioma: el modelo declara únicamente inglés (`en`); no se especifica la longitud de contexto, lo que impide planificar tareas de contexto largo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar el enlace de licencia de Google (`https://ai.google.dev/gemma/apache_2`) por posibles términos adicionales de la familia Gemma.
+- Caveat para producción: las cuantizaciones de muy baja precisión (i1-IQ1_S, i1-IQ1_M, i1-IQ2_*) están marcadas por el autor como "for the desperate" o "mostly desperate", con degradación de calidad esperada; para producción se recomienda Q4_K_M o superior.
+- El repositorio ocupa 116 GB, por lo que la descarga completa de todas las cuantizaciones es costosa; conviene descargar solo el fichero GGUF necesario.
+- No se documentan métricas de calidad de las cuantizaciones ni comparaciones con el modelo base en precisión completa.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/cellgemma-e4b-i1-GGUF
+- Repositorio Hugging Face de esta ficha: https://huggingface.co/mradermacher/cellgemma-e4b-i1-GGUF
 - Modelo base: https://huggingface.co/google/cellgemma-e4b
-- Perfil del autor: https://huggingface.co/mradermacher
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/cellgemma-e4b-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#cellgemma-e4b-i1-GGUF
+- Licencia Gemma Apache 2.0: https://ai.google.dev/gemma/apache_2
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests

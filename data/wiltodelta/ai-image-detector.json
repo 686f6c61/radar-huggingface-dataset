@@ -1,0 +1,114 @@
+{
+  "schema": 2,
+  "id": "wiltodelta/ai-image-detector",
+  "slug": "wiltodelta-ai-image-detector",
+  "author": "wiltodelta",
+  "url": "https://huggingface.co/wiltodelta/ai-image-detector",
+  "created_at": "2026-12-11T19:35:48.000Z",
+  "updated_at": "2026-12-11T19:35:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "raiw-source-classify",
+    "image-classification",
+    "ai-detector",
+    "ai-image-detection",
+    "ai-generated-image-detection",
+    "synthetic-image-detection",
+    "deepfake-detection",
+    "image-forensics",
+    "source-attribution",
+    "open-set-classification",
+    "ai-generated-content",
+    "provider-attribution",
+    "onnx",
+    "cpu",
+    "openai",
+    "gpt-image",
+    "dall-e",
+    "google",
+    "imagen",
+    "flux",
+    "midjourney",
+    "stable-diffusion",
+    "ideogram",
+    "firefly",
+    "seedream",
+    "grok",
+    "custom_code",
+    "base_model:OwensLab/commfor-model-384",
+    "base_model:finetune:OwensLab/commfor-model-384",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 65272724,
+  "storage_human": "65 MB",
+  "context_length": null,
+  "base_model": "OwensLab/commfor-model-384",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "AI Image Detection",
+      "dataset": "Open 578-Image Multi-Regime AI Detector Benchmark (200 non-AI traps + 378 AI)",
+      "metric": "Non-AI False Positive Rate (200 traps)",
+      "value": 0
+    },
+    {
+      "task": "AI Image Detection",
+      "dataset": "Open 578-Image Multi-Regime AI Detector Benchmark (200 non-AI traps + 378 AI)",
+      "metric": "Precision",
+      "value": 100
+    },
+    {
+      "task": "AI Image Detection",
+      "dataset": "Open 578-Image Multi-Regime AI Detector Benchmark (200 non-AI traps + 378 AI)",
+      "metric": "Overall AI Recall (378)",
+      "value": 86.2
+    },
+    {
+      "task": "AI Image Detection",
+      "dataset": "Open 578-Image Multi-Regime AI Detector Benchmark (200 non-AI traps + 378 AI)",
+      "metric": "Native AI Recall (125)",
+      "value": 95.2
+    },
+    {
+      "task": "AI Image Detection",
+      "dataset": "Open 578-Image Multi-Regime AI Detector Benchmark (200 non-AI traps + 378 AI)",
+      "metric": "Transcoded Arena AI Recall (253)",
+      "value": 81.8
+    },
+    {
+      "task": "Open-Set AI Image Detection (Sealed Test)",
+      "dataset": "Sealed Locked Test (4,421 parents)",
+      "metric": "ROC-AUC (Native)",
+      "value": 0.9996
+    },
+    {
+      "task": "Open-Set AI Image Detection (Sealed Test)",
+      "dataset": "Sealed Locked Test (4,421 parents)",
+      "metric": "Native Synthetic Recall",
+      "value": 97.25
+    }
+  ],
+  "sources": []
+}

@@ -2,94 +2,99 @@
 
 ## Resumen
 
-Gleam-30B-Heretic-v2-pruned-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo base Gleam-30B-Heretic-v2-pruned, publicado por el usuario meepen en Hugging Face. El modelo subyacente cuenta con 27.854.794.240 parametros (aproximadamente 27,85 mil millones), lo que lo situa en la categoria de modelos de talla media-grande orientados a uso conversacional. La model card del repositorio es extremadamente escueta y no aporta informacion sobre arquitectura, datos de entrenamiento ni licencia.
+Gleam-30B-Heretic-v2-pruned-i1-GGUF es una colección de cuantizaciones GGUF del modelo meepen/Gleam-30B-Heretic-v2-pruned, publicada por mradermacher, un cuantizador de referencia en la comunidad de Hugging Face. El modelo base es una variante "abliterated" o "decensored" del modelo Gleam-30B, es decir, una versión a la que se le han eliminado los mecanismos de rechazo (refusal) mediante técnicas de abliteration, lo que la hace adecuada para aplicaciones donde se requiere una respuesta sin filtros editoriales.
 
-El interes de esta publicacion reside en el formato: se distribuyen cuantizaciones GGUF con tecnicas de imatrix (importance matrix) y pesos ponderados, lo que permite ejecutar un modelo de casi 28 mil millones de parametros en hardware de consumo mediante llama.cpp y derivados. El nombre "Heretic" y el sufijo "pruned" sugieren un proceso de ajuste o recorte respecto a un modelo original, pero el autor no documenta dicho proceso.
+El modelo cuenta con 27.854.794.240 parámetros (aproximadamente 27,9 mil millones) según los pesos en safetensors, y se distribuye bajo licencia Apache 2.0. Esta versión concreta ofrece cuantizaciones con imatrix (importancia matrix) en formatos i1, que mejoran la calidad respecto a las cuantizaciones estáticas tradicionales, con opciones desde IQ1_S (6,6 GB) hasta Q6_K (23,0 GB).
 
-La relevancia es practica: para desarrolladores que quieran desplegar un modelo conversacional de ~28B en local con cuantizaciones agresivas (desde Q2_K hasta Q6_K), este repositorio ofrece 24 variantes de cuantizacion en un unico paquete de 23,5 GB. La ausencia de documentacion tecnica, licencia explicita y benchmarks limita seriamente su uso en produccion sin una evaluacion previa por parte del integrador.
+La relevancia de esta ficha radica en que permite desplegar un modelo de ~28B en hardware de consumo mediante cuantizaciones agresivas, manteniendo un equilibrio razonable entre tamaño y calidad. La model card menciona que se trata de un modelo de visión (vision model), con archivos mmproj disponibles en el repositorio estático, y que soporta múltiples idiomas (inglés, francés, italiano, japonés, coreano y ruso).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 27.854.794.240 (~27,85 mil millones) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Transformer (no se especifica variante concreta; el modelo base se etiqueta como "muse-glimmer" y "gleam") |
+| Parámetros totales | 27.854.794.240 (~27,9B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_XS, IQ4_NL (small-IQ4_NL), Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Tipos de cuantización | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K; también disponible imatrix para crear cuantizaciones propias |
+| Idiomas soportados | en, fr, it, ja, ko, ru (según la model card) |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
-| Tamano del repositorio | 23,5 GB |
-| Metodo de cuantizacion | imatrix / weighted quants |
-| Compatibilidad | endpoints_compatible, conversational |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base en la documentacion proporcionada. El nombre "Gleam-30B" sugiere un transformer denso de aproximadamente 30 mil millones de parametros, y el recuento real de safetensors (27,85 mil millones) es coherente con esa denominacion comercial. No obstante, no se confirma si emplea atencion completa, atencion lineal, mezcla de expertos (MoE) u otra variante, ni se detalla la longitud de contexto nativa.
+No se dispone de información detallada sobre la arquitectura interna del modelo base en la información proporcionada. La model card del repositorio de cuantización no incluye detalles sobre el número de capas, dimensiones ocultas, mecanismo de atención ni composición del dataset de entrenamiento. Las etiquetas indican que se trata de un transformer conversacional, con las etiquetas "heretic", "abliteration", "abliterated", "decensored" y "uncensored", lo que sugiere que el modelo base ha sido sometido a un proceso de abliteration para eliminar la alineación de rechazo.
 
-Respecto al entrenamiento, la model card no aporta datos sobre numero de tokens, composicion del dataset, fases de RLHF/DPO ni tecnicas de alineacion. El sufijo "Heretic" podria indicar un ajuste de tipo abliteration o eliminacion de capas de rechazo (practica comun en la comunidad para producir variantes sin censura), y "pruned" sugiere un recorte de capas o cabezas, pero ninguna de estas hipotesis esta confirmada por el autor. La unica innovacion tecnica documentada es el uso de imatrix para las cuantizaciones, que mejora la fidelidad de los pesos cuantizados respecto a la cuantizacion estandar.
+Tampoco se especifican datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. La etiqueta "muse-glimmer" y "gleam" podría hacer referencia a la familia de modelos base, pero no se aportan detalles técnicos adicionales. La model card menciona que es un modelo de visión, con archivos mmproj en el repositorio estático, lo que indica que el modelo base tiene capacidades multimodales, aunque no se detalla la arquitectura del encoder visual.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" indica que el modelo esta orientado a dialogos multi-turno.
-- Cuantizaciones de alta fidelidad: el uso de imatrix permite preservar mejor la calidad en cuantizaciones bajas (Q2, Q3).
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que puede servirse mediante APIs compatibles con el estandar de Hugging Face.
-- Capacidades especificas (codigo, matematicas, vision, tool calling, agentes): no disponibles en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
-- Modo thinking o razonamiento extendido: no disponible.
+- Generación de texto conversacional multi-turno, orientada a diálogo.
+- Capacidades de visión: la model card indica que es un modelo de visión y que los archivos mmproj (proyección multimodal) están en el repositorio estático.
+- Modelo "abliterated" o "decensored": no aplica rechazo (refusal) ante peticiones que un modelo alineado rechazaría, lo que puede ser útil para investigación y aplicaciones creativas sin filtros.
+- Soporte multilingüe para inglés, francés, italiano, japonés, coreano y ruso.
+- Compatibilidad con vLLM (etiqueta "vllm") y con endpoints compatibles (etiqueta "endpoints_compatible").
+- No se menciona soporte explícito de tool calling, function calling ni razonamiento multi-paso en la información disponible.
+- No se menciona un modo de razonamiento (thinking mode) ni etiquetas think.
 
 ## Casos de uso
 
-- Despliegue local de un chatbot conversacional: con cuantizaciones Q4_K_M o Q5_K_M, el modelo puede ejecutarse en una GPU de consumo de 24 GB (RTX 3090/4090) mediante llama.cpp u Ollama, ofreciendo un asistente privado sin dependencia de APIs externas.
-- Prototipado de aplicaciones de dialogo: el tag "endpoints_compatible" permite montar un servidor compatible con la API de Hugging Face y probar integraciones de frontend antes de migrar a un modelo mayor o a un servicio en la nube.
-- Evaluacion comparativa de cuantizaciones: al incluir 24 variantes en un mismo repositorio, es util para medir el impacto de la cuantizacion (de Q2_K a Q6_K) en la calidad de las respuestas sobre una misma tarea.
-- Investigacion sobre modelos "abliterated" o "pruned": si el modelo base efectivamente elimina capas de rechazo, sirve como caso de estudio para analizar el comportamiento de modelos sin alineacion de seguridad en entornos controlados.
-- Fine-tuning ligero sobre GGUF: mediante tecnicas de LoRA sobre cuantizaciones (por ejemplo, con llama.cpp o Unsloth), se puede adaptar el modelo a dominios especificos partiendo de una base ya cuantizada.
-- Generacion de texto en entornos con recursos limitados: las variantes IQ2 e IQ3 permiten ejecutar un modelo de ~28B en GPUs de 8-12 GB, aunque con perdida de calidad que debe validarse por tarea.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un modelo sin mecanismos de rechazo, comparando respuestas con su contraparte alineada para analizar sesgos y patrones de respuesta.
+- Generación creativa sin restricciones editoriales: escritura de ficción, guiones o contenido narrativo donde se requiere explorar temáticas sensibles sin que el modelo se niegue a responder.
+- Despliegue en hardware de consumo: las cuantizaciones i1-Q4_K_M (17,0 GB) o i1-Q4_K_S (16,2 GB) permiten ejecutar un modelo de ~28B en GPUs con 24 GB de VRAM (RTX 3090, RTX 4090) o en configuraciones con memoria unificada, usando llama.cpp u Ollama.
+- Procesamiento multimodal en local: al ser un modelo de visión, puede emplearse para tareas de descripción de imágenes o extracción de información visual, siempre que se utilicen los archivos mmproj del repositorio estático y un runtime compatible (llama.cpp con soporte multimodal).
+- Atención al cliente multilingüe: el soporte de seis idiomas permite construir asistentes conversacionales para mercados francófonos, italianos, japoneses, coreanos o rusos, con la ventaja de ejecución local para preservar la privacidad.
+- Experimentación con cuantizaciones imatrix: el repositorio incluye el archivo imatrix, lo que permite a investigadores generar sus propias cuantizaciones con distintos equilibrios de tamaño y calidad para evaluar el impacto en tareas específicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion y longitud de contexto):
-  - IQ1_S / IQ1_M: ~6-8 GB
-  - Q2_K / IQ2_XXS / IQ2_XS / IQ2_S / IQ2_M: ~8-11 GB
-  - Q3_K_S / Q3_K_M / Q3_K_L / IQ3_XXS / IQ3_XS / IQ3_S / IQ3_M: ~11-14 GB
-  - Q4_0 / Q4_1 / Q4_K_S / Q4_K_M / IQ4_XS / IQ4_NL: ~15-18 GB
-  - Q5_K_S / Q5_K_M: ~18-21 GB
-  - Q6_K: ~22-24 GB
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; RTX 3090 (24 GB) equivalente; A100 40/80 GB o H100 para cuantizaciones altas con contexto largo y mayor throughput.
-- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) para cuantizaciones Q4-Q5; en GPUs de 12-16 GB para Q3; en GPUs de 8 GB solo con cuantizaciones IQ2/IQ3 y contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, vLLM (con soporte GGUF experimental), TGI (soporte GGUF limitado). El tag "endpoints_compatible" sugiere compatibilidad con el endpoint de Hugging Face.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia (según cuantización):
+  - i1-IQ1_S: ~6,6 GB (calidad muy baja, solo para pruebas).
+  - i1-IQ2_M: ~9,9 GB.
+  - i1-IQ3_M: ~12,9 GB.
+  - i1-Q4_K_S: ~16,2 GB (óptimo tamaño/velocidad/calidad según el autor).
+  - i1-Q4_K_M: ~17,0 GB (recomendado por el autor).
+  - i1-Q5_K_M: ~19,9 GB.
+  - i1-Q6_K: ~23,0 GB.
+- GPU recomendadas:
+  - Para cuantizaciones Q4: RTX 3090, RTX 4090, RTX 4080 (16 GB) con Q4_K_S ajustado, o GPUs profesionales como A5000 (24 GB).
+  - Para cuantizaciones Q5/Q6: A100 40 GB, H100, o RTX 4090 con Q6_K (23 GB, al límite).
+  - Para el modelo sin cuantizar (~55 GB en fp16): A100 80 GB, H100 80 GB, o múltiples GPUs.
+- ¿Cabe en GPU de consumo? Sí, las cuantizaciones Q4 caben en GPUs de 24 GB (RTX 3090/4090) y las IQ2/IQ3 en GPUs de 12-16 GB. Las cuantizaciones Q5/Q6 requieren 20-24 GB.
+- Opciones de despliegue: llama.cpp, Ollama (a partir de GGUF), vLLM (etiqueta "vllm", aunque para GGUF se requiere un runtime compatible), y servidores compatibles con endpoints (etiqueta "endpoints_compatible"). Para visión, se necesita un runtime con soporte mmproj (por ejemplo, llama.cpp con `--mmproj`).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Gleam-30B-Heretic-v2-pruned-i1-GGUF | ~27,85 B | no disponible | no disponible | GGUF | Hugging Face |
-| Modelos de ~30B de la familia Llama (p. ej., Llama 3.x 32B) | ~32 B | 128K (segun version) | Llama Community License | safetensors, GGUF | Hugging Face, Ollama |
-| Qwen 2.5 32B | ~32 B | 32K-128K (segun variante) | Apache 2.0 (segun variante) | safetensors, GGUF | Hugging Face, Ollama |
-| Mistral Small 24B | ~24 B | 128K | Apache 2.0 | safetensors, GGUF | Hugging Face, Ollama |
+| Gleam-30B-Heretic-v2-pruned-i1-GGUF (este) | ~27,9B | no disponible | Apache 2.0 | GGUF (i1) | Abliterated, multimodal, cuantizaciones imatrix |
+| mradermacher/Gleam-30B-Heretic-v2-pruned-GGUF | ~27,9B | no disponible | Apache 2.0 | GGUF (estático) | Misma base, cuantizaciones estáticas, incluye mmproj |
+| meepen/Gleam-30B-Heretic-v2-pruned (base) | ~27,9B | no disponible | Apache 2.0 | safetensors | Modelo original sin cuantizar, requiere ~55 GB en fp16 |
+| Modelos abliterated de ~30B (por ejemplo, variantes de Llama-3-30B o Qwen-30B) | ~30B | variable | variable | safetensors/GGUF | No se dispone de datos concretos de comparación en la información proporcionada |
 
-La comparativa se ofrece como referencia de categoria; no se dispone de datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa fiable con estas alternativas.
+No se dispone de datos de rendimiento comparativo (benchmarks) entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia explicita: no se puede determinar si el uso comercial esta permitido; es imprescindible contactar con el autor o consultar el modelo base antes de usarlo en produccion.
-- Documentacion tecnica practicamente inexistente: sin arquitectura, contexto, idiomas ni datos de entrenamiento, la evaluacion rigurosa es imposible sin pruebas propias.
-- Riesgo de alucinacion: no cuantificado; al no haber benchmarks ni evaluaciones publicadas, no se puede estimar la tasa de error.
-- El sufijo "Heretic" sugiere un modelo potencialmente sin capas de rechazo (abliterated), lo que implica riesgo de generar contenido inapropiado o danino sin filtros; requiere moderacion externa en cualquier despliegue publico.
-- El sufijo "pruned" indica un recorte respecto al modelo original, con posible perdida de capacidades no documentada.
-- Idiomas soportados desconocidos: no se garantiza un rendimiento adecuado en castellano.
-- Cuantizaciones muy bajas (IQ1, IQ2) degradan la calidad de forma significativa; no se recomienda su uso en produccion sin validacion por tarea.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion por parte de la comunidad.
-- Fecha de creacion futura (2026-12-08) en los metadatos: inconsistencia que conviene verificar.
+- El modelo es "abliterated" o "decensored": no aplica rechazo ante peticiones dañinas, lo que supone un riesgo de generar contenido ofensivo, ilegal o inseguro. No es adecuado para aplicaciones de producción orientadas al público sin una capa de moderación adicional.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual; como todo modelo generativo, puede inventar información.
+- Longitud de contexto no documentada: se desconoce la ventana máxima de contexto, lo que limita la planificación de aplicaciones con documentos largos.
+- Idiomas: aunque se listan seis idiomas, no se especifica el nivel de competencia en cada uno; el rendimiento en español no está documentado (no aparece en la lista de idiomas).
+- Licencia Apache 2.0: permite uso comercial, pero el usuario es responsable del contenido generado y del cumplimiento normativo (por ejemplo, en la UE, el AI Act).
+- Cuantizaciones de muy baja precisión (IQ1, IQ2) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "mostly desperate".
+- El repositorio tiene 303,4 GB, lo que requiere descargar solo los archivos necesarios; no se debe clonar completo.
+- No se dispone de información sobre sesgos específicos ni sobre la composición del dataset de entrenamiento.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Gleam-30B-Heretic-v2-pruned-i1-GGUF
-- Modelo base referenciado en la model card: https://huggingface.co/meepen/Gleam-30B-Heretic-v2-pruned
+- Modelo base: https://huggingface.co/meepen/Gleam-30B-Heretic-v2-pruned
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/Gleam-30B-Heretic-v2-pruned-GGUF
+- Página de descarga del cuantizador: https://hf.tst.eu/model#Gleam-30B-Heretic-v2-pruned-i1-GGUF
+- README de referencia para GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png

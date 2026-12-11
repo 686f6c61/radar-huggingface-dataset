@@ -2,85 +2,87 @@
 
 ## Resumen
 
-`depth-video-joint-step7804` es un checkpoint experimental publicado por el usuario Richard-ZZZZZ en Hugging Face, derivado del modelo base `junchaoh-cs/SolarWM-H3-33B`. No se trata de un modelo de lenguaje generativo, sino de un conjunto de "expertos densos" entrenados sobre un backbone congelado de 33.000 millones de parametros para tareas de vision geometrica: estimacion de profundidad por fotograma, profundidad de video con denoising conjunto, campos de perspectiva de camara y normales de superficie. El pipeline declarado en Hugging Face es `depth-estimation`.
+depth-video-joint-step7804 es un bundle experimental de pesos y estado de entrenamiento publicado por el usuario Richard-ZZZZZ, derivado del modelo base junchaoh-cs/SolarWM-H3-33B. No se trata de un modelo entrenado de forma independiente, sino de un punto de control intermedio (step 7804) de un proceso de ajuste fino orientado a estimacion de profundidad densa en video, con salidas adicionales de campos de perspectiva de camara y normales de superficie. El repositorio incluye pesos densos, estado del optimizador Adam, codigo del entrenador y un subconjunto de ejemplos de inferencia.
 
-El artefacto corresponde al paso 7804 de entrenamiento, descrito por el autor como la primera actualizacion tras reanudar desde el paso 7803 con un objetivo de pixel reparado. El propio autor advierte de que la convergencia en video no se ha demostrado y de que el objetivo total de batch fijo aumento ligeramente en esa primera actualizacion. El repositorio se encuentra en estado de subida incompleta: el codigo, el estado y 100 ejemplos estan preparados, pero la transferencia del optimizador emparejado esta pendiente por falta de conexion.
+La relevancia de esta publicacion es limitada y de caracter tecnico: el propio autor advierte que la convergencia del objetivo de video no se ha demostrado y que el objetivo total de lote fijo aumento ligeramente en la primera actualizacion tras reanudar desde el step 7803 con la funcion de perdida de pixeles reparada. No se realizo una nueva ejecucion de 20.000 pasos para esta subida. El repositorio no contiene los arrays nativos de profundidad ni los objetivos de los enlaces simbolicos RGB, que son prerrequisitos externos.
 
-Su relevancia es acotada y de caracter de investigacion: no es un modelo listo para produccion ni un checkpoint descargable completo, sino un snapshot reproducible de un experimento de investigacion sobre representaciones geometricas densas en video. La licencia no esta disponible y el tamano del repositorio figura como 0.0 GB, coherente con una subida en curso.
+El tamano del repositorio es de 67,3 GB, coherente con un backbone de 33.000 millones de parametros y su estado de optimizador. La licencia no esta disponible y el autor indica que se aplican los terminos del modelo y dataset upstream, sin que este repositorio asigne una licencia nueva a los medios de terceros ni al backbone preentrenado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (expertos densos sobre backbone congelado SolarWM-H3; el modelo base se describe como backbone de 33B, sin detalle de arquitectura interna) |
-| Parametros totales | 33B en el backbone base (SolarWM-H3-33B); parametros de los expertos densos no disponibles |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (tarea de vision; no aplica idioma) |
-| Licencia | No disponible (se remite a los terminos del modelo y dataset upstream; no se asigna licencia nueva) |
-| Formato de pesos | Pesos densos en `checkpoint/` (formato exacto no especificado); estado del optimizador en `optimizer/optimizer.pt`; libreria PyTorch |
+| Arquitectura | no disponible (backbone derivado de SolarWM-H3-33B; se describe como "expertos densos" sobre backbone congelado) |
+| Parametros totales | no disponible (backbone base de 33B segun el nombre del modelo) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible (se aplican terminos upstream del backbone y dataset) |
+| Formato de pesos | pesos densos PyTorch; estado Adam en `optimizer/optimizer.pt`; sin GGUF ni safetensors declarados |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye como un conjunto de expertos densos experimentales anadidos sobre el backbone SolarWM-H3-33B, que permanece congelado. La tarea conjunta cubre profundidad de fotograma unico, profundidad de video con denoising conjunto, campos de perspectiva de camara y normales de superficie. El autor incluye en el repositorio el snapshot del codigo upstream de SolarWM en `vendor/SolarWM/`, con su licencia original, y un `REPRODUCE.md` con el entorno, la descarga del backbone congelado, los algoritmos, los tests y los requisitos de continuacion.
+La informacion disponible describe un esquema de "expertos densos" entrenados sobre un backbone congelado SolarWM-H3 de 33B, con un objetivo conjunto que combina profundidad de fotograma unico, video de profundidad denoised conjuntamente, campos de perspectiva de camara y normales de superficie. El entrenamiento parte de un estado congelado (frozen release, V-JEPA-B y "silence tensor" que el loader abre) y emplea una fraccion nativa de datos `native_frac=0.5`, con la mitad OmniWorld almacenada en cache (`depth_cache` y `store_omniworld_game`). El manifiesto nativo sellado (`accepted_manifest.jsonl`) registra rutas y hashes de los arrays de profundidad, aunque estos no se incluyen en el repositorio.
 
-El checkpoint corresponde al paso 7804, reanudado desde el 7803 tras reparar el objetivo de pixel. El autor indica explicitamente que la convergencia en video no se ha demostrado, que el objetivo total de batch fijo aumento ligeramente en la primera actualizacion y que no se realizo una nueva ejecucion de 20.000 pasos para esta subida. Se incluye el SHA256 exacto del trainer archivado (`9c2c15357c1bdcdb0874416b36001627d3a2eb9e1f4fa0e4f8f8844cdccccb73`), el estado Adam emparejado para continuar desde el paso 7804 (innecesario para inferencia) y un `MANIFEST.json` con bytes y SHA256 por fichero. El backbone de 33B y la EMA de Stage0.5 son prerequisitos externos; si falta el backbone, el demo produce un error explicito y una salida con codigo distinto de cero.
+El checkpoint subido es el step 7804, primera actualizacion tras reanudar desde el step 7803 con la funcion de perdida de pixeles reparada. El autor indica explicitamente que el objetivo total de lote fijo aumento ligeramente en esa primera actualizacion y que no se ejecuto una nueva tanda de 20.000 pasos. El SHA256 del entrenador archivado es `9c2c15357c1bdcdb0874416b36001627d3a2eb9e1f4fa0e4f8f8844cdccccb73`. El repositorio incluye tambien un bundle de migracion que apunta al step 7825 como ultimo estado completo de entrenamiento, con pesos densos y Adam. No se detallan el volumen de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Estimacion de profundidad por fotograma unico.
-- Estimacion de profundidad de video con denoising conjunto entre fotogramas.
-- Prediccion de campos de perspectiva de camara.
-- Prediccion de normales de superficie.
-- Comprobacion de invariancia RGB: el demo verifica la preservacion bit a bit de la ruta de generacion congelada tras cargar los expertos densos entrenados (no es una tarea adicional de generacion RGB entrenada).
-- Ejecucion de un demo independiente (`demo.py`) con comprobaciones de profundidad, video conjunto, camara, normales e invariancia RGB.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni multilingues.
+- Estimacion de profundidad densa de fotograma unico.
+- Video de profundidad denoised de forma conjunta (joint depth video).
+- Prediccion de campos de perspectiva de camara (camera perspective fields).
+- Prediccion de normales de superficie (surface normals).
+- Verificacion de invarianza RGB: el script `demo.py` comprueba la preservacion bit a bit de la ruta de generacion congelada tras cargar los expertos densos entrenados; no es una tarea adicional de generacion RGB entrenada.
+- Comprobaciones independientes de profundidad, video conjunto, camara, normales e invarianza RGB mediante `demo.py`.
+- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso, matematicas, codigo ni audio.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Investigacion en estimacion de profundidad en video: el checkpoint sirve como punto de partida reproducible para estudiar el efecto del denoising conjunto de profundidad entre fotogramas, con el codigo upstream y el SHA256 del trainer documentados.
-- Reproduccion de experimentos: `REPRODUCE.md` y `MANIFEST.json` permiten reconstruir el entorno, descargar el backbone congelado y verificar la integridad de cada fichero antes de ejecutar las pruebas.
-- Evaluacion de transferencia de expertos densos sobre backbone congelado: util para medir cuanto rendimiento geometrico se obtiene anadiendo cabezas densas a un backbone de 33B sin reentrenarlo.
-- Generacion de mapas de normales y perspectiva de camara para pipelines de reconstruccion 3D en laboratorio: el modelo produce ambas salidas de forma conjunta con la profundidad, lo que facilita su uso en prototipos de fotogrametria y SLAM.
-- Analisis de estabilidad de entrenamiento: el autor documenta el aumento del objetivo tras reparar el objetivo de pixel, lo que convierte el checkpoint en material para estudiar la dinamica de convergencia en tareas de video.
-- Verificacion de invariancia de la ruta congelada: el demo comprueba que la generacion RGB del backbone se preserva bit a bit tras cargar los expertos, util como test de regresion en integraciones sobre SolarWM.
+- Investigacion en estimacion de profundidad en video: el bundle permite reproducir y continuar el entrenamiento desde el step 7804 o migrar al step 7825 en otra maquina, siguiendo `skills/depth-video-joint-repro/SKILL.md`, `migration/MIGRATION.md` y `migration/DATA_STAGES.md`.
+- Reconstruccion 3D a partir de video: la combinacion de profundidad densa, normales de superficie y campos de perspectiva de camara es adecuada para pipelines de reconstruccion y consistencia geometrica entre fotogramas, aunque la convergencia del objetivo de video no esta demostrada.
+- Calibracion de camara asistida: los campos de perspectiva permiten estimar parametros intrinsecos y extrinsecos en escenarios de vision por computador, sujeto a validacion propia por parte del usuario.
+- Auditoria de reproducibilidad: el repositorio incluye `REPRODUCE.md`, `MANIFEST.json` con bytes y SHA256 por archivo, y `migration/WEIGHTS.json` con verificacion de tamanos y hashes LFS, lo que lo hace util para auditar un proceso de entrenamiento concreto.
+- Pruebas de regresion de codigo de entrenamiento: `code/` y `baseline/` permiten comparar la version fija verificada con las fuentes originales de regresion.
+- Docencia y experimentacion controlada: los 10 videos cortos y 90 imagenes de `examples/` sirven como subconjunto de demostracion para validar la carga del modelo y las comprobaciones de `demo.py`, no como benchmark independiente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor senala que los 10 videos y 90 imagenes de `examples/` son ejemplos de inferencia, no un corpus de entrenamiento completo ni un benchmark independiente.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que `examples/` no constituye un corpus de entrenamiento completo ni un benchmark independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El backbone base tiene 33B parametros, lo que en precision de 16 bits requeriria del orden de 66 GB solo para los pesos, ademas de los expertos densos; no se documentan cifras oficiales.
-- GPU recomendadas: no disponible. Por tamano del backbone, un despliegue realista requeriria GPUs de clase A100/H100 con 80 GB, o configuraciones multi-GPU; no confirmado por el autor.
-- Compatibilidad con GPU de consumo: no disponible; el tamano del backbone hace improbable que quepa en una sola GPU de consumo sin cuantizacion, que no esta documentada.
-- Opciones de despliegue: el repositorio se distribuye como codigo PyTorch con `demo.py` y `REPRODUCE.md`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no aplicables directamente a esta tarea).
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 67,3 GB e incluye pesos densos y estado Adam; el backbone de 33B y el EMA de Stage0.5 son prerrequisitos externos que deben descargarse aparte.
+- GPU recomendadas: no disponibles. Por el tamano del backbone (33B) se requiere un entorno multi-GPU o GPU de datacenter, pero no se especifican modelos concretos.
+- Ajuste en GPU de consumo: no disponible; no se declara soporte para cuantizacion ni formatos GGUF.
+- Opciones de despliegue: el unico metodo documentado es la ejecucion de `demo.py` con PyTorch y el entorno descrito en `REPRODUCE.md`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- Nota: una ausencia del backbone produce un error explicito y salida con codigo distinto de cero; el demo no omite inferencia ni sustituye predicciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `depth-video-joint-step7804` | 33B (backbone) + expertos no cuantificados | No disponible | Profundidad, normales, camara en video | No disponible | Subida incompleta, experimental |
-| `junchaoh-cs/SolarWM-H3-33B` (modelo base) | 33B | No disponible | Backbone de generacion/vision de SolarWM | No disponible en la informacion proporcionada | Publicado como base |
-| Alternativas de depth-estimation de proposito general | No disponible | No disponible | Profundidad mono y video | No disponible | No disponible |
-
-No se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas comparables en la informacion proporcionada.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria, y el autor no publica cifras de rendimiento que permitan una comparacion fundamentada.
 
 ## Limitaciones y advertencias
 
-- Checkpoint experimental e incompleto: el autor indica que la subida esta en curso y que la transferencia del optimizador emparejado esta pendiente; el repositorio "no es todavia una descarga de checkpoint completa".
-- Convergencia en video no demostrada: el objetivo total de batch fijo aumento ligeramente en la primera actualizacion tras reanudar desde el paso 7803, y no se ejecuto una nueva tanda de 20.000 pasos.
-- Dependencia externa obligatoria: el backbone de 33B y la EMA de Stage0.5 deben descargarse por separado; sin ellos el demo falla con error explicito.
-- Licencia no disponible: se remite a los terminos del modelo y dataset upstream; no se asigna licencia nueva a medios de terceros ni al backbone preentrenado. El uso comercial queda sin definir.
-- Idiomas: no aplica ni se documenta soporte linguistico; es un modelo de vision geometrica.
-- Riesgo de alucinacion: no evaluado; en tareas de profundidad el riesgo equivalente seria la prediccion geometrica inconsistente, sin metricas publicadas que lo cuantifiquen.
-- Sin benchmarks independientes: los ejemplos incluidos no constituyen una evaluacion de rendimiento.
-- Sesgos: no documentados.
+- Modelo experimental: el autor advierte que la convergencia del objetivo de video no se ha demostrado y que el objetivo total de lote fijo aumento ligeramente en la primera actualizacion tras la reparacion.
+- No se ejecuto una nueva tanda de 20.000 pasos para esta subida, por lo que el checkpoint no representa un entrenamiento completo.
+- Los arrays nativos de profundidad (793.791.124.736 bytes), sus archivos de camara y metadatos, y los objetivos de los enlaces simbolicos RGB no estan en el repositorio; el manifiesto solo registra rutas y hashes.
+- El backbone de 33B y el EMA de Stage0.5 son prerrequisitos externos; sin ellos el demo falla.
+- Licencia no disponible: se aplican los terminos upstream del backbone y del dataset, sin que este repositorio asigne una licencia nueva a medios de terceros.
+- Riesgo de sesgos y alucinacion: no documentado en la informacion disponible; al ser un modelo de vision, el riesgo principal es de predicciones geometricas incorrectas no calibradas.
+- Limitaciones de contexto e idioma: no disponibles.
+- `examples/` es un subconjunto de demostracion de 100 archivos, no un corpus completo ni un benchmark.
+- El bundle de migracion apunta a un estado posterior (step 7825) distinto del checkpoint principal (step 7804); debe prestarse atencion a que estado se carga.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Richard-ZZZZZ/depth-video-joint-step7804
+- Modelo en Hugging Face: https://huggingface.co/Richard-ZZZZZ/depth-video-joint-step7804
 - Modelo base: https://huggingface.co/junchaoh-cs/SolarWM-H3-33B
-- Repositorio (ficheros de referencia citados en la model card): `REPRODUCE.md`, `MANIFEST.json`, `UPLOAD_STATUS.json`, `DATA_PROVENANCE.md`, `demo.py`, `vendor/SolarWM/`
+- Reproduccion y comandos: `REPRODUCE.md` (dentro del repositorio)
+- Manifiesto de archivos: `MANIFEST.json` (dentro del repositorio)
+- Procedencia de datos: `DATA_PROVENANCE.md` (dentro del repositorio)
+- Guia de migracion: `migration/MIGRATION.md` y `migration/DATA_STAGES.md` (dentro del repositorio)
+- Habilidad de reproduccion: `skills/depth-video-joint-repro/SKILL.md` (dentro del repositorio)
+- Codigo upstream empaquetado: `vendor/SolarWM/` (dentro del repositorio)

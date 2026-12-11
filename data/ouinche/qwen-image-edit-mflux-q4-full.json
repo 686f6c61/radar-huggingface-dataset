@@ -53,9 +53,14 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Contrat d'Augmentation - Oney",
-      "url": "https://www.oney.fr/credit/credit-renouvelable-virement-plus-augmentation",
-      "snippet": "Les instruments de paiement Oney sont utilisables au comptant ou à crédit selon votre choix lors du paiement. L’option crédit est …"
+      "title": "Notepad++",
+      "url": "https://notepad-plus-plus.org/",
+      "snippet": "What is Notepad++ Notepad++ is a free (as in “free speech” and also as in “free beer”) source code editor and Notepad replacement …"
+    },
+    {
+      "title": "Online Notepad",
+      "url": "https://onlinenotepad.org/notepad",
+      "snippet": "Write down quick notes and print a simple text document with Online Notepad editor. It includes spellchecker, word counter, …"
     }
   ]
 }

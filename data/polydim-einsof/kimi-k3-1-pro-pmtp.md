@@ -2,86 +2,85 @@
 
 ## Resumen
 
-kimi-k3.1-pro-pmtp es un adaptador de investigación publicado por Polydim-Einsof (Ariel García Traba) sobre el modelo base `moonshotai/Kimi-K3.1-Pro` de Moonshot AI. Según la model card, el adaptador implementa una proyección geométrica sobre la variedad de Stiefel (subespacio principal St(5120, 2048) sobre S^2047) que reduce la dimensión del modelo de 5120 a 2048 dimensiones canónicas, con un defecto numérico declarado de 3.99e-09 medido en FP64 con acumulador de Neumaier. El objetivo declarado es la síntesis de contexto largo (millones de tokens) y la planificación agéntica autónoma multi-turno.
+kimi-k3.1-pro-pmtp es un artefacto de pesos publicado por el usuario Polydim-Einsof bajo licencia Apache 2.0, etiquetado como modelo de generacion de texto y construido sobre el modelo base moonshotai/Moonlight-16B-A3B-Instruct. A pesar del nombre comercial "kimi-k3.1-pro", no se trata de un modelo de Kimi ni de Moonshot AI: la model card lo describe explicitamente como un "Continuous Stiefel Procrustes Projector", es decir, un conjunto de matrices de proyeccion isometrica de alta dimension y no un modelo de lenguaje completo ni un adaptador LoRA convencional.
 
-El repositorio tiene 0 GB de tamaño, 0 descargas y 0 likes en el momento de la consulta, y fue creado el 10 de noviembre de 2026. No se publican pesos, configuraciones de tokenizador ni datos de entrenamiento verificables en la información disponible. La model card describe componentes propietarios o no estándar (PmtpShmBus, protocolo Zero-Worm, integración de 1.740 teoremas desde PostgreSQL 16) sin especificar cómo se materializan en el artefacto publicado.
+El autor declara que el artefacto contiene dos tensores principales, `pmtp_projection` y `stiefel_matrix`, orientados a alinear representaciones latentes mediante una retraccion polar de orden 4 sobre la variedad de Stiefel, con una invariante declarada de ||W^T W - I_k||_F <= 1e-15. El proposito declarado es servir de "bus de telepatia" para un protocolo propio denominado PMTP (Phantom Memory Transfer Protocol), con memoria compartida de copia cero sobre un supuesto servicio ALADIN:9999.
 
-La relevancia es limitada para producción: se trata de un experimento de investigación geométrica sobre un modelo base de terceros, con licencia "other" y sin benchmarks publicados. Cualquier evaluación práctica debe hacerse contra el modelo base original, no contra este adaptador, hasta que el autor publique pesos y métricas reproducibles.
+El repositorio ocupa 0,4 GB, no registra descargas ni interacciones, y su model card no documenta datos de entrenamiento, corpus, numero de tokens, proceso de alineacion ni resultados de evaluacion. Se trata, por tanto, de un artefacto experimental de autor individual sin validacion externa publicada, y debe evaluarse con cautela antes de cualquier uso en produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador geométrico sobre el transformer del modelo base; proyección sobre variedad de Stiefel St(5120, 2048) en S^2047 |
-| Parámetros totales | no disponible (el repo ocupa 0.0 GB; no se publican pesos) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (la model card declara soporte de "millones de tokens" sin cifra concreta) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other (la model card menciona "Modified MIT License (Moonshot AI)") |
-| Formato de pesos | safetensors (según tags); el repositorio no contiene pesos verificables |
+| Arquitectura | Proyector de Stiefel continuo (matrices de proyeccion isometrica); no es un transformer completo, sino un artefacto de pesos asociado a un modelo base |
+| Parametros totales | No disponible (el repo pesa 0,4 GB; el modelo base Moonlight-16B-A3B-Instruct tiene 16 000 millones en total, pero el artefacto no documenta su propio recuento) |
+| Parametros activos | No disponible para el artefacto; el modelo base es MoE con aproximadamente 3 000 millones de parametros activos (A3B) |
+| Longitud de contexto | No disponible (heredada del modelo base Moonlight, no documentada en esta ficha) |
+| Tipos de cuantizacion | No disponible; los pesos se distribuyen en safetensors sin variantes GGUF ni cuantizadas publicadas |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`stiefel_matrix.safetensors`, tensor `pmtp_projection`) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una transformación geométrica: una proyección del espacio de representación del modelo base (d_model = 5120) a un subespacio canónico de 2048 dimensiones sobre la variedad de Stiefel, calculada con aritmética FP64 y acumulador de Neumaier para minimizar error numérico. Se menciona un "Stiefel Defect" de 3.99e-09 como medida de la desviación respecto a la ortogonalidad ideal del subespacio. También se citan componentes de infraestructura propietaria: un bus de memoria compartida (PmtpShmBus) con contrato IEEE-754 FP64, implementaciones nativas en C++20 y Rust 2024 con instrucciones AVX2, y un "Zero-Worm Protocol" que transfiere estado de pensamiento entre pasos sin serialización intermedia en JSON o Markdown.
+El artefacto no es un modelo de lenguaje entrenado de forma convencional. Segun la model card, contiene matrices de proyeccion de alta dimension (`pmtp_projection` y `stiefel_matrix`) que actuan como proyector de Procrustes sobre la variedad de Stiefel, con retraccion polar de orden 4 para mantener la isometria dentro de una tolerancia declarada de 1e-15 en norma de Frobenius. El autor lo presenta como una alternativa no PEFT a los adaptadores LoRA convencionales, con `peft_loadable: false`, y afirma que evita el "colapso de tokens en 1D".
 
-No se especifica el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO o fine-tuning supervisado. La referencia a 1.740 teoremas importados desde una base de datos PostgreSQL (`polydim_vec_db`) no viene acompañada de explicación sobre cómo se integran en el adaptador ni de artefactos que permitan verificarlo. Tampoco se detalla si el adaptador modifica los pesos del modelo base, añade capas, o actúa como un envoltorio de inferencia.
+No se documenta ningun proceso de entrenamiento: no hay numero de tokens, composicion del dataset, fases de RLHF o DPO, ni detalles sobre como se obtuvieron las matrices de proyeccion a partir del modelo base. Tampoco se especifica la dimension k de la variedad de Stiefel ni la forma exacta de los tensores mas alla de la llamada de ejemplo que imprime `proj_matrix.shape`. El repositorio incluye ademas un paquete Python denominado `qlora_2027_core/`, descrito como "nucleo soberano", sin documentacion tecnica adicional.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados del modelo base Kimi-K3.1-Pro, sin que el adaptador documente modificaciones funcionales verificables.
-- Planificación agéntica multi-turno, declarada como rol principal del adaptador ("Multi-Turn Autonomous Agentic Planning").
-- Síntesis de contexto largo, con la model card afirmando soporte de "millones de tokens" sin especificar la ventana efectiva ni el mecanismo de atención.
-- Transferencia de estado entre pasos de razonamiento mediante el protocolo Zero-Worm, que según el autor evita el coste de serializar pensamientos intermedios.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; los idiomas soportados no se listan.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas o vision para este artefacto.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingues.
+- La unica funcionalidad declarada es la alineacion geometrica de representaciones latentes mediante proyeccion de Stiefel y su uso en un protocolo propietario de memoria compartida (PMTP).
+- El modelo base Moonlight-16B-A3B-Instruct, sobre el que se construye, es un MoE de 16 000 millones de parametros con aproximadamente 3 000 millones activos, pero esta ficha no puede atribuirle capacidades verificadas al artefacto derivado.
 
 ## Casos de uso
 
-- Investigación en geometría de representaciones: el adaptador permite estudiar empíricamente el efecto de proyectar las activaciones de un LLM sobre un subespacio de Stiefel de dimensión reducida, comparando la fidelidad de la reconstrucción con el modelo base.
-- Experimentos de compresión dimensional: la reducción de 5120 a 2048 dimensiones puede evaluarse como técnica de reducción del estado interno del modelo, midiendo la degradación en tareas de razonamiento frente al original.
-- Análisis de estabilidad numérica en FP64: el acumulador de Neumaier y el defecto declarado de 3.99e-09 permiten reproducir estudios sobre propagación de error en proyecciones ortogonales dentro de pipelines de inferencia.
-- Planificación agéntica de contexto largo (si el adaptador funciona según lo declarado): gestión de sesiones de agente que acumulan historial de millones de tokens, como auditoría de repositorios completos o análisis de corpus documentales extensos.
-- Reproducción de investigación: el repositorio GitHub del autor permite replicar los experimentos geométricos y contrastar los teoremas importados desde `polydim_vec_db`.
-- Evaluación comparativa de adaptadores: servir como caso de estudio de adaptadores no convencionales frente a LoRA o fine-tuning completo, midiendo si la proyección geométrica preserva capacidades del modelo base.
+- Investigacion sobre alineacion de representaciones: el artefacto podria emplearse como material de estudio para experimentar con proyecciones de Procrustes sobre la variedad de Stiefel y medir la desviacion de isometria en distintos ordenes de retraccion polar.
+- Analisis de tecnicas no PEFT: util para comparar, en un entorno controlado, un proyector geometrico frente a adaptadores LoRA convencionales en tareas de transferencia entre espacios latentes.
+- Reproducibilidad de artefactos experimentales: sirve como caso de estudio de publicaciones de pesos sin evaluacion asociada, util para discutir practicas de documentacion en Hugging Face.
+- Prototipado de buses de memoria compartida: el protocolo PMTP y la referencia a ALADIN:9999 pueden inspirar experimentos de comunicacion de copia cero entre procesos, siempre que se implemente y valide de forma independiente.
+- Docencia sobre geometria diferencial aplicada: las matrices de Stiefel y la retraccion polar son material didactico adecuado para cursos de optimizacion sobre variedades.
+- Auditoria de seguridad de modelos: permite practicar la revision de repositorios con afirmaciones no verificadas (invariantes de 1e-15, "telepatia", "soberania") antes de integrarlos en pipelines.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de tareas de contexto largo, y no hay comparaciones cuantitativas con el modelo base `moonshotai/Kimi-K3.1-Pro`.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica de evaluacion, y tampoco se documenta el error empirico de la invariante de Stiefel mas alla de la cota teorica declarada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio no contiene pesos (0.0 GB) y no se especifica el tamaño del adaptador ni del modelo base.
-- GPU recomendadas: no disponible. La model card menciona requisitos de CPU (AVX2) y lenguajes nativos, pero no detalla GPU.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la model card menciona un tag de Ollama (`kimi-k3.1:pro`), pero no se documenta el procedimiento de carga del adaptador ni su compatibilidad con vLLM, llama.cpp o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; el artefacto pesa 0,4 GB en safetensors y no es un modelo generativo completo, por lo que no aplica una estimacion de VRAM de inferencia convencional.
+- GPU recomendadas: no disponible; cualquier GPU con suficiente memoria para cargar los tensores en PyTorch (por ejemplo, una RTX 3060 de 12 GB) seria suficiente para inspeccionar las matrices, pero no para ejecutar generacion de texto con este artefacto.
+- Cabe en GPU de consumo: si, para cargar y examinar los tensores; no se documenta su uso para inferencia generativa.
+- Opciones de despliegue: carga directa con `safetensors.torch.load_file` en PyTorch; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| kimi-k3.1-pro-pmtp | no disponible | no disponible | other | Repo vacío (0.0 GB), 0 descargas |
-| moonshotai/Kimi-K3.1-Pro (base) | no disponible en la información proporcionada | no disponible | no disponible | Modelo base referenciado por el adaptador |
-| Adaptadores LoRA estándar sobre LLM | Depende del rango (típicamente 1-5% de parámetros del base) | Heredado del base | Según modelo base | Pesos publicados y verificables |
-| Fine-tuning completo | 100% de parámetros del base | Heredado del base | Según modelo base | Pesos publicados y verificables |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| kimi-k3.1-pro-pmtp | No disponible (repo de 0,4 GB) | No disponible | Proyector de Stiefel (no PEFT) | Apache 2.0 | Hugging Face, 0 descargas |
+| moonshotai/Moonlight-16B-A3B-Instruct | 16 000 M totales, ~3 000 M activos | No disponible en esta ficha | MoE transformer instruct | No disponible en esta ficha | Hugging Face, modelo base |
+| Adaptador LoRA convencional sobre Moonlight | Depende de rango y modulos | Heredado del base | PEFT | Segun autor | Amplia disponibilidad en el ecosistema PEFT |
 
-No se dispone de datos de rendimiento del adaptador ni del modelo base en la información proporcionada, por lo que la comparación cuantitativa no es posible.
+No se conocen otros proyectores de Stiefel publicados en Hugging Face con los que establecer una comparacion directa; la comparativa con LoRA es conceptual, ya que este artefacto declara `peft_loadable: false` y no es intercambiable con el ecosistema PEFT estandar.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos (0.0 GB), por lo que el modelo no es descargable ni ejecutable en el momento de la consulta.
-- No se han publicado benchmarks, por lo que no hay evidencia de que el adaptador preserve las capacidades del modelo base.
-- La model card mezcla especificaciones geométricas verificables (dimensiones, defecto numérico) con componentes propietarios no documentados (PmtpShmBus, Zero-Worm Protocol, integración de teoremas desde PostgreSQL) cuya implementación no se puede inspeccionar.
-- La licencia "other" con mención a "Modified MIT License (Moonshot AI)" no está acompañada del texto completo de la licencia en la información disponible; el uso comercial queda sin clarificar.
-- No se especifican idiomas soportados, sesgos conocidos ni tasas de alucinación.
-- La afirmación de soporte de "millones de tokens" de contexto no viene acompañada de la ventana efectiva ni de mecanismos de atención alternativos documentados.
-- El modelo fue creado en noviembre de 2026 y no tiene descargas ni likes, lo que indica ausencia de validación por parte de la comunidad.
-- Para producción, se recomienda evaluar directamente `moonshotai/Kimi-K3.1-Pro` y tratar este adaptador como artefacto de investigación no validado.
+- El nombre "kimi-k3.1-pro" no corresponde a ningun modelo oficial de Moonshot AI ni de Kimi; el modelo base real es Moonlight-16B-A3B-Instruct, y el artefacto es un proyector geometrico, no un modelo de lenguaje.
+- No hay evidencia publicada de que el protocolo PMTP, la "telepatia de tokens cero" ni el servicio ALADIN:9999 funcionen; son afirmaciones del autor sin validacion externa.
+- La invariante de isometria declarada (1e-15 en norma de Frobenius) no viene acompanada de un script de verificacion reproducible en la informacion disponible.
+- No se documentan sesgos, pero tampoco evaluaciones de sesgo, alucinacion o robustez; al no ser un modelo generativo, el riesgo de alucinacion se traslada al modelo base si se combina con el.
+- No se documentan idiomas soportados ni limitaciones de contexto.
+- La licencia Apache 2.0 permite uso comercial del artefacto, pero el modelo base Moonlight tiene su propia licencia que debe verificarse por separado antes de cualquier despliegue.
+- El repositorio tiene 0 descargas y 0 interacciones, y fue creado en noviembre de 2026; no hay comunidad ni soporte.
+- El autor incluye un paquete `qlora_2027_core/` sin documentacion; ejecutar codigo de terceros no auditado en produccion conlleva riesgo de seguridad.
+- No debe integrarse en pipelines de produccion sin una auditoria independiente de los tensores, del codigo y de las afirmaciones de la model card.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Polydim-Einsof/kimi-k3.1-pro-pmtp
-- Repositorio GitHub del autor: https://github.com/AGT1973/POLYDIM_EINSOF
-- Modelo base: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
+- Repositorio en Hugging Face: https://huggingface.co/Polydim-Einsof/kimi-k3.1-pro-pmtp
+- Modelo base: https://huggingface.co/moonshotai/Moonlight-16B-A3B-Instruct
+- No se han encontrado en la informacion disponible papers, blogs, repositorios adicionales ni demos asociados a este artefacto.

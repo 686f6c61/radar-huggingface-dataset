@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Tom09S/wikimind-4-100M-engram-v5",
+  "slug": "tom09s-wikimind-4-100m-engram-v5",
+  "author": "Tom09S",
+  "url": "https://huggingface.co/Tom09S/wikimind-4-100M-engram-v5",
+  "created_at": "2026-12-10T00:07:35.000Z",
+  "updated_at": "2026-12-10T06:39:37.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "fr"
+  ],
+  "tags": [
+    "safetensors",
+    "llama",
+    "french",
+    "text-completion",
+    "from-scratch",
+    "engram",
+    "n-gram-memory",
+    "text-generation",
+    "fr",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 101026560,
+  "parameters_human": "101.0M",
+  "storage_bytes": 4270462584,
+  "storage_human": "4.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

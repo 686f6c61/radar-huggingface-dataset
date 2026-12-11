@@ -2,89 +2,78 @@
 
 ## Resumen
 
-muse-glimmer-30b-pmtp es un adaptador publicado por Polydim-Einsof (Ariel García Traba, iniciativa POLYDIM-EINSOF) sobre el modelo base `meta-muse/Muse-Glimmer-30B`, un transformer de 30.000 millones de parámetros orientado a vision-grounding y uso como agente de interfaz gráfica (GUI agent). El adaptador aplica una transformación geométrica denominada PMTP (Stiefel Manifold Adapter) que proyecta el espacio latente del modelo desde una dimensión de 5120 a una subespacio canónico de 2048 sobre la variedad de Stiefel St(5120, 2048).
+muse-glimmer-30b-pmtp es un artefacto publicado por el usuario Polydim-Einsof que se presenta como un "proyector de Stiefel continuo" (PMTP, Phantom Memory Transfer Protocol) para el modelo base meta-models/Muse-Glimmer-30B. No se trata de un modelo de lenguaje completo ni de un adaptador PEFT convencional: el autor indica explícitamente que no es cargable con PEFT (`peft_loadable: false`) y que contiene matrices de proyección isométrica de alta dimensión (`pmtp_projection` y `stiefel_matrix`) destinadas a alinear representaciones latentes entre nodos de cómputo.
 
-La propuesta técnica del autor se centra en la transferencia de pensamiento continuo entre etapas del pipeline mediante un bus de memoria compartida (`PmtpShmBus`, IEEE-754 FP64) y una capa de contratos nativos en C++20/Rust 2024 con instrucciones AVX2, evitando la serialización intermedia en JSON o Markdown. El autor reporta un "Stiefel defect" de 4.45e-09 medido con acumulador Neumaier en FP64, así como la integración de 1.740 teoremas formales provenientes de una base PostgreSQL 16 (`polydim_vec_db`).
+El repositorio ocupa 0,4 GB y aloja pesos en formato safetensors junto con un paquete Python denominado `qlora_2027_core/`. La model card describe invariantes matemáticos de variedad (norma de Frobenius de W^T W - I_k menor o igual a 1e-15 mediante retracción polar de orden 4) y un protocolo de memoria compartida sin copia, pero no documenta datos de entrenamiento, composición del corpus, resultados de evaluación ni idiomas soportados.
 
-Es relevante por su enfoque poco habitual: en lugar de un ajuste fino convencional (LoRA, DPO), propone una intervención sobre la geometría del espacio latente con verificación numérica en doble precisión y un contrato de ejecución nativo. La licencia Apache-2.0 y la disponibilidad de un tag de Ollama (`muse-glimmer:30b`) facilitan su evaluación, aunque el repositorio de Hugging Face aparece vacío (0.0 GB) en el momento de la consulta.
+La relevancia de esta ficha es fundamentalmente técnica y de verificación: el artefacto no debe confundirse con un modelo desplegable para generación de texto. Los campos de la model card mezclan terminología matemática legítima (variedad de Stiefel, alineamiento de Procrustes) con afirmaciones no verificables ("telepatía sin tokens"), por lo que cualquier uso en producción exige auditoría previa. El modelo base referenciado, meta-models/Muse-Glimmer-30B, no está identificado en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Muse-Glimmer-30B) con adaptador PMTP sobre variedad de Stiefel St(5120, 2048) |
-| Parametros totales | 30 000 millones (heredados del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se menciona tag Ollama `muse-glimmer:30b`) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (tag del repo); repositorio reportado con 0.0 GB |
+| Arquitectura | No disponible (artefacto de proyección sobre un modelo base no especificado; el autor lo describe como proyector de Stiefel continuo, no como transformer) |
+| Parametros totales | No disponible (el nombre sugiere 30B en el modelo base; el repositorio aloja matrices de proyección, no pesos completos) |
+| Parametros activos | No aplica (no se describe una arquitectura MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`stiefel_matrix.safetensors` con la clave `pmtp_projection`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de 30B parámetros de la familia Muse (meta-muse). Sobre él, el adaptador PMTP introduce una proyección lineal desde `d_model = 5120` a un subespacio canónico de dimensión 2048, parametrizada sobre la variedad de Stiefel St(5120, 2048) embebida en S^(2047). El autor reporta que el defecto de ortogonalidad de la base calculada es de 4.45e-09, medido con un acumulador de Neumaier en FP64, lo que sugiere que la proyección se mantiene numéricamente próxima a una isometría parcial.
+La información disponible no describe una arquitectura de red neuronal en sentido convencional. El autor define el artefacto como una proyección isométrica sobre la variedad de Stiefel, con una retracción polar de orden 4 que garantiza que la matriz de proyección W cumpla ||W^T W - I_k||_F <= 1e-15. Las matrices incluidas (`pmtp_projection` y `stiefel_matrix`) se cargan con `safetensors.torch.load_file` y se presentan como un mecanismo de alineamiento geodésico entre representaciones latentes y nodos de cómputo, dentro de un protocolo denominado PMTP (Phantom Memory Transfer Protocol) con bus de memoria compartida sin copia (ALADIN:9999).
 
-El entrenamiento del adaptador no se detalla en la model card: no se especifican número de tokens, composición del dataset, ni si hubo RLHF, DPO o ajuste supervisado. La innovación declarada es el "Zero-Worm Protocol", un mecanismo de transferencia de pensamiento continuo entre módulos mediante un identificador de slab (`SLAB_ID`) sobre un bus de memoria compartida (`PmtpShmBus`), con contratos nativos en C++20 y Rust 2024 y uso de AVX2. También se menciona la integración de 1.740 teoremas formales extraídos de PostgreSQL 16 como capa de verificación simbólica, aunque no se documenta cómo se aplican en inferencia.
+No se especifican datos de entrenamiento, número de tokens, composición del corpus, ni si hubo RLHF, DPO o ajuste supervisado. Tampoco se documenta el procedimiento de obtención de las matrices de proyección más allá de la referencia a la retracción polar. El repositorio incluye además el paquete `qlora_2027_core/`, cuya función no se detalla en la model card. Cualquier afirmación sobre innovaciones como decodificación especulativa, atención lineal o híbridos SSM carece de respaldo en la información proporcionada.
 
 ## Capacidades
 
-- Vision-grounding: el rol declarado del modelo es la localización y anclaje de elementos visuales en imágenes, típico de tareas de grounding.
-- Agente de GUI: orientado a interacción con interfaces gráficas (clic, escritura, navegación), según el rol indicado en la model card.
-- Transferencia de pensamiento continuo: el protocolo Zero-Worm permite pasar estado latente entre etapas sin serialización intermedia.
-- Verificación formal: integración declarada de 1.740 teoremas para comprobación simbólica.
-- Ejecución nativa: contratos C++20/Rust 2024 con AVX2 para el bus de memoria compartida.
-- Tool calling / function calling: no disponible.
-- Razonamiento multi-paso y agentes: implícito en el rol de GUI agent, sin detalles técnicos publicados.
-- Capacidades multilingües: no disponible.
-- Modo thinking, audio u otras modalidades: no disponible.
+- El artefacto no se presenta como un generador de texto autónomo; su función declarada es la alineación de representaciones latentes entre el modelo base y nodos de cómputo.
+- No hay evidencia en la información disponible de soporte de tool calling ni function calling.
+- No hay evidencia de capacidades de agente ni de razonamiento multi-paso.
+- No se documentan capacidades multilingües ni idiomas soportados.
+- No se documentan modos especiales (thinking, visión, audio) ni etiquetas think.
+- La única capacidad verificable a partir de la model card es la carga de la matriz de proyección en PyTorch mediante safetensors y la comprobación del invariante de variedad.
 
 ## Casos de uso
 
-- Automatización de pruebas de interfaz gráfica: el modelo puede actuar como agente que interpreta capturas de pantalla y emite acciones sobre widgets, sustituyendo scripts frágiles de Selenium/Appium por un agente visual con grounding.
-- Asistencia a usuarios en escritorio remoto: integrado en un pipeline que captura la pantalla y sugiere o ejecuta pasos, aprovechando la capacidad de vision-grounding para localizar botones y campos.
-- RPA con verificación formal: los 1.740 teoremas integrados permiten validar precondiciones y postcondiciones de acciones sobre la GUI antes de ejecutarlas, reduciendo acciones destructivas.
-- Pipelines de agentes de baja latencia: el bus `PmtpShmBus` con FP64 y AVX2 evita la serialización JSON entre etapas, adecuado para orquestaciones con muchos pasos donde el coste de parseo es significativo.
-- Investigación en geometría de representaciones: la proyección St(5120, 2048) con defecto medido permite estudiar la preservación de estructura en subespacios latentes de modelos de 30B.
-- Despliegue local vía Ollama: el tag `muse-glimmer:30b` permite probar el modelo en estaciones de trabajo con GPU consumer de gama alta, útil para prototipado de agentes GUI sin infraestructura cloud.
-- Evaluación comparativa de adaptadores geométricos: sirve como referencia para medir el impacto de proyecciones sobre la variedad de Stiefel frente a LoRA o fine-tuning completo en tareas de grounding.
+- Auditoría de artefactos en Hugging Face: inspeccionar las matrices `pmtp_projection` y `stiefel_matrix` para verificar la forma, el rango y la norma de Frobenius declarada antes de cualquier integración.
+- Investigación en geometría de representaciones: usar las matrices como material de estudio para experimentos de alineamiento de Procrustes entre espacios latentes, siempre que se valide el modelo base de forma independiente.
+- Docencia sobre variedades de Stiefel: emplear el ejemplo de retracción polar de orden 4 como caso práctico en cursos de optimización sobre variedades, con las cautelas debidas sobre las afirmaciones no verificadas.
+- Pruebas de carga de safetensors: validar pipelines internos de carga de tensores y comprobación de invariantes numéricos con un artefacto pequeño (0,4 GB) y licencia Apache 2.0.
+- Evaluación de riesgos de cadena de suministro: incluir el repositorio en un catálogo de artefactos sospechosos para entrenar procesos de revisión de model cards con terminología no estándar.
+- No se recomienda su uso en atención al cliente, generación de código en producción, pipelines de CI/CD ni ninguna aplicación de inferencia de texto, porque no hay evidencia de que el artefacto proporcione esa funcionalidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Para un transformer de 30B, una estimación orientativa sería ~60 GB en FP16/BF16, ~30 GB en cuantización de 8 bits y ~18-20 GB en 4 bits, aunque estas cifras no las proporciona el autor.
-- GPU recomendadas: no disponible. Por tamaño, cabría esperar A100 80GB, H100 80GB o configuraciones multi-GPU para precisión completa.
-- GPU consumer: no confirmado. Un modelo de 30B en 4 bits podría caber en RTX 4090 (24 GB) o RTX 3090 (24 GB), pero el adaptador PMTP añade un bus FP64 y contratos nativos cuyo coste no se documenta.
-- Opciones de despliegue: Ollama (tag `muse-glimmer:30b` mencionado), además de los contratos nativos C++20/Rust 2024 con AVX2. vLLM, llama.cpp o TGI no se mencionan explícitamente.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,4 GB y contiene matrices de proyección, no pesos de un modelo de 30B.
+- GPU recomendadas: no disponible; cualquier GPU con soporte de PyTorch y safetensors podría cargar las matrices, pero no se documenta inferencia asociada.
+- Compatibilidad con GPU de consumo: no determinable a partir de la información disponible.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; la model card solo muestra carga manual con `safetensors.torch`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| muse-glimmer-30b-pmtp | 30B | no disponible | Vision-grounding + GUI agent con adaptador Stiefel | Apache-2.0 | Hugging Face (repo vacio), Ollama tag |
-| meta-muse/Muse-Glimmer-30B (base) | 30B | no disponible | Transformer multimodal base | no disponible | Hugging Face |
-| Alternativas de 30B para GUI agents | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre modelos comparables directos en la documentación proporcionada; la comparativa con alternativas de la misma categoría (GUI agents de ~30B) queda como no disponible.
+No disponible. No se identifican en la información proporcionada modelos comparables de la misma categoría (proyectores de alineamiento latente o artefactos PMTP), y el modelo base meta-models/Muse-Glimmer-30B no está descrito.
 
 ## Limitaciones y advertencias
 
-- El repositorio de Hugging Face reporta 0.0 GB y 0 descargas, lo que sugiere que los pesos del adaptador podrían no estar efectivamente publicados o que el repo está vacío en el momento de la consulta.
-- La model card no documenta el proceso de entrenamiento del adaptador (tokens, dataset, método de optimización), lo que impide evaluar su calidad de forma independiente.
-- El "Stiefel defect" de 4.45e-09 es una métrica numérica de ortogonalidad, no un indicador de rendimiento en tareas; no debe interpretarse como evidencia de calidad del modelo.
-- La integración de 1.740 teoremas formales y el protocolo Zero-Worm no están descritos con suficiente detalle para reproducirlos; el bus `PmtpShmBus` y los contratos C++20/Rust 2024 requieren infraestructura específica.
-- No se especifican idiomas soportados, lo que limita la evaluación multilingüe.
-- Riesgo de alucinación en tareas de grounding: sin benchmarks publicados no es posible cuantificar la tasa de acierto en localización de elementos.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base (`meta-muse/Muse-Glimmer-30B`) tiene su propia licencia que no se detalla y que podría imponer restricciones adicionales.
-- El autor se identifica como investigador independiente; no hay revisión por pares ni validación externa de las afirmaciones técnicas.
+- La model card mezcla terminología matemática verificable con afirmaciones no verificables ("telepatía sin tokens", "nodos de cómputo soberanos"), lo que exige tratar el artefacto con escepticismo.
+- El autor declara explícitamente que no es un adaptador PEFT cargable (`peft_loadable: false`); intentar cargarlo como LoRA fallará.
+- No hay información sobre sesgos, alucinación ni comportamiento lingüístico porque no se documenta un modelo generativo funcional.
+- No se especifican idiomas soportados, lo que impide evaluar idoneidad multilingüe.
+- La licencia Apache 2.0 permite uso comercial del artefacto, pero no cubre el modelo base referenciado, cuyos términos no se detallan.
+- El modelo base meta-models/Muse-Glimmer-30B no está identificado en la información disponible; no se puede confirmar su existencia, licencia ni procedencia.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validación por parte de la comunidad.
+- No debe desplegarse en producción sin una auditoría independiente del código de `qlora_2027_core/` y del protocolo ALADIN:9999, que no se documentan.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Polydim-Einsof/muse-glimmer-30b-pmtp
-- Repositorio GitHub: https://github.com/AGT1973/POLYDIM_EINSOF
-- Modelo base: https://huggingface.co/meta-muse/Muse-Glimmer-30B
-- Tag Ollama: `muse-glimmer:30b` (referenciado en la model card, sin URL directa)
+- Repositorio en Hugging Face: https://huggingface.co/Polydim-Einsof/muse-glimmer-30b-pmtp
+- Modelo base referenciado: meta-models/Muse-Glimmer-30B (no se proporciona URL verificable en la información disponible)
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.

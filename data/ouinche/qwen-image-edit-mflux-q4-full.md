@@ -2,93 +2,93 @@
 
 ## Resumen
 
-Qwen-Image Edit — MLX 4-bit Full es una distribucion cuantizada a 4 bits del modelo de edicion de imagen Qwen/Qwen-Image-Edit, desarrollado originalmente por el equipo Qwen de Alibaba Cloud y portado a Apple Silicon por el usuario Ouinche (proyecto DiffusionBear). El modelo resuelve edicion de imagenes guiada por instrucciones en lenguaje natural: recibe una o varias imagenes de referencia junto a un prompt textual y genera una version editada coherente con la instruccion. Su relevancia actual radica en que hace viable ejecutar un modelo de difusion de gran tamano en equipos Mac con 16 GB de memoria unificada, algo que las distribuciones estandar no permiten por el coste de memoria del codificador de texto.
+Qwen-Image Edit — MLX 4-bit Full es una distribución cuantizada a 4 bits del modelo de edición de imágenes Qwen/Qwen-Image-Edit, desarrollado originalmente por el equipo Qwen de Alibaba Cloud y empaquetado para Apple Silicon por el usuario Ouinche (proyecto DiffusionBear). El modelo resuelve la edición de imágenes guiada por instrucciones en lenguaje natural: recibe una o varias imágenes de referencia y un prompt textual, y genera una versión editada de la imagen. Su relevancia actual radica en que permite ejecutar un modelo de difusión de edición de imágenes de gran tamaño en equipos Apple Silicon con 16 GB de memoria unificada, algo inviable con la distribución original en BF16.
 
-La innovacion principal de esta distribucion es que incluye el codificador de texto ya cuantizado a 4 bits (~4,25 GB frente a los ~14,4 GB en BF16 de las distribuciones habituales), lo que reduce el paquete total de ~27,5 GB a ~17,1 GB y elimina los fallos de memoria (out-of-memory) de la GPU Metal durante la codificacion de prompts con multiples imagenes. Soporta edicion con hasta 3 imagenes de referencia simultaneas.
+La innovación principal del repositorio es la cuantización nativa a 4 bits tanto del transformer como del codificador de texto, lo que reduce el paquete de ~27,5 GB a ~17,1 GB y evita los fallos de memoria (out-of-memory) de la GPU Metal durante la codificación de prompts con múltiples imágenes. La arquitectura subyacente es un modelo de difusión con transformer (DiT) y codificador de texto basado en Qwen-VL, con soporte de hasta 3 imágenes de referencia para edición multi-referencia.
 
-El modelo esta pensado exclusivamente para el ecosistema MLX/mflux en Apple Silicon, con pesos en formato safetensors y metadatos especificos de mflux. No es un modelo de lenguaje generalista, sino un pipeline de difusion image-to-image, por lo que sus capacidades se limitan a generacion y edicion de imagenes a partir de instrucciones en ingles.
+El modelo se distribuye en formato MLX (safetensors) y se integra con la librería mflux y con la aplicación DiffusionBear. La licencia declarada en el repositorio es Apache 2.0, aunque la model card incluye una nota de atribución que menciona la Qwen Research License Agreement para los pesos derivados, lo que genera una ambigüedad que conviene revisar antes de un uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion (image-to-image) basado en transformer, con codificador de texto Qwen-VL y VAE; port MLX de Qwen-Image-Edit |
+| Arquitectura | Modelo de difusión con transformer (DiT) + codificador de texto Qwen-VL + VAE |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (condicionado por el tokenizador Qwen-VL, sin cifra publicada) |
-| Tipos de cuantizacion | 4 bits (transformer y text encoder cuantizados en formato MLX) |
-| Idiomas soportados | en (ingles) |
-| Licencia | other (licencia personalizada heredada del modelo base; consultar terminos de Qwen-Image-Edit) |
-| Formato de pesos | safetensors en formato MLX (transformer en 7 shards, text encoder en 8 shards, VAE nativo MLX) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit (cuantización afín) en transformer y text encoder; VAE nativo en MLX |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 (con nota de atribución que menciona Qwen Research License Agreement) |
+| Formato de pesos | safetensors en formato MLX (transformer en 7 shards, text encoder en 8 shards) |
 
 ## Arquitectura y entrenamiento
 
-Esta distribucion no entrena un modelo nuevo: es una cuantizacion y port del modelo base Qwen/Qwen-Image-Edit, cuya arquitectura original corresponde al equipo Qwen de Alibaba Cloud. El pipeline se compone de un transformer de difusion cuantizado a 4 bits (~12,4 GB repartidos en 7 shards), un codificador de texto tambien a 4 bits (~4,25 GB en 8 shards) con metadatos de mflux, un VAE en formato MLX nativo (~242 MB) y el tokenizador completo Qwen-VL con sus plantillas de chat. El modelo base es un fine-tune de Qwen-Image orientado a edicion por instrucciones.
+El modelo es una adaptación del Qwen-Image-Edit original, un modelo de difusión con arquitectura transformer (DiT) para edición de imágenes por instrucciones. Incluye tres componentes principales empaquetados en MLX: un transformer cuantizado a 4 bits de ~12,4 GB distribuido en 7 shards, un codificador de texto Qwen-VL también cuantizado a 4 bits de ~4,25 GB en 8 shards, y un VAE nativo MLX de ~242 MB. El tokenizador incluye el tokenizador Qwen-VL completo y las plantillas de chat.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original dentro de la informacion proporcionada. La innovacion tecnica documentada por el autor es la cuantizacion nativa del codificador de texto a 4 bits con metadatos mflux, que reduce el uso de memoria en mas de 10 GB y permite ejecutar el pipeline en Macs de 16 GB. El autor menciona ademas la posibilidad de configurar tiling y liberar el codificador de texto tras la codificacion para mantener el pico de memoria por debajo de 12 GB.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original. La innovación técnica destacable de esta distribución es la cuantización afín a 4 bits del codificador de texto (que en la distribución estándar se entrega en BF16 con ~14,4 GB), lo que ahorra más de 10 GB de RAM y permite ejecutar el modelo en Macs de 16 GB. El autor menciona la posibilidad de configurar `tiling_config` y expulsar el codificador de texto mediante callbacks para mantener el pico de memoria por debajo de 12 GB en equipos de 16 GB.
 
 ## Capacidades
 
-- Edicion de imagenes guiada por instrucciones en lenguaje natural (image-to-image).
-- Edicion multi-referencia con hasta 3 imagenes de entrada en un mismo prompt.
-- Generacion de imagenes a partir de texto (text-to-image) mediante el pipeline Qwen-Image subyacente.
-- Comprension de instrucciones de edicion localizadas ("replace the sunglasses with glowing blue aviator goggles").
-- Integracion con el ecosistema mflux para scripting en Python.
-- Soporte de callbacks y configuracion de tiling para gestion de memoria.
-- Capacidades multilingues: solo ingles declarado.
-- No dispone de tool calling, function calling ni razonamiento agentico multi-paso: es un modelo de difusion, no un LLM conversacional.
+- Edición de imágenes guiada por instrucciones en lenguaje natural (image-to-image).
+- Edición multi-referencia con hasta 3 imágenes de referencia en un mismo prompt.
+- Codificación de prompts con el tokenizador Qwen-VL y plantillas de chat.
+- Generación de imágenes a partir de texto (el pipeline base es text-to-image, aunque el uso principal del repositorio es la edición).
+- Control de la generación mediante parámetros de inferencia: número de pasos, guidance scale, scheduler, dimensiones y semilla.
+- Soporte de integración con mflux mediante la clase `QwenImageEdit`.
+- Soporte nativo en la aplicación DiffusionBear para Apple Silicon.
+- No se documentan capacidades de tool calling, agentes, visión general, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Edicion de fotografia de producto en Mac: un disenador puede sustituir fondos, colores o accesorios sobre una foto base con instrucciones textuales, usando las 3 referencias para mantener coherencia de estilo.
-- Prototipado rapido de variaciones de diseno grafico: generar alternativas de un cartel o ilustracion partiendo de una referencia y un prompt de edicion, con 20 pasos de inferencia y guidance 4.0 como valores de partida reproducibles.
-- Retoque asistido en flujos locales sin nube: al ejecutarse en Apple Silicon con MLX, permite editar imagenes sensibles sin enviarlas a servicios externos.
-- Generacion de assets para videojuegos o ilustracion: crear variantes de personajes (por ejemplo, cambiar gafas o vestuario) manteniendo la identidad visual de la referencia.
-- Automatizacion de pipelines de contenido: integracion via Python/mflux en scripts que apliquen ediciones por lotes a un conjunto de imagenes con prompts predefinidos.
-- Educacion y demostraciones tecnicas: el repositorio incluye un par de imagenes de entrada y salida reproducibles (semilla 42) que sirven para verificar la instalacion y comparar resultados.
-- Uso en equipos de 16 GB: el tiling y la liberacion del text encoder permiten mantener el pico de memoria por debajo de 12 GB, habilitando edicion en MacBook Air o Pro de gama base.
+- Edición de fotografías de producto: sustituir fondos, cambiar colores de materiales o reemplazar elementos (por ejemplo, gafas por gafas de aviador) manteniendo la iluminación y el estilo de la imagen original, gracias a la edición guiada por instrucciones y al codificador de texto Qwen-VL.
+- Prototipado de diseño gráfico en local: iterar variaciones de una imagen de referencia con prompts cortos en un Mac de 16 GB, sin depender de servicios en la nube, usando el checkpoint cuantizado a 4 bits.
+- Composición multi-referencia: combinar hasta 3 imágenes de referencia (por ejemplo, un personaje, un fondo y un objeto) en una sola edición, útil para maquetas de escenas o storyboards.
+- Previsualización de ediciones en flujos de trabajo de DiffusionBear: el modelo está soportado de forma nativa en la aplicación, lo que permite usarlo como paso de edición dentro de un estudio de difusión local en Apple Silicon.
+- Automatización de retoques por lotes: integrar el pipeline de mflux en scripts Python que apliquen una misma instrucción de edición a un conjunto de imágenes con semilla fija y parámetros reproducibles (20 pasos, guidance 4.0, scheduler linear).
+- Docencia e investigación en modelos de difusión: reproducir el experimento documentado del oso con gafas de aviador (semilla 42, 768×768) como caso de referencia para comparar resultados entre cuantizaciones y versiones del modelo.
+- Desarrollo de demos locales sin GPU dedicada: ejecutar edición de imágenes en un Mac con 16 GB de memoria unificada, un escenario que la distribución BF16 original no permite por los fallos de memoria en Metal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-El autor unicamente documenta una demostracion reproducible con parametros concretos: 768 × 768, 20 pasos de inferencia, guidance scale 4.0, scheduler linear y semilla 42, pero sin cifras de latencia, throughput ni metricas de calidad objetivas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye únicamente una demostración reproducible cualitativa ("Bear in a Red Suit") con los parámetros de generación, sin métricas cuantitativas como FID, CLIP score o comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: ~17,1 GB de descarga total; en ejecucion, el autor indica que con tiling y liberando el text encoder se puede mantener el pico por debajo de 12 GB.
-- Equipos objetivo: Apple Silicon con MLX; el autor declara compatibilidad con Macs de 16 GB de memoria unificada.
-- GPU recomendadas: chips Apple Silicon (serie M). No se documenta soporte para GPU NVIDIA, AMD ni CUDA.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon de 16 GB o mas; no esta pensado para GPUs discretas de consumo tipo RTX.
-- Opciones de despliegue: libreria mflux (Python) y la aplicacion DiffusionBear; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este pipeline).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria unificada estimada: el paquete completo ocupa ~17,1 GB en disco; el autor indica que el modelo funciona en Apple Silicon con 16 GB de memoria unificada, y que con `tiling_config` y la expulsión del text encoder se puede mantener el pico por debajo de 12 GB.
+- Componentes en memoria: transformer 4-bit ~12,4 GB, text encoder 4-bit ~4,25 GB, VAE ~242 MB.
+- GPU recomendadas: Apple Silicon (M-series) con Metal; el modelo está empaquetado en MLX y no está pensado para GPUs NVIDIA.
+- ¿Cabe en GPU de consumo? Sí, en Macs con 16 GB o más de memoria unificada; no se documenta soporte para GPUs de consumo NVIDIA o AMD.
+- Opciones de despliegue: mflux (librería Python), DiffusionBear (aplicación de escritorio para Apple Silicon); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo de difusión.
+- Latencia y throughput: no disponibles. La demostración usa 20 pasos de inferencia con scheduler linear y guidance scale 4.0 a 768×768, pero no se publican tiempos de ejecución.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ouinche/qwen-image-edit-mflux-q4-full | no disponible | no disponible | MLX 4-bit (safetensors) | other | Hugging Face, requiere mflux/Apple Silicon |
-| Qwen/Qwen-Image-Edit (base) | no disponible | no disponible | BF16 (safetensors) | other | Hugging Face, pipeline estandar |
-| Distribuciones estandar de Qwen-Image-Edit para MLX | no disponible | no disponible | MLX con text encoder BF16 (~27,5 GB) | other | Requieren mas memoria (~27,5 GB de descarga) |
+| Ouinche/qwen-image-edit-mflux-q4-full | no disponible | no disponible | MLX safetensors 4-bit | apache-2.0 (con nota sobre Qwen Research License) | Hugging Face, 0 descargas |
+| Qwen/Qwen-Image-Edit (original) | no disponible | no disponible | BF16 (formato original) | Qwen Research License Agreement según la model card | Hugging Face |
+| Qwen-Image 2.1 mflux q4 (usado como generador de referencia) | no disponible | no disponible | MLX 4-bit | no disponible | Hugging Face (mlx-community) |
 
-La comparativa cuantitativa con alternativas de otros fabricantes (por ejemplo, modelos de edicion de imagen de otros proveedores) no esta disponible en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la información proporcionada, por lo que la comparación se limita a formato, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles como idioma declarado; los prompts en castellano pueden degradar la calidad de la edicion.
-- Es un modelo de difusion: no razona, no ejecuta herramientas y no mantiene conversaciones; cualquier expectativa de uso como LLM es incorrecta.
-- Riesgo de alucinacion visual: puede introducir elementos no solicitados o alterar zonas de la imagen que no deberia tocar, especialmente con prompts ambiguos.
-- La licencia es "other" y hereda las restricciones del modelo base Qwen-Image-Edit; es imprescindible revisar los terminos originales antes de un uso comercial.
-- Dependencia exclusiva del ecosistema MLX/mflux y de hardware Apple Silicon; no es portable a CUDA sin conversion adicional.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la ficha, por lo que no hay validacion de la comunidad ni reportes independientes de calidad.
-- La cuantizacion a 4 bits puede introducir perdida de fidelidad frente al modelo base en BF16; no se han publicado comparativas de calidad.
-- En equipos de 16 GB es necesario configurar tiling y liberar el text encoder para evitar fallos de memoria; sin esa configuracion el pipeline puede agotar la memoria.
-- No se documentan sesgos especificos, pero al ser un modelo de difusion entrenado con datos no detallados, puede reproducir sesgos de representacion presentes en el modelo base.
+- Idiomas: el modelo declara únicamente inglés (`en`); los prompts en otros idiomas pueden degradar la calidad de la edición.
+- Licencia ambigua: el repositorio declara Apache 2.0, pero la model card incluye una nota que menciona la Qwen Research License Agreement para los pesos derivados de Qwen. Conviene verificar las condiciones reales antes de un uso comercial.
+- El repositorio no está afiliado ni respaldado por Alibaba Cloud, según indica el propio autor.
+- Riesgo de alucinación visual: como modelo de difusión, puede introducir o eliminar elementos no solicitados y no garantiza fidelidad estructural a la imagen de referencia.
+- Cuantización agresiva: la cuantización a 4 bits del transformer y del codificador de texto puede producir pérdida de calidad frente al modelo original en BF16; no se publican métricas que cuantifiquen esa degradación.
+- Plataforma limitada: el formato MLX restringe el uso a Apple Silicon; no es portable a CUDA sin reconversión.
+- Memoria: en equipos de 16 GB es necesario aplicar tiling y expulsar el text encoder para evitar fallos de memoria; sin estas técnicas el modelo puede agotar la memoria de la GPU Metal.
+- Madurez: el repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica poca validación comunitaria.
+- No se documentan sesgos específicos del modelo ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Ouinche/qwen-image-edit-mflux-q4-full
+- Repositorio en Hugging Face: https://huggingface.co/Ouinche/qwen-image-edit-mflux-q4-full
 - Modelo base: https://huggingface.co/Qwen/Qwen-Image-Edit
-- Libreria MLX: https://github.com/ml-explore/mlx
-- Libreria mflux: https://github.com/filipstrand/mflux
-- Aplicacion DiffusionBear: https://github.com/OuincheWinch/DiffusionBear
+- Librería MLX: https://github.com/ml-explore/mlx
+- Librería mflux: https://github.com/filipstrand/mflux
+- Aplicación DiffusionBear: https://github.com/OuincheWinch/DiffusionBear
+- Licencia Apache 2.0 del repositorio: https://huggingface.co/Ouinche/qwen-image-edit-mflux-q4-full/blob/main/LICENSE
+- Aviso de atribución: https://huggingface.co/Ouinche/qwen-image-edit-mflux-q4-full/blob/main/NOTICE

@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Snapkitty Collective - Hugging Face",
-      "url": "https://huggingface.co/Snapkitty",
-      "snippet": "Sovereign AI infrastructure — quantum-seeded agents, WORM-sealed reasoning, NAND-decomposed LLMs. Bel Esprit D&#x27;Accord Irrevocable Trust · EIN 42-697643"
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?other=snapkitty",
-      "snippet": "Explore machine learning models. 6 Base only Inference AvailableInference Edit filters Sort: Trending Active filters: snapkitty Clear all"
-    },
-    {
-      "title": "SnapKitty Downloads — Sovereign OS Ecosystem",
-      "url": "https://collectivekitty.com/downloads",
-      "snippet": "The AI-native enterprise operating system that governs itself."
-    },
-    {
-      "title": "SNAPKITTYWEST/AGENTS.md at main - GitHub",
-      "url": "https://github.com/SNAPKITTYWEST/SNAPKITTYWEST/blob/main/AGENTS.md",
-      "snippet": "Most AI tools keep the machine in the background. You talk, it responds, you paste the output. I built something different. SnapKitty is a financial operating system where the agents are visible, ..."
-    },
-    {
-      "title": "GitHub - SNAPKITTYWEST/SNAPKITTYWEST: Most AI tools keep the machine in ...",
-      "url": "https://github.com/SNAPKITTYWEST/SNAPKITTYWEST",
-      "snippet": "Most AI tools keep the machine in the background. You talk, it responds, you paste the output. I built something different. SnapKitty is a financial operating system where the agents are visible, ..."
-    }
-  ]
+  "sources": []
 }

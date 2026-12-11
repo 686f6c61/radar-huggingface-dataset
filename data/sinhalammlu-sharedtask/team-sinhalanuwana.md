@@ -2,93 +2,92 @@
 
 ## Resumen
 
-Team SinhalaNuwana es el sistema presentado por el equipo del mismo nombre a la tarea compartida SinhalaMMLU, una evaluación de conocimiento en cingalés con preguntas de opción múltiple organizada en tres niveles de dificultad (Easy, Medium y Hard). No se trata de un modelo entrenado desde cero, sino de un adaptador LoRA de 38,6 millones de parámetros montado sobre `google/gemma-4-E4B-it`, el modelo multimodal de Google con decodificador de texto de aproximadamente 7,46 mil millones de parámetros. El repositorio publicado contiene el código de inferencia, el pipeline de entrenamiento y las predicciones finales, además de enlazar el adaptador en un repositorio aparte.
+Team SinhalaNuwana es el sistema presentado por el equipo del mismo nombre a la tarea compartida SinhalaMMLU, una evaluacion de conocimiento en sinhala mediante preguntas de opcion multiple. No se trata de un modelo entrenado desde cero, sino de un adaptador LoRA de 38,7 millones de parametros sobre el modelo base google/gemma-4-E4B-it, combinado con una estrategia de inferencia que promedia probabilidades sobre varias permutaciones de las opciones y aplica un modo de razonamiento previo a la respuesta.
 
-La innovación principal es el uso de STaR (self-taught reasoner) aplicado a un idioma de bajos recursos: el modelo base genera cadenas de razonamiento en cingalés para 8.894 preguntas de entrenamiento y solo se conservan las 4.073 cuyo pensamiento condujo a la respuesta correcta al primer intento. Sobre esas trazas se entrena el adaptador, de modo que el modelo aprende a "pensar en cingalés" antes de responder. En inferencia se aplica un esquema de votación: cada pregunta se formula con las opciones en varios órdenes distintos y se promedian las probabilidades por opción, con pasadas adicionales y pensamientos de hasta 2.048 tokens para las preguntas difíciles.
+El sistema obtiene una puntuacion macro de 63,5755 en Codabench, con 64,3302 en la division Easy, 56,7057 en Medium y 69,6907 en Hard. La relevancia tecnica esta en el pipeline: destilacion de razonamientos mediante STaR (self-taught reasoner) sobre 8.894 preguntas en sinhala generadas sinteticamente a partir de libros de texto de Sri Lanka, conservando solo los 4.073 razonamientos que condujeron a la respuesta correcta al primer intento.
 
-El resultado reportado es un macro score de 63,5755 en Codabench (64,3302 en Easy, 56,7057 en Medium y 69,6907 en Hard). Es relevante ahora porque demuestra que un adaptador pequeño sobre un modelo abierto multilingüe, combinado con razonamiento auto-generado y agregación de votos, puede competir en una evaluación académica de un idioma con escasa cobertura sin recurrir a recuperación externa ni a modelos propietarios en el momento de la inferencia.
+El resultado es un adaptador pequeno, con licencia Apache 2.0, que se puede ejecutar en hardware de consumo (dos T4 de 16 GB o una GPU de 24 GB) y que demuestra como el ajuste fino selectivo sobre trazas de razonamiento propias puede mejorar tareas de conocimiento multilingue sin recurrir a recuperacion externa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 4) con adaptador LoRA |
-| Parametros totales | 7.501.679.616 (7.463.013.376 del modelo base + 38.666.240 del adaptador) |
-| Parametros activos | no disponible (no se especifica si el modelo base es MoE) |
-| Longitud de contexto | no disponible (el entrenamiento usa secuencias de hasta 1.024 tokens; el pensamiento en inferencia llega a 2.048 tokens) |
-| Tipos de cuantizacion | no disponible (la inferencia de referencia se ejecuta en float16) |
-| Idiomas soportados | Cingalés (si); el modelo base Gemma 4 es multilingüe, pero el adaptador está entrenado solo para cingalés |
-| Licencia | Apache 2.0 (código y adaptador, heredada de Gemma 4) |
-| Formato de pesos | safetensors (adaptador LoRA con pesos, config y ficheros de tokenizer; el repositorio principal no contiene pesos, solo código y predicciones) |
+| Arquitectura | Transformer decoder-only (base: google/gemma-4-E4B-it) con adaptador LoRA |
+| Parametros totales | 7,50B (7.501.679.616: 7.463.013.376 base + 38.666.240 adaptador) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (las secuencias de entrenamiento se limitaron a 1.024 tokens; los razonamientos de inferencia hasta 2.048 tokens) |
+| Tipos de cuantizacion | no disponible (la model card solo menciona ejecucion en float16) |
+| Idiomas soportados | sinhala (si); los razonamientos internos se generan mayoritariamente en ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador LoRA; repositorio de pesos separado) |
 
 ## Arquitectura y entrenamiento
 
-El sistema parte de `google/gemma-4-E4B-it` (revisión `ee0ef6023621cff504d758262d4e04895a5af4a2`), usando únicamente el decodificador de texto del modelo. Sobre él se entrena un adaptador LoRA con 2 épocas, optimizador AdamW, tasa de aprendizaje 1e-4 con schedule coseno y 3 % de warmup, 16 ejemplos por paso y secuencias de hasta 1.024 tokens; el entrenamiento completo consume 4,3 horas en 2 × T4. El adaptador resultante tiene 38.666.240 parámetros, un 0,52 % del total del modelo base.
+El sistema parte de gemma-4-E4B-it, un decoder-only de 7,46B parametros, sobre el que se entrena un adaptador LoRA de 38,67M parametros. El entrenamiento sigue un esquema STaR en tres fases: primero, modelos Claude generan preguntas de opcion multiple en sinhala a partir de libros de texto escolares de Sri Lanka, guias del NIE, notas de resultados de aprendizaje de nivel A/L y Wikibooks; un modelo Claude mas potente verifica las claves de respuesta de 10.000 de ellas. Despues, un script de solapamiento (`review_overlap.py`) elimina 1.106 preguntas similares a las de desarrollo o test por formulacion o significado (coseno LaBSE >= 0,70), quedando 8.894.
 
-Los datos de entrenamiento son preguntas de opción múltiple en cingalés generadas por modelos Claude a partir de libros de texto escolares de Sri Lanka, guías docentes del NIE, libros de recursos, apuntes de resultados de aprendizaje de nivel A/L y Wikibooks. Un modelo Claude más potente verificó las claves de respuesta de 10.000 de ellas, y un script de solapamiento (`review_overlap.py`) eliminó 1.106 preguntas con similitud semántica (coseno LaBSE ≥ 0,70) respecto a preguntas de desarrollo o test, dejando 8.894. El pipeline STaR hace que el modelo base, sin adaptador, razone hasta 512 tokens por pregunta y conserva las 4.073 trazas que aciertan al primer intento; esas trazas son el corpus efectivo de entrenamiento del LoRA. No se emplea recuperación (retrieval) en ninguna fase.
+En la fase STaR, el modelo base sin adaptador razona hasta 512 tokens por pregunta y se conservan los 4.073 razonamientos que aciertan a la primera. El adaptador se entrena sobre esas trazas con 2 epocas, AdamW, tasa de aprendizaje 1e-4 con schedule coseno y 3% de warmup, 16 ejemplos por paso y secuencias de hasta 1.024 tokens, durante 4,3 horas en 2 x T4. En inferencia se activa el modo de razonamiento (greedy), se responde a cada pregunta con las opciones en varios ordenes y se promedian las probabilidades; las preguntas Easy y Hard reciben razonamientos de hasta 2.048 tokens y las Medium cuatro ordenes adicionales de opciones.
 
 ## Capacidades
 
-- Razonamiento en cingalés antes de responder (modo thinking, decodificación greedy), entrenado explícitamente para producir cadenas de pensamiento en ese idioma.
-- Respuesta a preguntas de opción múltiple con estimación de probabilidad por opción, no solo generación de texto libre.
-- Agregación por votación: la misma pregunta se presenta con las opciones en distintos órdenes y se promedian las probabilidades, lo que reduce la sensibilidad al orden de las alternativas.
-- Razonamiento extendido configurable: hasta 2.048 tokens de pensamiento para preguntas Easy y Hard, y cuatro órdenes adicionales de opciones para las Medium.
-- Capacidades heredadas del modelo base Gemma 4 (conversación, generación de texto e instrucciones), aunque el adaptador está especializado en la tarea MMLU en cingalés.
-- Soporte de tool calling, function calling, agentes multi-paso, visión o audio: no disponible en la información proporcionada para este sistema.
+- Resolucion de preguntas de opcion multiple en sinhala sobre contenido curricular de Sri Lanka.
+- Razonamiento previo a la respuesta (modo thinking) con trazas generadas mayoritariamente en ingles.
+- Agregacion robusta mediante promedio de probabilidades sobre permutaciones de las opciones.
+- Conocimiento de materias escolares y de nivel A/L derivado de los datos sinteticos de entrenamiento.
+- Ejecucion sin recuperacion externa (sin RAG): todo el conocimiento reside en los pesos.
+- No se documentan capacidades de tool calling, agentes, vision ni audio para este adaptador.
 
 ## Casos de uso
 
-- Evaluación académica de conocimiento en cingalés: el sistema está diseñado para responder bancos de preguntas de opción múltiple de nivel escolar y universitario, con un pipeline reproducible (`inference.py`) que genera `predictions.jsonl` listo para subir a Codabench.
-- Investigación sobre razonamiento en idiomas de bajos recursos: sirve como referencia metodológica para aplicar STaR y votación por permutación de opciones a otros idiomas con pocos datos, reutilizando el código de `training/`.
-- Construcción de tutores o sistemas de autoevaluación en cingalés: el modelo puede puntuar preguntas de examen y justificar la respuesta con una cadena de razonamiento en el idioma del estudiante, aprovechando las trazas generadas durante el entrenamiento.
-- Generación de datos sintéticos educativos: el pipeline de preparación de datos (generación con Claude desde libros de texto y verificación de claves) es reutilizable para crear nuevos bancos de preguntas verificadas en cingalés.
-- Baseline para tareas compartidas de MMLU multilingüe: el repositorio incluye manifiestos (`manifest.yaml`, `model_manifest.json`) con el SHA-256 del adaptador y el recuento de parámetros, lo que facilita la verificación y la comparación por otros equipos.
-- Despliegue en hardware modesto para prototipos: al ser un adaptador LoRA sobre un modelo de 7,5 B, puede ejecutarse en una sola GPU de 24 GB o en 2 × T4 de 16 GB, adecuado para laboratorios con recursos limitados que quieran reproducir los resultados.
-- Experimentación con esquemas de agregación de respuestas: los scripts `predict.py` y `merge_votes.py` permiten variar el número de pasadas y el número de órdenes de opciones para estudiar el compromiso entre coste computacional y precisión.
+- Evaluacion academica automatizada en sinhala: el sistema puede corregir o responder baterias de preguntas de opcion multiple de asignaturas escolares, aprovechando el promediado sobre ordenes de opciones para reducir la varianza en preguntas ambiguas.
+- Investigacion en multilingue de bajos recursos: sirve como referencia reproducible para estudiar destilacion STaR en idiomas con pocos datos, ya que el repositorio incluye codigo de entrenamiento, datos y registros.
+- Generacion de datos sinteticos curriculares: el pipeline de generacion y verificacion de preguntas a partir de libros de texto se puede reutilizar para crear bancos de evaluacion en sinhala.
+- Baseline para tareas compartidas: el adaptador y el script de inferencia permiten reproducir la puntuacion de Codabench y comparar variantes de LoRA o de agregacion de votos.
+- Despliegue en hardware limitado: al ocupar un adaptador de 38,67M parametros sobre un base de 7,46B, se puede servir en una unica GPU de 24 GB o en dos T4, lo que facilita entornos academicos con recursos modestos.
+- Analisis de razonamiento cross-lingue: permite estudiar como un modelo que razona en ingles responde preguntas formuladas en sinhala, util para investigar transferencia de razonamiento entre idiomas.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Easy | Medium | Hard | Macro |
-|---|---|---|---|---|
-| SinhalaMMLU (Codabench) | 64,3302 | 56,7057 | 69,6907 | 63,5755 |
+| Division | Puntuacion macro (Codabench) |
+|---|---|
+| Easy | 64,3302 |
+| Medium | 56,7057 |
+| Hard | 69,6907 |
+| Macro total | 63,5755 |
 
-No se han publicado resultados de benchmarks en la información disponible para MMLU, HumanEval, GSM8K ni otras evaluaciones estándar, ni comparaciones numéricas con otros sistemas de la misma tarea compartida.
+No se han publicado resultados comparativos con otros modelos en la informacion disponible. La verificacion de reproducibilidad en una sesion nueva de Kaggle (2 x T4, 28 de octubre de 2026) sobre 123 preguntas dio 122 respuestas identicas a `predictions.jsonl`; la unica discrepancia fue una pregunta Easy con votos 2-2-1, atribuida a la no determinacion de la aritmetica float16 en GPU.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo completo en float16 ocupa aproximadamente 15 GB (7,5 B parámetros × 2 bytes); el adaptador añade unos 77 MB. Con cuantización a 8 bits bajaría a unos 7,5 GB y a 4 bits a unos 3,8 GB, aunque no se han publicado configuraciones de cuantización validadas para este sistema.
-- GPU recomendadas: una GPU con 24 GB o más aloja el modelo según la model card; el equipo de referencia usó 2 × T4 de 16 GB en Kaggle.
-- Cabe en GPU de consumo: sí, en tarjetas con 24 GB como la RTX 3090 o la RTX 4090, y potencialmente en GPUs de 16 GB con cuantización, aunque esto último no está verificado en la documentación.
-- Opciones de despliegue: el repositorio proporciona un script propio (`inference.py` con `predict.py` y `merge_votes.py`) sobre PyTorch y PEFT; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: el conjunto de test de 2.238 preguntas tarda aproximadamente 16 horas en 2 × T4, repartidas en seis pasadas de 4,3, 4,2, 1,7, 1,9, 2,1 y 2,1 horas. Esto equivale a unos 140 segundos por pregunta en ese hardware, dominado por la generación de cadenas de pensamiento y las múltiples pasadas de votación.
-- Nota de entorno: requiere Python 3.13; si `torchao` está instalado (como en Kaggle) debe desinstalarse antes, porque `peft` importa esa versión y la rechaza.
+- VRAM estimada: aproximadamente 15-16 GB en float16 para el modelo base mas el adaptador; la model card confirma que una GPU de 24 GB o mas aloja el modelo completo.
+- GPU recomendadas: 2 x NVIDIA T4 (16 GB cada una) es la configuracion usada; una unica GPU de 24 GB (p. ej. RTX 3090/4090, A10, L4) es suficiente.
+- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas en float16; no se documentan opciones de cuantizacion para reducir requisitos.
+- Opciones de despliegue: el repositorio proporciona `inference.py`, `predict.py` y `merge_votes.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: el conjunto de test de 2.238 preguntas tarda aproximadamente 16 horas en 2 x T4, repartidas en seis pasadas de 4,3, 4,2, 1,7, 1,9, 2,1 y 2,1 horas, lo que refleja el coste del modo de razonamiento y del promediado sobre multiples ordenes de opciones.
+- Notas de entorno: requiere Python 3.13; si `torchao` esta instalado (como en Kaggle) hay que desinstalarlo antes porque `peft` rechaza esa version.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en SinhalaMMLU | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| team-sinhalanuwana (este sistema) | 7,5 B totales (38,7 M en adaptador LoRA) | no disponible | LoRA + STaR + votación por permutación sobre Gemma 4 | Apache 2.0 | Adaptador y código públicos en Hugging Face |
-| google/gemma-4-E4B-it (base) | 7,46 B | no disponible | Modelo instructivo generalista multilingüe | Apache 2.0 | Público en Hugging Face |
+| team-sinhalanuwana (este sistema) | 7,50B (38,67M adaptador) | no disponible | 63,5755 macro | Apache 2.0 | Hugging Face |
+| google/gemma-4-E4B-it (base sin adaptador) | 7,46B | no disponible | no disponible | Apache 2.0 | Hugging Face |
 | Otros sistemas de la tarea SinhalaMMLU | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos públicos de rendimiento de los modelos comparables en SinhalaMMLU dentro de la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
+No se dispone de datos publicados de otros participantes ni de modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el adaptador está entrenado exclusivamente para preguntas de opción múltiple en cingalés; su uso como modelo conversacional general degradaría las capacidades del modelo base.
-- Dependencia del formato: el pipeline asume preguntas con opciones y aplica permutaciones y promediado de probabilidades; fuera de ese formato los resultados no están validados.
-- Riesgo de alucinación: las cadenas de pensamiento se generan de forma autoregresiva y pueden contener razonamientos plausibles pero incorrectos, especialmente en preguntas Medium, donde el macro score cae al 56,7057.
-- Datos de entrenamiento sintéticos: las preguntas provienen de modelos Claude y solo se verificaron las claves de 10.000 de ellas; pueden persistir errores de etiqueta en el resto del corpus.
-- Fuga de datos mitigada pero no eliminada: el filtro de solapamiento usa un umbral de coseno LaBSE de 0,70, que puede dejar pasar paráfrasis con similitud inferior.
-- Determinismo limitado: la aritmética en float16 en GPU no es completamente determinista; una repetición completa puede cambiar votos ajustados (en la verificación, 1 de 123 respuestas cambió por un reparto 2-2-1).
-- Coste de inferencia elevado: seis pasadas con pensamientos de hasta 2.048 tokens implican un throughput bajo (unas 140 preguntas por hora en 2 × T4), poco adecuado para aplicaciones interactivas en tiempo real.
-- Licencia: Apache 2.0 permite uso comercial, pero el modelo base Gemma 4 puede estar sujeto a los términos de uso de Google además de la licencia del repositorio.
-- Idiomas: aunque el modelo base es multilingüe, el adaptador solo se ha evaluado en cingalés; no hay evidencia de su comportamiento en otros idiomas.
-- Mantenimiento: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y su contenido está orientado a la competición, no a producción.
+- El adaptador esta especializado exclusivamente en preguntas de opcion multiple en sinhala; su utilidad fuera de ese formato o idioma no esta documentada.
+- Los datos de entrenamiento son sinteticos, generados por modelos Claude a partir de libros de texto, con verificacion de claves solo en 10.000 de las preguntas; pueden persistir errores en las etiquetas restantes.
+- El filtrado de solapamiento con dev y test se hizo con un umbral de coseno LaBSE de 0,70, lo que no garantiza ausencia total de fuga de datos.
+- La inferencia en float16 no es plenamente determinista en GPU: una repeticion completa puede alterar votos ajustados, como se observo en la verificacion.
+- El coste de inferencia es alto (unas 16 horas para 2.238 preguntas en 2 x T4) por el modo de razonamiento y el promediado sobre multiples permutaciones.
+- No se documentan sesgos especificos, pero al derivar de material curricular de Sri Lanka puede heredar sesgos de esas fuentes.
+- No se han publicado datos sobre riesgo de alucinacion, comportamiento fuera de dominio ni cuantizaciones soportadas.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base gemma-4-E4B-it esta sujeto a los terminos de Gemma, que deben revisarse antes de un despliegue en produccion.
 
 ## Enlaces
 
-- Repositorio principal (código, inferencia, predicciones y datos de entrenamiento): https://huggingface.co/SinhalaMMLU-SharedTask/team-sinhalanuwana
+- Repositorio principal: https://huggingface.co/SinhalaMMLU-SharedTask/team-sinhalanuwana
 - Adaptador LoRA: https://huggingface.co/SinhalaMMLU-SharedTask/team-sinhalanuwana-gemma4-e4b-star3-lora
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Resultados de la búsqueda web: no se han encontrado enlaces relevantes (el único resultado, un foro de Etsy, no guarda relación con el modelo).

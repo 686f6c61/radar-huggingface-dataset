@@ -2,96 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-langfix es un artefacto correctivo publicado por el usuario saki-suzuka sobre el modelo base ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF (una cuantizacion GGUF de un modelo Qwen4 de 35B parametros totales con 3B activos, presumiblemente de arquitectura MoE). No se trata de un modelo completo, sino de una edicion quirurgica de la capa de salida (output head) que suprime fugas de chino simplificado, hangul y palabras en ingles minusculas cuando el modelo genera texto en japones. El autor lo describe como una solucion en forma cerrada derivada de estados ocultos, sin fine-tuning ni gradientes.
+Qwen4-35B-A3B-langfix es un artefacto correctivo publicado por el usuario saki-suzuka sobre el modelo base ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, una cuantizacion GGUF de un modelo Qwen4 de arquitectura Mixture of Experts con 35B parametros totales y 3B activos. No es un modelo completo: el repositorio contiene cabezas de salida (`output.weight`, 540 MB cada una) y un adaptador LoRA de rango 3 (3 MB) que corrigen la fuga de caracteres chinos simplificados, hangul coreano y palabras en latin minusculas en las respuestas generadas en japones. El problema que resuelve es concreto: el modelo base, al responder en japones, mezcla kanji no JIS (formas simplificadas chinas), hangul y terminos en ingles en minuscula, lo que degrada la calidad y la naturalidad del texto japones.
 
-La relevancia del artefacto es metodologica: demuestra que es posible corregir sesgos de idioma en la generacion editando unicamente los logits de la cabeza de salida, preservando el resto de la red bit a bit. Se distribuye en dos formatos: cabezas GGUF por cuantizacion para el motor Strata (via `--native-head-gguf`) y una LoRA de rango 3 compatible con cualquier cuantizacion del mismo modelo base en llama.cpp. El repositorio ocupa 4,3 GB e incluye scripts de reconstruccion y auditoria.
+La innovacion tecnica es el metodo: la correccion se calcula en forma cerrada a partir de los estados ocultos del modelo, sin fine-tuning ni gradientes, modificando unicamente los logits de las filas correspondientes del vocabulo (21.986 filas ZH, 6.899 filas KO y 24.644 filas de palabras latinas en minuscula) y solo en contexto japones. Las filas japonesas y el resto de logits quedan bit-identicos. El artefacto se distribuye en dos formatos: cabezas GGUF para el motor Strata (version 0.1.77 o superior, con `--native-head-gguf`) y un LoRA para llama.cpp con cualquier cuantizacion.
 
-El modelo tiene cero descargas y cero likes en el momento de la consulta, y el autor marca explicitamente `inference: false` en la model card, lo que subraya que los ficheros GGUF del directorio raiz no son modelos ejecutables de forma autonoma.
+El modelo es relevante para desarrolladores que despliegan Qwen4-35B-A3B en produccion para usuarios japoneses y necesitan respuestas limpias sin reentrenar ni cambiar el tokenizador. El coste es minimo: 123 MiB adicionales de VRAM en una RTX 3060 y sin penalizacion medible de velocidad (126,15 vs 131,6 tok/s en la prueba de seis prompts). La licencia Apache 2.0 permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo MoE (heredada del modelo base Qwen4-35B-A3B; no se detalla en la model card) |
-| Parametros totales | 35B nominales en el modelo base; el tensor safetensors reportado es de 751.104 parametros (corresponde a la cabeza de salida editada, no al modelo completo) |
-| Parametros activos | 3B (por el sufijo A3B del modelo base; no confirmado en la model card) |
+| Arquitectura | Mixture of Experts (MoE) sobre transformer, segun el modelo base Qwen4-35B-A3B |
+| Parametros totales | 35B (modelo base); 751.104 en safetensors del repositorio (cabezas y LoRA) |
+| Parametros activos | 3B (modelo base, segun nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Cabezas para IQ3_XXS y UD-Q4_K_XL; LoRA de rango 3 compatible con cualquier cuantizacion del base; cabeza escrita como Q8_0 GGUF |
-| Idiomas soportados | Japones (objetivo principal), chino y coreano (preservados); ingles afectado solo en contexto japones |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cabezas de salida y LoRA); tensor `output.weight` de 540 MB por cabeza |
+| Tipos de cuantizacion | IQ3_XXS (GSQ-RCO) y UD-Q4_K_XL (Unsloth) para las cabezas; LoRA compatible con cualquier cuantizacion |
+| Idiomas soportados | japones (ja), chino (zh), coreano (ko), ingles (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cabezas `output.weight` de 540 MB y LoRA `langfix-r3.gguf` de 3 MB) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena el modelo base. Parte de los estados ocultos del Qwen4-35B-A3B y calcula, para cada idioma, una direccion `u_L = Hᵀ(H Hᵀ + λI)⁻¹ 1_L` a partir de 2.000 estados ocultos por idioma, con una proyeccion propia de 0,99 y cruzada de 0,00 ± 0,09. Las filas de la matriz de salida asociadas al chino (21.601 de 248.320) y al coreano (6.807) se desplazan en la direccion opuesta solo cuando el contexto es japones; las filas de latin minusculas (24.644, patron `^[a-z]{3,}$`) se atenuan tambien solo en contexto japones. Las filas japonesas y el resto de logits quedan bit-identicos.
+El modelo base es un MoE Qwen4 con 35B parametros totales y 3B activos por token. El artefacto langfix no reentrena el modelo: parte de los estados ocultos del modelo base y resuelve en forma cerrada una modificacion de la cabeza de salida (`output.weight`). Concretamente, calcula direcciones que empujan hacia abajo los logits de las filas de vocabulario correspondientes a caracteres chinos simplificados (21.986 filas), hangul (6.899 filas) y palabras latinas en minuscula de tres o mas letras (24.644 filas, patron `^[a-z]{3,}$`), pero solo cuando el contexto es japones. Las filas japonesas y el resto de logits permanecen bit-identicos.
 
-El etiquetado de tokens es heuristico: hangul se etiqueta como coreano, kana como japones, CJK fuera de JIS X 0213 como chino, y un kanji raro de nivel 2 que el modelo prefiere en chino (diferencia de logit medio ZH−JA > 2) tambien se marca como chino. Los coeficientes aplicados son 45 para filas chinas, 35 para coreanas y 12 para inglesas. La actualizacion `W' = W + ΔW` se serializa como GGUF Q8_0 (Strata) o como LoRA de rango 3 con `A = [u_ja; u_zh; u_ko]`, `B` portando los coeficientes negativos y alpha = r.
+No hay fine-tuning, ni gradientes, ni cirugia del tokenizador. El resultado se materializa de dos formas: una cabeza GGUF de 540 MB por cuantizacion (Q8_0) que sustituye a `output.weight` en el motor Strata, y un LoRA de rango 3 con alpha = r = 3 para llama.cpp. El repositorio incluye ademas los directorios `directions/` y `scripts/` para reconstruir la cabeza para otra cuantizacion (`scripts/make_langfix.py`, unos 2 minutos) y para auditar el comportamiento (`scripts/run_audit.py`, `scripts/lang_probe.py`). La version r3 se reemitió el 2026-12-10 con una correccion de etiquetas.
 
 ## Capacidades
 
-- Supresion de fuga de chino simplificado en salida japonesa: de 29 kanji no JIS sobre 48 respuestas a 0.
-- Supresion de hangul en salida japonesa: de 4 sobre 48 a 0.
-- Reduccion de palabras en latin minusculas en contexto japones: de 794 a 552.
-- Preservacion del comportamiento en chino y coreano: una pregunta en chino responde en chino (263 kanji no JIS, 0 kana) y una en coreano responde en coreano (152 hangul).
-- Generacion de codigo en japones intacta (por ejemplo, funciones Python reales).
-- Compatibilidad con cualquier cuantizacion del mismo modelo base mediante la LoRA de rango 3.
-- No anade capacidades nuevas al modelo base; es un parche de sesgo linguistico.
+- Generacion de texto en japones, chino, coreano e ingles, heredada del modelo base Qwen4-35B-A3B.
+- Correccion especifica de fuga linguistica: elimina kanji no JIS, hangul y palabras latinas en minuscula en respuestas japonesas.
+- Preservacion del idioma de respuesta: si la pregunta es en chino o coreano, el modelo sigue respondiendo en chino o coreano (la restriccion solo actua en contexto japones).
+- Preservacion de codigo, identificadores, acronimos y numeros: las palabras latinas en mayuscula, los identificadores y los numeros no se ven afectados.
+- Compatibilidad con decodificacion especulativa (probado con el drafter DFlash2).
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la informacion proporcionada (depende del modelo base, no documentado aqui).
+- Capacidades de vision o audio: no disponible.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Atencion al cliente en japones: despliegue del modelo base con la cabeza langfix para evitar que respuestas en japones intercalen caracteres chinos simplificados o hangul, un problema frecuente en modelos multilingues con mezcla de scripts CJK.
-- Generacion de documentacion tecnica en japones: la reduccion de palabras en latin minusculas en contexto japones ayuda a mantener registro linguistico coherente en manuales y guias, sin tocar identificadores de codigo.
-- Localizacion de contenido editorial: pipelines que generan texto japones de forma masiva pueden usar la LoRA sobre cualquier cuantizacion para estandarizar la salida sin reentrenar el modelo.
-- Chatbot multilingue con deteccion de idioma: al preservar respuestas en chino y coreano cuando la pregunta es en esos idiomas, el parche permite un asistente que responde en el idioma del usuario sin fugas cruzadas.
-- Investigacion sobre edicion de modelos: el metodo de direcciones en forma cerrada sirve como referencia reproducible para estudiar sesgos de script en cabezas de salida, con scripts de auditoria incluidos (`run_audit.py`, `lang_probe.py`).
-- Generacion de codigo asistida en japones: mantiene la produccion de codigo real (por ejemplo, quicksort en Python) mientras limpia el texto explicativo en japones de caracteres no JIS.
-- Despliegue en llama.cpp sobre hardware modesto: la LoRA de rango 3 se aplica con `--lora` sobre cualquier GGUF del base, lo que permite integrarla en entornos ya existentes sin cambiar de motor.
+- Atencion al cliente en japones: el modelo puede gestionar conversaciones multi-turno con usuarios japoneses sin que aparezcan caracteres chinos simplificados ni hangul en las respuestas, lo que evita confusion y mejora la percepcion de calidad. La correccion solo actua en contexto japones, por lo que un mismo despliegue puede atender consultas en chino o coreano sin degradar esas respuestas.
+- Generacion de documentacion tecnica en japones: para equipos que redactan manuales o notas de version en japones, el modelo evita la mezcla de terminos en ingles en minuscula y caracteres no JIS, manteniendo la coherencia tipografica del texto.
+- Traduccion y localizacion JA-EN: al preservar los identificadores, acronimos y numeros intactos, el modelo es adecuado para pipelines de localizacion donde el codigo y los terminos tecnicos deben permanecer sin cambios.
+- Chatbots de soporte multilinguue en produccion: con un unico despliegue en llama.cpp o Strata, el LoRA o la cabeza corrigen solo el japones, permitiendo atender a usuarios de las cuatro comunidades idiomaticas sin mantener variantes separadas del modelo.
+- Auditoria de calidad linguistica: los scripts `run_audit.py` y `lang_probe.py` permiten medir de forma automatizada la tasa de kanji no JIS, hangul y palabras latinas en respuestas japonesas, integrable en pipelines de evaluacion continua.
+- Despliegue en hardware de gama media: con 123 MiB adicionales de VRAM en una RTX 3060 y sin coste medible de velocidad, el artefacto es viable en estaciones de trabajo consumer para prototipado y pruebas de integracion.
+- Investigacion sobre control de logits: el metodo de resolucion en forma cerrada y los directorios `directions/` sirven como referencia para experimentos de edicion de cabeza de salida en otros modelos y cuantizaciones.
 
 ## Benchmarks y rendimiento
 
-| Build | Kanji no JIS | Hangul | Palabras latin |
+Mediciones del autor sobre 2× Tesla T4 con Strata 0.1.77, 24 prompts japoneses × 2 semillas, temperatura 1.0, top_p 0.95, top_k 40, 512 tokens. El contador de kanji no JIS usa `euc_jis_2004` y el de hangul los rangos U+AC00–D7A3, U+1100–11FF y U+3130–318F; segun el autor, este contador no detecta formas simplificadas validas JIS como `无`.
+
+| Build | Kanji no JIS | Hangul | Palabras latinas |
 |---|---|---|---|
 | IQ3_XXS stock | 29 / 48 | 4 / 48 | 794 |
 | + cabeza (sin termino ingles) | 0 / 48 | 0 / 48 | 692 |
 | + cabeza (final: c 45/35, c3 12) | 0 / 48 | 0 / 48 | 552 |
 
-Medido sobre 2× Tesla T4 con el motor Strata 0.1.77, 24 prompts en japones × 2 semillas, temperatura 1,0, top_p 0,95, top_k 40, 512 tokens. Prueba de idioma: JA→JA (156 kana), ZH→ZH (263 kanji no JIS, 0 kana), KO→KO (152 hangul; 12 kana en una respuesta). En el prompt de Momotaro a temperatura 0,7 con seis semillas no aparece ningun token etiquetado como chino. Benchmark de 12 preguntas en japones: 11/12, mismo falso negativo que el modelo stock. Con UD-Q4_K_XL y su cabeza: 0/24 kanji no JIS, 0/24 hangul, 202 palabras latin; JA y ZH limpios, KO conserva algunas palabras japonesas o chinas.
+Prueba de seis prompts con el drafter DFlash2 (temperatura 0, ±7% por prompt):
+
+| Hardware | Cabeza stock | Cabeza langfix | Prefill a 7,1K |
+|---|---|---|---|
+| RTX 3060 | 126,15 tok/s | 131,6 tok/s | 1.729 tok/s en ambos |
+| 2× T4 | 82,85 tok/s | 83,9 tok/s | 1.038 vs 1.024 tok/s |
+
+Sonda de idioma: JA→JA (156 kana), ZH→ZH (263 kanji no JIS, 0 kana), KO→KO (152 hangul; 12 kana). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el modelo base: no disponible en la model card; el base es un 35B-A3B, por lo que en IQ3_XXS rondaria los 15-18 GB y en Q4_K_XL los 20-24 GB (estimacion orientativa, no confirmada por el autor).
-- La cabeza de salida anade 540 MB (Q8_0) sobre el modelo base.
-- La LoRA de rango 3 es despreciable en memoria (rango 3 sobre `output.weight`).
-- GPU: el autor valida en 2× Tesla T4; cualquier GPU con VRAM suficiente para el GGUF del base sirve.
-- Cabe en GPU de consumo (RTX 4090, 24 GB) en cuantizaciones IQ3_XXS o UD-Q4_K_XL, sujeto al tamano real del base.
-- Despliegue: motor Strata con `--native-head-gguf` o `strata launch --set native-head-gguf=...`; llama.cpp con `llama-cli -m <modelo> --lora lora/langfix-r3.gguf -ngl 99`.
-- La LoRA debe aplicarse antes del primer decode y requiere array de scales (`llama_adapter_lora_init` + `llama_set_adapters_lora`, alpha = r = 1).
-- Latencia y throughput: no disponibles.
+- VRAM adicional: +123 MiB medidos en RTX 3060 (VRAM libre con y sin cabeza: 7,88 → 7,76 GiB). La cabeza sustituye a `output.weight`, no se suma a ella.
+- Disco: 540 MB por cuantizacion para la cabeza; 3 MB para el LoRA.
+- GPU recomendadas: RTX 3060 (probada), 2× Tesla T4 (probada), A100 y H100 para despliegues de mayor throughput (no medidas en la informacion disponible).
+- Cabe en GPU consumer: si, en RTX 3060 con la cuantizacion IQ3_XXS o UD-Q4_K_XL.
+- Opciones de despliegue: motor Strata 0.1.77 o superior con `--native-head-gguf`; llama.cpp con `--lora lora/langfix-r3.gguf` y `-ngl 99`. El adaptador debe configurarse antes del primer decode (`llama_adapter_lora_init` + `llama_set_adapters_lora`, alpha = r = 1).
+- Latencia y throughput: sin coste medible segun el autor; la cabeza se lee una vez por token. En RTX 3060, 131,6 tok/s con langfix frente a 126,15 tok/s stock; en 2× T4, 83,9 frente a 82,85 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-langfix | 35B / 3B activos (base) | no disponible | Parche de cabeza de salida | Apache 2.0 | Hugging Face, 0 descargas |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B / 3B activos | no disponible | Modelo base cuantizado | no disponible | Hugging Face |
-| Modelo Qwen4-35B-A3B original | 35B / 3B activos | no disponible | Modelo base sin parche | no disponible | no disponible en la informacion |
-
-No se dispone de datos de benchmarks comparativos frente a otras alternativas en la informacion proporcionada.
+No disponible. La informacion proporcionada no incluye datos de otros modelos comparables de la misma categoria (correccion linguistica sobre cabezas de salida en modelos MoE Qwen4) ni benchmarks estandar que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Los GGUF del directorio raiz son cabezas de salida, no modelos: no se pueden cargar de forma autonoma. El widget de compatibilidad de hardware de Hugging Face los etiqueta erroneamente como IQ3_XXS o UD-Q4_K_XL.
-- La correccion solo actua en contexto japones; no mejora la calidad general ni otros sesgos del modelo base.
-- El etiquetado de tokens es heuristico y puede clasificar mal kanji compartidos entre japones y chino; el autor reconoce que la prueba a nivel de caracter necesita una auditoria a nivel de token.
-- El coreano conserva algunas palabras japonesas o chinas en la variante UD-Q4_K_XL.
-- El artefacto tiene cero descargas y cero likes, y fue creado y actualizado el mismo dia (2026-12-08): no hay validacion independiente.
-- El modelo base es una cuantizacion de terceros (ISTA-DASLab) cuyo origen y licencia no se detallan; conviene verificar antes de uso comercial.
-- Strata no puede cargar adaptadores LoRA directamente: requiere hornear la LoRA en una cabeza con `bake_lora.py`.
-- No hay datos de contexto, composicion del dataset de entrenamiento ni benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+- El repositorio no contiene un modelo completo: los `.gguf` son cabezas de salida (`output.weight`, 540 MB) y un LoRA; requieren el modelo base ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF.
+- La correccion solo actua en contexto japones; no corrige fugas linguisticas en respuestas en otros idiomas.
+- El contador de kanji no JIS del autor no detecta formas simplificadas validas JIS como `无`, por lo que las metricas de auditoria pueden subestimar la fuga real.
+- El metodo modifica logits de filas concretas del vocabulario; puede afectar a terminos legitimos que coincidan con los patrones restringidos (por ejemplo, palabras latinas en minuscula que el usuario quiera en japones).
+- Riesgo de alucinacion: no documentado en la informacion proporcionada; heredado del modelo base.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta disponible; los idiomas soportados son ja, zh, ko y en.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base puede tener condiciones adicionales no detalladas aqui.
+- Requiere versiones concretas de motor: Strata 0.1.77 o superior, o llama.cpp con soporte de LoRA y scales array. El adaptador debe configurarse antes del primer decode.
+- El modelo fue creado el 2026-12-08 y actualizado el 2026-12-10; la version r3 reemitió cabezas y LoRA con correccion de etiquetas, por lo que versiones anteriores pueden tener etiquetas incorrectas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/saki-suzuka/Qwen4-35B-A3B-langfix
+- Modelo en Hugging Face: https://huggingface.co/saki-suzuka/Qwen4-35B-A3B-langfix
 - Modelo base: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Scripts incluidos en el repo: `scripts/make_langfix.py`, `scripts/apply_head.py`, `scripts/run_audit.py`, `scripts/lang_probe.py`, `scripts/bake_lora.py`
-- Direcciones y etiquetas: `directions/U3.npy`, `directions/tokenlang.npy`
+- Cabeza para GSQ-RCO IQ3_XXS: https://huggingface.co/saki-suzuka/Qwen4-35B-A3B-langfix/blob/main/heads/gsq-rco-iq3_xxs/head-langfix.gguf
+- Cabeza para UD-Q4_K_XL: https://huggingface.co/saki-suzuka/Qwen4-35B-A3B-langfix/blob/main/heads/ud-q4_k_xl/head-langfix.gguf
+- LoRA para llama.cpp: https://huggingface.co/saki-suzuka/Qwen4-35B-A3B-langfix/blob/main/lora/langfix-r3.gguf

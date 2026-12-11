@@ -2,101 +2,104 @@
 
 ## Resumen
 
-SKOPION Verdict 27B v23.0 SOVEREIGN-ZK-HORIZON es un modelo de clasificación de texto de 27.000 millones de parámetros desarrollado por SKOPION-Intelligence, orientado a la evaluacion formal y auditables de decisiones en entornos regulados. Se presenta como un modelo de tipo "LLM-as-a-judge" y reward model, disenado para emitir veredictos con atestacion criptografica (ZK-PCVC sobre el campo primo Goldilocks) y envolventes de seguridad basadas en funciones de barrera de control (CBF). Su ambito declarado cubre normativas como KRITIS, NATO STANAG, NIS2, DORA, CNSA 2.0 y el EU AI Act.
+SKOPION Verdict 27B v23.0 SOVEREIGN-ZK-HORIZON es un modelo de clasificación de texto presentado por SKOPION-Intelligence como un "LLM-as-a-judge" y reward model orientado a la verificación formal de decisiones, con aplicaciones declaradas en cumplimiento normativo (KRITIS, NIS2, DORA, EU AI Act, CNSA 2.0) y seguridad de sistemas críticos. El checkpoint se publica como parte de una línea de versiones (v20, v24, v33.5) en la que los pesos entrenados permanecen propietarios y solo se liberan los registros de evaluación y compromisos criptográficos.
 
-El modelo se distribuye unicamente en BF16 (54,8 GB) y sus pesos y cabezas de decision permanecen propietarios segun la model card; lo que se publica son los registros de evaluacion a nivel de item y los compromisos criptograficos para verificacion independiente. Soporta ingles, aleman y polaco, y se enmarca en la generacion v23.0 del programa de investigacion de SKOPION.
+El modelo se anuncia con 27 000 millones de parámetros en precisión BF16 (54,8 GB), una pipeline de text-classification y soporte para inglés, alemán y polaco. Su propuesta técnica combina un cabezal de decisión con pruebas de conocimiento cero sobre el campo primo Goldilocks (ZK-PCVC), funciones de barrera de control (CBF) como envolvente de seguridad y primitivas post-cuánticas ML-KEM-1024 / ML-DSA-87.
 
-Es relevante por su propuesta de combinar clasificacion de alto rendimiento declarado (99,30 % en la matriz externa Strict-178 de 180 suites) con trazabilidad criptografica y conformidad normativa europea, un enfoque poco habitual en la categoria de reward models y clasificadores de seguridad.
+Es relevante ahora por su encuadre en el cumplimiento del EU AI Act y normativas europeas de resiliencia, aunque conviene subrayar que los resultados declarados (99,3 % y 99,09 % de accuracy en su propio benchmark) no están verificados de forma independiente y que los pesos no son descargables, lo que limita su reproducibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles no disponibles) |
+| Arquitectura | no disponible (se describe como LLM con cabezal de decisión y capas de verificación ZK-PCVC/CBF; no se detalla el tipo de transformer) |
 | Parametros totales | 27B |
-| Parametros activos | no disponible (no se declara MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 nativo; se menciona "PQ2_0" como precision nativa de evaluacion, sin detalle de cuantizaciones publicadas |
+| Tipos de cuantizacion | BF16 nativo; se menciona precisión "PQ2_0" en evaluación; no se detallan cuantizaciones GGUF/AWQ/GPTQ |
 | Idiomas soportados | en, de, pl |
-| Licencia | skopion-sovereign-kritis-audit-license-v1.0 (licencia "other", propietaria) |
-| Formato de pesos | no disponible (pesos propietarios; tamano declarado 54,8 GB) |
+| Licencia | skopion-sovereign-kritis-audit-license-v1.0 (license: other) |
+| Formato de pesos | no disponible (pesos propietarios no liberados; el repo declara library_name: transformers) |
 
 ## Arquitectura y entrenamiento
 
-La informacion publica no detalla la arquitectura interna mas alla de su naturaleza transformer y su escala de 27B parametros. La model card describe un pipeline de clasificacion de texto con cabezas de decision propietarias, complementado por un esquema de atestacion criptografica ZK-PCVC basado en el campo primo Goldilocks (p = 2^64 - 2^32 + 1) con verificacion de Freivalds, y por envolventes de seguridad continuas mediante Control Barrier Functions. Tambien se declara integracion de primitivas post-cuanticas CNSA 2.0 (ML-KEM-1024 y ML-DSA-87).
+La model card no describe la arquitectura interna del transformer (número de capas, atención, dimensiones ocultas ni tokenizador). Lo que sí se detalla es la capa de "decisión" que envuelve al modelo: compromisos de veredicto con pruebas de conocimiento cero ZK-PCVC basadas en el protocolo de Freivalds sobre el campo primo Goldilocks (p = 2^64 − 2^32 + 1), con 0/64 desajustes algebraicos residuales declarados, y envolventes de seguridad mediante funciones de barrera de control (CBF) en tiempo continuo. Se menciona también el uso de predicción conformal y criptografía post-cuántica CNSA 2.0 (ML-KEM-1024 y ML-DSA-87).
 
-No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Las evaluaciones declaradas se ejecutaron de forma determinista (temperature = 0.0, bfloat16 / PQ2_0) sobre GPU NVIDIA H100 80GB HBM3, con un consumo energetico declarado de 6,3 julios por decision.
+Sobre el entrenamiento no se aportan datos de composición del corpus, número de tokens, ni si hubo RLHF, DPO o alguna fase de alineamiento. Las evaluaciones se describen como deterministas (temperature = 0.0, bfloat16 / PQ2_0) ejecutadas en asignaciones de HPC académicas alemanas y europeas. Los pesos y los parámetros del cabezal de decisión son propietarios; solo se publican los registros de evaluación por ítem en formato .jsonl con digests SHA-256 y los compromisos ZK-PCVC.
 
 ## Capacidades
 
-- Clasificacion de texto y emision de veredictos de decision en dominios de cumplimiento normativo (KRITIS, NIS2, DORA, EU AI Act, NATO STANAG).
-- Funcion de juez (LLM-as-a-judge) y modelo de recompensa (reward model) para evaluacion de respuestas.
-- Verificacion formal y atestacion criptografica de decisiones mediante ZK-PCVC (compromisos zero-knowledge con verificacion de Freivalds).
-- Aplicacion de envolventes de seguridad mediante Control Barrier Functions.
-- Prediccion conforme (conformal prediction) segun los tags del modelo.
-- Soporte multilingue en ingles, aleman y polaco.
-- Integracion con primitivas de criptografia post-cuantica CNSA 2.0.
-- No se declara soporte de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Clasificación de texto y emisión de veredictos de decisión (pipeline text-classification).
+- Función de juez (LLM-as-a-judge) y reward model para evaluar salidas de otros modelos.
+- Verificación formal con compromisos criptográficos ZK-PCVC verificables de forma independiente.
+- Envolventes de seguridad mediante funciones de barrera de control (CBF).
+- Evaluación de conformidad normativa en los marcos KRITIS, NIS2, DORA, EU AI Act, CNSA 2.0 y NATO STANAG (según los tags declarados).
+- Predicción conformal (intervalos de confianza calibrados, según tags).
+- Soporte multilingüe limitado a inglés, alemán y polaco.
+- No se declara soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Auditoria de cumplimiento NIS2 y DORA: el modelo clasifica decisiones y artefactos documentales de una organizacion, emitiendo veredictos con compromisos criptograficos que un auditor externo puede verificar sin acceso a los pesos.
-- Evaluacion automatizada de respuestas de otros LLM en pipelines de QA: actua como juez con salida determinista (temperature = 0.0), lo que facilita la reproducibilidad de las evaluaciones.
-- Modelo de recompensa en pipelines de RLHF: puntua respuestas candidatas en ingles, aleman y polaco para seleccionar las mejores antes de un ajuste supervisado.
-- Verificacion de seguridad en sistemas criticos (KRITIS): aplica envolventes CBF para determinar si una decision opera dentro de los limites de seguridad definidos.
-- Triaje documental multilingue en entornos regulados europeos: clasifica documentacion en en/de/pl con trazabilidad de cada decision mediante registros SHA-256.
-- Cumplimiento del EU AI Act: genera registros de decision auditables y verificables criptograficamente para demostrar el comportamiento del sistema ante un regulador.
-- Despliegue en infraestructura con requisitos post-cuanticos: integra ML-KEM-1024 y ML-DSA-87 en el flujo de atestacion de decisiones.
+- Auditoría de decisiones en infraestructuras críticas (KRITIS): el modelo actúa como juez que clasifica y emite veredictos sobre acciones propuestas por sistemas de control, con compromisos ZK-PCVC que permiten a un auditor externo verificar que la decisión se evaluó sin revelar los pesos.
+- Cumplimiento del EU AI Act y NIS2: uso como componente de evaluación documental que clasifica incidentes y evidencias conforme a los marcos regulatorios, generando registros verificables con digests SHA-256.
+- Reward modeling en pipelines de RLHF: puntuación de respuestas de otros modelos en inglés, alemán y polaco para selección de candidatos, con envolvente CBF que acota el riesgo de puntuaciones fuera de rango.
+- Verificación de conformidad en entornos DORA (sector financiero): clasificación de eventos operativos y generación de atestaciones post-cuánticas (ML-DSA-87) que resisten escrutinio a largo plazo.
+- Seguridad en sistemas ciberfísicos: uso de la capa CBF para validar que las decisiones clasificadas no violan restricciones de seguridad en tiempo continuo, adecuado en entornos HPC o edge con presupuesto energético conocido (6,3 J/decisión declarados).
+- Evaluación comparativa de modelos en entornos regulados: despliegue como juez en suites de benchmark internas (estilo SKOPION-Verdict-Bench) para seleccionar modelos candidatos bajo criterios de conformidad europeos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+Datos declarados por el autor en el model-index (no verificados de forma independiente):
 
 | Benchmark | Metrica | Resultado |
 |---|---|---|
-| Strict-178 External Decision, ZK-PCVC & CBF Safety Benchmark Matrix (180 suites / 53.340 evaluaciones) | Precision media (%) | 99,30 |
-| Empirical Wave-21..26 JSONL Suites (60 suites / 18.000 items con digests SHA-256) | Precision media (%) | 99,09 |
+| Strict-178 External Decision, ZK-PCVC & CBF Safety Benchmark Matrix (180 suites / 53.340 evaluaciones, 126 modelos) | Accuracy media (%) | 99,30 |
+| Empirical Wave-21..26 JSONL Suites (60 suites / 18.000 items con digests SHA-256) | Accuracy media (%) | 99,09 |
 
-Ademas, la model card declara un 100,00 % en las 30/30 suites JSONL Wave-24..26, y un consumo de 6,3 J por decision en H100 80GB HBM3. No se han publicado resultados en benchmarks estandar de la comunidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados en benchmarks estándar de la industria (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 54,8 GB solo para pesos, mas overhead de activaciones y KV cache; se recomienda un minimo de 80 GB.
-- GPU recomendadas: NVIDIA H100 80GB HBM3 (hardware declarado en las evaluaciones); A100 80GB como alternativa con memoria suficiente.
-- No cabe en GPU de consumo (RTX 4090 con 24 GB, RTX 3090 con 24 GB) en BF16; no se declaran versiones cuantizadas que permitan reducir el footprint.
-- Opciones de despliegue: la model card no especifica frameworks de servicio (vLLM, TGI, llama.cpp, Ollama); al ser pesos propietarios, el despliegue depende de acceso concedido por el autor.
-- Latencia y throughput: no disponibles; el unico dato energetico declarado es 6,3 J por decision en H100.
+- VRAM estimada para inferencia en BF16: ~54,8 GB solo para pesos, más overhead de activaciones y KV cache; se requiere al menos una GPU de 80 GB o varias en paralelo.
+- GPU recomendadas: A100 80 GB, H100 80 GB, H200, o configuraciones multi-GPU (2× A100 40 GB con tensor parallelism, por ejemplo).
+- No cabe en GPU de consumo (RTX 4090 24 GB, RTX 3090 24 GB) en BF16; requeriría cuantización agresiva (no documentada) para acercarse, y aun así sería inviable con 27B en 24 GB sin pérdida significativa.
+- Opciones de despliegue: se declara compatibilidad con transformers; no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI. Dado que los pesos son propietarios, el despliegue práctico no está disponible para terceros.
+- Latencia y throughput: no disponibles. Se declara un consumo de 6,3 J por decisión en referencia HPC/edge, sin especificar latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| SKOPION Verdict 27B v23.0 | 27B | no disponible | Propietaria (skopion-sovereign-kritis-audit-license-v1.0) | Clasificacion/juez con atestacion ZK y cumplimiento normativo |
-| Modelos jueces genericos de la comunidad (p. ej. familias de reward models abiertos) | Variable | Variable | Abiertas (Apache 2.0, MIT) | Evaluacion de respuestas sin atestacion criptografica |
-| Clasificadores de seguridad abiertos | Tipicamente < 10B | Variable | Abiertas | Moderacion y clasificacion de contenido |
+No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas de la misma categoría (jueces/reward models de 27B con verificación formal). Se indican candidatos conceptualmente próximos, sin datos comparativos verificables:
 
-No se dispone de datos comparativos de rendimiento frente a alternativas concretas en la informacion proporcionada; los benchmarks declarados por SKOPION no son directamente comparables con los de modelos publicos al emplear una matriz propietaria (SKOPION-Verdict-Bench).
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad de pesos |
+|---|---|---|---|---|
+| SKOPION Verdict 27B v23.0 | 27B | no disponible | skopion-sovereign-kritis-audit-license-v1.0 | Propietarios (no descargables) |
+| Alternativas tipo juez/reward model de ~27B | no disponible | no disponible | no disponible | no disponible |
+
+No disponible.
 
 ## Limitaciones y advertencias
 
-- Los pesos y las cabezas de decision son propietarios; no es posible una replicacion independiente del modelo, solo la verificacion de los registros de evaluacion publicados.
-- Los resultados de benchmarks (99,30 % y 99,09 %) son declarados por el autor y no han sido verificados de forma independiente.
-- La matriz de evaluacion Strict-178 es propietaria, lo que dificulta la comparacion directa con modelos de la comunidad.
-- Cobertura linguistica limitada a ingles, aleman y polaco; no se declara soporte de castellano.
-- No se especifican la longitud de contexto, la composicion del entrenamiento ni los sesgos conocidos.
-- Licencia propietaria con condiciones especificas de auditoria soberana; es necesario revisar el texto completo antes de cualquier uso comercial.
-- Al ser un modelo de clasificacion y juicio, existe riesgo de alucinacion o de falsos positivos/negativos en veredictos, especialmente fuera de los dominios normativos cubiertos.
-- La atestacion criptografica verifica la integridad del veredicto, no su correccion semantica.
+- Los pesos no se liberan: el checkpoint no es utilizable para inferencia por terceros, solo se publican logs de evaluación y compromisos ZK.
+- Los resultados de benchmark (99,3 % y 99,09 %) están declarados por el autor y marcados como `verified: false`; no hay validación independiente.
+- El benchmark utilizado es propietario (SKOPION-Verdict-Bench), lo que impide comparación directa con MMLU, HumanEval u otros estándares.
+- Cobertura lingüística limitada a inglés, alemán y polaco; no se declara soporte de español.
+- No se documentan sesgos conocidos, tasas de alucinación ni comportamiento fuera de distribución.
+- La licencia "skopion-sovereign-kritis-audit-license-v1.0" es de tipo `other`; no se detallan en la información disponible las condiciones exactas de uso comercial, redistribución o auditoría. Es imprescindible revisar el enlace de licencia antes de cualquier uso en producción.
+- Las afirmaciones sobre criptografía post-cuántica, ZK-PCVC y CBF no han sido auditadas de forma independiente según la información disponible; deben tratarse como declaraciones del autor.
+- No se especifica la longitud de contexto, lo que impide evaluar su idoneidad para tareas de contexto largo.
+- El encuadre regulatorio (EU AI Act, NIS2, DORA, CNSA 2.0) no implica certificación oficial; el uso en entornos regulados requiere validación propia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SKOPION-Intelligence/skopion-verdict-27b-v23.0-sovereign-zk-horizon
-- DOI del registro: https://doi.org/10.5281/zenodo.24052954
-- DOI conceptual: https://doi.org/10.5281/zenodo.24005152
-- Comunidad Zenodo: https://zenodo.org/communities/skopion-intelligence/
+- DOI principal (v33.5.0 Apache-2.0 AST-Sentinel): https://doi.org/10.5281/zenodo.24591232
+- DOI v24.0 OMNI-SENTINEL 240-Suite Baseline: https://doi.org/10.5281/zenodo.24295340
+- Concept DOI: https://doi.org/10.5281/zenodo.24005152
+- Comunidad Zenodo SKOPION Intelligence: https://zenodo.org/communities/skopion-intelligence/
 - Dataset de benchmarks en Kaggle: https://www.kaggle.com/datasets/skopionintelligence/skopion-verdict-v20-singularity-benchmarks
 - Repositorio GitHub de benchmarks: https://github.com/SKOPION-Intelligence/skopion-verdict-benchmarks
+- ORCID del autor: https://orcid.org/0009-0002-1713-9490
 - Portal EN: https://skopion.de/en/research-innovation/skopion-verdict-ai-research-program
 - Portal DE: https://skopion.de/de/forschung-innovation/skopion-verdict-ki-forschungsprogramm
 - Portal PL: https://skopion.de/pl/badania-innowacje/program-badawczy-ai-skopion-verdict
-- ORCID del autor: https://orcid.org/0009-0002-1713-9490
+- Licencia: https://skopion.de/en/research-innovation/skopion-verdict-ai-research-program

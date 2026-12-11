@@ -5,7 +5,7 @@
   "author": "visheratin",
   "url": "https://huggingface.co/visheratin/gemma4-26b-a4b-scene4d-v2b-smpo",
   "created_at": "2026-12-06T18:39:57.000Z",
-  "updated_at": "2026-12-10T04:52:21.000Z",
+  "updated_at": "2026-12-10T19:18:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 33,
+  "downloads_30d": 52,
   "trending_score": 0,
   "parameters": 25805936206,
   "parameters_human": "25.81B",

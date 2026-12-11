@@ -2,80 +2,88 @@
 
 ## Resumen
 
-MiniEmbed-Nano es un artefacto de embedding determinista publicado por SZL Holdings, una organización que se autodefine como infraestructura de IA gobernada para decisiones inspeccionables. A diferencia de los modelos de embedding convencionales como BGE o NV-Embed, MiniEmbed-Nano no es un modelo neuronal: se trata de una tabla de 64 filas por 12 columnas cuyas filas se generan como función de SHA-256, de modo que el vector resultante actúa como un "recibo" criptográfico del token de entrada. El modelo se puede re-derivar bit a bit a partir de una semilla fija (20260721) usando únicamente NumPy en CPU, sin ningún proceso de entrenamiento.
+MiniEmbed-Nano es un artefacto publicado por SZL Holdings en Hugging Face que consiste en una tabla NumPy determinista de 64 filas por 12 dimensiones, destinada a inspeccionar vectores de tokens construidos mediante hash y un pooling simple. No se trata de un modelo de embeddings neuronales entrenado, sino de un fixture de software y referencia: los identificadores de token se derivan con SHA-256, se reducen modulo 64 y se proyectan sobre una tabla L2-normalizada. El autor lo etiqueta explicitamente como "software / reference / test fixture" y advierte que no debe confundirse con el artefacto MiniEmbed de 3290 × 128 basado en SVD, alojado en otro repositorio.
 
-La relevancia de este artefacto reside en su enfoque de "provenance" (procedencia): en lugar de aprender representaciones semánticas mediante SGD, cada vector es una huella determinista del token, lo que permite verificar la integridad de la tabla y de las operaciones de recuperación. Está pensado para entornos de enseñanza y pruebas dentro del ecosistema "governed AI" de SZL Holdings, no como un reemplazo de los embeddings neuronales estándar. Su tamaño es mínimo (768 valores en total) y su licencia es Apache-2.0.
+El repositorio contiene unicamente un archivo NumPy (`mini_embed.npz`, 6.892 bytes segun la model card) con los arrays `table` (64 × 12, float64), `V` (int64) y `D` (int64). No se incluye `config.json`, ni un loader empaquetado en el Hub, ni codigo de inferencia: la implementacion de carga y forward-pass reside en el paquete canonico `szl_khipu` del repositorio GitHub del autor. La model card indica que no se ha establecido ninguna puntuacion de retrieval o analogia para este artefacto.
 
-## Especificaciones técnicas
+Su relevancia es limitada y acotada al ambito de la verificacion de software: sirve como fixture reproducible para probar pipelines de carga de arrays, comprobar esquemas y validar receipts de entrenamiento sintetico. No es un modelo de lenguaje, no genera texto, no soporta tool calling ni razonamiento, y no dispone de benchmarks de calidad. Cualquier evaluacion como modelo de IA seria un error de categoria.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tabla determinista de 64×12 generada por SHA-256 (no neuronal) |
-| Parametros totales | 768 (64 filas × 12 columnas) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | No disponible (pesos en NumPy, sin cuantización) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Tabla de embeddings hash+tabla (no neuronal); SHA-256 del token id modulo 64, mean-pool y normalizacion L2 |
+| Parametros totales | 768 valores en la tabla (64 × 12); no es un modelo con parametros entrenados |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de secuencia) |
+| Tipos de cuantizacion | no disponible; los pesos se publican como float64 en NumPy |
+| Idiomas soportados | no disponible (no hay tokenizador linguistico; el hash opera sobre cadenas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | NumPy (archivos .npy) |
+| Formato de pesos | NumPy `.npz` (`mini_embed.npz`); no se publican safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-MiniEmbed-Nano no sigue una arquitectura transformer, MoE ni SSM. Es una construcción matemática pura: cada fila de la tabla de 64×12 se obtiene aplicando SHA-256 al token correspondiente, y el vector final se calcula mediante mean-pooling de las filas L2 normalizadas, con una semilla fija (20260721) y ejecución en CPU con NumPy. No existe fase de entrenamiento, no hay SGD, no hay datos de entrenamiento ni ajuste por RLHF o DPO. La propia documentación del autor lo declara explícitamente: "No SGD theater" (sin teatro de SGD). La tabla es re-derivable bit a bit desde la semilla, lo que la convierte en un objeto verificable y auditable.
+La "arquitectura" es una tabla estatica de 64 vectores de 12 dimensiones. Para obtener el vector de un token, el paquete canonico calcula el SHA-256 del identificador de token, toma el resultado modulo 64 como indice de fila, recupera el vector correspondiente y, para secuencias, aplica mean-pooling seguido de normalizacion L2. El resultado es determinista dado un seed; la model card cita el seed `20260721` para la construccion del fixture. No hay descenso de gradiente, ni word2vec, ni transformer, ni ningun proceso de entrenamiento neuronal: la tabla se construye de forma determinista y se guarda.
 
-El modelo se enmarca dentro de la "Doctrine v11" de SZL Holdings, que incluye 749 declaraciones, 14 axiomas, 163 "sorries" (término usado en asistentes de prueba) y 8 teoremas probados con bloqueo. Esta doctrina parece ser un sistema formal de gobernanza para IA, y MiniEmbed-Nano es una pieza de demostración dentro de ese marco.
+No se documenta un corpus de entrenamiento, un numero de tokens, ni fases de RLHF o DPO, porque no existen en este artefacto. El receipt de entrenamiento (`TRAINING_RECEIPT.json`) reporta un SHA-256 del archivo de pesos (`ae31a3a7...e6e3b`) y etiqueta los resultados como "REPORTED"; la propia model card aclara que la revision de la tarjeta no descargo, rehasheo ni inspecciono el archivo, y que un digest sin firmar no autentica autoria ni medicion. Tampoco se reportan metricas de energia (marcadas como UNAVAILABLE) ni soporte CUDA (UNAVAILABLE; la ejecucion es NumPy en CPU).
 
 ## Capacidades
 
-- Generación de embeddings deterministas: produce un vector de 12 dimensiones por token, calculado mediante SHA-256 y mean-pooling.
-- Verificación de procedencia: el vector actúa como recibo criptográfico del token, permitiendo comprobar que la representación corresponde exactamente a la entrada.
-- Re-derivación bit-exacta: cualquier usuario puede reconstruir la tabla completa a partir de la semilla documentada, sin necesidad de pesos preentrenados.
-- Recuperación por similitud coseno: la documentación menciona que la similitud coseno es una "afirmación sobre la tabla", lo que sugiere que se puede usar para comparar vectores, aunque con alcance limitado.
-- Uso educativo: sirve para ilustrar conceptos de embeddings, hash y recuperación sin depender de redes neuronales.
-- Integración en pipelines de "governed AI": al ser un objeto verificable, puede usarse en sistemas que requieren auditoría de decisiones.
-
-No soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni capacidades multilingües. No es un modelo de lenguaje.
+- Generacion de vectores de embedding deterministas para cadenas de texto mediante hash y lookup en tabla.
+- Mean-pooling de secuencias de vectores y normalizacion L2 de la salida.
+- Reproducibilidad exacta dado un seed fijo, util para tests de regresion.
+- Inspeccion de esquemas de arrays NumPy (formas, tipos de datos, valores finitos).
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues en sentido linguistico.
+- No dispone de modo thinking, vision ni audio.
+- No es un modelo de lenguaje: no genera texto.
 
 ## Casos de uso
 
-- Enseñanza de embeddings y hash: en cursos de sistemas de recuperación o criptografía, MiniEmbed-Nano permite demostrar cómo un hash criptográfico puede generar representaciones vectoriales sin entrenamiento, y cómo se puede verificar la integridad de la tabla.
-- Pruebas de integración en pipelines de IA gobernada: dado que el modelo es re-derivable y auditable, puede usarse como componente de prueba en sistemas que requieren trazabilidad de decisiones, por ejemplo, para verificar que un token concreto produce el vector esperado.
-- Verificación de integridad de datos: en entornos donde se necesita un "recibo" de cada token procesado, el vector de 12 dimensiones puede servir como firma de procedencia, permitiendo detectar alteraciones en los datos de entrada.
-- Experimentos de recuperación con similitud coseno: aunque limitado a 12 dimensiones, se puede usar para demostrar conceptos de búsqueda por similitud en un espacio de baja dimensionalidad, con fines didácticos.
-- Auditoría de decisiones en sistemas de gobernanza: la documentación menciona "receipts" (recibos) y "proof boundaries" (límites de prueba); este embedding podría integrarse en flujos donde cada decisión deba dejar una traza verificable.
-- Demostración de alternativas no neuronales: para investigadores que exploran representaciones sin aprendizaje, este artefacto muestra un enfoque radicalmente distinto, aunque no competitivo con BGE o NV-Embed.
+- Fixture de tests unitarios: usar la tabla como dato de referencia para verificar que un loader de arrays NumPy lee correctamente formas `[64, 12]`, `[]` y tipos `float64`/`int64`, y que rechaza pickles con `allow_pickle=False`.
+- Validacion de pipelines de ingesta de artefactos: comprobar que un sistema de CI descarga, verifica el hash reportado y registra la revision exacta antes de comparar resultados entre ejecuciones.
+- Prueba de reproducibilidad determinista: ejecutar `mini_embed.build(seed=20260721)` y comparar la salida con el archivo publicado para detectar regresiones en el codigo de construccion del paquete `szl_khipu`.
+- Demostracion didactica de embeddings por hash: ilustrar en un cuaderno como un esquema hash+tabla produce vectores normalizados sin entrenamiento, y contrastarlo con embeddings neuronales reales.
+- Verificacion de receipts y procedencia: integrar el artefacto en un flujo que compruebe la coherencia entre el receipt de entrenamiento y el archivo de pesos, como ejemplo de trazabilidad de artefactos de software.
+- Prueba de humo de entornos NumPy: validar instalaciones de NumPy y versiones de Python en contenedores, cargando el `.npz` y comprobando que los arrays son finitos y con las formas esperadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona únicamente una métrica "Hit@2" evaluada sobre cinco pares de doctrina, calificada explícitamente como "SAMPLE" (muestra), sin valores numéricos. No hay comparaciones con otros modelos de embedding, y el propio autor advierte que no es comparable con BGE-base de 768 dimensiones. No se dispone de datos de latencia, throughput ni consumo energético.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara explicitamente que no hay puntuacion de analogia, ni de retrieval, ni reclamacion de varianza SVD para este artefacto (esa reclamacion pertenece a la tabla de 3290 × 128, un artefacto distinto).
 
 ## Requisitos de hardware
 
-- CPU: cualquier procesador moderno es suficiente; la documentación especifica ejecución en CPU con NumPy.
-- VRAM: 0 GB, no requiere GPU.
-- RAM: menos de 1 MB para la tabla de 768 valores.
-- GPU recomendadas: ninguna.
-- Opciones de despliegue: NumPy puro, ejecutable en notebooks, scripts Python o entornos de pruebas. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: despreciable, al ser una operación de hash y pooling sobre una tabla diminuta.
+- VRAM: no aplica; la ejecucion es NumPy en CPU y el archivo pesa 6.892 bytes.
+- GPU recomendadas: ninguna; CUDA figura como UNAVAILABLE en la model card.
+- Cabe en cualquier consumer GPU y en cualquier CPU, pero no se aprovecha de GPU.
+- Opciones de despliegue: carga directa con `numpy.load(..., allow_pickle=False)` y el paquete `szl_khipu`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; no se reportan mediciones.
 
 ## Comparativa con modelos similares
 
-No disponible. El propio autor declara que MiniEmbed-Nano no es comparable con BGE-base (768 dimensiones) ni con NV-Embed, y que no existe un equivalente directo en el mercado. Es un artefacto único dentro del ecosistema de SZL Holdings, orientado a "provenance" y no a calidad de recuperación semántica. No se han encontrado modelos con características similares (embeddings deterministas basados en hash) en la información proporcionada.
+No disponible. No se conocen modelos comparables en la informacion proporcionada; el artefacto no es un modelo de embeddings neuronales y no admite comparacion por parametros, contexto o rendimiento con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No es un embedding neuronal: no aprende representaciones semánticas, por lo que su utilidad para recuperación de información real es prácticamente nula.
-- No comparable con modelos estándar: la documentación advierte explícitamente que no es comparable con BGE-base de 768 dimensiones ni con NV-Embed.
-- Métricas no fiables: el único resultado mencionado (Hit@2) se basa en cinco pares de doctrina, una muestra insignificante, y no se proporcionan valores numéricos.
-- Sin datos de energía: la tabla de honestidad indica que las cifras de consumo energético no están disponibles a menos que un medidor firmado las certifique.
-- Conjetura de unicidad abierta: la afirmación sobre la unicidad de la tabla (Λ) es una conjetura no demostrada, no un teorema.
-- No es un modelo de propósito general: no genera texto, no razona, no procesa lenguaje natural.
-- Restricciones de uso: aunque la licencia es Apache-2.0, el uso previsto se limita a enseñanza y pruebas; no está diseñado para producción.
-- Fecha de creación futura: el modelo está fechado en agosto de 2026, lo que puede indicar que es un artefacto conceptual o experimental.
+- No es un modelo neuronal ni un modelo de lenguaje: no debe evaluarse con criterios de MMLU, HumanEval o GSM8K.
+- No se ha establecido ninguna metrica de calidad (analogia, retrieval); usarlo como embedding en produccion carece de base empirica.
+- El receipt y el SHA-256 son reportados por el autor y no han sido rehasheados ni verificados de forma independiente segun la propia model card.
+- No se incluye loader ni `config.json` en el Hub; la implementacion vive en un repositorio externo, lo que introduce dependencia de codigo no empaquetado.
+- La model card advierte de que no debe confundirse con el MiniEmbed de 3290 × 128 (SVD) alojado en `SZLHOLDINGS/szl-kernels`.
+- La unicidad de Lambda permanece como conjetura abierta (Conjecture 1 OPEN) segun el autor.
+- No hay garantia de endpoint alojado, revision servida ni despliegue; la ruta `POST /api/infer` citada es contexto ilustrativo de una demo.
+- Licencia Apache-2.0 permite uso comercial del artefacto, pero su valor practico comercial es practicamente nulo al ser un fixture.
+- No se reportan sesgos porque no hay datos de entrenamiento linguistico; el riesgo de alucinacion no aplica al no generar texto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SZLHOLDINGS/MiniEmbed-Nano
-- Perfil de SZL Holdings en Hugging Face: https://huggingface.co/SZLHOLDINGS
-- Repositorio szl-atelier en GitHub: https://github.com/szl-holdings/szl-atelier
-- Organización SZL Holdings en GitHub: https://github.com/szl-holdings
+- Snapshot inmutable revisado: https://huggingface.co/SZLHOLDINGS/MiniEmbed-Nano/blob/01e82f36ff722528233f76daf899c18f8cb5aaa2/README.md
+- Fuente canonica (GitHub): https://github.com/szl-holdings/szl-khipu
+- README de la fuente del publicador: https://github.com/szl-holdings/szl-khipu/blob/e53e3d24b22e356eb986c373aee27b3b3e7947ec/hf/MiniEmbed-Nano/README.md
+- Evidencia revisada: https://github.com/szl-holdings/szl-khipu/blob/8d06c9333b636a86a27d88feb49097906833af30/hf/MiniEmbed-Nano/README.md
+- Demo Command Lab: https://huggingface.co/spaces/SZLHOLDINGS/szl-command-lab
+- Tarjeta hermana: https://huggingface.co/SZLHOLDINGS/szl-khipu
+- Artefacto MiniEmbed 3290 × 128 (distinto): https://huggingface.co/SZLHOLDINGS/szl-kernels
+- ORCID del autor: https://orcid.org/0009-0001-0110-4173

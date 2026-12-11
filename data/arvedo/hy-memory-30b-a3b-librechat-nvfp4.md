@@ -2,104 +2,107 @@
 
 ## Resumen
 
-Hy-Memory-30B-A3B-LibreChat-NVFP4 es un ajuste fino especializado del modelo base tencent/Hy-Memory-30B-A3B, publicado por el usuario arvedo. No es un modelo de conversación general: está entrenado exclusivamente para realizar operaciones de memoria de LibreChat (llamadas a herramientas `set_memory` y `delete_memory`) y para generar títulos de conversación en 28 idiomas. Su propósito es actuar como modelo maestro para generar datos sintéticos destinados al dataset librememo-v2-synth-factory.
+Hy-Memory-30B-A3B-LibreChat-NVFP4 es un ajuste fino (fine-tune) especializado del modelo MoE tencent/Hy-Memory-30B-A3B, publicado por el usuario arvedo. No es un asistente conversacional de propósito general: es un modelo "profesor" diseñado para generar trazas sintéticas de entrenamiento centradas en operaciones de memoria de LibreChat (set_memory y delete_memory) y en la generación de títulos de conversación en 28 idiomas. Su función es servir de fuente de destilación para un modelo estudiante mucho más pequeño (LibreMemo 1.8B) que se desplegará en instalaciones autoalojadas de LibreChat.
 
-Arquitectura MoE (mezcla de expertos) de tipo HYV3ForCausalLM con 48 capas, 128 expertos enrutados con top-8 más un experto compartido, y una ventana de contexto nativa de 262.144 tokens. El checkpoint publicado contiene 17.133.424.512 parámetros reales en safetensors (el nombre comercial "30B-A3B" hace referencia al modelo base; el recuento efectivo de pesos es de aproximadamente 17,1 mil millones). Está cuantizado en NVFP4 mediante NVIDIA ModelOpt, con un tamaño de 17,67 GB repartido en 49 shards.
+El checkpoint emplea la arquitectura HYV3ForCausalLM del modelo base: 30B parámetros totales con aproximadamente 3B activos por token, 48 capas, 128 expertos enrutados con top-8 más un experto compartido y una ventana de contexto nativa de 262.144 tokens. La variante publicada está cuantizada en NVFP4 mediante ModelOpt QAT (quantization-aware training) sobre 4 GPU Blackwell en DDP, y se distribuye como pesos standalone de 17,67 GB en 49 shards.
 
-La relevancia actual radica en su cuantización NVFP4 con entrenamiento consciente de cuantización (QAT) a 32.768 tokens, pensada para hardware Blackwell (RTX 5090, RTX PRO, B200, DGX Spark) y con soporte de decodificación FP4 Marlin en Ampere, Ada y Hopper. Incluye un protocolo multi-esfuerzo con seis niveles de `reasoning_effort` y cinco de `memorization_effort`, y se distribuye bajo licencia Apache 2.0.
+La relevancia de este modelo es acotada pero concreta: demuestra un pipeline completo de entrenamiento con QAT en FP4, DPO on-policy y evaluación por "gates" específicos de tarea, orientado a reducir el coste de inferencia en producción sustituyendo un MoE de 30B por un estudiante de 1,8B para tareas de memoria y titulación. La licencia es Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | HYV3ForCausalLM, transformer MoE (48 capas, 128 expertos enrutados top-8 + 1 experto compartido) |
-| Parámetros totales | 17.133.424.512 (dato real de safetensors) |
-| Parámetros activos | ~3B (según model card, herencia del base 30B-A3B) |
-| Longitud de contexto | 262.144 tokens nativos; QAT nativo a 32.768 tokens |
-| Tipos de cuantización | NVFP4 (QAT, exportado con NVIDIA ModelOpt); familia con variantes GGUF Q4_K_M e MLX 4-bit |
-| Idiomas soportados | 28 idiomas (generación de títulos); no se detalla la lista completa |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (NVFP4, 49 shards, 17,67 GB) |
+| Arquitectura | HYV3ForCausalLM (transformer MoE) |
+| Parametros totales | 17.133.424.512 (pesos safetensors); 30B nominales en el modelo base |
+| Parametros activos | ~3B por token (128 expertos enrutados top-8 + 1 experto compartido) |
+| Longitud de contexto | 262.144 tokens nativos |
+| Tipos de cuantizacion | NVFP4 (este repo); GGUF Q4_K_M y MLX 4-bit en variantes hermanas |
+| Idiomas soportados | 28: en, de, zh, fr, es, it, pt, nl, pl, ja, ko, ar, ru, uk, tr, vi, hi, id, sv, cs, el, hu, ro, da, fi, no, bg, sk |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (ModelOpt NVFP4, 49 shards, 17,67 GB / 16,45 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de tencent/Hy-Memory-30B-A3B, un transformer con mezcla de expertos de 48 capas, 128 expertos enrutados con top-8 y un experto compartido. El ajuste `v2-clean-b3` se entrenó sobre 44.443 ejemplos limpios de licencias Apache-2.0 y ODC-By en cuatro flujos, con un 87,74 % de ejemplos no vistos respecto al checkpoint `b2`. El entrenamiento se realizó con `torchrun` en DDP sobre 4 GPU NVIDIA RTX PRO 4500 Blackwell con QAT NVFP4 nativo, en tres fases: `A2` (contexto largo de 16k, 100 pasos), `A2_32k` (QAT nativo a 32.768 tokens, 120 pasos) y `Phase B` (QAT sobre pesos fusionados, 360 pasos, con intercalado de 32k cada 8 pasos).
+El modelo base es un transformer de mezcla de expertos con 48 capas, 128 expertos enrutados con activación top-8 y un experto compartido, lo que da unos 3B parámetros activos sobre 30B totales. El fine-tune conserva esa arquitectura y añade un protocolo de control específico: reasoning_effort con seis niveles (none, xlow, low, medium, high, xhigh) inyectado vía chat_template_kwargs, y memorization_effort con cinco niveles (none, low, medium, high, xhigh) pasado dentro del system prompt.
 
-Los objetivos de entrenamiento se centraron en los modos `DEL_PLUS_SET`, `PARTIAL_DELETE_SET` y `TOKEN_LIMIT_EVICT`, en operaciones positivas con `reasoning_effort="none"`, en conversaciones de contexto largo de 16k–32k con múltiples profundidades, en `custom_valid_keys`, en 10 idiomas con bajo rendimiento previo y en escrituras de título no latinas. Se evaluó también una rama DPO anclada en RPO (`b3-dpo`), pero el checkpoint SFT `b3-sft` ganó 6–0 en las seis puertas de validación y es el liberado. El resultado final en validación fue `val_loss = 0.4004`, `val_b3 = 0.5460` y `val_32k = 0.8165`.
+El entrenamiento de la release v2-clean-b4 (b4-dpo) se realizó con QAT NVFP4 de ModelOpt sobre 4 GPU Blackwell en DDP, en tres fases: A2 a 16k, A2_32k a 32k y una Phase B combinada de 4k más 16k/32k, totalizando 205,45M tokens activos sobre 63.278 ítems SFT auditados con licencias Apache 2.0 y MIT. Después se aplicó DPO on-policy (v2-clean-b3) durante 282 pasos sobre 14.807 pares de preferencia, con el mejor checkpoint en el paso 240 (val_reward_acc de 69,33%, val_loss de 0,4095). El resultado se exportó como checkpoint NVFP4 standalone compatible con vLLM: CUTLASS en Blackwell y FP4 Marlin en Ampere, Ada y Hopper.
 
 ## Capacidades
 
-- Operaciones de memoria de LibreChat: emisión de llamadas `set_memory(key, value)` y `delete_memory(key)` con cuerpo de asistente vacío en turnos de memoria.
-- Generación de títulos de conversación en 28 idiomas, incluidos alfabetos no latinos.
-- Protocolo multi-esfuerzo de razonamiento con seis niveles (`none`, `xlow`, `low`, `medium`, `high`, `xhigh`) mediante `chat_template_kwargs`.
-- Nivel de esfuerzo de memorización (`memorization_effort`) en cinco grados (`none`, `low`, `medium`, `high`, `xhigh`) pasado en el system prompt.
-- Soporte de múltiples esquemas de memoria de LibreChat: `default_6`, `librechat_docs_4`, `alt_valid_keys`, `custom_valid_keys` y `open_snake_case`.
-- Razonamiento con etiquetas think en la salida, controlable por nivel de esfuerzo.
-- Manejo de conversaciones de contexto largo (16k–32k) con múltiples profundidades y operaciones de borrado parcial.
-- No soporta conversación general, generación libre de texto, código ni simulación de chat: su uso está restringido a los endpoints de memoria y título de LibreChat.
+- Generación de operaciones de memoria de LibreChat: llamadas a set_memory(key, value) y delete_memory(key) con disciplina de operación cero (no emitir llamadas cuando no procede).
+- Soporte de esquemas de memoria de LibreChat: default_6, librechat_docs_4 (user_preferences, conversation_context, personal_information, learned_facts), alt_valid_keys, custom_valid_keys y open_snake_case.
+- Generación de títulos de conversación multilingües en 28 idiomas, incluidos títulos a partir de entradas cortas.
+- Control de esfuerzo de razonamiento en seis niveles mediante chat_template_kwargs, con modo none que produce etiquetas think vacías.
+- Control de esfuerzo de memorización en cinco niveles embebido en el system prompt.
+- Tool calling estructurado limitado a las dos funciones de memoria anteriores.
+- Capacidades multilingües amplias, con evaluación específica en el gate 6f para idiomas distintos del inglés.
+- No es un asistente general: no está pensado para chat abierto, código, matemáticas ni razonamiento de propósito general.
 
 ## Casos de uso
 
-- Generación de datos sintéticos de memoria: el modelo produce pares de operaciones `set_memory`/`delete_memory` sobre conversaciones largas para alimentar el dataset librememo-v2-synth-factory y entrenar modelos posteriores de memoria.
-- Endpoint de memoria de LibreChat en producción: se sirve en vLLM con `--tool-call-parser hy_v3` y el plugin `hy_v3_v2_reasoning_parser.py` para gestionar llamadas de memoria en conversaciones multi-turno con contexto de hasta 262.144 tokens.
-- Endpoint de títulos de conversación: genera títulos cortos y con formato correcto en 28 idiomas, incluidos scripts no latinos, integrándose en el flujo de titulación de LibreChat.
-- Evaluación de estrategias de borrado: al cubrir `PARTIAL_DELETE_SET` y `TOKEN_LIMIT_EVICT`, permite probar políticas de expulsión de memoria cuando se alcanza el límite de tokens.
-- Pruebas de robustez multilingüe: sirve para validar el comportamiento de operaciones de memoria en los 10 idiomas con bajo rendimiento previo y en escrituras no latinas.
-- Validación de esquemas de memoria personalizados: con soporte de `custom_valid_keys` y `open_snake_case`, se usa para comprobar la compatibilidad de claves de memoria definidas por el usuario.
-- Despliegue en hardware Blackwell de gama consumer: al ocupar 17,67 GB en NVFP4, cabe en una RTX 5090 de 32 GB y permite ejecutar el teacher model localmente para generar datos.
+- Generación de trazas sintéticas para destilación: el modelo produce pares de entrada/salida de alta calidad sobre set_memory y delete_memory que alimentan el dataset arvedo/librememo-v2-synth-factory, usado para preentrenar el estudiante LibreMemo 1.8B. Es el caso de uso principal declarado por el autor.
+- Sustitución de un MoE de 30B en producción: en lugar de mantener el modelo grande en inferencia para comprobaciones de memoria en segundo plano, se destila su comportamiento al estudiante de 1,8B, que mantiene unos 343,9M pesos activos en VRAM y descarga unos 1,47B de embeddings a RAM o NVMe.
+- Titulación automática de conversaciones en despliegues multiusuario: el modelo genera títulos en 28 idiomas a partir de prompts cortos o largos, con gates específicos que miden el rendimiento en entradas breves (100% en Gate 6m) y en prompts largos (69,05% en Gate 6e).
+- Etiquetado y auditoría de memorias de usuario: con los esquemas librechat_docs_4 y open_snake_case, el modelo puede clasificar información de usuario en categorías (preferencias, contexto, datos personales, hechos aprendidos) para pipelines de gestión de memoria.
+- Evaluación de calidad de modelos estudiantes: los gates 6a-6m sirven como suite de referencia para comparar el estudiante contra el profesor en disciplina de operación cero, tool calls, esfuerzo de razonamiento y multilingüismo.
+- Investigación sobre QAT en FP4: el checkpoint es un ejemplo reproducible de entrenamiento con ModelOpt NVFP4 QAT, DPO on-policy y exportación a vLLM, útil para estudiar la degradación de calidad al cuantizar un MoE a 4 bits.
+- Despliegue en hardware Blackwell: con 17,67 GB de pesos y un requisito de al menos 22 GB de VRAM en vLLM, encaja en RTX 5090, RTX PRO Blackwell, DGX Spark GB10, B200, H100/A100 y Jetson Orin de 64 GB.
 
 ## Benchmarks y rendimiento
 
-Validación limpia de la puerta 6 sobre 500 muestras estratificadas no vistas, con contexto nativo de 262.144 tokens:
+Resultados declarados por el autor sobre el conjunto LibreMemo V2 Gate 6 Unseen Shootout (split test), no verificados de forma independiente:
 
-| Puerta | v1 baseline | v2-clean-b2 | v2-clean-b3 final | Delta (b3 vs b2) |
-|---|---|---|---|---|
-| gate_6a_zero_op | 89,81 % (141/157) | 93,06 % (134/144) | 88,89 % (128/144) | -4,17 % |
-| gate_6b_tool_calls (exact match) | 54,49 % (91/167) | 63,12 % (101/160) | 68,12 % (109/160) | +5,00 % |
-| gate_6c_reasoning_effort (6 niveles) | 100,0 % (500/500) | 99,40 % (497/500) | 99,80 % (499/500) | +0,40 % |
-| gate_6d_titles (formato + script) | 91,48 % (161/176) | 93,88 % (184/196) | 97,96 % (192/196) | +4,08 % |
-| gate_6e_long_prompt_q4 | 63,49 % (80/126) | 69,05 % (87/126) | 73,02 % (92/126) | +3,97 % |
-| gate_6f_multilingual_non_en | 79,57 % (374/470) | 83,66 % (389/465) | 85,81 % (399/465) | +2,15 % |
+| Gate | Metrica | Resultado |
+|---|---|---|
+| Gate 6a Zero-Op Discipline | accuracy | 87,50% |
+| Gate 6b Tool Calls | accuracy | 65,62% |
+| Gate 6c Reasoning Effort | accuracy | 100,00% |
+| Gate 6d 28-Lang Titles | accuracy | 97,96% |
+| Gate 6e Long Prompt Q4 | accuracy | 69,05% |
+| Gate 6f Multilingual Non-EN | accuracy | 84,52% |
+| Gate 6m Short-Input Titles | accuracy | 100,00% |
 
-Pérdidas de validación por fase: `A2` (16k, 100 pasos) `val_loss = 0,4080`, `val_b3 = 0,7353`, `val_32k = 1,0488`; `A2_32k` (120 pasos) `val_loss = 0,4281`, `val_b3 = 0,6572`, `val_32k = 0,8715`; `Phase B` (360 pasos) `val_loss = 0,4004`, `val_b3 = 0,5460`, `val_32k = 0,8165` (mejor 0,7875). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 17,67 GB de pesos en NVFP4; con caché KV en fp8 y contexto completo de 262.144 tokens el consumo crece notablemente, por lo que se recomienda hardware de 32 GB o más para contexto largo.
-- GPU recomendadas: RTX 5090 (32 GB), RTX PRO Blackwell (32–96 GB), DGX Spark GB10 (128 GB), B200, H100 y A100; también Jetson Orin (64 GB) y RTX 4090 (24 GB) según la matriz del autor.
-- Cabe en GPU consumer: sí, en RTX 5090 (32 GB) y RTX 4090 (24 GB) con decodificación FP4 Marlin; en Ampere, Ada y Hopper se usa FP4 Marlin, y en Blackwell CUTLASS FP4 nativo.
-- Opciones de despliegue: vLLM con `--kv-cache-dtype fp8`, `--enable-prefix-caching`, `--enable-chunked-prefill`, `--enable-auto-tool-choice` y `--tool-call-parser hy_v3` más el plugin `hy_v3_v2_reasoning_parser.py`; variantes GGUF Q4_K_M para llama.cpp (`llama-server --jinja -fa on`) y MLX 4-bit para Apple Silicon (`mlx_lm.server`).
-- Latencia y throughput estimados: no disponibles.
-- Advertencia de servicio: no fijar topes de `max_tokens` en las peticiones, para permitir que el razonamiento y la respuesta se completen de forma natural.
+- VRAM estimada: al menos 22 GB en vLLM para el checkpoint NVFP4 de 17,67 GB (16,45 GiB).
+- GPU recomendadas: RTX 5090 (32 GB), RTX PRO Blackwell (32-96 GB), DGX Spark GB10 (128 GB), B200, H100, A100, Jetson Orin (64 GB) y RTX 4090 (24 GB).
+- GPU de consumo: cabe en RTX 4090 de 24 GB y en RTX 5090. En tarjetas de 12-16 GB (RTX 4080 SUPER, 5060 Ti 16 GB) no cabe este checkpoint; el autor recomienda la variante GGUF con llama.cpp y offload de expertos MoE a CPU mediante -ot ".ffn_.*_exps.=CPU".
+- Opciones de despliegue: vLLM (CUTLASS en Blackwell, FP4 Marlin en Ampere, Ada y Hopper); llama.cpp con llama-server --jinja -fa on para la variante GGUF; mlx-lm con mlx_lm.server para la variante MLX 4-bit en Apple Silicon.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hy-Memory-30B-A3B-LibreChat-NVFP4 (este) | 17,13 B totales, ~3 B activos | 262.144 | Memoria LibreChat y títulos, NVFP4 QAT | apache-2.0 | Hugging Face |
-| tencent/Hy-Memory-30B-A3B (base) | 30 B totales, ~3 B activos | no disponible en la información | Modelo base de memoria | no disponible en la información | Hugging Face |
-| Hy-Memory-30B-A3B-LibreChat-GGUF | mismo base | mismo base | Misma tarea, cuantización Q4_K_M | apache-2.0 | Hugging Face |
-| Hy-Memory-30B-A3B-LibreChat-MLX-4bit | mismo base | mismo base | Misma tarea, MLX 4-bit (no verificado en Metal) | apache-2.0 | Hugging Face |
+| Hy-Memory-30B-A3B-LibreChat-NVFP4 (este) | 30B totales / ~3B activos | 262.144 | NVFP4 | Apache 2.0 | Hugging Face, vLLM |
+| Hy-Memory-30B-A3B-LibreChat-GGUF | 30B totales / ~3B activos | 262.144 | Q4_K_M | Apache 2.0 | Hugging Face, llama.cpp |
+| Hy-Memory-30B-A3B-LibreChat-MLX-4bit | 30B totales / ~3B activos | 262.144 | 4,502 bpw | Apache 2.0 | Hugging Face, mlx-lm |
+| tencent/Hy-Memory-30B-A3B (base) | 30B totales / ~3B activos | 262.144 | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos frente a modelos de propósito general en la información proporcionada.
+Las tres variantes del fine-tune comparten arquitectura y licencia; difieren en el motor de inferencia y el hardware objetivo. El modelo base no incluye el protocolo de memoria ni los esquemas de LibreChat.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat ni de generación general: usarlo para conversación, código o simulación de chat produce salidas fuera de distribución.
-- Entrenado estrictamente para emitir razonamiento con etiquetas think más llamadas de memoria o un título corto; no se debe emplear como asistente.
-- La puerta `gate_6a_zero_op` retrocede un 4,17 % respecto a `b2` (de 93,06 % a 88,89 %), lo que indica una ligera pérdida en la detección de operaciones nulas.
-- El exact match en llamadas de herramienta es del 68,12 %, por lo que persisten errores en la generación exacta de llamadas.
-- La cobertura multilingüe se limita a 28 idiomas y no se detalla la lista completa; el rendimiento en idiomas fuera de ese conjunto no está garantizado.
-- La cuantización NVFP4 exige motores y kernels específicos; en hardware sin soporte FP4 el rendimiento puede degradarse al usar rutas de decodificación alternativas.
-- El autor advierte de no fijar topes de `max_tokens`, ya que truncar el razonamiento puede producir salidas inválidas.
-- La variante MLX 4-bit de la familia está marcada como no verificada en Metal.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos sintéticos derivados deben revisarse por separado.
-- Riesgo de alucinación en claves de memoria no contempladas por los esquemas soportados; se recomienda validar contra `custom_valid_keys`.
+- No es un asistente de propósito general: el autor lo declara explícitamente como modelo profesor para tareas de memoria y titulación. Su uso en chat abierto producirá resultados pobres.
+- Los benchmarks son autodeclarados y no verificados (verified: false en el model-index). No hay validación independiente.
+- El rendimiento en tool calls es el punto más débil de la suite: 65,62% en Gate 6b, lo que implica una tasa de error de aproximadamente un tercio en la emisión correcta de set_memory y delete_memory.
+- El Gate 6e (prompts largos, Q4) queda en 69,05%, lo que sugiere degradación con entradas extensas pese a la ventana nativa de 262.144 tokens.
+- Riesgo de alucinación en la generación de claves y valores de memoria: el modelo podría inventar claves no presentes en el esquema seleccionado.
+- Sesgos: no se han publicado análisis de sesgo en la información disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base tencent/Hy-Memory-30B-A3B debe verificarse por separado; su licencia no se indica en la información proporcionada.
+- El checkpoint NVFP4 requiere hardware Blackwell o soporte FP4 Marlin en vLLM; no es portable a todos los stacks de inferencia.
+- El modelo está pensado como generador de datos sintéticos, no como servicio final; desplegarlo en producción para memoria de usuario sin destilar al estudiante mantiene el coste de un MoE de 30B.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/arvedo/Hy-Memory-30B-A3B-LibreChat-NVFP4
-- Modelo base: https://huggingface.co/tencent/Hy-Memory-30B-A3B
-- Dataset de datos sintéticos: https://huggingface.co/datasets/arvedo/librememo-v2-synth-factory
+- Hugging Face (este modelo): https://huggingface.co/arvedo/Hy-Memory-30B-A3B-LibreChat-NVFP4
 - Variante GGUF: https://huggingface.co/arvedo/Hy-Memory-30B-A3B-LibreChat-GGUF
 - Variante MLX 4-bit: https://huggingface.co/arvedo/Hy-Memory-30B-A3B-LibreChat-MLX-4bit
+- Modelo base: https://huggingface.co/tencent/Hy-Memory-30B-A3B
+- Dataset de entrenamiento limpio: https://huggingface.co/datasets/arvedo/librememo-v2-training-data
+- Dataset de entrenamiento del profesor auditado: https://huggingface.co/datasets/arvedo/librememo-v2-teacher-training-data
+- Dataset de trazas sintéticas: https://huggingface.co/datasets/arvedo/librememo-v2-synth-factory
+- Tokenizer del estudiante: https://huggingface.co/arvedo/librememo-v2-tokenizer
+- Repositorio GitHub (código, Docker, guías): https://github.com/Arvedo/librememo

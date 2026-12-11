@@ -56,25 +56,25 @@
       "task": "Speech Recognition",
       "dataset": "IMaSC (held-out speakers)",
       "metric": "WER (Malayalam-normalized)",
-      "value": 22.63
+      "value": 18.23
     },
     {
       "task": "Speech Recognition",
       "dataset": "IMaSC (held-out speakers)",
       "metric": "CER (Malayalam-normalized)",
-      "value": 3.44
+      "value": 2.75
     },
     {
       "task": "Speech Recognition",
       "dataset": "FLEURS ml_in test",
       "metric": "WER (Malayalam-normalized)",
-      "value": 50.21
+      "value": 50.15
     },
     {
       "task": "Speech Recognition",
       "dataset": "FLEURS ml_in test",
       "metric": "CER (Malayalam-normalized)",
-      "value": 16.6
+      "value": 16.33
     }
   ],
   "sources": []

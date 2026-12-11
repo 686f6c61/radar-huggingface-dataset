@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "AtomicChat/Qwen4-35B-A3B-Uncensored-Abliterated-GSQ-RCO-Strata",
+  "slug": "atomicchat-qwen4-35b-a3b-uncensored-abliterated-gsq-rco-strata",
+  "author": "AtomicChat",
+  "url": "https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-Abliterated-GSQ-RCO-Strata",
+  "created_at": "2026-12-11T11:11:17.000Z",
+  "updated_at": "2026-12-11T17:56:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "strata",
+    "qwen4",
+    "atomic-chat",
+    "mixture-of-experts",
+    "quantized",
+    "text-generation",
+    "base_model:AtomicChat/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF",
+    "base_model:quantized:AtomicChat/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 20480458752,
+  "parameters_human": "20.48B",
+  "storage_bytes": 372798682778,
+  "storage_human": "372.8 GB",
+  "context_length": null,
+  "base_model": "AtomicChat/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "AtomicChat (Atomic Chat) - Hugging Face",
+      "url": "https://huggingface.co/AtomicChat",
+      "snippet": "AtomicChat/CCORE-Web-Coder-4B-GGUF ... AtomicChat/GigaChat4-37B-A4B-GGUF ... AtomicChat/Voltron-1.1-Mini-Uncensored …"
+    },
+    {
+      "title": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF · Hugging Face",
+      "url": "https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+      "snippet": "Dec 4, 2026 · Qwen4-35B-A3B Uncensored GGUF Downloads with a separate n-gram table Download every shard for your chosen …"
+    }
+  ]
+}

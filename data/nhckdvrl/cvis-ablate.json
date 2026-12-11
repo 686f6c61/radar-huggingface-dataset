@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Nhckdvrl (ding xiang) - Hugging Face",
-      "url": "https://huggingface.co/Nhckdvrl",
-      "snippet": "User profile of ding xiang on Hugging Face"
-    },
-    {
-      "title": "Nhckdvrl - GitHub",
-      "url": "https://github.com/Nhckdvrl/",
-      "snippet": "World-Action Model post-training, distillation, and RL adaptation on RoboTwin. Python"
-    }
-  ]
+  "sources": []
 }

@@ -2,101 +2,109 @@
 
 ## Resumen
 
-Komz Max v0.5 es un modelo de reconocimiento automático del habla (ASR) especializado en bretón y francés, desarrollado por Synapsr dentro de la familia Komz. Se presenta como el modelo insignia de máxima precisión para bretón, cubriendo los cuatro dialectos de la lengua, incluido el gwenedeg (vannetais), y funcionando también como modelo bilingüe bretón/francés. Está pensado como sustituto directo en pipelines de `faster-whisper` y CTranslate2.
+Komz Max v0.5 es un modelo de reconocimiento automatico del habla (ASR) especializado en breton y frances, desarrollado por Synapsr dentro de la familia Komz. Se trata de un fine-tuning del modelo Whisper Large v3 Turbo de OpenAI, convertido al formato CTranslate2 y distribuido para su uso con la libreria faster-whisper. Cubre las cuatro variantes dialectales del breton, incluyendo el gwenedeg (vannetais), una de las mas alejadas del breton estandar y habitualmente peor atendida por los sistemas ASR genericos.
 
-El modelo parte de una arquitectura Whisper large-v3-turbo afinada y convertida a CTranslate2, con un peso de repositorio de 2,4 GB y variantes FP16 (1,62 GB) e INT8 (819 MB). Su relevancia radica en que el bretón es una lengua de recursos limitados con escasa cobertura en los sistemas ASR comerciales, y este modelo declara mejoras sustanciales frente a alternativas genéricas y frente a su propia versión anterior (v0.4).
+El modelo resuelve un problema concreto: la transcripcion automatica de audio en breton, una lengua minoritaria con escasos recursos y sin cobertura fiable en los sistemas ASR comerciales. Frente a la version anterior (v0.4), la v0.5 reduce el WER de forma sustancial en los conjuntos de evaluacion publicados por el autor, especialmente en el dialecto gwenedeg, donde pasa de 32,77 % a 12,50 % de WER con prompt inicial.
 
-La versión v0.5 se publica como reemplazo directo de la v0.4, con mejoras declaradas de hasta 20 puntos de WER en dialectos como el gwenedeg y de casi 7 puntos en conjuntos de validación rurales, manteniendo compatibilidad con el ecosistema faster-whisper.
+La relevancia actual del modelo radica en su caracter practico: es un reemplazo directo para cualquier pipeline existente de faster-whisper, con pesos en FP16 (1,62 GB) e INT8 (819 MB), licencia MIT y soporte bilingue breton-frances. Su tamano contenido permite desplegarlo en hardware modesto, lo que lo hace util para archivos audiovisuales, radios locales y proyectos de preservacion linguistica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper large-v3-turbo (transformer encoder-decoder) convertido a CTranslate2 |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio tipo Whisper, 30 s por segmento) |
+| Arquitectura | Transformer encoder-decoder (Whisper Large v3 Turbo), convertido a CTranslate2 |
+| Parametros totales | no disponible (derivado de Whisper Large v3 Turbo) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de 30 s propia de Whisper) |
 | Tipos de cuantizacion | FP16 (1,62 GB) e INT8 (819 MB) |
-| Idiomas soportados | Bretón (br, cuatro dialectos incluido gwenedeg) y francés (fr) |
+| Idiomas soportados | Breton (br, incluye gwenedeg/vannetais) y frances (fr) |
 | Licencia | MIT |
-| Formato de pesos | CTranslate2 (compatible con faster-whisper); repo de 2,4 GB |
+| Formato de pesos | CTranslate2 (compatible con faster-whisper) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Whisper large-v3-turbo, un transformer encoder-decoder para ASR, afinado sobre datos específicos de bretón y convertido a CTranslate2 para su uso con faster-whisper. La model card indica que el ajuste se realizó sobre manifiestos de entrenamiento Komz verificados con solapamiento cero de hablante, episodio, audio y texto (0/0), lo que sugiere un control estricto de filtrado de datos para evitar contaminación entre entrenamiento y evaluación.
+El modelo parte de Whisper Large v3 Turbo, una arquitectura transformer encoder-decoder orientada a reconocimiento de voz, y se ha ajustado mediante fine-tuning sobre el checkpoint previo Komz Max v0.4. La distribucion se realiza en formato CTranslate2, lo que permite ejecucion optimizada con faster-whisper tanto en CPU como en GPU.
 
-El entrenamiento cubre los cuatro dialectos del bretón, con atención especial al gwenedeg (vannetais), y datos bilingües bretón/francés. La model card menciona que los conjuntos de evaluación incluyen fuentes como BSDB/CRBC (archivos dialectales rurales), Lingua Libre, radios bretonas y Mozilla Common Voice 22.0. No se especifican el número total de tokens de audio ni la composición exacta del dataset de entrenamiento. Tampoco se documenta el uso de RLHF o DPO, algo esperable en un modelo ASR. Una innovación destacable es el uso de `initial_prompt` (por ejemplo, `"Gwenedeg"`) para mejorar la transcripción dialectal, con reducción de WER de 13,28 % a 12,50 % en el conjunto ciego de gwenedeg, y la ausencia declarada de bucles de repetición en los conjuntos de prueba expertos.
+El autor declara que los conjuntos de entrenamiento se verificaron con cero solapamiento (0/0) de hablantes, episodios, audio y texto respecto a los manifiestos de entrenamiento de Komz, lo que refuerza la validez de las evaluaciones. Los datos de entrenamiento combinan archivos dialectales rurales (BSDB/CRBC) y Lingua Libre, ademas de material radiofonico. No se especifica en la informacion disponible el numero exacto de horas de audio ni si se emplearon tecnicas de RLHF o DPO, algo poco habitual en modelos ASR. Una innovacion destacable es el uso de prompts iniciales (por ejemplo, `initial_prompt="Gwenedeg"`) para condicionar la decodificacion hacia una variante dialectal concreta, con mejoras medibles en WER y CER.
 
 ## Capacidades
 
-- Transcripción de voz a texto en bretón (todos los dialectos, incluido gwenedeg) y francés.
-- Reconocimiento bilingüe bretón/francés en el mismo pipeline.
-- Soporte de decodificación con beam search (beam=5 en las métricas principales) y `without_timestamps=True`.
-- Uso de `initial_prompt` para condicionar el dialecto o el dominio.
-- Compatibilidad nativa con faster-whisper y CTranslate2.
-- Ejecución en FP16 e INT8 con degradación mínima declarada (por ejemplo, 14,09 % a 14,42 % WER en el conjunto experto).
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá del ASR.
+- Transcripcion de voz a texto en breton (cuatro dialectos, incluido el gwenedeg) y en frances.
+- Reconocimiento bilingue breton-frances en el mismo audio, segun el conjunto de prueba French Radio 20 Blind Bilingual.
+- Decodificacion con beam search configurable (beam=1 y beam=5 evaluados) y sin timestamps (`without_timestamps=True`).
+- Soporte de cuantizacion INT8 con perdida minima de precision respecto a FP16.
+- Estabilidad de decodificacion: el autor declara cero bucles de repeticion en los conjuntos de prueba principales.
+- Condicionamiento por prompt inicial para orientar la salida hacia una variante dialectal.
+- Compatibilidad directa con la API de faster-whisper y CTranslate2.
+- No se documentan capacidades de traduccion, diarizacion de hablantes ni salida con marcas de tiempo en la informacion disponible.
 
 ## Casos de uso
 
-- Transcripción de archivos de radio bretona: el modelo está evaluado sobre conjuntos de radio (Selaou-Expert-Clean y Selaou-Gold) con WER en torno al 14 %, lo que lo hace adecuado para digitalizar y buscar contenido de emisoras en bretón.
-- Subtitulado de vídeo y audio en bretón: con soporte de faster-whisper y salida de segmentos, puede integrarse en pipelines de generación de subtítulos para contenido audiovisual en lengua bretona.
-- Documentación de patrimonio oral: los buenos resultados en archivos dialectales rurales (BSDB/CRBC) lo hacen útil para transcribir entrevistas y grabaciones etnográficas en dialectos minoritarios.
-- Asistentes de voz bilingües bretón/francés: al cubrir ambos idiomas, puede alimentar interfaces de voz para servicios públicos o locales en Bretaña.
-- Investigación lingüística y dialectología: la mejora específica en gwenedeg con `initial_prompt` permite estudios comparativos de dialectos y análisis fonético a partir de transcripciones.
-- Despliegue en entornos con recursos limitados: la variante INT8 (819 MB) permite ejecutar el modelo en CPU o GPU de gama baja con una pérdida de precisión declarada muy pequeña.
-- Accesibilidad: transcripción automática de reuniones o clases en bretón para personas con dificultades auditivas.
+- Archivado y transcripcion de radio en breton: el modelo puede procesar emisiones de radios locales y generar transcripciones con un WER en torno al 14 % en audio radiofonico limpio, adecuado para indexacion y busqueda posterior.
+- Subtitulado de contenido audiovisual en breton: con faster-whisper y los pesos INT8 (819 MB) se puede integrar en pipelines de subtitulado automatizado para plataformas de video o television regional.
+- Preservacion linguistica y corpus orales: transcripcion de grabaciones dialectales (incluido gwenedeg) para construir corpus textuales alineados, aprovechando el condicionamiento por prompt dialectal.
+- Atencion al ciudadano bilingue: transcripcion de llamadas o mensajes de voz en breton y frances para su derivacion o analisis, con un modelo ligero que cabe en hardware de servidor modesto.
+- Investigacion en ASR de lenguas minoritarias: punto de partida o linea base para experimentos de fine-tuning adicional, dado que la licencia MIT permite modificacion y redistribucion.
+- Busqueda y analitica de audio en archivos: indexacion de fondos sonoros en breton para recuperacion por texto, usando la transcripcion como capa de busqueda.
+- Prototipado en local: con los pesos INT8 y faster-whisper en CPU se pueden montar demos y validaciones sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados de forma independiente):
+Resultados declarados por el autor (no verificados de forma independiente). Configuracion principal: FP16, beam=5, `without_timestamps=True`.
 
-| Conjunto de evaluacion | Metrica | FP16, beam=5 | INT8, beam=5 |
+| Conjunto de evaluacion | Metrica | FP16 | INT8 |
 |---|---|---|---|
-| Selaou-Expert-Clean Breton Radio (365 s) | WER / CER | 14,09 % / 7,58 % | 14,42 % / 7,76 % |
-| Selaou-Gold v1 Breton Radio (410 s) | WER / CER | 14,11 % / 7,54 % | 14,42 % / 7,72 % |
-| Selaou-Vannetais-Eval Blind Gwenedeg (559 s, prompt=Gwenedeg) | WER / CER | 12,50 % / 4,42 % | 12,62 % / 4,50 % |
-| Selaou-Vannetais-Eval Blind Gwenedeg (559 s, sin prompt) | WER / CER | 13,28 % / 4,64 % | no disponible |
-| Public Gold Breton Dev (2.725 s) | WER / CER | 37,40 % / 20,09 % | 37,48 % / 20,23 % |
-| Mozilla Common Voice 22.0 Breton (2.865 s) | WER / CER | 5,55 % / 1,34 % | 5,37 % / no disponible |
-| French Radio 20 Blind Bilingual (20 s) | WER / CER | 11,28 % / 5,32 % | 11,47 % / 5,29 % |
+| Selaou-Expert-Clean Breton Radio Test (365 s) | WER | 14,09 % | 14,42 % |
+| Selaou-Expert-Clean Breton Radio Test (365 s) | CER | 7,58 % | 7,76 % |
+| Selaou-Gold v1 Breton Radio Test (410 s) | WER | 14,11 % | 14,42 % |
+| Selaou-Gold v1 Breton Radio Test (410 s) | CER | 7,54 % | 7,72 % |
+| Selaou-Vannetais-Eval Blind Gwenedeg (559 s), prompt Gwenedeg | WER | 12,50 % | 12,62 % |
+| Selaou-Vannetais-Eval Blind Gwenedeg (559 s), prompt Gwenedeg | CER | 4,42 % | 4,50 % |
+| Selaou-Vannetais-Eval Blind Gwenedeg (559 s), sin prompt | WER | 13,28 % | no disponible |
+| Selaou-Vannetais-Eval Blind Gwenedeg (559 s), sin prompt | CER | 4,64 % | no disponible |
+| Public Gold Breton Dev (2.725 s, 91,8 % BSDB/CRBC + 7,7 % Lingua Libre) | WER | 37,40 % | 37,48 % |
+| Public Gold Breton Dev (2.725 s) | CER | 20,09 % | 20,23 % |
+| Public Gold Breton Dev, corte de 600 s (paridad v4) | WER | 39,15 % | no disponible |
+| Mozilla Common Voice 22.0 Breton Test (2.865 s) | WER | 5,55 % | 5,37 % (beam=5); 4,75 % (beam=1) |
+| Mozilla Common Voice 22.0 Breton Test (2.865 s) | CER | 1,34 % | no disponible |
+| French Radio 20 Blind Bilingual Test (20 s) | WER | 11,28 % | 11,47 % |
+| French Radio 20 Blind Bilingual Test (20 s) | CER | 5,32 % | 5,29 % |
 
-Comparativas declaradas por el autor: en el conjunto Public Gold de 600 segmentos, Komz Max v0.5 obtiene 39,15 % WER frente a 46,03 % de Komz Max v0.4 y 52,21 % de Bretagne/whisper-large-v3-turbo-audio_breton-transcription_breton. En el conjunto ciego de gwenedeg, la mejora frente a v0.4 es de 20,27 puntos de WER (12,50 % frente a 32,77 %).
+Comparaciones declaradas por el autor: en Public Gold (corte de 600 s), Komz Max v0.5 obtiene 39,15 % de WER frente a 46,03 % de Komz Max v0.4 (-6,88 puntos) y frente a 52,21 % de Bretagne/whisper-large-v3-turbo-audio_breton-transcription_breton (unos 13-15 puntos de WER y -9,7 puntos de CER). En Selaou-Vannetais-Eval, la mejora frente a v0.4 es de -20,27 puntos de WER (32,77 % a 12,50 %). El autor advierte de una salvedad en Common Voice 22.0 que no se detalla en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la variante FP16 (1,62 GB) requiere aproximadamente 2-3 GB de VRAM en inferencia; la variante INT8 (819 MB) puede ejecutarse con menos de 1 GB en GPU o en CPU.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; en servidor, A100 o H100 no son necesarias para este tamaño.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 2 GB de VRAM; también en CPU mediante CTranslate2.
-- Opciones de despliegue: faster-whisper (recomendado), CTranslate2 directamente; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: los pesos FP16 ocupan 1,62 GB y los INT8 819 MB; con overhead de runtime de faster-whisper, la inferencia en GPU requiere aproximadamente 2-3 GB en FP16 y 1-2 GB en INT8.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema. El modelo es sobredimensionado para GPUs de datacenter, que lo ejecutaran con holgura.
+- GPU consumer: si, cabe en practicamente cualquier GPU consumer moderna, incluidas GTX 1650 o superiores, gracias al tamano reducido de los pesos.
+- Despliegue: faster-whisper (recomendado, es el runtime nativo del formato), CTranslate2 directamente, y contenedores o servicios que envuelvan faster-whisper. No es compatible de forma nativa con vLLM, llama.cpp, Ollama ni TGI, que no soportan este formato de pesos.
+- Latencia y throughput: no se publican cifras concretas en la informacion disponible; el uso de INT8 y beam=1 reduce coste computacional a cambio de pequenas variaciones en WER.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER declarado (Public Gold 600 segs) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto de audio | WER breton (referencia) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Komz Max v0.5 | no disponible (Whisper large-v3-turbo) | 30 s por segmento | 39,15 % | MIT | Hugging Face |
-| Komz Max v0.4 | no disponible | 30 s por segmento | 46,03 % | MIT (según repo base) | Hugging Face |
-| Bretagne/whisper-large-v3-turbo-audio_breton-transcription_breton | no disponible (Whisper large-v3-turbo) | 30 s por segmento | 52,21 % | no disponible | Hugging Face |
-
-Los datos comparativos proceden de la model card del autor y no han sido verificados de forma independiente.
+| Komz Max v0.5 | no disponible (base Whisper Large v3 Turbo) | 30 s por ventana | 39,15 % en Public Gold 600 s; 14,09 % en radio limpia | MIT | Hugging Face, faster-whisper |
+| Komz Max v0.4 | no disponible | 30 s por ventana | 46,03 % en Public Gold 600 s | MIT | Hugging Face |
+| Bretagne/whisper-large-v3-turbo-audio_breton-transcription_breton | no disponible (Whisper Large v3 Turbo) | 30 s por ventana | 52,21 % en Public Gold 600 s | no disponible en la informacion | Hugging Face |
+| Whisper Large v3 Turbo (OpenAI, original) | no disponible | 30 s por ventana | no disponible para breton en la informacion | MIT | Hugging Face, multiples runtimes |
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y no están verificados de forma independiente (`verified: false` en el model-index).
-- El rendimiento en el conjunto Public Gold (37,40 % WER) es notablemente peor que en radio o Common Voice, lo que indica sensibilidad a la variabilidad dialectal y a la calidad del audio.
-- El modelo está limitado a bretón y francés; no cubre otras lenguas.
-- La evaluación en francés se basa en un conjunto muy pequeño (20 segmentos), por lo que las cifras para francés son poco robustas.
-- El uso de `initial_prompt` mejora el gwenedeg, pero requiere configuración manual; sin prompt el WER sube.
-- Riesgo de alucinación y bucles de repetición inherente a los modelos Whisper, aunque el autor declara cero bucles en los conjuntos expertos.
-- Licencia MIT, lo que permite uso comercial, pero conviene revisar las condiciones de los datos de entrenamiento subyacentes (no documentadas en detalle).
-- No se documentan sesgos específicos; al ser un modelo de lengua minoritaria, puede presentar sesgos hacia los dialectos y hablantes mejor representados en los datos.
+- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false` en el model-index).
+- El WER en el conjunto Public Gold completo es alto (37,40 %), lo que refleja la dificultad de los archivos dialectales rurales; el rendimiento en audio radiofonico limpio es mucho mejor (en torno al 14 %).
+- El autor menciona una salvedad no detallada sobre Common Voice 22.0 que conviene revisar antes de tomar esos resultados como referencia absoluta.
+- Cobertura limitada a breton y frances; no se documenta soporte para otras lenguas.
+- Riesgo de alucinacion y bucles de repeticion inherente a los modelos Whisper; el autor declara cero bucles en sus pruebas, pero no se garantiza en audio fuera de dominio.
+- El rendimiento depende de la variante dialectal; el gwenedeg se beneficia de un prompt inicial especifico y empeora sin el.
+- La licencia MIT permite uso comercial y modificacion, pero no se especifican condiciones adicionales sobre los datos de entrenamiento.
+- No se documentan capacidades de diarizacion ni de marcas de tiempo; el uso de `without_timestamps=True` en la configuracion principal sugiere que los timestamps no son el foco del modelo.
+- El modelo no es compatible con runtimes genericos de LLM; requiere faster-whisper o CTranslate2.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Synapsr/komz-max-v0.5
-- Sitio del proyecto Komz: https://komz.synapsr.io
-- Repositorio faster-whisper: https://github.com/SYSTRAN/faster-whisper
+- Modelo en Hugging Face: https://huggingface.co/Synapsr/komz-max-v0.5
 - Modelo base: https://huggingface.co/Synapsr/komz-max-v0.4
-- Modelo comparado (Bretagne): https://huggingface.co/Bretagne/whisper-large-v3-turbo-audio_breton-transcription_breton
-- Common Voice 22.0: https://huggingface.co/datasets/mozilla-foundation/common_voice_22_0
+- Sitio del proyecto Komz: https://komz.synapsr.io
+- faster-whisper (repositorio): https://github.com/SYSTRAN/faster-whisper
+- Modelo comparado Bretagne/whisper-large-v3-turbo-audio_breton-transcription_breton: https://huggingface.co/Bretagne/whisper-large-v3-turbo-audio_breton-transcription_breton

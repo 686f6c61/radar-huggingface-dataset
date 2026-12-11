@@ -2,97 +2,105 @@
 
 ## Resumen
 
-Este repositorio contiene una serie de checkpoints de un experimento de aprendizaje por refuerzo (RL) sobre el modelo base Qwen2.5-3B, orientado a mejorar el razonamiento matemático. Lo desarrolla el colectivo RL-Forgettting-Exp4 en el marco de un barrido de tasas de aprendizaje (LR sweep) centrado en el fenómeno del "olvido" durante el RL, es decir, la pérdida de capacidades generales al optimizar una tarea concreta. El modelo no es un modelo final de producción, sino material de investigación: cada carpeta `global_step_N/` es un modelo independiente en formato bf16 safetensors, listo para cargar con Transformers.
+Este repositorio contiene los checkpoints de un experimento de aprendizaje por refuerzo (RL) sobre el modelo base Qwen2.5-3B, desarrollado por el grupo RL-Forgettting-Exp4. Se trata de un ajuste con GRPO (Group Relative Policy Optimization) mediante la librería verl sobre el conjunto de datos matemático Polaris-Dataset-53K, con el objetivo de estudiar el fenómeno del olvido catastrófico durante el entrenamiento con RL. El experimento forma parte de un barrido de tasas de aprendizaje (LR sweep) y este repositorio concreto corresponde a la configuración sin replay buffer, con coeficiente KL de 0,01 y tasa de aprendizaje de 6e-7.
 
-La receta emplea GRPO (Group Relative Policy Optimization) implementado con verl, sin normalización de la desviación estándar de ventajas, sin replay buffer y con un término KL de coeficiente 0.01. Se entrena sobre el split completo de 52.309 prompts del dataset Polaris-Dataset-53K, con respuestas de hasta 3.072 tokens y un máximo de 2.000 pasos. El run está en curso en el momento de la última actualización del repositorio: solo están disponibles los checkpoints de los pasos 200, 400 y 600.
+El modelo es un transformer decoder-only de 3.000 millones de parámetros, heredado íntegramente de Qwen2.5-3B, y no introduce cambios arquitectónicos: la intervención se limita al post-entrenamiento con RL para mejorar el razonamiento matemático. El repositorio incluye diez checkpoints independientes (pasos 200 a 2000, cada 200 pasos), cada uno de ellos un modelo completo en formato Hugging Face con pesos bf16 safetensors, configuración y tokenizador.
 
-Su relevancia es metodológica más que de rendimiento: documenta de forma granular cómo evoluciona el pass@k en matemáticas a lo largo del entrenamiento y permite estudiar el equilibrio entre especialización y olvido. El modelo base Qwen2.5-3B aporta una arquitectura transformer densa de 3.000 millones de parámetros con contexto nativo de 32.768 tokens, aunque el entrenamiento limita el prompt a 1.024 tokens y la respuesta a 3.072.
+Su relevancia es fundamentalmente de investigación: proporciona una traza completa de cómo evoluciona el rendimiento matemático (pass@1, pass@8, pass@64, pass@128) a lo largo del entrenamiento, lo que permite analizar la relación entre la mejora en la tarea objetivo y la posible degradación de capacidades previas. No está pensado como un modelo de producción, sino como material reproducible para estudiar dinámicas de RL y olvido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen2.5-3B) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-3B) |
 | Parametros totales | 3.000 millones (aproximado, segun el modelo base Qwen2.5-3B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens en el modelo base; en entrenamiento prompt <= 1.024 y respuesta <= 3.072 tokens |
-| Tipos de cuantizacion | no disponible en el repositorio (pesos en bf16 safetensors) |
-| Idiomas soportados | no disponible (el modelo base Qwen2.5 soporta multiples idiomas, pero no se documenta en esta model card) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-3B soporta hasta 32.768 tokens, pero no se confirma en esta ficha) |
+| Tipos de cuantizacion | no disponible (los pesos se publican en bf16 safetensors) |
+| Idiomas soportados | no disponible |
 | Licencia | qwen-research (etiquetada como "other" en Hugging Face) |
 | Formato de pesos | safetensors (bf16), con config y tokenizer por checkpoint |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-3B (revision `3aab1f1954e9cc14eb9509a215f9e5ca08227a9b`), un transformer denso de 3.000 millones de parámetros. Sobre él se aplica GRPO mediante la librería verl, con las siguientes particularidades: sin normalización de la desviación estándar de las ventajas, sin replay buffer, y con un término de pérdida KL (`low_var_kl`) de coeficiente 0.01 que no se incorpora a la recompensa. La tasa de aprendizaje del actor es constante a 6e-7, sin warmup ni decaimiento, con weight decay de 0.01. El batch es de 64 prompts por paso con 8 rollouts por prompt y un mini-batch PPO de 64.
+La arquitectura es la del modelo base Qwen2.5-3B, un transformer decoder-only denso de aproximadamente 3.000 millones de parámetros. No se modifica la estructura: el entrenamiento consiste en un ajuste por RL sobre los pesos preentrenados. El algoritmo empleado es GRPO implementado con verl, sin normalización de la desviación estándar de las ventajas y sin replay buffer. Se aplica una pérdida KL con coeficiente 0,01 y variante `low_var_kl`, sin término KL en la recompensa.
 
-Los datos de entrenamiento son el split completo de 52.309 prompts de POLARIS-Project/Polaris-Dataset-53K (revision `296f8e34132e63f4a1d70e0dcc8bddebb43f03e4`), con 800 prompts reservados para validación nativa. El muestreo durante el rollout usa temperatura 1.0. El entrenamiento se ejecuta en 4 GPU H100 de 80 GB, con semilla 1 y 2.000 pasos previstos, guardando checkpoint cada 200. Los checkpoints que solo existían como shards FSDP se fusionaron con el merger de verl. No se detalla la composición interna del dataset ni si hubo etapas de SFT o DPO previas.
+Los datos de entrenamiento son el split completo de entrenamiento del Polaris-Dataset-53K (52.309 prompts), con 800 prompts reservados para validación nativa. La tasa de aprendizaje del actor es constante de 6e-7, sin warmup ni decaimiento, con weight decay de 0,01. El lote es de 64 prompts con 8 rollouts por paso y mini-lote PPO de 64. Las longitudes máximas son 1024 tokens de prompt y 3072 de respuesta, con temperatura de rollout de 1,0. El entrenamiento se ejecutó durante 2000 pasos (checkpoint cada 200) con semilla 1 sobre 4 GPUs H100 de 80 GB. Los checkpoints que solo existían como shards FSDP se fusionaron con el merger de verl.
 
 ## Capacidades
 
-- Generación de texto y razonamiento matemático: el objetivo del entrenamiento es resolver problemas matemáticos con respuesta final en formato "boxed", evaluados con el scorer nativo del dataset Polaris.
-- Razonamiento multi-paso: las respuestas pueden extenderse hasta 3.072 tokens, lo que permite cadenas de razonamiento largas.
-- Generación de código y matemáticas: heredadas del modelo base Qwen2.5-3B, aunque no se evalúan específicamente en esta model card.
-- Tool calling y function calling: no documentado en esta model card; el modelo base Qwen2.5 lo soporta, pero no hay evidencia de que el entrenamiento RL lo preserve.
-- Soporte de agentes: no documentado.
-- Capacidades multilingües: no documentadas para este checkpoint; dependen del modelo base.
-- Modo "thinking" explícito: no disponible como característica separada; el razonamiento se produce en la propia respuesta.
-- Visión y audio: no soportados (modelo de texto).
+- Generación de texto y razonamiento matemático: el ajuste con GRPO sobre Polaris busca mejorar la resolución de problemas matemáticos con respuesta en caja (boxed-answer).
+- Razonamiento multi-paso: el formato de entrenamiento con respuestas largas (hasta 3072 tokens) favorece cadenas de razonamiento extendidas.
+- Evaluación de pass@k: el repositorio documenta pass@1, pass@8, pass@64 y pass@128, lo que refleja capacidad de muestreo diverso.
+- Herencia de capacidades del modelo base: al no haber cambios arquitectónicos, conserva las capacidades generales de Qwen2.5-3B, aunque el experimento se centra en medir su posible degradación (olvido).
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Capacidades especiales (visión, audio, thinking mode): no disponibles; el modelo es solo texto.
 
 ## Casos de uso
 
-- Investigación sobre olvido catastrófico en RL: el repositorio permite comparar checkpoints (paso 0 frente a 200, 400, 600) para medir cómo evoluciona el pass@k en matemáticas y qué capacidades se degradan, usando la trayectoria de evaluación publicada en el dataset de resultados.
-- Reproducción de experimentos de GRPO: al documentarse la receta completa (LR, KL, batch, longitudes, hardware), sirve como referencia para replicar el setup con verl en otros modelos o datasets.
-- Estudio de barridos de tasa de aprendizaje: al formar parte de un LR sweep (junto con los runs de 3e-6 y 6e-6), permite analizar el efecto del LR en la estabilidad y el olvido del entrenamiento RL.
-- Evaluación de robustez matemática: los 600 prompts held-out con 160 muestras cada uno y estimador pass@k no sesgado permiten medir la varianza de las respuestas y la consistencia del razonamiento.
-- Base para fine-tuning posterior: los checkpoints en bf16 safetensors se pueden cargar con `AutoModelForCausalLM.from_pretrained(repo, subfolder="global_step_600")` y continuar el entrenamiento o aplicar SFT/DPO sobre ellos.
-- Análisis de formatos de respuesta: útil para estudiar la adherencia al formato "boxed-answer" y la calidad de las cadenas de razonamiento generadas a temperatura 0.6 y top-p 0.95.
+- Investigación sobre olvido catastrófico en RL: el repositorio ofrece diez checkpoints intermedios con métricas de pass@k en cada uno, lo que permite trazar curvas de aprendizaje y de degradación y comparar configuraciones del barrido de LR.
+- Reproducción de experimentos de GRPO con verl: la configuración completa (hiperparámetros, dataset, semilla, hardware) está documentada, lo que facilita replicar el pipeline en entornos con GPUs H100.
+- Estudio de la influencia del coeficiente KL: al fijarse KL en 0,01 y compararse con otras ejecuciones del barrido, sirve para analizar el equilibrio entre exploración y anclaje al modelo base.
+- Análisis de la relación entre pass@1 y pass@k: los datos muestran mejoras en pass@1 y pass@8 pero ligeros descensos en pass@64 y pass@128, un caso útil para estudiar cómo el RL estrecha la distribución de salidas.
+- Evaluación de la estabilidad del entrenamiento sin replay buffer: la traza de 2000 pasos permite medir la varianza del rendimiento y detectar mesetas o retrocesos.
+- Base para experimentos de destilación o merging: los checkpoints en formato HF pueden usarse como punto de partida para otros ajustes o para técnicas de fusión de modelos en investigación.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados corresponden a la evaluación held-out sobre 600 preguntas de Polaris, con 160 muestras por pregunta (temperatura 0.6, top-p 0.95, hasta 3.072 tokens nuevos), usando el scorer nativo y el estimador pass@k no sesgado. El paso 0 es el modelo base.
+Evaluación sobre 600 preguntas reservadas de Polaris, con 160 muestras por pregunta (temperatura 0,6, top-p 0,95, hasta 3072 tokens nuevos), empleando el scorer nativo de boxed-answer y el estimador insesgado de pass@k. El paso 0 corresponde al modelo base.
 
 | Paso | Origen | pass@1 | pass@8 | pass@64 | pass@128 |
 |---:|---|---:|---:|---:|---:|
-| 0 | modelo base | 0.1551 | 0.3940 | 0.6434 | 0.7070 |
-| 200 | este run | 0.1780 | 0.4102 | 0.6414 | 0.6993 |
+| 0 | modelo base | 0,1551 | 0,3940 | 0,6434 | 0,7070 |
+| 200 | esta ejecución | 0,1780 | 0,4102 | 0,6414 | 0,6993 |
+| 400 | esta ejecución | 0,1825 | 0,4146 | 0,6392 | 0,6999 |
+| 600 | esta ejecución | 0,1895 | 0,4183 | 0,6378 | 0,6917 |
+| 800 | esta ejecución | 0,1914 | 0,4234 | 0,6514 | 0,7109 |
+| 1000 | esta ejecución | 0,1956 | 0,4242 | 0,6438 | 0,7002 |
+| 1200 | esta ejecución | 0,1934 | 0,4179 | 0,6362 | 0,6898 |
+| 1400 | esta ejecución | 0,1989 | 0,4220 | 0,6357 | 0,6916 |
+| 1600 | esta ejecución | 0,1991 | 0,4229 | 0,6352 | 0,6924 |
+| 1800 | esta ejecución | 0,2041 | 0,4270 | 0,6442 | 0,6973 |
+| 2000 | esta ejecución | 0,2015 | 0,4237 | 0,6377 | 0,6968 |
 
-Los pasos 400 y 600 aún no han sido evaluados en el momento de la última actualización. No hay resultados de MMLU, HumanEval, GSM8K ni de otras suites estándar en la información disponible. La mejora en pass@1 (+0.0229) y pass@8 (+0.0162) coexiste con un ligero descenso en pass@64 y pass@128, lo que sugiere una especialización temprana con posible pérdida de diversidad en el muestreo amplio.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 6 GB solo para pesos (3.000 millones de parámetros × 2 bytes), más overhead de activaciones y caché KV; en la práctica, entre 8 y 10 GB para contexto corto.
-- GPU recomendadas: H100 80 GB o A100 80 GB para entrenamiento (el run usó 4 × H100 80 GB); para inferencia, cualquier GPU con 16 GB o más es suficiente en bf16.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en bf16 sin problema; en RTX 3090 (24 GB) también; en GPUs de 8-12 GB requeriría cuantización a 8 o 4 bits, no incluida en el repositorio.
-- Opciones de despliegue: al ser safetensors bf16, es compatible con vLLM, TGI y Transformers. Para llama.cpp u Ollama habría que convertir los pesos a GGUF, paso no documentado.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: en bf16, aproximadamente 6 GB de pesos más overhead de activaciones y caché KV; con cuantización a 8 bits rondaría 3-4 GB y a 4 bits unos 2 GB (estimaciones orientativas, no publicadas por el autor).
+- GPU recomendadas: el entrenamiento se realizó con 4 × H100 80 GB; para inferencia basta una GPU con al menos 8-10 GB de VRAM en bf16.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 en bf16 o cuantizado.
+- Opciones de despliegue: transformers (cargando el subfolder del checkpoint), llama.cpp u Ollama si se convierten los pesos a GGUF, y vLLM o TGI para servir en bf16.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este checkpoint (Qwen2.5-3B + GRPO Polaris) | 3.000 M | 32.768 (base) | RL matemático, investigación sobre olvido | qwen-research | Hugging Face, checkpoints parciales |
-| Qwen/Qwen2.5-3B | 3.000 M | 32.768 | Modelo base generalista | qwen-research | Hugging Face |
-| Qwen/Qwen2.5-Math-7B | 7.000 M | 4.096 (tipico en la familia Math) | Especializado en matemáticas con SFT/RL | qwen-research | Hugging Face |
-| DeepSeek-R1-Distill-Qwen-1.5B | 1.500 M | 32.768 | Destilación de razonamiento | MIT | Hugging Face |
+| Este modelo (math-q25_3b-nobuf-kl0p01-lr6e-7) | ~3B | no disponible | RL matemático con GRPO sobre Polaris | qwen-research | Hugging Face, 10 checkpoints |
+| Qwen2.5-3B (base) | ~3B | 32.768 (según modelo base) | Modelo general preentrenado | qwen-research | Hugging Face |
+| Qwen2.5-Math-1.5B/7B | 1,5B / 7B | 4.096 (según variante) | Especializado en matemáticas | qwen-research | Hugging Face |
 
-La comparación con Qwen2.5-Math-7B y DeepSeek-R1-Distill-Qwen-1.5B es orientativa: no se dispone de resultados de benchmarks comunes en la información proporcionada, por lo que no se puede establecer una comparación cuantitativa fiable de rendimiento.
+La comparación directa con otros modelos ajustados con GRPO sobre Polaris no está disponible en la información proporcionada. El modelo base Qwen2.5-3B es la referencia natural, y los datos de pass@k del paso 0 permiten comparar directamente.
 
 ## Limitaciones y advertencias
 
-- Modelo en curso: solo están subidos los checkpoints 200, 400 y 600 de los 2.000 previstos; no es un modelo final ni validado más allá del paso 200.
-- Sin evaluación de capacidades generales: no hay datos sobre MMLU, código, multilingüismo ni tool calling, por lo que se desconoce el alcance del olvido fuera de matemáticas.
-- Riesgo de alucinación: inherente a un modelo de 3.000 millones entrenado con RL sobre matemáticas; las cadenas de razonamiento largas pueden contener pasos incorrectos que conduzcan a respuestas erróneas con formato válido.
-- Sesgos: no documentados; el dataset Polaris-53K no se describe en detalle y podría introducir sesgos de dominio o de formato.
-- Licencia qwen-research: restringe el uso comercial; es imprescindible revisar los términos del modelo base Qwen2.5-3B antes de cualquier despliegue en producción.
-- Contexto efectivo limitado en entrenamiento: aunque el modelo base soporta 32.768 tokens, el entrenamiento usa prompts de hasta 1.024 tokens, lo que puede degradar el rendimiento en contextos largos.
-- Idiomas: no documentados para este checkpoint; el entrenamiento se centra en un dataset de matemáticas presumiblemente en inglés.
-- Sin garantías de producción: es material de investigación con 0 descargas y 0 likes; no hay evidencia de uso en entornos reales.
+- Sesgos conocidos: no documentados en la información proporcionada; al heredar el modelo base, puede arrastrar los sesgos de Qwen2.5-3B.
+- Riesgo de alucinación: presente, como en cualquier modelo de 3B; el ajuste en matemáticas no elimina las alucinaciones fuera del dominio.
+- Limitaciones de contexto e idioma: no se especifican idiomas soportados ni la longitud de contexto efectiva tras el ajuste; el entrenamiento usó prompts de hasta 1024 tokens.
+- Restricciones de licencia: licencia qwen-research, que restringe el uso comercial; es necesario revisar los términos del modelo base Qwen2.5-3B.
+- Caveat para producción: es un artefacto de investigación con 0 descargas y 0 likes; los checkpoints intermedios pueden tener calidad variable y no se garantiza su estabilidad.
+- El repositorio ocupa 68 GB e incluye diez checkpoints completos, lo que puede dificultar su descarga y almacenamiento.
+- Los resultados muestran una mejora modesta en pass@1 (de 0,1551 a 0,2015) y un ligero descenso en pass@64 y pass@128 en varios pasos, lo que sugiere una posible pérdida de diversidad en las respuestas.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/RL-Forgettting-Exp4/math-q25_3b-nobuf-kl0p01-lr6e-7
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B
+- Repositorio Hugging Face: https://huggingface.co/RL-Forgettting-Exp4/math-q25_3b-nobuf-kl0p01-lr6e-7
+- Modelo base Qwen2.5-3B: https://huggingface.co/Qwen/Qwen2.5-3B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-3B/blob/main/LICENSE
-- Dataset de entrenamiento: https://huggingface.co/datasets/POLARIS-Project/Polaris-Dataset-53K
-- Dataset de resultados de evaluación: https://huggingface.co/datasets/RL-Forgettting-Exp4/rebuttal-results-20261109/tree/main/evaluations
-- Librería verl: https://github.com/volcengine/verl
+- Dataset Polaris-Dataset-53K: https://huggingface.co/datasets/POLARIS-Project/Polaris-Dataset-53K
+- Dataset de resultados y evaluaciones: https://huggingface.co/datasets/RL-Forgettting-Exp4/rebuttal-results-20261109
+- Evaluaciones (última instantánea): https://huggingface.co/datasets/RL-Forgettting-Exp4/rebuttal-results-20261109/tree/main/evaluations
+- Rollouts y métricas de entrenamiento: https://huggingface.co/datasets/RL-Forgettting-Exp4/rebuttal-results-20261109/tree/main/math-noreplay-lr6e7

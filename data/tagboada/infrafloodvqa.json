@@ -5,7 +5,7 @@
   "author": "tagboada",
   "url": "https://huggingface.co/tagboada/InfraFloodVQA",
   "created_at": "2026-12-10T17:42:04.000Z",
-  "updated_at": "2026-12-10T17:42:10.000Z",
+  "updated_at": "2026-12-10T17:53:24.000Z",
   "license": "llama2",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 22,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

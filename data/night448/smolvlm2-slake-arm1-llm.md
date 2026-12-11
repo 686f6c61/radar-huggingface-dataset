@@ -2,97 +2,86 @@
 
 ## Resumen
 
-`Night448/smolvlm2-slake-arm1-llm` es un repositorio de modelos publicado en Hugging Face por el usuario Night448 el 26 de octubre de 2026, con la librería `transformers` declarada y los tags `safetensors`, `endpoints_compatible`, `region:us` y `arxiv:1910.09700`. No dispone de descargas ni de «likes», el pipeline no está definido y el repositorio figura con un tamaño de 0.0 GB, lo que impide verificar que contenga pesos utilizables.
+Night448/smolvlm2-slake-arm1-llm es un modelo publicado en Hugging Face por el usuario Night448. La model card es la plantilla generica autogenerada por la plataforma y no contiene informacion sustantiva: todos los campos de descripcion, autor, tipo de modelo, idiomas, licencia, datos de entrenamiento y evaluacion aparecen como "[More Information Needed]". Por tanto, no es posible confirmar que sea realmente un modelo SmolVLM2, ni si se trata de un fine-tuning, un adaptador o un checkpoint intermedio.
 
-La model card es la plantilla autogenerada por Hugging Face: todos los apartados (desarrollador, tipo de modelo, idiomas, licencia, datos de entrenamiento, evaluación, infraestructura) contienen el marcador `[More Information Needed]`. No hay, por tanto, información verificable sobre arquitectura, número de parámetros, longitud de contexto, datos de entrenamiento ni resultados de evaluación.
+El nombre sugiere una relacion con la familia SmolVLM2 (modelos vision-language ligeros de Hugging Face) y con algun dataset o tarea denominada "slake" (posiblemente SLAKE, un benchmark de VQA medica), junto con un sufijo "arm1-llm" que podria indicar una variante orientada al componente de lenguaje. Sin embargo, esta interpretacion es especulativa y no esta respaldada por la model card.
 
-El identificador sugiere una relación con la familia SmolVLM2 (modelos visión-lenguaje de pequeño tamaño de HuggingFaceTB), con el conjunto de datos SLAKE (VQA médica) y con una variante denominada «arm1», presumiblemente un brazo de ablación. Estas inferencias proceden únicamente del nombre del repositorio y no están confirmadas por el autor en ninguna fuente disponible, por lo que deben tratarse como hipótesis. En su estado actual, el artefacto no es evaluable ni desplegable de forma fiable.
+El repositorio tiene un tamano de 0,1 GB, lo que es coherente con un modelo muy pequeno o con pesos parciales, pero no permite inferir la arquitectura ni el numero de parametros. El modelo registra 0 descargas y 0 likes en el momento de la consulta, y no dispone de pipeline declarado. A efectos practicos, se trata de un artefacto sin documentacion verificable y no deberia evaluarse ni desplegarse sin inspeccion directa de los pesos y la configuracion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere familia SmolVLM2, sin confirmar) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (sin licencia declarada; por defecto, todos los derechos reservados) |
-| Formato de pesos | safetensors (declarado en los tags; el repositorio figura con 0.0 GB, por lo que no se puede verificar la presencia de pesos) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (segun tags del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no especifica si se trata de un transformer denso, un modelo mixto de expertos, una arquitectura híbrida o un modelo multimodal con torre de visión. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de ajuste supervisado, RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal.
+No hay informacion disponible sobre la arquitectura. La model card no especifica si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o un adaptador sobre otro modelo base. Tampoco se indica el modelo del que deriva ("Finetuned from model" aparece como no disponible), lo que impide conocer la inicializacion de pesos.
 
-Los únicos metadatos técnicos presentes son los tags del repositorio: `transformers` (librería de carga), `safetensors` (formato declarado), `endpoints_compatible` (compatibilidad con los endpoints de inferencia de Hugging Face) y `arxiv:1910.09700`. Este último identificador corresponde al artículo de Lacoste et al. (2019) sobre estimación de emisiones de carbono citado en la plantilla de model card, no a un paper descriptivo del modelo. El repositorio no incluye código de ejemplo ni instrucciones de uso más allá del texto genérico «Use the code below to get started with the model» seguido de `[More Information Needed]`.
+No se documentan datos de entrenamiento, numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO, SFT) ni hiperparametros. La unica referencia tecnica presente en el repositorio es el tag arxiv:1910.09700, que corresponde al articulo de Lacoste et al. sobre estimacion de emisiones de carbono en aprendizaje automatico, citado en la plantilla estandar de model card y sin relacion con el entrenamiento del modelo.
 
 ## Capacidades
 
-- Generación de texto: no documentada.
-- Razonamiento, matemáticas y generación de código: no documentados.
-- Visión y procesamiento de imágenes: no documentado; el nombre del repositorio sugiere un modelo visión-lenguaje, pero el autor no lo confirma.
-- Soporte de tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentadas (el campo de idiomas de la model card está vacío).
-- Modo «thinking» o razonamiento extendido: no documentado.
-- Audio u otras modalidades: no documentado.
-
-No es posible confirmar ninguna capacidad a partir de la información disponible. Cualquier uso en producción requeriría primero verificar la integridad del repositorio y obtener documentación del autor.
+- Generacion de texto: no confirmada por la documentacion.
+- Razonamiento, codigo y matematicas: no confirmados.
+- Vision: el nombre sugiere un componente vision-language, pero no hay evidencia en la model card.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-No se puede recomendar ningún caso de uso con base documental. Los siguientes escenarios son hipótesis derivadas exclusivamente del nombre del repositorio y deben validarse antes de considerarlos:
+No es posible recomendar casos de uso concretos sin documentacion tecnica verificable. A modo de orientacion general, un artefacto de este tipo solo deberia considerarse en los siguientes escenarios, siempre tras inspeccion previa:
 
-- VQA médica sobre el conjunto SLAKE: si se confirma que el modelo se ha ajustado sobre SLAKE, podría emplearse para respuesta a preguntas sobre imágenes radiológicas; requiere validación clínica independiente y revisión regulatoria antes de cualquier uso real.
-- Evaluación comparativa de ablaciones: si «arm1» designa un brazo experimental, el repositorio podría servir como referencia interna en un estudio de ablación, no como modelo desplegable.
-- Pruebas de reproducibilidad de ajustes finos sobre SmolVLM2: útil únicamente si el autor publica los scripts y la configuración de entrenamiento, actualmente ausentes.
-- Docencia e investigación sobre evaluación de modelos: como ejemplo de repositorio con documentación incompleta y de los riesgos de publicar artefactos sin model card.
-- Integración en pipelines de inferencia: descartado en el estado actual, ya que el repositorio figura con 0.0 GB y no se puede verificar la existencia de pesos.
-- Atención al cliente o generación de código en producción: descartado; no hay evidencia de capacidades, licencia ni evaluación.
+- Investigacion de reproducibilidad: cargar los pesos con transformers y comparar la configuracion (config.json) con la de SmolVLM2 para determinar si es un fine-tuning o un checkpoint derivado.
+- Analisis forense de artefactos del Hub: estudiar como se publican modelos con model cards autogeneradas y sin metadatos, util para audits de cadena de suministro de modelos.
+- Evaluacion interna de calidad: ejecutar pruebas controladas de generacion de texto o VQA para determinar si el modelo produce salidas coherentes antes de cualquier uso.
+- Prototipado exploratorio en entorno aislado: probar el modelo en un sandbox sin datos sensibles para decidir si merece la pena invertir en documentarlo.
+- Docencia sobre riesgos de la IA open source: usar el caso como ejemplo de por que la trazabilidad y la documentacion son requisitos en produccion.
+- Base para una ficha tecnica propia: si el equipo decide adoptarlo, completar la model card con arquitectura, licencia y evaluacion antes de integrarlo en cualquier pipeline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del número de parámetros, que no se ha publicado.
+- VRAM estimada para inferencia: no disponible (el tamano del repositorio, 0,1 GB, sugiere un modelo muy pequeno o pesos parciales, pero no permite calcular VRAM real).
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamaño del modelo.
-- Opciones de despliegue: el tag `transformers` y `endpoints_compatible` sugieren carga mediante la librería `transformers` y compatibilidad con los endpoints de Hugging Face; no hay confirmación de soporte para vLLM, llama.cpp, Ollama o TGI. El repositorio no contiene pesos verificables (0.0 GB).
-- Latencia y throughput: no disponibles.
-
-Como referencia de cálculo, y no como especificación de este modelo: la VRAM de pesos en inferencia se aproxima multiplicando el número de parámetros por los bytes por peso (2 bytes en FP16/BF16, 1 byte en INT8, aproximadamente 0.5 bytes en INT4) y sumando la caché KV, que crece linealmente con la longitud de contexto y el número de capas.
+- Compatibilidad con GPU de consumo: no confirmada; por el tamano del repositorio podria caber en GPUs consumer, pero es una inferencia no verificada.
+- Opciones de despliegue: transformers (unica libreria declarada). No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible establecer comparaciones rigurosas sin conocer arquitectura, número de parámetros, contexto y licencia del modelo. La familia SmolVLM2 podría ser un punto de partida para la comparación si el autor confirma la relación, pero no se dispone de datos verificables en la información proporcionada.
+No es posible establecer una comparativa fiable porque se desconocen parametros, contexto, licencia y rendimiento del modelo. La siguiente tabla recoge unicamente lo que se puede afirmar con la informacion disponible frente a la familia SmolVLM2 de referencia, sin datos de rendimiento.
 
-| Modelo | Parametros | Contexto | Licencia | Estado del repositorio |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Night448/smolvlm2-slake-arm1-llm | no disponible | no disponible | no disponible | 0 descargas, 0 likes, 0.0 GB |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+| Night448/smolvlm2-slake-arm1-llm | no disponible | no disponible | no disponible | Hugging Face, 0 descargas |
+| SmolVLM2 (familia de referencia) | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Repositorio aparentemente vacío: el tamaño de 0.0 GB y la ausencia de descargas impiden confirmar que los pesos estén publicados; el tag `safetensors` por sí solo no garantiza su presencia.
-- Model card autogenerada sin contenido sustantivo: todos los campos relevantes contienen `[More Information Needed]`, incluidos desarrollador, licencia, idiomas y datos de entrenamiento.
-- Licencia no declarada: en ausencia de licencia, rige el régimen por defecto de derechos de autor, lo que impide el uso comercial sin autorización expresa del titular.
-- Procedencia y cadena de custodia desconocidas: no se indica el modelo base, el dataset de ajuste ni los hiperparámetros, lo que imposibilita auditar sesgos o riesgos de contaminación de datos.
-- Posible dominio sanitario: si el nombre refleja un ajuste sobre SLAKE, el modelo operaría en un ámbito de alto riesgo (interpretación de imágenes médicas) donde se exigen validación clínica, trazabilidad y cumplimiento regulatorio; no debe usarse como herramienta diagnóstica.
-- Riesgo de alucinación: no evaluable sin benchmarks ni pruebas; en modelos visión-lenguaje pequeños es habitual la descripción errónea de detalles de imagen, pero no hay datos que lo confirmen para este artefacto.
-- Idiomas y cobertura de contexto: no documentados; no se puede asumir un buen rendimiento en castellano.
-- Fecha de creación anómala (2026-10-26) en los metadatos del repositorio: conviene verificarla antes de citar el modelo.
-- Sin evaluación reproducible: no hay métricas, ni conjunto de validación, ni comparaciones publikadas.
-- Recomendación: no desplegar en producción hasta que el autor publique pesos verificables, licencia, model card completa y resultados de evaluación.
+- Ausencia total de documentacion: la model card es la plantilla autogenerada y no aporta informacion sobre el modelo.
+- Licencia no declarada: no se puede garantizar el uso comercial ni la redistribucion; en la practica, el modelo no es apto para produccion sin aclarar la licencia.
+- Procedencia incierta: se desconoce el modelo base, los datos de entrenamiento y si los pesos estan completos (0,1 GB es un tamano muy reducido).
+- Riesgo de alucinacion y sesgos: no evaluados ni documentados.
+- Idiomas y contexto: sin datos, no es posible planificar integraciones multi-turno ni multilingues.
+- Reputacion del autor: 0 descargas y 0 likes; sin historial verificable de publicaciones previas.
+- Recomendacion: no desplegar en entornos con datos personales o en produccion hasta completar una auditoria tecnica y legal.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Night448/smolvlm2-slake-arm1-llm
-- Artículo referenciado en los tags (Lacoste et al., 2019, sobre emisiones de carbono; citado en la plantilla, no es el paper del modelo): https://arxiv.org/abs/1910.09700
-- Paper del modelo: no disponible
-- Blog o anuncio del autor: no disponible
-- Repositorio de código: no disponible
-- Demo: no disponible
-- Dataset SLAKE (referencia no confirmada por el autor): no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/Night448/smolvlm2-slake-arm1-llm
+- Paper citado en la plantilla (Lacoste et al., 2019, emisiones de carbono): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ML: https://mlco2.github.io/impact#compute

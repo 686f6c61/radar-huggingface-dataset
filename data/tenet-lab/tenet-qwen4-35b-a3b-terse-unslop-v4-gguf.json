@@ -5,7 +5,7 @@
   "author": "tenet-lab",
   "url": "https://huggingface.co/tenet-lab/Tenet-Qwen4-35B-A3B-Terse-Unslop-v4-GGUF",
   "created_at": "2026-12-09T16:34:19.000Z",
-  "updated_at": "2026-12-10T11:40:15.000Z",
+  "updated_at": "2026-12-11T10:38:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -43,7 +43,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 600,
+  "downloads_30d": 2485,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",

@@ -2,107 +2,119 @@
 
 ## Resumen
 
-Process-Graph-FM es un modelo fundacional de grafos orientado a la monitorizacion predictiva de procesos (predictive process monitoring). Lo desarrolla Polifemus (Filippo Polidori) y aborda una tarea clasica de mineria de procesos: predecir la siguiente actividad y el siguiente recurso de una instancia de proceso a partir de un prefijo de traza. En lugar de aplanar el prefijo en una secuencia, lo representa como un grafo de eventos con aristas tipadas de tipo directly-follows, sobre el que aplica un transformer de grafos de estilo GPS.
+Process-Graph-FM es un modelo fundacional de grafos orientado a la monitorizacion predictiva de procesos (predictive process monitoring) sobre registros de eventos (event logs). Lo desarrolla Polifemus (Filippo Polidori) y aborda una tarea clasica de mineria de procesos: predecir la siguiente actividad y el siguiente recurso de un caso en curso. A diferencia de los enfoques secuenciales que aplanan el prefijo del caso en una secuencia de tokens, este modelo representa el prefijo como un grafo de eventos con aristas tipadas de tipo directly-follows, lo que permite explotar la estructura relacional del log.
 
-La arquitectura `EventGraphFM` combina paso de mensajes local con `GINEConv` y atencion global con `GPSConv` en 8 capas, con dimension de modelo 512 y 8 cabezas de atencion. El modelo tiene 27,28 millones de parametros y se ha preentrenado de forma causal sobre un corpus de 18 logs reales y 300 sinteticos.
+La arquitectura es un graph transformer de estilo GPS (Graph GPS): combina paso de mensajes local con GINEConv y atencion global con GPSConv, incorporando caracteristicas de arista (2 dimensiones) y 7 caracteristicas numericas por nodo. Se publican dos checkpoints: `gfm-sc27` (27,28 M parametros, d_model 512, 8 capas, 8 cabezas) y `gfm-sc80` (88,14 M parametros, d_model 768, 12 capas, 8 cabezas).
 
-Su interes actual es metodologico: compara de forma controlada un enfoque de grafo frente a uno de secuencia con el mismo presupuesto de entrenamiento. El autor es explicito al senalar que los resultados son provisionales (una sola semilla y un entrenamiento corto), por lo que debe leerse como una prueba de concepto y no como una ley demostrada sobre grafos frente a secuencias.
+El modelo es relevante porque documenta de forma honesta una comparacion controlada grafo frente a secuencia con el mismo corpus y presupuesto, y porque demuestra que la fusion tardia de ambos enfoques mejora a cualquiera de los dos por separado (hasta 0,4832 de accuracy en test sobre BPIC 2015-1). Es un modelo pequeno, de licencia MIT y entrenado sobre un corpus mixto de logs reales y sinteticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Graph transformer hibrido: `GINEConv` (paso de mensajes local) + `GPSConv` (atencion global), 8 capas |
-| Parametros totales | 27,28 M |
+| Arquitectura | Graph transformer GPS: GINEConv (paso de mensajes local) + GPSConv (atencion global) |
+| Parametros totales | 27,28 M (`gfm-sc27`) / 88,14 M (`gfm-sc80`) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (opera sobre grafos de prefijo, no sobre secuencias de longitud fija) |
-| Tipos de cuantizacion | no disponible (pesos en PyTorch `model.pt`) |
-| Idiomas soportados | no disponible (modelo no linguistico; procesa logs de eventos) |
+| Longitud de contexto | no disponible (opera sobre prefijos de caso representados como grafo) |
+| Tipos de cuantizacion | no disponible (pesos en punto flotante, `model.pt` en PyTorch) |
+| Idiomas soportados | no disponible (modelo sobre datos estructurados de event logs, no texto natural) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`model.pt`), con `config.json` y `vocab.json` |
-| Dimension del modelo (d_model) | 512 |
-| Cabezas de atencion | 8 |
-| Caracteristicas de arista | 2 |
-| Caracteristicas numericas de nodo | 7 |
-| Vocabulario de actividades | IDs globales 4..776 (UNK=1) |
-| Vocabulario de recursos | IDs globales 2..2739 (UNK=1) |
-| Tamano del repositorio | 0,1 GB |
+| Formato de pesos | PyTorch state dict (`model.pt`), con `config.json`, `vocab.json` y `metrics.json` |
+
+Parametros adicionales por checkpoint:
+
+| Checkpoint | d_model | Capas | Cabezas | Preentrenamiento |
+|---|---:|---:|---:|---|
+| `gfm-sc27` | 512 | 8 | 8 | v4, 6 epocas (~0,13 B posiciones) |
+| `gfm-sc80` | 768 | 12 | 8 | v4, 18 epocas (~0,38 B posiciones) |
 
 ## Arquitectura y entrenamiento
 
-`EventGraphFM` es un transformer de grafos que procesa el prefijo de una instancia como un grafo de eventos. Cada nodo representa un evento con 7 caracteristicas numericas; las aristas son de tipo directly-follows y llevan 2 caracteristicas. La capa combina `GINEConv` para agregacion local de vecindad con `GPSConv` para atencion global sobre todos los nodos, lo que permite capturar tanto dependencias locales del flujo de control como patrones de largo alcance dentro del prefijo. El modelo incorpora un `log_id` como entrada de condicionamiento, de modo que aprende representaciones compartidas entre distintos logs.
+El modelo representa cada prefijo de caso como un grafo de eventos: los nodos son eventos con 7 caracteristicas numericas y las aristas son relaciones directly-follows tipadas (2 caracteristicas de arista). La capa `EventGraphFM` combina `GINEConv` para agregacion local de vecindad con `GPSConv` para atencion global sobre el grafo, siguiendo el paradigma Graph GPS. La salida se obtiene mediante cabezas de prediccion de siguiente actividad y siguiente recurso, con identificadores globales de actividad (rango 4..776, UNK=1) y de recurso (rango 2..2739, UNK=1), ademas de un id de log que actua como entrada de condicionamiento.
 
-El preentrenamiento es causal, sobre el corpus v4 compuesto por 18 logs reales y 300 logs sinteticos (308 logs vistos en total), durante 6 epocas, lo que el autor describe como un presupuesto insuficiente (under-budget) de aproximadamente 0,13 mil millones de posiciones. No se mencionan fases de RLHF ni DPO. El autor indica que un entrenamiento a escala de 300 M de parametros no era viable en su entorno local y queda como trabajo futuro.
+El preentrenamiento se realizo sobre un corpus mixto: la mitad real procede de event logs publicos (principalmente con terminos 4TU, BPIC 2018 en CC0) y la mitad sintetica del dataset `Polifemus/event-log-mixer` (MIT). No se menciona RLHF ni DPO; el entrenamiento es de tipo auto-supervisado sobre prediccion de siguiente actividad y recurso. El modelo card documenta explicitamente que el checkpoint `gfm-sc80` requirio una tasa de aprendizaje menor (1e-4 frente a 3e-4) durante el ajuste fino porque divergia con la receta usada para sc27, y advierte que los resultados corresponden a una sola semilla y a un presupuesto limitado.
 
 ## Capacidades
 
-- Prediccion de la siguiente actividad (next-activity prediction) sobre prefijos de trazas de un log de eventos.
-- Prediccion del siguiente recurso (next-resource prediction), con vocabulario global de recursos.
-- Modelado de prefijos como grafo de eventos con aristas tipadas directly-follows, en lugar de secuencias aplanadas.
-- Condicionamiento multi-log mediante `log_id`, lo que permite preentrenar sobre un corpus heterogeneo de logs.
-- Transferencia zero-shot a logs no vistos durante el preentrenamiento.
-- Ajuste fino (fine-tuning) sobre logs especificos para mejorar la precision.
-- No dispone de capacidades de generacion de texto, codigo, vision ni audio.
-- No se documenta soporte de tool calling, function calling ni comportamiento agentico.
+- Prediccion de siguiente actividad en un caso de proceso a partir de su prefijo.
+- Prediccion de siguiente recurso (quien ejecuta la actividad).
+- Modelado relacional de event logs mediante grafos con aristas directly-follows tipadas.
+- Condicionamiento por log de origen (entrada de id de log) para adaptar el comportamiento al tipo de proceso.
+- Evaluacion zero-shot sobre logs no vistos (BPIC 2015-1) y ajuste fino supervisado.
+- Fusion tardia con modelos secuenciales (combinacion de probabilidades con pesos seleccionados en validacion).
+- No soporta tool calling, function calling, agentes ni generacion de texto natural; no es un modelo de lenguaje.
+- Capacidades multilingues no aplicables (trabaja sobre datos estructurados, no sobre texto).
 
 ## Casos de uso
 
-- Monitorizacion predictiva de procesos de negocio: dado el prefijo de un caso en ejecucion, el modelo predice la siguiente actividad para detectar desviaciones respecto al modelo de proceso esperado y alertar en tiempo real.
-- Prediccion de carga de trabajo por recurso: al predecir el siguiente recurso asignado a un caso, permite anticipar la ocupacion de equipos y equilibrar la asignacion en centros de servicio.
-- Priorizacion de casos en atencion al cliente: la prediccion de la siguiente actividad ayuda a estimar en que estado terminara un caso y a enrutarlo hacia el equipo adecuado.
-- Investigacion en mineria de procesos: sirve como linea base reproducible para comparar enfoques de grafo frente a enfoques de secuencia bajo el mismo presupuesto de entrenamiento.
-- Deteccion de anomalias en flujos operativos: desviaciones entre la actividad predicha y la observada pueden usarse como senal de comportamiento anomalo en procesos de negocio.
-- Prototipado academico de modelos fundacionales sobre logs de eventos: su tamano reducido (27,28 M de parametros, repo de 0,1 GB) permite experimentar en una sola maquina sin infraestructura dedicada.
+- Monitorizacion predictiva en tiempo real de procesos de negocio: dado el prefijo de un caso en curso, el modelo predice la siguiente actividad para detectar desviaciones respecto al modelo de proceso esperado y alertar a operaciones.
+- Prediccion de carga de trabajo por recurso: al predecir el siguiente recurso, permite anticipar la asignacion de tareas en sistemas de gestion de casos (BPIC 2015-1 es un log de tramitacion de solicitudes de permisos, un escenario tipico).
+- Deteccion temprana de cuellos de botella: integrado en un motor de procesos, la prediccion de siguiente actividad permite identificar casos que se desvian hacia rutas largas o inusuales.
+- Priorizacion de casos en atencion al cliente o back office: combinando la prediccion de siguiente actividad con la de recurso, se puede estimar la ruta restante y priorizar casos con mayor probabilidad de demora.
+- Investigacion en mineria de procesos: sirve como linea base reproducible (grafo frente a secuencia) para estudiar representaciones de event logs, con checkpoints y metricas publicados.
+- Fusion con modelos secuenciales en produccion: la fusion tardia documentada (seq 0,65 / graph 0,35) alcanza 0,4832 de accuracy, por lo que el modelo se puede desplegar como componente complementario de un ensemble junto a un modelo secuencial.
+- Analisis de conformidad y auditoria: la prediccion de la siguiente actividad ayuda a verificar si un caso sigue el flujo esperado y a generar alertas de conformidad.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre BPIC 2015-1 (held out), comparando el modelo de grafo `gfm-sc27` con el modelo de secuencia `sc27`:
+Resultados sobre BPIC 2015-1 (conjunto de test reservado), segun la model card:
 
-| Metrica | Grafo `gfm-sc27` | Secuencia `sc27` | Delta |
-|---|---:|---:|---:|
-| Precision de validacion en preentrenamiento (next-activity) | 0,6048 | **0,6451** | -4,0 pp |
-| Precision de test zero-shot | **0,3102** | 0,3068 | +0,34 pp |
-| Precision de test tras fine-tuning | **0,4527** | 0,4296 | +2,3 pp |
-| Top-3 tras fine-tuning | **0,6135** | 0,5865 | +2,7 pp |
-| Macro-F1 tras fine-tuning | **0,1936** | 0,1877 | +0,6 pp |
+| Metrica | `gfm-sc27` | seq sc27 | `gfm-sc80` | seq sc80 |
+|---|---:|---:|---:|---:|
+| Accuracy de validacion en preentrenamiento (siguiente actividad) | 0,6048 | 0,6451 | 0,6017 | 0,6563 |
+| Accuracy zero-shot en test (global head) | 0,3102 | 0,3068 | 0,3226 | 0,3600 |
+| Accuracy zero-shot con unseen-to-UNK | no disponible | no disponible | 0,2975 | 0,3810 |
+| Accuracy en test tras ajuste fino | 0,4527 | 0,4296 | 0,4354 | 0,4336 |
+| Top-3 tras ajuste fino | 0,6135 | 0,5865 | 0,6018 | 0,6280 |
+| Macro-F1 tras ajuste fino | 0,1936 | 0,1877 | 0,1945 | 0,1861 |
 
-El propio autor advierte que se trata de una sola semilla y de un entrenamiento corto por debajo del presupuesto, por lo que el resultado es provisional y no demuestra una superioridad general de los grafos frente a las secuencias.
+Fusion tardia grafo + secuencia (pesos seleccionados en validacion):
+
+| Modelos base | Pesos (val-acc) | Accuracy test | Top-3 | Macro-F1 |
+|---|---|---:|---:|---:|
+| sc80 v4 + `gfm-sc80` | seq 0,60 / graph 0,40 | 0,4671 | 0,6551 | 0,2154 |
+| sc80-v5-rmix14 + `gfm-sc80` | seq 0,65 / graph 0,35 | 0,4832 | 0,6584 | 0,2265 |
+| sc80-v5-rmix14 + `gfm-sc80` (pesos val-F1) | seq 0,70 / graph 0,30 | 0,4855 | 0,6578 | 0,2248 |
+
+La model card advierte que, con el mismo corpus y presupuesto, el modelo de grafo de 80 M no supera al secuencial en transferencia zero-shot y que los resultados corresponden a una sola semilla y a un presupuesto limitado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 27,28 M de parametros el modelo es muy ligero y cabe holgadamente en cualquier GPU consumer (por ejemplo, una RTX 3060 o superior), e incluso es viable en CPU para inferencia.
-- GPU recomendadas: cualquier GPU moderna con al menos unos pocos GB de VRAM; no requiere A100 ni H100.
-- Cabe en GPU consumer: si, con amplio margen.
-- Opciones de despliegue: carga directa en PyTorch con `torch.load` y `EventGraphFM`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles.
-- El autor senala que un entrenamiento a escala de 300 M de parametros no era viable en su entorno local.
+- VRAM estimada para inferencia: muy baja; con 27,28 M y 88,14 M parametros, los pesos ocupan del orden de 110 MB y 350 MB en fp32 respectivamente, por lo que caben holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; RTX 3060, RTX 4090, A100 o H100 son mas que suficientes. La inferencia en CPU es viable para cargas por lotes moderadas.
+- Cabe en GPU consumer: si, en practicamente cualquier modelo actual (GTX 1650 en adelante).
+- Opciones de despliegue: PyTorch nativo (carga directa del state dict con `model.py`), exportacion a TorchScript u ONNX no documentada, y servicio via FastAPI o similar. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de grafos).
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Process-Graph-FM (`gfm-sc27`) | 27,28 M | Grafo (GINEConv + GPSConv) | no disponible (grafos de prefijo) | MIT | Hugging Face |
-| `sc27` (modelo de secuencia, `Polifemus/process-fm`) | no disponible | Secuencia | no disponible | no disponible en la informacion | Hugging Face |
-| Estudio GNN vs transformer (`Polifemus/prefix-next-activity`) | no disponible | GNN vs transformer ajustado | no disponible | no disponible en la informacion | Hugging Face |
+| Modelo | Parametros | Contexto | Enfoque | Accuracy test (BPIC 2015-1, ajuste fino) | Licencia |
+|---|---|---:|---|---:|---|
+| Process-Graph-FM `gfm-sc27` | 27,28 M | no disponible | Grafo GPS | 0,4527 | MIT |
+| Process-Graph-FM `gfm-sc80` | 88,14 M | no disponible | Grafo GPS | 0,4354 | MIT |
+| Process-FM seq sc27 | no disponible | no disponible | Secuencial | 0,4296 | MIT (repo relacionado) |
+| Process-FM seq sc80 | no disponible | no disponible | Secuencial | 0,4336 | MIT (repo relacionado) |
 
-No se dispone de datos suficientes para comparar con modelos de terceros de la misma categoria.
+Los modelos comparables directos son los secuenciales del propio autor (`Polifemus/process-fm`), evaluados con el mismo corpus y presupuesto. No se dispone de comparacion con otros modelos fundacionales de mineria de procesos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Resultados provisionales: una sola semilla y un entrenamiento corto (6 epocas, ~0,13 mil millones de posiciones), por debajo del presupuesto; el autor lo califica explicitamente de resultado no concluyente.
-- El modelo de grafo pierde 4,0 pp frente al de secuencia en la validacion de preentrenamiento, aunque transfiere mejor al log held out.
-- La precision absoluta tras fine-tuning es moderada (0,4527 en test), lo que limita su uso directo en produccion sin validacion adicional.
-- El macro-F1 es bajo (0,1936), lo que sugiere dificultades con clases poco frecuentes.
-- No se han publicado resultados con un modelo a escala de 300 M de parametros.
-- Los logs de eventos reales no se redistribuyen y conservan sus licencias originales (mayoritariamente 4TU General Terms of Use; BPIC 2018 es CC0), lo que puede restringir la reproducibilidad completa del corpus.
-- El uso exige reconstruir el grafo (aristas DFG, tipos de arista, caracteristicas numericas y enmascaramiento) con el codigo del proyecto; no es un modelo plug-and-play.
-- No es un modelo linguistico: no soporta generacion de texto, codigo, vision ni idiomas; la fila de idiomas no aplica.
-- No se documentan sesgos especificos; al entrenarse sobre logs de procesos reales y sinteticos, puede heredar sesgos presentes en esos datos (por ejemplo, en la asignacion de recursos).
-- Licencia MIT para pesos y codigo, lo que permite uso comercial, pero conviene verificar las licencias de los datos subyacentes si se reentrena.
+- El checkpoint `gfm-sc80` no supera al secuencial equivalente en transferencia zero-shot (0,3226 frente a 0,3600, y 0,2975 frente a 0,3810 con unseen-to-UNK).
+- Los resultados provienen de una sola semilla y de un presupuesto de entrenamiento limitado; el autor los describe como evidencia, no como una ley general grafo frente a secuencia.
+- El ajuste fino de `gfm-sc80` requirio una tasa de aprendizaje menor (1e-4) por divergencia con la receta estandar.
+- La macro-F1 es baja en terminos absolutos (0,19-0,20), lo que refleja un problema con muchas clases de actividad y desbalanceo; la prediccion exacta de la siguiente actividad es dificil.
+- El modelo no redistribuye los event logs originales; solo se liberan pesos y codigo bajo MIT. Los logs reales conservan sus licencias originales (mayoritariamente terminos 4TU, BPIC 2018 en CC0).
+- La construccion del grafo (aristas DFG, tipos de arista, caracteristicas numericas, enmascaramiento) debe replicarse con el codigo del proyecto; el repositorio no incluye un pipeline de preprocesado completo.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, y no tiene capacidades multilingues.
+- Riesgo de alucinacion no aplicable en el sentido de texto generado, pero si existe riesgo de predicciones erroneas en casos con actividades o recursos no vistos (mapeados a UNK).
+- Sesgos conocidos: no documentados explicitamente; al entrenarse sobre logs publicos y sinteticos, puede heredar sesgos de esos procesos (por ejemplo, sobrerrepresentacion de ciertos flujos de tramitacion administrativa).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Polifemus/process-graph-fm
 - Dataset sintetico: https://huggingface.co/datasets/Polifemus/event-log-mixer
-- Repositorio de modelos de secuencia: https://huggingface.co/Polifemus/process-fm
-- Estudio GNN vs transformer: https://huggingface.co/Polifemus/prefix-next-activity
+- Repositorio de modelos secuenciales: https://huggingface.co/Polifemus/process-fm
+- Estudio GNN frente a transformer ajustado: https://huggingface.co/Polifemus/prefix-next-activity
+- Paper: no disponible
+- Blog o demo: no disponible
+- Repositorio de codigo del proyecto: no disponible (la model card referencia el codigo del proyecto sin enlace directo)

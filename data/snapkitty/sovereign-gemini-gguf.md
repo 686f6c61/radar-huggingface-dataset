@@ -2,80 +2,88 @@
 
 ## Resumen
 
-Sovereign Gemini GGUF es un parser binario de archivos GGUF independiente y sin dependencias, desarrollado por Snapkitty. Su propósito es analizar y reconstruir la topología completa de modelos tipo Gemini a partir del propio archivo GGUF, sin necesidad de cargar los pesos en memoria. Utiliza únicamente `mmap` y `struct` de la biblioteca estándar de Python, lo que permite inspeccionar archivos de gran tamaño (15,48 GB) de forma ligera y segura.
+Sovereign Gemini GGUF es un artefacto publicado en Hugging Face por el usuario Snapkitty que contiene, según su model card, un parser autónomo de ficheros GGUF y una representación intermedia (graph IR) de la topología de un transformer de clase Gemini. No se trata de un modelo de lenguaje entrenado listo para inferencia, sino de una herramienta de inspección binaria: lee cabecera, tabla de metadatos y descriptores de tensores mediante `mmap` y `struct` de la biblioteca estándar de Python, sin dependencias de PyTorch ni TensorFlow.
 
-El proyecto se presenta como una herramienta de verificación y análisis para modelos cuantizados, capaz de extraer metadatos, descriptores de tensores, offsets y la arquitectura subyacente (capas, atención, MLP, normas). Incluye un generador de grafo IR, validación de integridad y una función de "evocación" que enlaza los tensores sin copiarlos. Es relevante para desarrolladores que trabajan con modelos GGUF y necesitan auditar o comprender su estructura sin desplegar un runtime de inferencia completo.
+El autor describe la reconstrucción de una arquitectura de 36 bloques, dimensión oculta 4096, atención con GQA (32 cabezas de consulta y 8 de clave/valor, factor 4), SwiGLU con dimensión intermedia 14336, vocabulario de 256000 entradas y contexto de 512 tokens. El fichero GGUF de referencia ocupa 15,48 GB y contiene 291 tensores cuantizados en Q4_K/Q6_K con normas en F32. El recuento de parámetros derivado de los descriptores es de 15 482 390 528, aunque el propio autor aclara que los parámetros dequantizados reales serían del orden de 6,15B para la variante Meridian-G6.
 
-La licencia es triple (Sovereign Source v1.0, BSL-1.1 y AGPL-3.0), lo que condiciona su uso comercial. El código está disponible en GitHub y en Hugging Face, aunque el repositorio de Hugging Face no incluye el archivo del modelo en sí, sino el código del parser.
+La relevancia de esta ficha es limitada y conviene ser explícito: el repositorio no ofrece pesos ejecutables verificables, no documenta un proceso de entrenamiento y presenta inconsistencias internas (por ejemplo, un contexto de 512 tokens frente a un vocabulario de 256000, o una discrepancia entre parámetros contados y parámetros reales). Se documenta aquí como lo que es: un conjunto de utilidades de análisis de GGUF con una licencia tripartita poco habitual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer estándar con GQA (32 Q / 8 KV), SwiGLU, RMSNorm y RoPE (theta=10000). 36 capas, hidden 4096, head_dim 128, FFN intermedio 14336, vocab 256000, contexto 512. |
-| Parametros totales | 15.483 B (contados desde descriptores GGUF, incluye overhead de cuantización). Modelo dequantizado estimado: ~6.15 B (Meridian-G6) o 0.3 M (Nano). |
-| Parametros activos | No aplica (no es un modelo MoE). |
-| Longitud de contexto | 512 tokens (según metadata del archivo GGUF). |
-| Tipos de cuantizacion | Q4_K, Q6_K y F32 para normas (attn_norm, ffn_norm). |
-| Idiomas soportados | No disponible (el parser no es un modelo de lenguaje). |
-| Licencia | Sovereign Source v1.0 \| BSL-1.1 \| AGPL-3.0 (tri-licencia). |
-| Formato de pesos | GGUF v2/v3 (archivo binario, no safetensors). |
+| Arquitectura | Transformer decoder-only de clase Gemini (según model card): 36 bloques, GQA 32/8, SwiGLU, RMSNorm, RoPE theta=10000 |
+| Parametros totales | 15 482 390 528 contados desde descriptores GGUF; ~6,15B dequantizados según el autor (Meridian-G6) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (según model card) |
+| Tipos de cuantizacion | Q4_K y Q6_K para pesos; F32 para normas |
+| Idiomas soportados | no disponible |
+| Licencia | snapkitty-tri-license (Sovereign Source v1.0 / BSL-1.1 / AGPL-3.0, según la model card) |
+| Formato de pesos | GGUF v2/v3 (291 tensores, 15,48 GB en disco) |
 
 ## Arquitectura y entrenamiento
 
-Sovereign Gemini GGUF no es un modelo entrenado, sino una herramienta de análisis. Su arquitectura interna se compone de un lector de archivos GGUF (`GGUFMmapReader`) que usa `mmap` para mapear el archivo en memoria sin copiarlo, un parser (`GGUFParser`) que interpreta la cabecera, la tabla de metadatos y los descriptores de tensores, y un módulo de grafo (`ModelGraph`) que reconstruye la topología del transformer a partir de esos descriptores. El grafo IR representa la secuencia de operaciones: `TOKEN_IDS -> EMBEDDING -> 36x BLOCK -> FINAL_NORM -> LOGITS`.
+La model card describe la topología que el parser reconstruye: 36 bloques transformer con normalización RMSNorm previa a atención y a FFN, atención con grouped-query attention (32 cabezas Q, 8 cabezas KV, head_dim 128), RoPE con theta 10000, QK-Norm y repetición de cabezas KV por `repeat_interleave` con factor 4. La FFN es SwiGLU con proyecciones gate y up de 4096 a 14336 y down de 14336 a 4096. El vocabulario declarado es de 256000 entradas y se detecta weight tying entre el tensor de embedding de tokens y la proyección de salida.
 
-El parser detecta características clave como el weight tying entre `token_embd.weight` y `output.weight` (mismo offset y tamaño), y valida la integridad de los offsets de cada tensor, incluyendo comprobaciones de solapamiento y límites. El código está escrito en Python 3.11+ y no requiere ninguna librería externa (ni torch, ni TensorFlow). No hay información sobre entrenamiento, ya que no se trata de un modelo de IA generativa.
+No hay información sobre datos de entrenamiento, número de tokens, composición del corpus, procesos de alineación (RLHF, DPO) ni metodología de ajuste. La model card no documenta ningún pipeline de entrenamiento; el repositorio se presenta como una extracción ("cherry-picked") de un repositorio mayor denominado `sovereign-cuda-kernels`. La innovación técnica declarada es puramente de ingeniería de parsing: lectura zero-copy con `mmap`, validación de solapamientos y límites (MAX_STRING 1M, MAX_TENSOR 500k, MAX_ARRAY 10M) y reconstrucción de offsets de tensor a partir de tamaños de bloque por cuantización.
 
 ## Capacidades
 
-- Inspección de archivos GGUF sin cargar los pesos: lectura de cabecera, metadatos y descriptores de tensores mediante `mmap` y `memoryview`.
-- Reconstrucción de la arquitectura del modelo: capas, dimensiones, tipo de atención (GQA), funciones de activación (SwiGLU), normas (RMSNorm) y configuración de RoPE.
-- Generación de un grafo IR exportable en JSON: topología completa del transformer, incluyendo el peso compartido entre embedding y salida.
-- Validación de integridad del archivo: comprobación de offsets, tamaños y solapamiento de tensores.
-- Enlace de tensores sin copia: función `evoke` que devuelve vistas `memoryview` de los datos binarios para acceso directo.
-- Soporte para cuantizaciones GGUF v2/v3 (Q4_K, Q6_K, F32) con cálculo de `block_size` y `bytes_per_block`.
-- Ejecución en entornos sin GPU ni dependencias pesadas: solo requiere Python 3.11+ y la biblioteca estándar.
-- Interfaz de línea de comandos: comandos `inspect`, `architecture`, `graph`, `validate` y `evoke`.
+- Inspección de ficheros GGUF v2/v3 sin cargar los pesos en memoria, mediante `mmap` y `memoryview`.
+- Extracción de metadatos: arquitectura, hiperparámetros `gemini.*`, alineación y tabla de pares clave-valor.
+- Reconstrucción de la topología del transformer como graph IR con nodos por bloque (`TransformerBlockNode`).
+- Recuento de parámetros a partir de los descriptores de tensor, con desglose por componente (embedding, atención, MLP).
+- Detección de weight tying comparando `file_offset` y `byte_size` entre tensores.
+- Lectura de slices de tensor zero-copy por offset y número de elementos.
+- Comandos de CLI: `inspect`, `architecture`, `graph`, `validate`, `evoke` y `test`.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes, porque el artefacto no es un modelo ejecutable.
 
 ## Casos de uso
 
-- Auditoría de archivos GGUF descargados: antes de desplegar un modelo cuantizado, se puede verificar que la estructura del archivo es válida y que los tensores tienen los tamaños esperados, evitando fallos en tiempo de ejecución.
-- Extracción de metadatos para documentación técnica: obtener automáticamente la arquitectura (capas, dimensiones, contexto) de un modelo GGUF sin necesidad de cargarlo en un framework de inferencia.
-- Comparación de variantes cuantizadas: analizar diferentes archivos GGUF del mismo modelo base para verificar que conservan la misma topología y que las cuantizaciones se aplicaron correctamente.
-- Integración en pipelines de CI/CD: como paso de validación previa a la publicación de modelos GGUF, garantizando que los archivos cumplen con las especificaciones de formato.
-- Desarrollo de herramientas de inspección para la comunidad: el grafo IR exportable en JSON puede alimentar visualizadores o generadores de documentación automática para repositorios de modelos.
-- Investigación sobre formatos de cuantización: estudiar la distribución de tipos de datos en los tensores (Q4_K, Q6_K, F32) para optimizar estrategias de compresión.
-- Depuración de modelos corruptos: identificar tensores con offsets incorrectos o solapados que puedan causar errores al cargar el modelo en runtimes como llama.cpp u Ollama.
+- Auditoría de ficheros GGUF de terceros: verificar cabecera, versión, número de tensores y metadatos antes de desplegar un modelo en producción, sin necesidad de cargar 15 GB en RAM.
+- Validación de integridad en pipelines de CI: ejecutar `validate` sobre artefactos descargados para detectar solapamientos de tensores, offsets fuera de rango o descriptores malformados.
+- Inventario de parámetros y presupuesto de memoria: usar `ParameterCounter` para estimar tamaño de pesos y desglose por componente antes de decidir la GPU de destino.
+- Ingeniería inversa de arquitecturas: reconstruir la topología (número de bloques, dimensiones de atención y FFN, tipo de normalización) de un GGUF del que solo se dispone del binario.
+- Docencia y formación técnica: mostrar de forma práctica cómo se estructura un GGUF (cabecera de 24 bytes, tabla KV, descriptores y datos alineados) con código de solo biblioteca estándar.
+- Integración en herramientas propias de gestión de modelos: importar `GGUFParser` y `ModelGraph` como biblioteca para construir catálogos internos de modelos con sus hiperparámetros.
+- Verificación de weight tying: comprobar si un modelo comparte pesos entre embedding y cabeza de salida, dato relevante para estimar ahorro de memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de rendimiento en la información disponible. El repositorio indica que los tests internos (8/8 PASS) validan la corrección del parser con un archivo simulado `mock gemini.gguf`, pero no se proporcionan métricas de velocidad, uso de memoria ni comparativas con otras herramientas de análisis GGUF.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta resultados de la propia batería de tests del parser (8/8 PASS sobre un `gemini.gguf` simulado y 3/3 PASS en `src.tests.test_parser`), que no constituyen una evaluación de capacidades del modelo.
 
 ## Requisitos de hardware
 
-- CPU: cualquier procesador con soporte para Python 3.11+; no se requieren instrucciones especiales.
-- Memoria RAM: el uso de `mmap` evita cargar el archivo completo en RAM; solo se mapean las regiones necesarias. Se recomienda al menos 1 GB de RAM libre para el proceso, más el espacio en disco para el archivo GGUF (15,48 GB).
-- GPU: no necesaria. El parser funciona exclusivamente en CPU.
-- Almacenamiento: el archivo GGUF debe estar accesible localmente; se recomienda un disco con suficiente espacio y velocidad de lectura (SSD para mejor rendimiento).
-- Opciones de despliegue: se ejecuta como script de Python (`sovereign_gemini_gguf.py`) o como módulo importable. No requiere servidores ni contenedores específicos.
-- Latencia y throughput: no se proporcionan datos. La operación de parseo es de un solo paso y depende de la velocidad de lectura del disco; el uso de `mmap` minimiza la sobrecarga.
+- El parser no requiere GPU: funciona con Python 3.11+ y biblioteca estándar, usando `mmap` para no cargar los pesos.
+- Para inspeccionar el fichero de 15,48 GB basta con espacio en disco y memoria virtual suficiente para el mapeo; el consumo de RAM residente es bajo porque la lectura es zero-copy.
+- La inferencia real del modelo descrito (si existiera) requeriría hardware muy superior: con ~6,15B parámetros dequantizados, una cuantización Q4_K rondaría los 4-5 GB de VRAM, y una Q6_K los 6-7 GB; cabría en GPUs de consumo como RTX 3060 12 GB, RTX 4070 Ti o RTX 4090.
+- No se documentan opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) ni latencias o throughput medidos, porque el repositorio no incluye runtime de inferencia.
+- El contexto declarado de 512 tokens limitaría severamente cualquier uso en producción incluso si los pesos fueran utilizables.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre herramientas comparables (otros parsers GGUF independientes) en la documentación proporcionada. Existen proyectos como `gguf-parser` o `gguf-dump` en el ecosistema de llama.cpp, pero no se han contrastado en esta ficha. La comparativa queda pendiente de datos adicionales.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Sovereign Gemini GGUF (Snapkitty) | 15,48B contados / ~6,15B dequantizados | 512 | snapkitty-tri-license | Solo parser y graph IR; sin runtime de inferencia documentado |
+| Llama 3.1 8B | 8B | 128k | Llama 3.1 Community License | Pesos completos, amplio soporte en llama.cpp, vLLM, Ollama |
+| Mistral 7B v0.3 | 7,2B | 32k | Apache 2.0 | Pesos completos, ecosistema maduro |
+| Qwen2.5 7B | 7,6B | 128k | Apache 2.0 (mayoría de variantes) | Pesos completos, soporte de tool calling y contextos largos |
+
+La comparación es asimétrica por naturaleza: los tres modelos de referencia son modelos entrenados con pesos publicados y ecosistema de inferencia, mientras que Sovereign Gemini GGUF es una herramienta de análisis binario. No se dispone de datos de rendimiento para establecer comparaciones de calidad.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: Sovereign Gemini GGUF es una herramienta de análisis, no genera texto ni realiza inferencia. No debe confundirse con un modelo de IA generativa.
-- Licencia restrictiva para uso comercial: la triple licencia incluye BSL-1.1 y AGPL-3.0, lo que puede imponer obligaciones de divulgación de código si se modifica o se utiliza en servicios comerciales. Se debe revisar cada licencia antes de su uso.
-- Soporte limitado a arquitecturas Gemini: el parser está diseñado específicamente para el formato de tensores y metadatos de modelos tipo Gemini; puede fallar con otros modelos GGUF de arquitecturas diferentes.
-- Sin garantías de soporte: el proyecto parece ser un extracto de un repositorio mayor ("cherry-picked from sovereign-cuda-kernels mass repo") y no se indica mantenimiento activo.
-- Información incompleta: la model card no especifica el origen del archivo GGUF de ejemplo, ni si el modelo subyacente (Meridian-G6) está disponible públicamente. No se mencionan sesgos, alucinaciones ni riesgos de contenido, ya que no aplican.
-- Contexto limitado: la arquitectura reconstruida indica una longitud de contexto de solo 512 tokens, lo que limita su uso en tareas que requieran contexto largo, aunque esto es una característica del modelo analizado, no del parser.
+- El repositorio no contiene un modelo ejecutable verificable: la model card describe un parser y una representación de topología, no un runtime de inferencia.
+- Inconsistencias internas en la documentación: contexto de 512 tokens frente a vocabulario de 256000, y discrepancia entre los 15,48B parámetros contados y los ~6,15B dequantizados declarados.
+- Cero descargas y cero likes en el momento de la consulta, sin evidencia de uso o validación por parte de la comunidad.
+- No hay información sobre datos de entrenamiento, sesgos, alineación ni evaluación de calidad; cualquier afirmación sobre capacidades del modelo sería especulativa.
+- La licencia tripartita (Sovereign Source v1.0 / BSL-1.1 / AGPL-3.0) es inusual y requiere revisión legal antes de cualquier uso comercial; BSL-1.1 impone restricciones temporales de uso en producción y AGPL-3.0 tiene implicaciones fuertes para servicios en red.
+- El autor indica que el código procede de un repositorio mayor (`sovereign-cuda-kernels`); conviene verificar la procedencia y el historial de los ficheros antes de integrarlos.
+- No se especifican idiomas soportados ni se publican resultados de benchmarks de capacidad.
+- Riesgo de alucinación y sesgos: no evaluable, al no existir un modelo generativo desplegable en este repositorio.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Snapkitty/sovereign-gemini-gguf
-- Repositorio en GitHub (según la model card): https://github.com/SNAPKITTYWEST/sovereign-gemini-gguf
-- Documentación embebida en la model card (incluye diagramas Mermaid y ejemplos de uso).
+- Licencia: https://huggingface.co/Snapkitty/sovereign-gemini-gguf/blob/main/LICENSE
+- Repositorio de código citado en la model card: https://github.com/SNAPKITTYWEST/sovereign-gemini-gguf

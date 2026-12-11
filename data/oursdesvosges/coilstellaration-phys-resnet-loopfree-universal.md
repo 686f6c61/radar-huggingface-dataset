@@ -2,111 +2,106 @@
 
 ## Resumen
 
-PhysResNet-LoopFree v2.3 (Universal) es un modelo ONNX de inferencia en CPU especializado en el diseno inverso de bobinas para reactores de fusión de tipo stellarator, desarrollado por el usuario Oursdesvosges para el benchmark CoilStellaration de Proxima Fusion. No es un modelo de lenguaje: resuelve un problema de optimización geometrica y fisica, prediciendo la geometria de las bobinas (coordenadas normalizadas y corrientes) a partir de la forma del plasma de frontera y de una serie de requisitos fisicos.
+PhysResNet-LoopFree v4 (Universal) es un modelo de inferencia en formato ONNX desarrollado por el usuario Oursdesvosges para el benchmark CoilStellaration del dataset `proxima-fusion/coilstellaration`, orientado al diseno de bobinas de stellarator en el contexto de investigacion en fusion nuclear. No se trata de un modelo de lenguaje, sino de una red neuronal fisicamente informada (physics-informed neural network) que resuelve un problema inverso de ingenieria: dado un contorno de plasma y unos requisitos fisicos, generar la geometria de las bobinas y las corrientes necesarias.
 
-La arquitectura combina una red ResNet fisicamente informada (physics-informed neural network) con dos etapas diferenciables de corrección, un selector ligero de inicialización dual y un paso desenrollado de Gauss-Newton con Jacobiano analitico que se activa condicionalmente mediante una compuerta discreta. El grafo ONNX exportado es aciclico (loop-free), lo que garantiza una latencia predecible en CPU sin bucles de control.
+El modelo combina una arquitectura ResNet universal multi-topologia (PhysResNet, con soporte para `NFP` en {2..5} y `N_C` en {4..8}, cubriendo 17 topologias) con una capa NeuralRegcoil de precision `fp64` y 16 etapas de un grafo de optimizacion aumentada de Lagrange con gradiente conjugado multi-Mu desenrolladas en forma de linea recta. Se exporta como un unico fichero ONNX de 26,78 MiB, con opset 17, sin operaciones de bucle (`Loop = 0`) y sin ficheros `.data` externos, lo que facilita su despliegue en el runner oficial del leaderboard.
 
-Su relevancia radica en que cubre las 17 topologias posibles de `(NFP, N_c)` del benchmark, tanto en la pista `fixed_shape` como en `variable_shape`, en un unico fichero de 36,54 MiB que cabe en el limite de 50 MiB impuesto por la competición. Segun la model card, alcanza un `overall_score` oficial de 0,5160 sobre el `split="eval"`.
+Su relevancia radica en que obtiene una puntuacion global de 0,9448 en el conjunto `split="eval"` oficial, con un 85,89% de factibilidad estricta en la pista `fixed_shape` y un 84,61% en `variable_shape`, sobre un total de 10.829 equilibrios evaluados. Es un artefacto muy especializado, de nicho cientifico, y no un modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet fisicamente informada (physics-informed) + selector Dual-Init + paso Gauss-Newton desenrollado con Jacobiano analitico, todo exportado como grafo ONNX aciclico |
+| Arquitectura | PhysResNet universal multi-topologia + ConformalAtlasInit + NeuralRegcoilLayer fp64 + 16 etapas desenrolladas de ALBodyStepMem3Dyn (CG multi-Mu, augmented Lagrangian) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo geometrico, no secuencial) |
-| Tipos de cuantizacion | no disponible (se distribuye como ONNX float32) |
-| Idiomas soportados | no aplica (modelo numerico, no linguistico) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de regresion geometrica, no secuencial) |
+| Tipos de cuantizacion | no disponible (exportado en fp64 dentro del grafo ONNX) |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`model.onnx`, opset 17, fichero unico de 36,54 MiB, sin sidecars `.data`) |
+| Formato de pesos | ONNX unico (`phys_resnet_loopfree_universal.onnx`, opset 17, 26,78 MiB, sin ficheros `.data` externos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se estructura en tres bloques segun la model card. Primero, un `PhysResNet` multi-topologia de etapa E con dos `CorrectorStage` diferenciables. Segundo, un selector Dual-Init con rejilla `16x16x64` y `pdist_cov=1.2` que elige entre la prediccion de la red (`x_net`) y una plantilla (`x_tmpl`) como punto de partida. Tercero, una etapa de Gauss-Newton con Jacobiano analitico desenrollada sobre una rejilla LM de `14x14x48`, con `cg_iters = 14` y `col_eps = 1e-2`, que se ejecuta solo cuando el warm-start falla una compuerta discreta implementada como nodo `If` en el grafo ONNX. La exportación garantiza `Loop = 0`, es decir, ningun bucle dinamico en el grafo.
+La arquitectura se describe en la model card como "Family A v4 — 0-Loop Universal Neural-REGCOIL + Conformal Atlas + Planar Clearance-Circle Warm-Start + 16-Stage Unrolled MEMORY=3 fp64 Multi-Mu CG Augmented-Lagrangian Graph". En la practica, el modelo fusiona una red ResNet (Stage-D PhysResNet) que procesa el contorno del plasma y los requisitos, una capa NeuralRegcoil de tres lambdas `[40, 40]` en `fp64`, un candidato analitico de circulo de holgura planar como warm-start, y un grafo de optimizacion desenrollado de 16 etapas que ejecuta un gradiente conjugado multi-Mu con Lagrangiano aumentado. El grafo usa `K=8`, `lm_n_coil_pts=128`, cuadratura de medio periodo en 4 fases escalada por `N_c`, `MEMORY=3` con arrastre, `abs_gap`, Hessiano look-ahead `eps_h`, `pdist_lm` en 4 fases con `pdist_cov_periods=1.50`, `NJ=3` dinamico en `NFP` y `FAR_HOLD=1`, y una puerta de verificacion `42x42x192`.
 
-El entrenamiento y la seleccion de hiperparametros se realizaron estrictamente sobre `val_holdout_suite.pkl`, con `N = 360` fronteras de la pista `fixed_shape` y `N = 450` de `variable_shape`, muestreadas del `split="train"` del dataset `proxima-fusion/coilstellaration` (revision `f505cc890ff2f5cf24a6d68f4b5156d0a3fecb5c`, `bench_version=1.0`). Segun el autor, no se toco ningun dato del `split="eval"` durante el entrenamiento ni la seleccion de hiperparametros. El modelo soporta las 17 combinaciones de `NFP in {2..5}` y `N_c in {4..8}`.
+El entrenamiento y la seleccion se realizaron con fuga de datos cero: el modelo se selecciono estrictamente sobre `val_holdout_suite.pkl` (validacion retenida del `split="train"`, N = 810), sin usar el `split="eval"`. El checkpoint elegido fue `v4w4_lfu_a2.onnx`, con cero operaciones de bucle. No se detalla en la informacion disponible el numero de tokens ni la composicion exacta del dataset de entrenamiento, ni si hubo RLHF/DPO (no aplica en este dominio). La innovacion tecnica principal es la exportacion 100% libre de bucles de un solver iterativo de 16 etapas, lo que permite ejecutarlo en ONNX Runtime con `CPUExecutionProvider` de forma determinista.
 
 ## Capacidades
 
-- Prediccion de geometria de bobinas: devuelve `coil_x_n`, `coil_y_n`, `coil_z_n` (coordenadas normalizadas) y `currents` a partir de la frontera del plasma (`boundary_r_cos`, `boundary_z_sin`).
-- Condicionamiento por requisitos fisicos: acepta un vector `requirement_metrics` de cuatro componentes que modula la solucion.
-- Soporte multi-topologia: cubre las 17 combinaciones de numero de periodos de campo (`NFP`) y numero de bobinas por medio periodo (`N_c`).
-- Soporte de dos pistas del benchmark: `fixed_shape` y `variable_shape`.
-- Inferencia en CPU pura mediante `CPUExecutionProvider` de ONNX Runtime, sin dependencia de GPU.
-- Grafo aciclico sin bucles, con una unica rama condicional `If` para el refinamiento Gauss-Newton.
-- No soporta tool calling, agentes, razonamiento multi-paso en lenguaje natural ni capacidades multilingues, al no ser un modelo linguistico.
+- Generacion de geometria de bobinas de stellarator (`coil_x_n`, `coil_y_n`, `coil_z_n`) y corrientes (`currents`) a partir de un contorno de plasma y requisitos fisicos.
+- Soporte universal de topologias: `NFP` en {2..5} y `N_C` en {4..8}, cubriendo las 17 topologias del benchmark.
+- Cumplimiento de restricciones fisicas verificadas: `v_cc`, `v_cp`, `v_kappa` y `v_B`, con umbral `<= 1e-3` y cero fallos en 10.829 equilibrios.
+- Inferencia determinista en CPU mediante ONNX Runtime (`CPUExecutionProvider`), sin GPU ni dependencias externas.
+- Grafo libre de bucles (`Loop = 0`), lo que garantiza compatibilidad con runners ONNX restrictivos.
+- No soporta tool calling, agentes, razonamiento multi-paso generico ni capacidades multilingues; su alcance es exclusivamente el problema inverso de CoilStellaration.
 
 ## Casos de uso
 
-- Diseno exploratorio de stellarators: dado un contorno de plasma y unos requisitos fisicos, generar rapidamente una geometria de bobinas factible como punto de partida para un optimizador de mayor fidelidad.
-- Filtrado masivo de configuraciones: con latencias medias de 126-141 ms en 8 vCPU, permite evaluar miles de candidatos en paralelo para descartar regiones inviables antes de simulaciones costosas.
-- Barrido de topologias: comparar sistematicamente las 17 combinaciones de `(NFP, N_c)` para identificar cuales ofrecen mejor factibilidad bajo un conjunto dado de requisitos.
-- Integración en pipelines de CI o validacion: al ser un unico fichero ONNX de 36,54 MiB, se puede versionar y desplegar en entornos sin GPU para pruebas de regresion geometrica.
-- Prototipado educativo o de investigacion: servir como baseline reproducible del benchmark CoilStellaration en articulos o comparativas.
-- Precalentamiento (warm-start) de optimizadores clasicos: usar la salida como inicializacion para metodos de optimizacion de mayor coste computacional en el diseno de bobinas.
-- Analisis de sensibilidad: variar `requirement_metrics` y observar como cambia la geometria propuesta, util para estudiar compromisos entre metricas fisicas.
+- Optimizacion de bobinas en diseno de stellarators: dado un contorno de plasma (`boundary_r_cos`, `boundary_z_sin`) y unos requisitos (`requirement_metrics`), el modelo devuelve la geometria de bobina y las corrientes en una sola pasada ONNX, adecuado para barridos parametricos masivos en pipelines de diseno.
+- Evaluacion automatica en el leaderboard CoilStellaration: el fichero ONNX es directamente compatible con el runner oficial del leaderboard, por lo que sirve como submission reproducible y auditable.
+- Exploracion de topologias variables: al soportar `NFP` en {2..5} y `N_C` en {4..8}, permite comparar configuraciones de campo y numero de bobinas sin reentrenar, util en estudios de compromiso entre factibilidad y complejidad mecanica.
+- Filtrado previo en bucles de optimizacion de mayor fidelidad: con latencias de ~700 ms a ~4 s por shard en 8 vCPU, el modelo puede actuar como surrogado rapido que descarte candidatos inviables antes de un solver fisico completo.
+- Investigacion en metodos physics-informed: el grafo desenrollado de 16 etapas con Lagrangiano aumentado y CG multi-Mu es un caso de estudio reproducible para quien investigue solvers diferenciables exportables a ONNX.
+- Validacion de robustez en estratos de dificultad: las metricas desglosadas por `loose`, `medium` y `tight` permiten usar el modelo como referencia para medir la degradacion de factibilidad en regimenes exigentes (por ejemplo, `tight` con 60,18% de factibilidad estricta en `fixed_shape`).
 
 ## Benchmarks y rendimiento
 
-Resultados oficiales sobre `split="eval"` (`bench_version=1.0`, `overall_score=0.5160`), segun la model card:
+Resultados oficiales del `split="eval"` (`bench_version=1.0`, `overall_score=0.9448`):
 
-| Pista / estrato | N | Score medio | Mediana | p10 | Feas >= 0,9 | Strict Feas |
-|---|---:|---:|---:|---:|---:|---:|
-| `fixed_shape` | 2.771 | 0,5176 | 0,4149 | 0,0237 | 36,45 % | 33,31 % |
-| `fixed_shape/loose` | 1.026 | 0,9458 | 1,0000 | 0,8086 | 86,65 % | 81,29 % |
-| `fixed_shape/medium` | 861 | 0,4049 | 0,3187 | 0,0536 | 13,94 % | 10,22 % |
-| `fixed_shape/tight` | 884 | 0,1303 | 0,0800 | 0,0049 | 0,11 % | 0,11 % |
-| `variable_shape` | 8.058 | 0,5144 | 0,4328 | 0,0257 | 33,36 % | 29,32 % |
-| `variable_shape/loose` | 2.697 | 0,9294 | 1,0000 | 0,7149 | 82,28 % | 74,94 % |
-| `variable_shape/medium` | 2.660 | 0,4703 | 0,4126 | 0,0692 | 17,26 % | 12,78 % |
-| `variable_shape/tight` | 2.701 | 0,1434 | 0,0871 | 0,0041 | 0,37 % | 0,07 % |
+| Pista / estrato | N | Puntuacion media | Mediana | p10 | Fact. >= 0,9 | Fact. estricta | Latencia 8 vCPU |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `fixed_shape` | 2.771 | 0,9481 | 1,0000 | 0,8142 | 85,89% | 78,67% | 701,6 ms (med. 924,0 ms) |
+| `fixed_shape/loose` | 1.026 | 0,9945 | 1,0000 | 1,0000 | 98,54% | 97,66% | 1362,6 ms (shard) |
+| `fixed_shape/medium` | 861 | 0,9302 | 1,0000 | 0,7160 | 82,23% | 75,03% | 3793,3 ms (shard) |
+| `fixed_shape/tight` | 884 | 0,9115 | 1,0000 | 0,6903 | 74,77% | 60,18% | 4064,4 ms (shard) |
+| `variable_shape` | 8.058 | 0,9415 | 1,0000 | 0,7844 | 84,61% | 77,04% | 1818,0 ms (med. 1595,9 ms) |
+| `variable_shape/loose` | 2.697 | 0,9940 | 1,0000 | 1,0000 | 98,29% | 97,03% | 1784,7 ms (shard) |
+| `variable_shape/medium` | 2.660 | 0,9293 | 1,0000 | 0,7259 | 82,97% | 75,00% | 3621,0 ms (shard) |
+| `variable_shape/tight` | 2.701 | 0,9010 | 1,0000 | 0,6453 | 72,57% | 59,09% | 4145,7 ms (shard) |
 
-Validacion sobre holdout de `split="train"`:
+Cumplimiento por restriccion (umbral `<= 1e-3`, cero fallos en 10.829 equilibrios):
 
-| Pista | N | Score medio | p10 | Feas >= 0,9 | Strict Feas |
-|---|---:|---:|---:|---:|---:|
-| `fixed_shape` | 360 | 0,4808 | 0,0276 | 31,67 % | 28,33 % |
-| `variable_shape` | 450 | 0,5263 | 0,0319 | 36,00 % | 31,33 % |
+| Restriccion | `fixed_shape` (N = 2.771) | `variable_shape` (N = 8.058) |
+|---|---:|---:|
+| `v_cc` | 93,40% | 92,12% |
+| `v_cp` | 85,67% | 83,43% |
+| `v_kappa` | 92,93% | 92,58% |
+| `v_B` | 90,00% | 90,94% |
 
-Latencia medida en 8 vCPU con `CPUExecutionProvider` e `intra_op=8`, `N = 200` por pista:
+Validacion retenida sin fuga (`val_holdout_suite.pkl`):
 
-| Pista | Media | Mediana | p90 | Max |
-|---|---:|---:|---:|---:|
-| `fixed_shape` | 125,9 ms | 123,5 ms | 166,7 ms | 249,3 ms |
-| `variable_shape` | 141,0 ms | 128,5 ms | 206,6 ms | 353,1 ms |
+| Pista | N | Puntuacion media | Factibilidad estricta |
+|---|---:|---:|---:|
+| `fixed_shape` | 360 | 0,9575 | 77,78% |
+| `variable_shape` | 450 | 0,9445 | 74,89% |
 
 ## Requisitos de hardware
 
-- Inferencia exclusivamente en CPU: no requiere GPU ni VRAM dedicada.
-- Memoria: el fichero ONNX ocupa 36,54 MiB; el consumo de RAM en ejecucion es del orden de cientos de MiB, aunque no se ha publicado una cifra exacta.
-- CPU recomendada: configuracion de 8 vCPU con `intra_op=8` es la que reporta las latencias anteriores (126-141 ms de media).
-- No cabe plantearse consumer GPU: el modelo esta pensado para `CPUExecutionProvider`; no se documenta soporte CUDA o TensorRT.
-- Opciones de despliegue: ONNX Runtime (Python u otros bindings) con `CPUExecutionProvider`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Throughput estimado: aproximadamente 7-8 inferencias por segundo por instancia de 8 vCPU segun la latencia media reportada, sin contabilizar paralelizacion entre procesos.
+- Inferencia exclusivamente en CPU: el grafo usa `CPUExecutionProvider` de ONNX Runtime, sin requisitos de GPU.
+- VRAM estimada: 0 GB; el modelo pesa 26,78 MiB en disco y opera en `fp64`, por lo que el consumo de RAM es modesto (del orden de cientos de MB incluyendo tensores intermedios).
+- GPU recomendadas: no aplica; no se documenta soporte CUDA/TensorRT.
+- Cabe en cualquier maquina consumer: se ejecuta en portatiles y contenedores sin GPU.
+- Opciones de despliegue: ONNX Runtime (recomendado y unico documentado); compatible con el runner oficial del leaderboard CoilStellaration. No se mencionan vLLM, llama.cpp ni TGI (no aplican a este dominio).
+- Latencia y throughput: ~701,6 ms de media (mediana 924,0 ms) por shard en `fixed_shape` y ~1818,0 ms (mediana 1595,9 ms) en `variable_shape` sobre 8 vCPU; los estratos `medium` y `tight` suben a ~3,6-4,1 s por shard.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre otros modelos comparables del benchmark CoilStellaration en la documentacion proporcionada. La model card no incluye comparaciones con baselines ni con otras submissions.
-
-| Modelo | Parametros | Contexto | Score eval | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PhysResNet-LoopFree v2.3 | no disponible | no aplica | 0,5160 | Apache 2.0 | ONNX en HF |
-| Alternativas del benchmark | no disponible | no aplica | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada no incluye otros modelos del benchmark CoilStellaration con los que comparar parametros, contexto o licencia. El propio leaderboard del dataset `proxima-fusion/coilstellaration` seria la fuente natural de comparacion, pero no se aportan datos de otras submissions.
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy desigual por estrato: en los estratos `tight` el score medio cae a 0,13-0,14 y la factibilidad estricta es practicamente nula (0,11 % en `fixed_shape/tight`, 0,07 % en `variable_shape/tight`).
-- En estratos `medium` la factibilidad estricta ronda el 10-13 %, lo que limita su uso como solucion final sin refinamiento posterior.
-- Modelo de un unico autor con 0 descargas y 0 likes en el momento de la ficha; no hay evidencia de uso independiente ni replicacion externa de los resultados.
-- Depende de la version exacta del benchmark (`bench_version=1.0`) y de la revision del dataset (`f505cc...`); cambios en el benchmark pueden invalidar los scores reportados.
-- El modelo no es linguistico: no ofrece generacion de texto, razonamiento simbolico general ni capacidades multilingues.
-- No se documentan sesgos en el sentido de modelos de lenguaje, pero si existe el riesgo de sobreajuste a la distribucion del `split="train"` del dataset CoilStellaration, lo que puede degradar el rendimiento fuera de esa distribucion.
-- La licencia Apache 2.0 permite uso comercial, pero no se ofrece ninguna garantia sobre la validez fisica de las geometrias generadas; cualquier uso en diseno real de reactores requiere validacion con simulaciones de alta fidelidad.
-- No se han publicado detalles sobre cuantizacion ni sobre el numero de parametros, lo que dificulta estimar el coste de reentrenamiento o de adaptacion.
+- Modelo de nicho: no es un modelo de lenguaje ni de proposito general; solo resuelve el problema inverso de geometria de bobinas de stellarator.
+- Rendimiento degradado en el estrato `tight`: la factibilidad estricta cae al 60,18% (`fixed_shape`) y 59,09% (`variable_shape`), frente a >97% en `loose`. No es adecuado como unico solver en regimenes exigentes.
+- La restriccion `v_cp` es la mas debil (85,67% y 83,43%), por lo que la separacion entre bobinas puede fallar en configuraciones complejas.
+- Riesgo de extrapolacion: el modelo esta entrenado para `NFP` en {2..5} y `N_C` en {4..8}; fuera de ese rango no hay garantia de validez.
+- Seleccion sobre validacion retenida de 810 muestras: aunque la fuga de datos es cero, el tamano de validacion es limitado y puede no capturar todos los regimenes.
+- Licencia Apache 2.0 permite uso comercial y modificacion, pero el modelo depende de la definicion del benchmark CoilStellaration; verificar terminos del dataset `proxima-fusion/coilstellaration` antes de uso industrial.
+- Preprecision `fp64` en el grafo: puede no ser compatible con aceleradores que solo soportan `fp16`/`fp32` de forma nativa.
+- Autor unico sin historial publico de descargas ni likes; madurez y soporte comunitario no verificables.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Oursdesvosges/coilstellaration-phys-resnet-loopfree-universal
-- Dataset del benchmark: https://huggingface.co/datasets/proxima-fusion/coilstellaration
-- Referencia arXiv citada en la model card: arXiv:2611.12689 (no se proporciona URL directa en la informacion disponible)
+- Hugging Face: https://huggingface.co/Oursdesvosges/coilstellaration-phys-resnet-loopfree-universal
+- Dataset CoilStellaration: https://huggingface.co/datasets/proxima-fusion/coilstellaration
+- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios o demos.

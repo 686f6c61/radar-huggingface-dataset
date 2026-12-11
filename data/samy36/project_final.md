@@ -2,75 +2,89 @@
 
 ## Resumen
 
-El modelo `SamY36/Project_final` es un detector de objetos especializado en la detección de defectos en placas de circuito impreso (PCB), desarrollado por Sam Coper (usuario SamY36). Según las etiquetas de Hugging Face, está basado en la arquitectura YOLOv8, exportado a formato ONNX y orientado a despliegue en dispositivos de borde como el microcontrolador K210. El modelo se publicó el 15 de agosto de 2026 y su repositorio tiene un tamaño declarado de 0.0 GB, aunque el acceso está restringido (gated), por lo que no se puede verificar el contenido real.
+Project_final es un modelo de detección de objetos publicado en Hugging Face por el usuario SamY36, orientado especificamente a la deteccion de defectos en placas de circuito impreso (PCB). Se distribuye en formato ONNX y esta etiquetado como basado en YOLOv8, con soporte declarado para el acelerador Kendryte K210, lo que lo situa en el nicho de la IA en el borde (edge AI) para inspeccion visual industrial de bajo consumo.
 
-La relevancia de este modelo radica en su aplicación potencial en control de calidad industrial, donde la inspección automatizada de PCB es crítica para reducir costes y errores humanos. Sin embargo, la información pública disponible es extremadamente limitada: no se especifican parámetros, contexto, datos de entrenamiento ni resultados de benchmarks. Esto dificulta una evaluación técnica rigurosa y obliga a tratar cualquier afirmación sobre su rendimiento como especulativa.
+El modelo resuelve un problema concreto: la inspeccion automatizada de calidad en lineas de fabricacion electronica, donde es necesario localizar y clasificar defectos (pistas cortadas, soldaduras frias, componentes desplazados, cortocircuitos) sobre imagenes de PCB. Al estar exportado a ONNX y orientado a K210, el objetivo declarado es el despliegue en microcontroladores con NPU de baja potencia, no en servidores GPU.
+
+La relevancia de esta ficha es limitada desde el punto de vista de la investigacion: el repositorio tiene 0 descargas, 1 like, un tamano de 0,1 GB y acceso restringido (gated). No se publican especificaciones tecnicas, datos de entrenamiento, benchmarks ni model card detallada en la informacion disponible. Se trata de un proyecto personal o academico, no de un modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv8 (según tags) |
+| Arquitectura | YOLOv8 (detector de objetos de una etapa, segun tags del repositorio) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no de texto) |
-| Tipos de cuantizacion | no disponible (formato ONNX, posiblemente FP32 o FP16) |
-| Idiomas soportados | no disponible (modelo de visión, sin soporte de lenguaje) |
-| Licencia | other (no especificada) |
-| Formato de pesos | ONNX (según tags) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (se infiere exportacion ONNX, posible cuantizacion INT8 para K210, sin confirmar) |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Licencia | other (licencia no estandar, requiere revision del texto en el repositorio) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información pública sobre la arquitectura interna, el proceso de entrenamiento, el dataset utilizado ni las técnicas de optimización aplicadas. Los únicos datos provienen de las etiquetas de Hugging Face: YOLOv8 como arquitectura base, formato ONNX para inferencia en dispositivos de borde, y un enfoque específico en detección de defectos en PCB. No se menciona si se realizó fine-tuning sobre un modelo preentrenado, ni el número de épocas, ni la composición del dataset. Tampoco hay información sobre técnicas como aumento de datos, cuantización posterior o destilación.
+Segun los tags del repositorio, el modelo se basa en YOLOv8, un detector de objetos de una sola etapa con backbone CNN y cabecera de prediccion densa (anchor-free en las variantes modernas de la familia). El artefacto distribuido esta en formato ONNX, lo que permite inferencia con ONNX Runtime, OpenCV DNN o conversores intermedios. El tag `k210` sugiere que el modelo fue disenado o adaptado para ejecutarse en la NPU del Kendryte K210, un SoC RISC-V con acelerador de convoluciones de 0,8 TOPS en INT8 y 8 MB de SRAM, lo que impone restricciones severas de tamano y precision.
+
+No se dispone de informacion sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset de PCB, el uso de aumentacion de datos, ni si hubo destilacion, poda o cuantizacion consciente del entrenamiento (QAT). Tampoco se documentan hiperparametros, epocas ni estrategia de validacion. Toda esta informacion debe considerarse no disponible.
 
 ## Capacidades
 
-- Detección de objetos en imágenes, específicamente defectos en placas de circuito impreso (PCB).
-- Inferencia en dispositivos de borde gracias al formato ONNX y la compatibilidad con el microcontrolador K210.
-- No se han documentado capacidades adicionales como clasificación, segmentación o generación de texto.
-- No se ha confirmado soporte para tool calling, agentes o razonamiento multi-paso (no es un modelo de lenguaje).
+- Deteccion de objetos en imagenes de placas de circuito impreso, con clases de defectos no documentadas en la informacion disponible.
+- Salida en formato de deteccion estandar (cajas delimitadoras y puntuaciones de confianza), consumible por ONNX Runtime.
+- Inferencia en el borde: el tag `k210` indica compatibilidad prevista con el acelerador NPU del Kendryte K210.
+- No soporta tool calling ni function calling (no es un modelo de lenguaje).
+- No soporta razonamiento multi-paso ni comportamiento agentico.
+- No dispone de capacidades multilingues, vision-lenguaje, audio ni modo de razonamiento.
+- No se documentan capacidades especiales adicionales (segmentacion, pose, tracking).
 
 ## Casos de uso
 
-- Inspección de calidad en líneas de fabricación de PCB: el modelo podría integrarse en un sistema de visión por computador para detectar automáticamente defectos como cortocircuitos, roturas de pista o soldaduras incorrectas, reduciendo la necesidad de inspección manual.
-- Control de calidad en tiempo real en entornos de producción: al estar optimizado para edge AI, podría ejecutarse en cámaras inteligentes o microcontroladores como el K210, permitiendo decisiones inmediatas sin depender de la nube.
-- Automatización de pruebas de ensamblaje electrónico: el modelo podría analizar placas recién ensambladas y señalar anomalías antes de que pasen a etapas posteriores.
-- Investigación académica en visión por computador aplicada a manufactura: serviría como punto de partida para experimentos sobre detección de defectos con YOLOv8 en dominios industriales.
-- Prototipado de soluciones de edge AI: desarrolladores podrían usarlo como referencia para implementar modelos de detección en hardware de bajo coste.
-- Integración en sistemas de mantenimiento predictivo: al detectar defectos tempranos, podría ayudar a prevenir fallos en equipos electrónicos.
-
-Nota: estos casos de uso son hipotéticos, basados en la descripción del modelo, pero no se ha verificado su funcionamiento real.
+- Inspeccion automatica de calidad en linea de fabricacion de PCB: el modelo se ejecutaria sobre la salida de una camara industrial para marcar regiones con posibles defectos antes del test electrico, reduciendo el coste de la inspeccion manual.
+- Clasificacion previa al test funcional: usar las detecciones para enrutar placas sospechosas a una estacion de revision, evitando que lleguen a etapas posteriores del proceso.
+- Despliegue en dispositivos de bajo coste: gracias a la orientacion K210 y al formato ONNX, puede integrarse en un modulo de camara autonomo alimentado por bateria o PoE, sin necesidad de GPU ni de conectividad a un servidor.
+- Prototipado academico y docencia: el repositorio sirve como ejemplo de pipeline completo de deteccion de defectos (dataset, entrenamiento YOLOv8, exportacion ONNX, despliegue en edge), util para cursos de vision artificial industrial.
+- Auditoria de lotes historicos: procesar en modo offline imagenes archivadas de produccion para estimar la tasa de defectos y correlacionarla con parametros del proceso de fabricacion.
+- Control de proveedores: inspeccionar muestras recibidas de terceros con un dispositivo portatil que ejecute el modelo localmente, sin enviar imagenes a la nube por motivos de confidencialidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos sobre precisión, recall, mAP, latencia o throughput. Tampoco se han comparado métricas con otros modelos de detección de defectos en PCB.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Al ser un modelo ONNX y orientado a K210, se espera que sea ligero y pueda ejecutarse en microcontroladores con poca memoria (típicamente menos de 1 MB de RAM).
-- Para inferencia en PC, cualquier GPU moderna (incluso integrada) podría ejecutarlo, pero no se especifican requisitos mínimos.
-- No se dispone de datos sobre VRAM necesaria, ya que el tamaño del modelo no se ha publicado.
-- Opciones de despliegue: ONNX Runtime, TensorRT, o herramientas específicas para K210 (como MaixPy o el SDK de Kendryte).
-- No se conocen latencias ni throughputs estimados.
+- VRAM estimada: no disponible. El repositorio ocupa 0,1 GB, pero se desconoce el reparto entre pesos, ONNX y artefactos auxiliares.
+- GPU recomendadas: no disponibles. Para un YOLOv8 de pequeno tamano exportado a ONNX, una RTX 3060 o superior seria suficiente en servidor, pero no hay confirmacion del tamano real del modelo.
+- Cabe en GPU de consumo: probablemente si, dado el tamano del repositorio y el objetivo K210, pero no confirmado.
+- Despliegue en edge: Kendryte K210 (NPU INT8, 8 MB SRAM), segun el tag del repositorio. Tambien viable en CPU via ONNX Runtime.
+- Opciones de despliegue: ONNX Runtime, OpenCV DNN, conversores a formatos para K210 (por ejemplo, herramientas de quantizacion de Kendryte). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de vision.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la misma categoría (detección de defectos en PCB con YOLOv8). Existen otros modelos públicos como `PCB-defect-detection` o `YOLOv8-PCB`, pero no se han encontrado datos concretos para establecer una comparación rigurosa. Por tanto, la comparativa no está disponible.
+| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Project_final (SamY36) | no disponible | imagen (resolucion no disponible) | Deteccion de defectos en PCB | other | Gated en Hugging Face |
+| YOLOv8n (Ultralytics) | ~3,2 M | imagen 640x640 | Deteccion de objetos generica | AGPL-3.0 | Publico |
+| YOLOv8s (Ultralytics) | ~11,2 M | imagen 640x640 | Deteccion de objetos generica | AGPL-3.0 | Publico |
+| Modelos especializados en defectos de PCB (varios autores) | variable | variable | Deteccion de defectos en PCB | variable | Repositorios dispersos |
+
+La comparativa es aproximada: no se dispone del tamano exacto de Project_final ni de sus resultados, por lo que la comparacion con las variantes oficiales de YOLOv8 solo puede establecerse a nivel de familia arquitectonica. Los modelos genericos de YOLOv8 no estan especializados en defectos de PCB y requeririan fine-tuning sobre un dataset propio.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el modelo requiere aceptar condiciones en Hugging Face, lo que limita su uso y evaluación.
-- Licencia "other" sin especificar: no se conocen los términos de uso, lo que puede impedir su utilización comercial o incluso académica.
-- Información técnica insuficiente: no se han publicado parámetros, dataset, método de entrenamiento ni resultados, lo que impide validar su calidad.
-- Tamaño del repositorio declarado como 0.0 GB: sugiere que el modelo podría no estar subido o que el peso se almacena externamente, pero no se puede confirmar.
-- Riesgo de sesgos y alucinaciones: al ser un modelo de visión, no presenta alucinaciones textuales, pero podría tener falsos positivos o negativos en la detección de defectos, dependiendo de la calidad del entrenamiento.
-- Sin soporte de idiomas: no es un modelo de lenguaje, por lo que no puede procesar texto.
-- Fecha de creación futura (2026): podría ser un error en la plataforma o un modelo muy reciente, pero no se ha verificado.
+- Ausencia total de model card detallada: no hay informacion sobre clases, dataset, metricas ni procedencia de los pesos.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar, lo que anade friccion y puede implicar terminos adicionales de uso.
+- Licencia "other": debe revisarse el texto completo antes de cualquier uso comercial; no se garantiza permiso de redistribucion ni de uso en produccion.
+- Riesgo de sobreajuste al dominio: al ser un modelo especializado en un dataset concreto de PCB, el rendimiento fuera de ese dominio (otras fabricas, iluminacion, camaras o tipos de placa) es incierto.
+- Sin benchmarks publicados: no es posible estimar mAP, precision, recall ni tasa de falsos positivos, lo que impide una evaluacion objetiva frente a alternativas.
+- Un solo like y cero descargas: no hay evidencia de uso en produccion ni validacion por terceros.
+- Posible cuantizacion agresiva para K210: si el modelo fue convertido a INT8 para la NPU, la precision puede degradarse respecto al modelo original en punto flotante; no se documenta el proceso.
+- Sin soporte linguistico ni de agentes: no debe considerarse un modelo de proposito general.
 
 ## Enlaces
 
-- [Hugging Face - SamY36/Project_final](https://huggingface.co/SamY36/Project_final)
-- [Perfil del autor en Hugging Face](https://huggingface.co/SamY36)
-- [Lista de modelos del autor](https://huggingface.co/SamY36/models)
-
-No se han encontrado papers, blogs, repositorios de código ni demos asociados a este modelo.
+- Repositorio en Hugging Face: https://huggingface.co/SamY36/Project_final
+- Documentacion de YOLOv8 (Ultralytics): https://docs.ultralytics.com/models/yolov8/
+- Documentacion del Kendryte K210: https://canaan.io/product/kendryte/
+- ONNX Runtime: https://onnxruntime.ai/
+- No se han encontrado papers, blogs ni demos adicionales en la informacion proporcionada.

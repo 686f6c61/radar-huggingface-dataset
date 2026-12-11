@@ -2,129 +2,107 @@
 
 ## Resumen
 
-On-Fly-Jev es un modelo de decisiones tipadas construido sobre un tronco de red neuronal de picos (SNN) de 96M de parametros denominado FlyNeuron-SNN-96M. A diferencia de un modelo generativo, no produce texto: recibe un estado (texto o JSON) y una pregunta tipada de entre tres clases (`choice`, `score`, `noul`) y devuelve probabilidades calibradas en un unico forward pass. Lo desarrolla el autor Quazim0t0 y se publica bajo licencia Apache 2.0.
+On-Fly-Jev es un modelo de clasificación de texto de tipo "decisiones tipadas" construido sobre un tronco de red neuronal de picos (SNN) inspirado en el conectoma de la mosca de la fruta. Lo desarrolla Quazim0t0 y su propuesta es poco convencional: en lugar de generar texto, recibe un estado (texto o JSON) junto con preguntas tipadas (`choice`, `score`, `noul`) y devuelve probabilidades calibradas en un único pase hacia delante. No hay decodificación autoregresiva ni generación de tokens.
 
-La particularidad arquitectonica es que cada unidad del tronco es una copia de una de las 100 neuronas reales de la mosca de la fruta (Drosophila melanogaster) procedentes del conectoma MaleCNS v1.0 de Janelia / Google. Es el segundo modelo de la familia Jev del autor, tras Byrne-Jev-79M, y esta optimizado para velocidad: ronda las 137 decisiones por segundo con una latencia p50 de 7,3 ms por decision.
+El tronco, FlyNeuron-SNN-96M, tiene 96 millones de parámetros y cada unidad es una copia de una de las 100 neuronas reales del conectoma MaleCNS v1.0 de Janelia / Google. Sobre ese tronco se aplica un merge 50/50 de dos checkpoints de la misma línea de desarrollo: el mejor FlyNeuron-Jev previo y ese mismo modelo tras dos épocas adicionales sobre la nueva mezcla de datos. El resultado es un modelo de 2,0 GB en el repositorio, licencia Apache 2.0, pensado para investigación.
 
-Su relevancia actual es doble. Por un lado, explora el uso de conectomas biologicos reales como sustrato de modelos de decision, una linea de investigacion poco frecuente. Por otro, ofrece calibracion competitiva (ECE de 0,045, el mejor del grupo de comparacion) a una fraccion del coste computacional de alternativas como TypeSafe Jev o ModernBERT-base, lo que lo hace atractivo para bucles de decision cerrados donde la latencia es critica.
+Su relevancia es fundamentalmente metodológica y de eficiencia: alcanza unas 137 decisiones por segundo con una latencia p50 de 7,3 ms por decisión, lo que lo sitúa como la opción más rápida de su grupo de comparación y con el mejor ECE (0,045). Es el segundo modelo de la familia Jev del autor, tras Byrne-Jev, y está orientado explícitamente a velocidad manteniendo calibración.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de picos (SNN) con unidades basadas en 100 neuronas reales del conectoma MaleCNS v1.0 de Drosophila |
-| Parametros totales | 96M (tronco FlyNeuron-SNN-96M) |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Arquitectura | Red neuronal de picos (SNN) con tronco FlyNeuron-SNN-96M; unidades copiadas de 100 neuronas del conectoma de Drosophila (Janelia / Google MaleCNS v1.0); cabeceras de decisión tipada |
+| Parametros totales | 96M (tronco) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en bf16/fp32 en los experimentos reportados) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (repo de 1,0 GB); no se detalla si hay safetensors o GGUF |
+| Formato de pesos | PyTorch (librería `pytorch`); no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre un tronco SNN de 96M de parametros en el que cada unidad replica una neurona biologica concreta de las 100 seleccionadas del conectoma MaleCNS v1.0. La tarea es de clasificacion de decisiones tipadas: el modelo recibe un estado y una pregunta con un tipo definido (`choice`, `score`, `noul`) y emite probabilidades, sin generar secuencias de tokens. El pipeline declarado en Hugging Face es `text-classification`.
+El modelo es una red neuronal de picos cuyo tronco replica, unidad a unidad, 100 neuronas reales del conectoma MaleCNS v1.0 de la mosca de la fruta. Sobre ese tronco se montan cabeceras de decisión tipada que responden a preguntas de tipo `choice` (elección entre opciones), `score` (puntuación) y `noul` (probabilidad de etiqueta en clasificación multi-etiqueta). Cada respuesta se produce en un único pase hacia delante, sin generación.
 
-El checkpoint publicado es el resultado de un model merging: una media ponderada 50/50 de dos checkpoints de la misma linea, el mejor FlyNeuron-Jev previo y ese mismo modelo tras dos epocas adicionales sobre la nueva mezcla de datos. Los datasets citados son LocalLLaMA/typed-decisions, ZefanCai/Open-Jev y openai/gsm8k. La model card no detalla el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El checkpoint final es un promedio de pesos 50/50 entre el mejor FlyNeuron-Jev previo y ese modelo tras dos épocas adicionales sobre la mezcla nueva de datos. Los conjuntos de datos declarados son LocalLLaMA/typed-decisions, ZefanCai/Open-Jev y openai/gsm8k. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO. Tampoco se especifican innovaciones como decodificación especulativa o atención lineal; la innovación declarada es la propia arquitectura SNN basada en conectoma y el esquema de merge.
 
 ## Capacidades
 
-- Decision tipada en un unico forward pass: devuelve probabilidades calibradas para preguntas de tipo `choice`, `score` y `noul`.
-- Procesamiento de estado en texto plano o JSON como entrada.
-- Clasificacion de texto en dominios concretos: AG News (categorias de noticias), Banking77 (77 intenciones bancarias) y BoolQ (preguntas de verificacion).
-- Control de agente en bucle cerrado sobre ViZDoom, seleccionando la accion a partir del estado del juego serializado en JSON.
-- Calibracion de probabilidades: ECE de 0,045 en el split de test de typed-decisions, el valor mas bajo del grupo de comparacion.
-- Baja latencia: 7,3 ms p50 por decision en GPU local, con 36,6 ms p50 por caso de 5 decisiones.
-- No dispone de generacion de texto, tool calling, function calling, capacidades multimodales ni modo de razonamiento explicito segun la informacion disponible.
+- Clasificación y decisión tipada: responde preguntas `choice`, `score` y `noul` sobre un estado de entrada en texto o JSON.
+- Salida de probabilidades calibradas en un único pase hacia delante, sin generación de texto.
+- Clasificación multi-etiqueta: una pregunta sí/no por cada etiqueta candidata (por ejemplo `product_area`, `aspects`, `genres`); una etiqueta cuenta cuando `noul` >= 0,5.
+- Procesamiento de estados estructurados en JSON, lo que permite integrarlo en bucles de juego o sistemas de agentes.
+- Control de agentes en entornos: demostrado en ViZDoom, donde el estado del juego entra como JSON y el modelo elige la acción.
+- Capacidades multilingües: no disponible.
+- Modo de razonamiento con etiquetas think: no disponible.
+- Visión, audio y tool calling: no disponibles.
 
 ## Casos de uso
 
-- Control de agentes en entornos simulados: el modelo consume el estado del juego como JSON y emite la accion en un forward pass de 23,4 ms incluyendo E/S del juego, lo que permite bucles de decision a ~43 decisiones por segundo. Los resultados publicados en ViZDoom incluyen 3/3 escenarios Basic superados y 10,7 bajas de media en Defend the center.
-- Enrutamiento de consultas bancarias: con 0,845 de accuracy en Banking77 y probabilidades calibradas, puede asignar una consulta entrante a una de las 77 intenciones y usar el score como umbral para derivar a un humano cuando la confianza es baja.
-- Clasificacion de noticias para agregadores o sistemas de recomendacion: 0,850 de accuracy en AG News sobre 200 items retenidos por fuente.
-- Verificacion de afirmaciones y QA booleano: 0,635 de accuracy en BoolQ, util como filtro previo en pipelines de validacion documental donde se necesita una respuesta si/no con confianza asociada.
-- Decisiones de baja latencia en bucle cerrado: con 137 decisiones por segundo p50, es adecuado para sistemas que requieren reevaluar el estado decenas de veces por segundo, como simulacion de politicas o prototipos de robotica en entornos discretizados.
-- Filtrado con umbral de confianza: gracias al ECE de 0,045, el score devuelto puede usarse directamente para aceptar, escalar o descartar automaticamente una decision sin recalibracion adicional.
-- Investigacion en computacion neuromorfica: al estar construido con unidades inspiradas en neuronas reales del conectoma de Drosophila, sirve como banco de pruebas para estudiar el rendimiento de sustratos biologicos en tareas de decision.
-- Comparacion y evaluacion de modelos de decision: el autor publica logs por paso y demos `.lmp` en `doom_runs/`, lo que facilita reproducir el comportamiento y compararlo con otras politicas.
+- Toma de decisiones en bucles de juego o simulación: el modelo consume el estado del entorno como JSON y devuelve una acción por tick; en ViZDoom logra 23,4 ms por decisión incluyendo E/S del juego, lo que permite unos 43 decisiones por segundo en un bucle en vivo.
+- Enrutamiento de tickets y correos: con cabeceras de dos y tres vías (`ticket_route`, `email_triage`, `agent_handoff`) obtiene precisión por encima del azar y latencias de milisegundos, adecuado para triaje en tiempo real dentro de un pipeline de soporte.
+- Clasificación de sentimiento y reseñas: las cabeceras `review_sentiment` y `restaurant_review` alcanzan precisiones de 0,440 y 0,330 respectivamente, útiles para etiquetado masivo de reseñas con requisitos de latencia estrictos.
+- Moderación y etiquetado de pantalla: la cabecera `screen_tags` (0,290) permite anotar contenido de forma aproximada y muy rápida cuando el coste por decisión es el factor limitante.
+- Filtrado previo en pipelines de datos: con 137 decisiones por segundo en GPU y 4 por segundo en CPU, sirve para prefiltrar grandes corpus antes de pasarlos a modelos mayores y más caros.
+- Investigación en neurociencia computacional: al estar construido sobre neuronas reales del conectoma de Drosophila, permite experimentar con arquitecturas SNN biológicamente inspiradas y comparar su calibración frente a transformers convencionales.
+- Evaluación de calibración en producción: su ECE de 0,045 lo hace apto para sistemas donde las probabilidades se usan directamente como umbrales o para estimar incertidumbre.
 
 ## Benchmarks y rendimiento
 
-Comparativa en el split de test de typed-decisions (LocalLLaMA/typed-decisions, 2.000 decisiones). La velocidad corresponde al tiempo p50 por caso de 5 decisiones.
+Split de test de typed-decisions (400 casos, 2.000 decisiones, 5 preguntas por caso, GPU local):
 
-| Modelo | Parametros | Accuracy | Soft acc. | Brier (menor mejor) | ECE (menor mejor) | ms / caso (p50) | Decisiones / s |
+| Modelo | Parametros | Accuracy | Soft acc. | Brier ↓ | ECE ↓ | ms / caso (p50) | Decisiones / s |
 |---|---|---|---|---|---|---|---|
 | On-Fly-Jev (spiking) | 96M | 0,666 | 0,528 | 0,132 | 0,045 | 36,6 | ~137 |
 | Byrne-Jev | 70M | 0,630 | 0,509 | 0,134 | 0,045 | 110,7 | ~45 |
 | TypeSafe Jev 1.13.0 | no disponible | 0,727 | 0,580 | 0,148 | 0,144 | 710 | ~7 |
 | ModernBERT-base (especialista) | 149M | 0,646 | 0,542 | 0,119 | 0,179 | 349 | ~14 |
 | Laya typed-decisions (fine-tuned) | 421M | 0,766 | 0,471 | no disponible | no disponible | no disponible | no disponible |
-| Teacher self-agreement (techo) | no aplica | 0,735 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Teacher self-agreement (techo) | no disponible | 0,735 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Resultados por checkpoint y por fuente retenida (200 items por fuente, 10 fuentes publicas):
-
-| Metrica | Old FlyNeuron-Jev | New-mix epoch 2 | On-Fly-Jev |
-|---|---|---|---|
-| Typed accuracy | 0,6655 | 0,651 | 0,666 |
-| Brier score | 0,144 | 0,130 | 0,132 |
-| ECE | 0,050 | 0,052 | 0,045 |
-| Media en fuentes retenidas | 0,679 | 0,682 | 0,682 |
-| AG News | 0,835 | 0,860 | 0,850 |
-| Banking77 | 0,835 | 0,845 | 0,845 |
-| BoolQ | 0,645 | 0,555 | 0,635 |
-
-Resumen de ViZDoom (3 episodios por escenario, 2.151 decisiones):
-
-| Escenario | On-Fly-Jev | FlyNeuron-Jev FT2 epoch 4 | FT2 merge (epochs 1 + 4) |
-|---|---|---|---|
-| Basic | 3 / 3 superados | no disponible | no disponible |
-| Defend the center, bajas medias | 10,7 | 10,0 | 9,3 |
-| Defend the line, bajas medias | 21,3 | 31,0 | 22,0 |
-| Deadly corridor, finalizados | 2 / 3 | 2 / 3 | 3 / 3 |
-
-Nota del autor: en las 10 fuentes publicas retenidas, Byrne-Jev es mas fuerte (media 0,746 frente a 0,682 de On-Fly-Jev).
+En el split de desarrollo de fastino/fast-decisions (100 filas x 17 dominios, 2.900 cabeceras), con GPU en bf16, la precisión global es del 24,6 % y la latencia p50 por fila de 22,7 ms (p95 42,5 ms). En CPU (i5-12600KF, fp32, 10 hilos) la precisión es del 25,0 % con p50 de 167,7-174,4 ms y p95 de 977,9-984,5 ms, unas 4 decisiones por segundo y 2.103 MB de RSS en pico. Las cabeceras de conjuntos de etiquetas amplios (support_intent 0,040, support_topic 0,050, document_type 0,080) quedan cerca del azar, mientras que las de dos y tres vías son las que superan claramente ese umbral. En las 10 fuentes públicas reservadas, Byrne-Jev es superior (media 0,746 frente a 0,682).
 
 ## Requisitos de hardware
 
-- La model card indica que las mediciones se hicieron en GPU local, pero no especifica modelo ni VRAM utilizada.
-- Estimacion derivada del numero de parametros (no publicada por el autor): un modelo de 96M ocupa aproximadamente 0,38 GB en fp32 y 0,19 GB en fp16 solo en pesos; el repositorio completo ocupa 1,0 GB.
-- Con ese tamano, es previsible que quepa en cualquier GPU de consumo con 4 GB o mas de VRAM, aunque no hay confirmacion oficial ni mediciones de consumo de memoria publicadas.
-- GPU recomendadas: no disponibles. No se publican datos para A100, H100, RTX 4090 ni otros modelos concretos.
-- Latencia publicada: 7,3 ms p50 por decision y 36,6 ms p50 por caso de 5 decisiones (p95 de 53,5 ms). En el bucle de ViZDoom, 23,4 ms por decision incluyendo la E/S del juego, lo que da ~43 decisiones por segundo.
-- Throughput publicado: ~137 decisiones por segundo y ~27 casos por segundo.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. La evaluacion se realiza con el script propio `eval_decisions.py --suite all`, lo que implica despliegue mediante codigo PyTorch del propio repositorio.
+- VRAM estimada: no disponible de forma explícita; con 96M de parámetros, en bf16 el peso ronda los 0,2 GB y en fp32 unos 0,4 GB, pero el repositorio ocupa 2,0 GB y el RSS en CPU medido es de 2.103 MB.
+- GPU: los datos de velocidad se obtuvieron en GPU local con CUDA y bf16; no se especifica el modelo de GPU empleado.
+- Consumer GPU: por tamaño de parámetros cabría en cualquier GPU de consumo con al menos 2-4 GB de memoria libre, aunque no se aportan mediciones en ese hardware.
+- CPU: funciona en CPU; medido en un Intel Core i5-12600KF con PyTorch fp32 y 10 hilos, con p50 de 167,7 ms por decisión en el peor caso multi-etiqueta.
+- Despliegue: PyTorch; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~137 decisiones/s en GPU (7,3 ms p50 por decisión, 36,6 ms p50 por caso de 5 decisiones), ~43 decisiones/s en el bucle de ViZDoom, ~4 decisiones/s en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Accuracy typed | ECE | Licencia | Disponibilidad |
+| Modelo | Parametros | Accuracy | ECE ↓ | ms / caso (p50) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| On-Fly-Jev | 96M | SNN con conectoma de Drosophila | 0,666 | 0,045 | Apache 2.0 | Pesos abiertos en Hugging Face |
-| Byrne-Jev | 70M | SNN SpikeWhale (mismo autor) | 0,630 | 0,045 | no disponible en la informacion | Pesos abiertos en Hugging Face |
-| TypeSafe Jev 1.13.0 | no disponible | Referencia typed-decisions | 0,727 | 0,144 | no disponible | API alojada (el tiempo incluye red) |
-| ModernBERT-base (especialista) | 149M | Transformer encoder especializado | 0,646 | 0,179 | no disponible | Pesos abiertos |
-| Laya typed-decisions (fine-tuned) | 421M | Modelo afinado de mayor tamano | 0,766 | no disponible | no disponible | Alojado; no reporta calibracion ni velocidad |
+| On-Fly-Jev | 96M | 0,666 | 0,045 | 36,6 | Apache 2.0 | Pesos abiertos en Hugging Face |
+| Byrne-Jev | 70M | 0,630 | 0,045 | 110,7 | no disponible | Pesos abiertos en Hugging Face |
+| TypeSafe Jev 1.13.0 | no disponible | 0,727 | 0,144 | 710 | no disponible | API alojada (la latencia incluye red) |
+| ModernBERT-base | 149M | 0,646 | 0,179 | 349 | no disponible | Pesos abiertos |
+| Laya typed-decisions | 421M | 0,766 | no disponible | no disponible | no disponible | Fine-tuned, sin datos de calibración ni velocidad |
 
-En velocidad, On-Fly-Jev es aproximadamente 19 veces mas rapido que TypeSafe Jev, 9,5 veces mas rapido que ModernBERT-base y 3 veces mas rapido que Byrne-Jev por caso. En precision queda por encima de ModernBERT-base y Byrne-Jev, y por debajo de TypeSafe Jev y Laya.
+On-Fly-Jev es unas 19 veces más rápido que TypeSafe Jev, 9,5 veces más rápido que ModernBERT-base y 3 veces más rápido que Byrne-Jev por caso. En precisión supera a ModernBERT-base y Byrne-Jev, pero queda por debajo de TypeSafe Jev y Laya, que son mayores o alojados.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion con 0 descargas y 0 likes en el momento de la consulta; no hay validacion independiente de los resultados publicados.
-- No genera texto ni mantiene conversaciones: solo emite probabilidades sobre preguntas tipadas. No admite tool calling ni razonamiento multi-paso.
-- Precision de 0,666 en typed-decisions, inferior a la de TypeSafe Jev (0,727) y Laya (0,766), ambos de mayor tamano o alojados.
-- En las 10 fuentes publicas retenidas, Byrne-Jev obtiene mejor media (0,746 frente a 0,682), por lo que la ventaja de On-Fly-Jev se concentra en velocidad y calibracion, no en precision general.
-- Ejecuta ViZDoom con una tasa de finalizacion de 2/3 en Deadly corridor y 21,3 bajas medias en Defend the line, por debajo de las 31,0 del checkpoint FT2 epoch 4.
-- La longitud de contexto, los idiomas soportados y los tipos de cuantizacion no estan documentados.
-- El techo de referencia (teacher self-agreement) es 0,735, apenas 0,069 puntos por encima de la accuracy del modelo, lo que sugiere margen limitado de mejora dentro del esquema actual.
-- Licencia Apache 2.0, que permite uso comercial, pero al tratarse de un modelo de investigacion sin despliegue documentado conviene validar su comportamiento antes de llevarlo a produccion.
-- Posible riesgo de descalibracion fuera de la distribucion de los datasets de entrenamiento; el ECE de 0,045 esta medido sobre typed-decisions y las 10 fuentes publicas retenidas, no sobre datos propios.
+- Precisión modesta: 0,666 de accuracy frente a 0,727 de TypeSafe Jev y 0,766 de Laya; no es adecuado como clasificador de alta precisión sin revisión humana.
+- Cabeceras de etiquetas amplias cerca del azar: en fastino/fast-decisions, support_intent (0,040), support_topic (0,050) y document_type (0,080) no son utilizables en producción.
+- Generalización limitada: en las 10 fuentes públicas reservadas rinde peor que Byrne-Jev (0,682 frente a 0,746).
+- Modelo de investigación: el autor lo presenta como trabajo experimental, sin garantías de robustez en dominios no cubiertos por los datos de entrenamiento.
+- Idiomas soportados no documentados: no hay evidencia de cobertura multilingüe.
+- Longitud de contexto no documentada: no se puede asumir una ventana amplia para estados de entrada largos.
+- Sin generación de texto: no sirve para tareas generativas, resumen, diálogo abierto ni razonamiento multi-paso.
+- Licencia Apache 2.0 permite uso comercial, pero la falta de datos sobre sesgos y evaluación en dominios sensibles exige auditoría previa.
+- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de decisiones erróneas con probabilidad alta en cabeceras poco entrenadas.
+- Rendimiento en CPU muy variable y sensible a la carga del sistema: las mediciones p95 se disparan hasta casi 1 segundo en cabeceras multi-etiqueta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Quazim0t0/On-Fly-Jev
-- Modelo anterior de la misma familia: https://huggingface.co/Quazim0t0/Byrne-Jev-79M
+- Modelo previo Byrne-Jev: https://huggingface.co/Quazim0t0/Byrne-Jev-79M
 - Dataset LocalLLaMA/typed-decisions: https://huggingface.co/datasets/LocalLLaMA/typed-decisions
 - Dataset ZefanCai/Open-Jev: https://huggingface.co/datasets/ZefanCai/Open-Jev
 - Dataset openai/gsm8k: https://huggingface.co/datasets/openai/gsm8k
-- Conectoma MaleCNS v1.0 de Janelia / Google: referencia citada en la model card sin URL publicada
-- Videos de demostracion en ViZDoom y logs por paso: disponibles en el repositorio del modelo (`videos/` y `doom_runs/`)
-- Informes de evaluacion: disponibles en el repositorio del modelo (`eval/`)
+- Vídeo de demostración en ViZDoom (deadly corridor, e2): https://huggingface.co/Quazim0t0/On-Fly-Jev/resolve/main/videos/flyneuron-jev_deadly_corridor_e2_20260927-0650.mp4
+- Vídeo de demostración en ViZDoom (deadly corridor, e1): https://huggingface.co/Quazim0t0/On-Fly-Jev/resolve/main/videos/flyneuron-jev_deadly_corridor_e1_20260927-0650.mp4

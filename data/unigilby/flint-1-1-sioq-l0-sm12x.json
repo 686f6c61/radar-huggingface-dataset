@@ -5,7 +5,7 @@
   "author": "unigilby",
   "url": "https://huggingface.co/unigilby/Flint-1.1-SiOQ-L0-sm12x",
   "created_at": "2026-12-10T17:53:17.000Z",
-  "updated_at": "2026-12-10T17:59:48.000Z",
+  "updated_at": "2026-12-10T18:33:23.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 49,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

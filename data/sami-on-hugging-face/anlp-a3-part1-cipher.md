@@ -2,84 +2,84 @@
 
 ## Resumen
 
-`anlp-a3-part1-cipher` es un checkpoint academico publicado por el usuario Sami-on-hugging-face como parte de la asignacion 3 de un curso de NLP avanzado (ANLP). Se trata de un modelo decoder-only de tipo prefix-LM disenado para una tarea muy concreta: el descifrado de texto cifrado caracter a caracter. El repositorio incluye unicamente los pesos del checkpoint de validacion, no una libreria empaquetada ni un pipeline listo para produccion.
+anlp-a3-part1-cipher es una coleccion de cuatro modelos de descifrado a nivel de caracter entrenados desde cero por Sami-on-hugging-face en el marco de la asignacion 3 (parte 1) de un curso de NLP avanzado. El objetivo no es la generacion de texto general, sino la decodificacion determinista de texto cifrado: cada modelo recibe el caracter de cifrado en la posicion i junto con el caracter de texto plano ya decodificado en la posicion i-1 y produce el siguiente caracter de texto plano de forma causal.
 
-El modelo es extremadamente pequeno: 2.916.096 parametros (aproximadamente 2,9 millones), lo que lo situa tres ordenes de magnitud por debajo de los modelos de lenguaje convencionales. La arquitectura declarada combina un transformer decoder-only con RMSNorm, RoPE y GQA, y el autor menciona tambien una variante Mamba SSM, aunque la tabla de benchmarks solo reporta resultados para la variante transformer. La tokenizacion es a nivel de caracter con un alfabeto fijo de 86 tokens.
+El repositorio agrupa cuatro arquitecturas comparables en tamano (entre 31,3 y 34,0 millones de parametros) para permitir un estudio controlado de alternativas al transformer clasico: un decoder-only Transformer con RoPE y SwiGLU, un modelo Mamba basado en SSM selectivo, un modelo DeltaNet con atencion lineal de regla delta y un hibrido que intercala bloques Mamba y DeltaNet. Todos comparten dimensionalidad de 512 y estan implementados en PyTorch.
 
-Su relevancia es exclusivamente didactica y de investigacion: sirve como referencia para estudiar formulaciones prefix-LM aplicadas a tareas de transformacion secuencia a secuencia con alfabetos cerrados, y como ejemplo de comparacion entre arquitecturas transformer y SSM en un regimen de parametros muy reducido. No es un modelo de proposito general ni esta pensado para uso en produccion.
+Es relevante ahora como referencia reproducible de investigacion comparativa de arquitecturas eficientes en una tarea de secuencia estricta, con checkpoints publicos de 0,6 GB en total y licencia MIT. No es un modelo de proposito general: no tiene tokenizer de lenguaje natural, no soporta instrucciones ni tool calling, y su utilidad esta acotada a la tarea de descifrado para la que fue entrenado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only transformer con formulacion prefix-LM (RMSNorm, RoPE, GQA); el autor menciona tambien una variante Mamba SSM |
-| Parametros totales | 2.916.096 (variante transformer reportada) |
+| Arquitectura | Cuatro variantes: Transformer decoder-only (RoPE, SwiGLU), Mamba (SSM selectivo), DeltaNet (atencion lineal de regla delta) e hibrido Mamba/DeltaNet |
+| Parametros totales | 32,2M (transformer), 34,0M (mamba), 32,3M (deltanet), 31,3M (hybrid) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (tokenizacion a nivel de caracter con alfabeto fijo de 86 tokens) |
+| Longitud de contexto | no disponible (entrada a nivel de caracter, longitud ligada al dataset de cifrado) |
+| Tipos de cuantizacion | no disponible (checkpoints PyTorch en precision de entrenamiento) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | checkpoint PyTorch (`.pt`) cargado con `torch.load`; no se distribuye en safetensors ni GGUF |
+| Formato de pesos | PyTorch (`model.pt` con claves `model`, `cfg` y `state`) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint sigue una formulacion decoder-only prefix-LM: el modelo recibe la secuencia cifrada como prefijo y genera la salida en claro caracter a caracter. Internamente emplea un transformer decoder-only con normalizacion RMSNorm, embeddings posicionales rotatorios (RoPE) y atencion con query grouping (GQA). El autor indica que el repositorio contempla ademas una implementacion basada en Mamba SSM, presumiblemente para comparar ambos enfoques en la misma tarea, aunque los resultados publicados en la model card corresponden solo a la variante transformer.
+Las cuatro variantes comparten una configuracion de anchura de 512 y un esquema de decodificacion causal caracter a caracter. El transformer es decoder-only de 10 capas con RoPE y SwiGLU. Mamba emplea 20 capas de SSM selectivo con estado de tamano 16. DeltaNet usa 10 capas con atencion lineal de regla delta y 8 cabezas. El hibrido intercala 13 bloques con patron M D M D ... M a 512 de dimension. La tarea es de alineacion uno a uno: se elimina la puntuacion insertada del criptograma y se predice el texto plano condicionado por el caracter cifrado actual y el caracter plano anterior.
 
-La tokenizacion es a nivel de caracter sobre un alfabeto fijo de 86 simbolos, lo que elimina la necesidad de un vocabulario BPE y encaja con la naturaleza del problema (mapeo determinista de simbolos cifrados a caracteres en claro). No se especifica en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado adicional. El checkpoint reportado corresponde a la epoca 3.
+El entrenamiento se realizo desde cero sobre el dataset de cifrado de la asignacion (release revisada `data_new`). La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF, DPO o ajuste fino posterior. No se documentan innovaciones adicionales como decodificacion especulativa; el interes tecnico reside en la comparacion controlada entre atencion cuadratica, SSM y atencion lineal bajo el mismo presupuesto de parametros.
 
 ## Capacidades
 
-- Descifrado caracter a caracter de texto cifrado con alfabeto cerrado de 86 simbolos.
-- Generacion autoregresiva condicionada por prefijo (formulacion prefix-LM).
-- Modelado a nivel de caracter, sin dependencia de tokenizadores subword.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingue; el alcance linguistico depende del corpus de entrenamiento, no especificado.
-- No se documenta modo thinking, vision ni audio.
+- Descifrado a nivel de caracter de criptogramas del dataset de la asignacion, con mapeo uno a uno entre cifrado y texto plano.
+- Decodificacion causal autorregresiva condicionada por el caracter cifrado y el caracter plano previo.
+- Cuatro implementaciones alternativas de la misma tarea para analisis comparativo de arquitecturas.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de capacidades multilingues documentadas.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Docencia y practicas de NLP: reproduccion del experimento de la asignacion ANLP 3, cargando el checkpoint con el snippet incluido en la model card para inspeccionar la formulacion prefix-LM.
-- Estudio comparativo transformer vs. SSM: el repositorio permite contrastar la variante transformer con la variante Mamba SSM sobre la misma tarea de descifrado y el mismo alfabeto.
-- Benchmark de referencia para tareas de sustitucion de simbolos: util como linea base minima (2,9 M de parametros) frente a modelos mayores en tareas de transformacion caracter a caracter.
-- Analisis de curvas de aprendizaje en regimen de bajo parametro: el checkpoint de la epoca 3 con val loss 1,1532 permite estudiar el comportamiento de la perdida en modelos muy pequenos.
-- Prototipado de pipelines de descifrado con alfabetos cerrados: sirve para validar infraestructura de carga, inferencia y evaluacion (F1, Levenshtein, exactitud por caracter y por palabra) antes de escalar a modelos mayores.
-- Reproducibilidad de resultados academicos: permite verificar las metricas reportadas (Char Acc 0,0690, Word Acc 0,0479, F1 0,4203, Levenshtein 780,01) sobre el conjunto de validacion del autor.
+- Estudio academico de arquitecturas eficientes: comparar Transformer, Mamba, DeltaNet e hibrido con presupuesto de parametros casi identico (31,3M-34,0M) en una tarea de secuencia determinista, aislando el efecto de la arquitectura.
+- Reproduccion de resultados de la asignacion: ejecutar `bash scripts/part1/test_assn.sh` con los checkpoints publicados para verificar las metricas del informe original.
+- Banco de pruebas de descifrado por sustitucion: usar los modelos como linea base de exactitud caracter a caracter frente a metodos clasicos de criptoanalisis estadistico.
+- Prototipado de pipelines de decodificacion condicionada: servir como ejemplo minimo de entrenamiento causal caracter a caracter en PyTorch con checkpoints autocontenidos (estado, configuracion y paso de entrenamiento en un unico fichero).
+- Docencia y formacion: material didactico para ilustrar SSM selectivos, atencion lineal de regla delta e hibridaciones en un entorno de 0,6 GB que cabe en cualquier equipo.
+- Investigacion de eficiencia en inferencia: medir latencia y memoria de Mamba y DeltaNet frente al transformer en secuencias de caracteres con hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para la variante transformer en la epoca 3:
-
-| Modelo | Epoca | Val loss | Char Acc | Word Acc | F1 | Levenshtein | Parametros |
-|---|---|---|---|---|---|---|---|
-| transformer | 3 | 1,1532 | 0,0690 | 0,0479 | 0,4203 | 780,01 | 2.916.096 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las metricas anteriores son especificas de la tarea de descifrado del autor y no son comparables con benchmarks generales.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para 2,9 M de parametros (los pesos ocupan aproximadamente 12 MB); el repositorio completo pesa 0,1 GB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe tambien en CPU sin problemas.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en entornos sin GPU.
-- Opciones de despliegue: carga directa con PyTorch mediante `torch.load` y la clase `DecoderOnlyTransformer` del repositorio; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB por variante en precision de entrenamiento (32-34M de parametros, aproximadamente 130-140 MB de pesos en fp32); el repositorio completo ocupa 0,6 GB.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria; no requiere A100 ni H100.
+- Cabe en GPU de consumo: si, en practicamente cualquier modelo (GTX 1650, RTX 3050, RTX 4090, etc.), e incluso en CPU.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load` sobre `model.pt`); no hay pesos GGUF ni integracion con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (descifrado caracter a caracter con alfabeto cerrado y ~3 M de parametros). La comparacion natural seria la variante Mamba SSM mencionada por el autor, pero no se publican sus metricas en la model card.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| anlp-a3-part1-cipher (transformer) | 32,2M | no disponible | Descifrado caracter a caracter | MIT | Hugging Face |
+| anlp-a3-part1-cipher (mamba) | 34,0M | no disponible | Descifrado caracter a caracter | MIT | Hugging Face |
+| anlp-a3-part1-cipher (deltanet) | 32,3M | no disponible | Descifrado caracter a caracter | MIT | Hugging Face |
+| anlp-a3-part1-cipher (hybrid) | 31,3M | no disponible | Descifrado caracter a caracter | MIT | Hugging Face |
+
+No se dispone de informacion sobre modelos externos comparables de descifrado a nivel de caracter con los que contrastar parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Modelo academico: disenado para una asignacion de curso, no para uso en produccion.
-- Rendimiento muy bajo en la tarea objetivo: exactitud por caracter del 6,90 % y por palabra del 4,79 % en la epoca 3, lo que indica que el entrenamiento esta lejos de la convergencia.
-- Contexto maximo no documentado; puede degradarse con secuencias largas.
-- Alfabeto fijo de 86 tokens: no generaliza a caracteres fuera de ese conjunto.
-- No se documenta el corpus de entrenamiento ni la procedencia de los datos, por lo que no es posible evaluar sesgos.
-- Riesgo de alucinacion inherente a cualquier modelo generativo, agravado por el bajo rendimiento reportado.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte.
-- El formato de pesos es un pickle de PyTorch (`.pt`); cargarlo con `torch.load` implica riesgos de seguridad si la procedencia no es confiable.
-- No se distribuyen pesos en safetensors ni GGUF, lo que limita su integracion con herramientas estandar de inferencia.
+- Modelos de proposito muy especifico: no son aptos para generacion de texto, instrucciones, codigo ni conversacion.
+- Entrenados sobre un unico dataset de cifrado (`data_new`); el rendimiento fuera de esa distribucion de cifrados no esta documentado.
+- No hay informacion sobre sesgos, tasas de alucinacion ni evaluacion de robustez.
+- No se documentan idiomas soportados ni cobertura linguistica.
+- La licencia MIT permite uso comercial, pero la utilidad practica fuera del ambito academico es marginal.
+- Los checkpoints no incluyen tokenizer de lenguaje natural ni plantillas de prompt; la integracion requiere el codigo del repositorio del autor.
+- No hay garantia de mantenimiento ni de soporte por parte del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Sami-on-hugging-face/anlp-a3-part1-cipher
+- Codigo: https://code.iiit.ac.in/advanced-nlp/m26-assignment3-mohammed.sami

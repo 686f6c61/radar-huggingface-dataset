@@ -2,54 +2,54 @@
 
 ## Resumen
 
-InternVL3-8B-STR es un modelo de visión-lenguaje (VLM) especializado en reconocimiento de texto en escena (scene text recognition, STR), publicado por el usuario tysirai en Hugging Face. Se construye sobre la arquitectura InternVL3 de 8B parámetros y se ajusta específicamente para la tarea de transcribir texto presente en imágenes, un problema clásico de visión por computador con aplicaciones directas en digitalización documental, lectura de matrículas, cartelería y accesibilidad.
+InternVL3-8B-STR es un modelo de visión-lenguaje (VLM) especializado en reconocimiento de texto en escena (scene text recognition, STR), publicado por el usuario tysirai en Hugging Face. Se construye sobre la base de InternVL3-8B, un VLM de 8 mil millones de parámetros, y se ajusta específicamente para la tarea image-to-text de transcripción de texto presente en imágenes. El modelo se distribuye como un artefacto alojado (hosted) dentro del ecosistema tysirai, con versión v2 y licencia de pesos sujeta a la licencia de Qwen.
 
-El modelo se distribuye como un artefacto "hosted" con versionado propio (v2) y una licencia mixta: el código se publica bajo Apache-2.0 mientras que los pesos heredan la licencia Qwen (etiquetada como "other-qwen-license"). Los datos de entrenamiento no se hacen públicos. La model card declara resultados en un conjunto amplio de benchmarks estándar de STR (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, SVHN, COCO-Text-V2, TextZoom y los subconjuntos de Union14M-L), lo que permite situar su rendimiento con cierta precisión.
+La relevancia de este modelo radica en su especialización: en lugar de ser un VLM generalista, está optimizado para leer texto en fotografías de escenas reales, lo que resulta útil en digitalización de documentos, lectura de matrículas, carteles, señales y texto en entornos no controlados. El autor declara resultados de precisión de palabra superiores al 90 % en varios benchmarks clásicos de STR (IIIT5K, SVT, IC03, IC13) y algo inferiores en conjuntos más difíciles como IC15, SVTP, CUTE80 o TextZoom.
 
-Es relevante ahora porque los VLM de propósito general suelen tener un rendimiento mediocre en STR fino y en texto deformado o artístico; un ajuste específico sobre una base de 8B ofrece una alternativa práctica frente a pipelines OCR tradicionales (Tesseract, PaddleOCR) o frente a modelos de reconocimiento dedicados, manteniendo la flexibilidad conversacional de un VLM.
+La información pública disponible es limitada: no se detallan la composición del dataset de entrenamiento, los idiomas soportados ni la longitud de contexto, y el repositorio tiene un tamaño declarado de 0.0 GB, lo que sugiere que los pesos podrían no estar alojados directamente o que el artefacto es una referencia a un servicio hosted. Esta ficha refleja únicamente los datos verificables en la model card y el model-index.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje basada en InternVL3 (transformer multimodal) |
-| Parametros totales | 8B (según denominación del modelo) |
+| Arquitectura | VLM basado en InternVL3-8B (transformer multimodal, detalles no disponibles) |
+| Parametros totales | 8B (según denominación del modelo base) |
 | Parametros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other-qwen-license (código Apache-2.0, pesos con licencia Qwen, datos de entrenamiento no revelados) |
-| Formato de pesos | safetensors |
+| Licencia | other-qwen-license (pesos); código Apache-2.0; datos de entrenamiento no revelados |
+| Formato de pesos | safetensors (según tags); repo de 0.0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de InternVL3, una familia de VLM que combina un codificador visual con un modelo de lenguaje de gran tamaño mediante un proyector multimodal. La variante de 8B emplea un backbone de lenguaje de aproximadamente 8.000 millones de parámetros y un encoder visual tipo ViT, siguiendo el esquema habitual de InternVL. El ajuste específico del autor (tysirai) se orienta a la tarea STR y se distribuye como versión v2 del artefacto.
+El modelo se presenta como un VLM orientado a image-to-text, construido sobre InternVL3-8B. InternVL3 es una familia de modelos multimodales de tipo transformer que combina un codificador visual con un modelo de lenguaje; en este caso el autor no detalla la configuración exacta del codificador visual ni del decoder. La model card no especifica el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset de ajuste ni si se aplicaron técnicas de RLHF o DPO. La model card declara explícitamente que los datos de entrenamiento son "undisclosed". Tampoco se documentan innovaciones técnicas específicas del ajuste (decodificación especulativa, atención lineal, etc.) más allá de las propias de la arquitectura InternVL3 subyacente.
+El ajuste declarado es específico para STR (scene text recognition), con versiones v2 del artefacto y una tarea definida como str/recognition. La model card indica que los datos de entrenamiento son "undisclosed" (no revelados), por lo que no es posible verificar qué corpus se usaron ni si hubo aumentación de datos, currículum de entrenamiento o destilación. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal; la información disponible no permite confirmarlas ni descartarlas.
 
 ## Capacidades
 
-- Reconocimiento de texto en escena (STR): transcripción de texto presente en imágenes, incluyendo texto regular, curvado, multi-orientado y artístico.
-- Procesamiento imagen-a-texto en formato conversacional, heredado de la base InternVL3.
-- Evaluación sobre benchmarks estándar de STR (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, SVHN, COCO-Text-V2, TextZoom, Union14M-L).
+- Reconocimiento de texto en escena (STR): transcripción de texto presente en imágenes, tarea principal del modelo.
+- Generación image-to-text: pipeline declarado como image-to-text, orientado a producir la cadena de texto leída en la imagen.
+- Evaluación en benchmarks clásicos de STR: el model-index reporta métricas en IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, SVHN, COCO-Text-V2, TextZoom y subconjuntos de Union14M-L.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (los benchmarks declarados son en inglés).
-- Modo thinking, visión adicional o audio: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; la model card no declara idiomas.
+- Capacidades especiales (thinking mode, visión, audio): visión sí (VLM); thinking mode y audio no disponibles.
 
 ## Casos de uso
 
-- Digitalización de documentos y cartelería: el modelo puede transcribir texto en fotografías de señalética, posters o documentos escaneados, aprovechando su ajuste específico en STR y sus resultados en IC13 (91,05% de precisión por palabra) e IC03 (90,09%).
-- Lectura de matrículas y texto en exteriores: adecuado para imágenes de vehículos y escenas callejeras, donde los benchmarks SVT (91,34%) y SVTP (84,03%) indican un rendimiento sólido en texto de escena natural.
-- Accesibilidad visual: convertir el texto de imágenes en voz o texto para personas con discapacidad visual, usando el pipeline imagen-a-texto del modelo.
-- Extracción de texto en aplicaciones móviles: integrable en apps de escaneo de recibos, tarjetas de visita o menús, con la ventaja de un modelo único que también puede mantener conversación sobre el contenido.
-- Análisis de texto artístico o estilizado: útil en moderación de contenido gráfico, análisis de memes o lectura de rótulos con tipografías no estándar, donde los benchmarks de Union14M-L artistic (69,11%) y curve (83,26%) sitúan su capacidad.
-- Procesamiento de texto en documentos históricos o degradados: el resultado en TextZoom (83,5%) sugiere utilidad en imágenes con distinta resolución y calidad.
-- Preprocesado para pipelines de RAG multimodal: el modelo puede actuar como extractor de texto de imágenes antes de indexar el contenido en un sistema de recuperación.
+- Digitalización de documentos y facturas: el modelo puede transcribir texto impreso en imágenes de documentos, adecuado por su especialización STR y su precisión superior al 90 % en benchmarks de texto regular como IIIT5K e IC13.
+- Lectura de matrículas y señalización: útil en pipelines de visión para entornos de tráfico o logística, donde se requiere extraer cadenas cortas de texto de imágenes de escena; conviene validar el rendimiento en dominios específicos, ya que IC15 (texto irregular) baja a 77,56 % de precisión de palabra.
+- Accesibilidad: conversión de texto en imágenes (carteles, etiquetas, menús) a texto plano para lectores de pantalla, aprovechando la tarea image-to-text del modelo.
+- Procesamiento de tickets y recibos: extracción de importes, fechas y líneas de producto a partir de fotografías; el modelo puede integrarse como paso OCR en un pipeline más amplio de extracción estructurada.
+- Archivado y búsqueda de imágenes: indexación de texto contenido en fotografías de archivo para permitir búsqueda por contenido; el modelo actúa como extractor de texto previo a un motor de búsqueda.
+- Control de calidad en líneas de producción: lectura de etiquetas, códigos y seriales en imágenes industriales; requiere evaluación previa en el dominio concreto, dado que el rendimiento en texto artístico (69,11 %) y multi-orientado (61,5 %) es inferior.
+- Análisis de redes sociales y contenido generado por usuarios: transcripción de texto incrustado en imágenes de publicaciones; útil para moderación o análisis de tendencias, con la cautela de que COCO-Text-V2 y SVHN muestran precisiones bajas (58,03 % y 29,92 %).
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) sobre los conjuntos de test indicados:
+Resultados declarados por el autor en el model-index (no verificados, `verified: false`), sobre splits de test/valid de los datasets indicados:
 
 | Dataset | Word accuracy (%) | 1 - NED (%) |
 |---|---|---|
@@ -67,39 +67,51 @@ Resultados declarados por el autor (no verificados) sobre los conjuntos de test 
 | Union14M-L multi-oriented | 61,50 | 77,78 |
 | Union14M-L artistic | 69,11 | no disponible en el extracto |
 
-Fuente: TysirAI STR board 2026.3, run 20c8393557e4a384 (resultados no verificados).
+No se han publicado en la información disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K) ni comparaciones con otros modelos en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; para un VLM de 8B en precisión completa se requiere habitualmente en torno a 16-20 GB, y menos con cuantización (no se documentan los formatos soportados).
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada por el autor; un modelo de 8B suele caber en GPUs de consumo de gama alta con cuantización, pero no hay datos oficiales.
-- Opciones de despliegue: la librería declarada es `tysirai` (no estándar); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; como referencia orientativa, un modelo de 8B en precisión completa requiere del orden de 16 GB solo para pesos, y en cuantización de 4 bits alrededor de 4-6 GB, pero el autor no publica cifras ni formatos de cuantización.
+- GPU recomendadas: no disponible; por el tamaño del modelo base (8B), cabría esperar ejecución en GPUs de 24 GB o superiores, pero no está confirmado por el autor.
+- ¿Cabe en GPU consumer?: no confirmado; el repositorio declara 0.0 GB, lo que sugiere que los pesos podrían servirse de forma hosted y no descargarse localmente.
+- Opciones de despliegue: no disponible; la librería declarada es `tysirai`, no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados en la información proporcionada. Como referencia cualitativa, la categoría incluye modelos VLM de 8B como InternVL3-8B base (del que deriva) y otros VLM de tamaño similar, pero no se aportan métricas comparables en la documentación disponible.
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tysirai/InternVL3-8B-STR | 8B | no disponible | STR / image-to-text | other-qwen-license | Hugging Face (hosted) |
+| InternVL3-8B (base) | 8B | no disponible | VLM generalista | según InternVL3 | Hugging Face |
+| Alternativas STR especializadas | no disponible | no disponible | STR | no disponible | no disponible |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| InternVL3-8B-STR | 8B | no disponible | other-qwen-license | Hugging Face |
-| InternVL3-8B (base) | 8B | no disponible | no disponible | Hugging Face |
-| Alternativas STR dedicadas | no disponible | no disponible | no disponible | no disponible |
+La información disponible no incluye comparaciones directas con otros modelos STR ni con el InternVL3-8B base en las mismas métricas, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al ser un ajuste sobre InternVL3, puede heredar sesgos del modelo base.
-- Riesgo de alucinación: presente como en cualquier VLM; en tareas de transcripción puede generar texto plausible que no aparece en la imagen, especialmente en escenas complejas (IC15 al 77,56% y COCO-Text-V2 al 58,03% indican margen de error significativo).
-- Limitaciones de contexto e idioma: no se documenta la ventana de contexto ni los idiomas soportados; los benchmarks son en inglés, por lo que el rendimiento en castellano u otros idiomas no está validado.
-- Rendimiento bajo en SVHN (29,92%): el modelo no está optimizado para dígitos de matrículas ni texto numérico en escenas tipo SVHN.
-- Restricciones de licencia: los pesos usan licencia Qwen ("other"), lo que puede imponer condiciones para uso comercial; conviene revisar los términos antes de desplegar en producción.
-- Datos de entrenamiento no revelados, lo que dificulta evaluar riesgos de contaminación o sesgo.
-- Resultados de benchmarks no verificados por un tercero (verified: false).
-- Librería de despliegue no estándar (`tysirai`), lo que puede complicar la integración en stacks habituales.
+- Datos de entrenamiento no revelados: la model card indica "training_data: undisclosed", lo que impide auditar sesgos, licencias de datos y cobertura lingüística.
+- Rendimiento muy bajo en SVHN (29,92 % de precisión de palabra) y moderado en COCO-Text-V2 (58,03 %), lo que sugiere dificultades con texto en escenas naturales no controladas y dígitos.
+- Caída notable en texto irregular (IC15, 77,56 %), multi-orientado (61,5 %) y artístico (69,11 %), típicos de escenas reales.
+- Riesgo de alucinación: al ser un VLM generativo, puede producir texto plausible no presente en la imagen; no se documentan mecanismos de mitigación.
+- Idiomas soportados no declarados: no es posible garantizar cobertura multilingüe ni evaluar sesgos por idioma.
+- Licencia de pesos "other-qwen-license": es necesario revisar los términos de la licencia de Qwen antes de uso comercial; el código se declara Apache-2.0, pero los pesos no.
+- Repositorio de 0.0 GB y naturaleza "hosted": no está claro que los pesos estén disponibles para descarga local, lo que afecta a la reproducibilidad y al despliegue en producción.
+- Métricas no verificadas (`verified: false`): los resultados proceden de un leaderboard propio del autor (TysirAI str board 2026.6), no de una evaluación independiente.
+- Sin información sobre contexto máximo, cuantizaciones ni latencia: difícil planificar despliegues en producción sin datos adicionales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/InternVL3-8B-STR
-- Resultados del leaderboard STR: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.3
-- Paper de referencia (arXiv:2504.10479): https://arxiv.org/abs/2504.10479
+- Resultados del leaderboard del autor: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.6
+- Paper de referencia citado en los tags (arXiv:2504.10479): https://arxiv.org/abs/2504.10479
+- Dataset IIIT5K-STR: https://huggingface.co/datasets/tysirai/IIIT5K-STR
+- Dataset SVT-STR: https://huggingface.co/datasets/tysirai/SVT-STR
+- Dataset IC03-STR: https://huggingface.co/datasets/tysirai/IC03-STR
+- Dataset IC13-STR: https://huggingface.co/datasets/tysirai/IC13-STR
+- Dataset IC15-STR: https://huggingface.co/datasets/tysirai/IC15-STR
+- Dataset SVTP-STR: https://huggingface.co/datasets/tysirai/SVTP-STR
+- Dataset CUTE80-STR: https://huggingface.co/datasets/tysirai/CUTE80-STR
+- Dataset SVHN-STR: https://huggingface.co/datasets/tysirai/SVHN-STR
+- Dataset COCO-Text-V2-STR: https://huggingface.co/datasets/tysirai/COCO-Text-V2-STR
+- Dataset TextZoom-STR: https://huggingface.co/datasets/tysirai/TextZoom-STR
+- Dataset Union14M-L-STR: https://huggingface.co/datasets/tysirai/Union14M-L-STR

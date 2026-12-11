@@ -60,6 +60,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Indonesian RAG Claim-Level Groundedness Judge & Rewriter",
+      "dataset": "NusaVerif-Bench LLM SFT Eval (300 Unseen Clusters)",
+      "metric": "Strict Taxonomy + Typed Schema Rate",
+      "value": 0.9967
+    },
+    {
+      "task": "Indonesian RAG Claim-Level Groundedness Judge & Rewriter",
+      "dataset": "NusaVerif-Bench LLM SFT Eval (300 Unseen Clusters)",
+      "metric": "Binary Verdict Macro-F1",
+      "value": 0.995
+    },
+    {
+      "task": "Indonesian RAG Claim-Level Groundedness Judge & Rewriter",
+      "dataset": "NusaVerif-Bench LLM SFT Eval (300 Unseen Clusters)",
+      "metric": "4-Class Verdict Macro-F1",
+      "value": 0.9498
+    },
+    {
+      "task": "Indonesian RAG Claim-Level Groundedness Judge & Rewriter",
+      "dataset": "NusaVerif-Bench LLM SFT Eval (300 Unseen Clusters)",
+      "metric": "Hallucination Recall",
+      "value": 1
+    },
+    {
+      "task": "Indonesian RAG Claim-Level Groundedness Judge & Rewriter",
+      "dataset": "NusaVerif-Bench LLM SFT Eval (300 Unseen Clusters)",
+      "metric": "Faithful Specificity",
+      "value": 0.9869
+    },
+    {
+      "task": "Indonesian RAG Claim-Level Groundedness Judge & Rewriter",
+      "dataset": "NusaVerif-Bench LLM SFT Eval (300 Unseen Clusters)",
+      "metric": "Hallucinated Phrase Token-F1",
+      "value": 0.9819
+    },
+    {
+      "task": "Indonesian RAG Claim-Level Groundedness Judge & Rewriter",
+      "dataset": "NusaVerif-Bench LLM SFT Eval (300 Unseen Clusters)",
+      "metric": "6-Type Error Attribution Macro-F1",
+      "value": 0.9452
+    },
+    {
+      "task": "Indonesian RAG Claim-Level Groundedness Judge & Rewriter",
+      "dataset": "NusaVerif-Bench LLM SFT Eval (300 Unseen Clusters)",
+      "metric": "Faithfulness Score MAE",
+      "value": 0.016
+    }
+  ],
   "sources": []
 }

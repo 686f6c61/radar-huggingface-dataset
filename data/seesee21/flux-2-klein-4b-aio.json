@@ -52,16 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "FLUX.2 [klein] AIO - Flux.2-4B-Distilled-AIO | Flux.2 Klein Checkpoint ...",
-      "url": "https://civitai.red/models/2327389/flux2-klein-aio",
-      "snippet": "What is FLUX.2 [klein] 4B AIO? FLUX.2 [klein] 4B AIO is an All-in-One repackage of Black Forest Labs' newest compact image generation model. This version includes VAE, Text Encoder (Qwen3) and UNet in a single file – just load and go! \"Klein\" means \"small\" in German – but this model is anything but limited. It delivers exceptional performance in Text-to-Image, Image Editing and Multi ..."
-    },
-    {
-      "title": "Flux2-Klein-AIO - 4B-Distill-FP8 | Flux.2 Klein Checkpoint | Civitai",
-      "url": "https://civitai.com/models/2457796/flux2-klein-aio",
-      "snippet": "This is the optimized All-in-One (AIO) version of Flux 2 Klein. The Diffusion model, Text Encoder, and VAE are fully integrated within a single arc..."
-    }
-  ]
+  "sources": []
 }

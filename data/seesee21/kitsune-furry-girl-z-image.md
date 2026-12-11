@@ -2,96 +2,97 @@
 
 ## Resumen
 
-Kitsune Furry Girl - Z-Image es un adaptador LoRA de tipo text-to-image desarrollado por SeeSee21 (tambien conocido como SeeSeeLP en Civitai) sobre el modelo base Tongyi-MAI/Z-Image-Turbo. Su funcion es especializar el modelo generativo en la representacion de un personaje concreto de estetica furry (una chica zorro o kitsune), permitiendo invocar dicho personaje mediante palabras de activacion en el prompt. El repositorio ocupa 0,2 GB y contiene un unico archivo de pesos en formato safetensors.
+Kitsune Furry Girl Z-Image es un adapter LoRA de tipo character para el modelo base de difusion text-to-image Tongyi-MAI/Z-Image-Turbo, desarrollado por el usuario SeeSee21. Su funcion es introducir un personaje concreto (una chica kitsune de estetica furry) en el espacio latente del modelo base, de modo que el usuario pueda generar imagenes coherentes de ese personaje mediante una palabra de activacion. No es un modelo autonomo: requiere cargar el checkpoint Z-Image-Turbo (recomendado en FP8 o BF16) y aplicar el LoRA encima con una fuerza de 0,6 a 1,0.
 
-El modelo resuelve un problema acotado pero frecuente en flujos de trabajo de generacion de imagenes: la consistencia de personaje. En lugar de describir exhaustivamente los rasgos del personaje en cada prompt, el LoRA los incorpora como sesgo aprendido, de modo que el usuario solo necesita la palabra de activacion. Esta pensado para integrarse en el ecosistema Z-Image-Turbo, un modelo de difusion optimizado para generacion rapida con pocos pasos de muestreo.
+El modelo resuelve el problema tipico de consistencia de personaje en generacion de imagenes: en lugar de describir el personaje en cada prompt, basta con incluir la frase de activacion `Kitsune Furry Girl` y un prompt en lenguaje natural de entre 20 y 300 palabras. Esta pensado para flujos de trabajo de ComfyUI y para el ecosistema Civitai, donde el autor publica la version Z-Image-Turbo-v1.
 
-La relevancia de esta ficha es practica: documenta un adaptador de nicho con licencia Apache-2.0, dependiente de un modelo base concreto (Z-Image-Turbo-AIO, en versiones FP8 de 10 GB o BF16 de 20 GB) y con unos ajustes de inferencia muy especificos (9 pasos, CFG 1.0, sampler res_multistep o euler_ancestral). No se trata de un modelo de lenguaje ni de un modelo fundacional, sino de un artefacto de personalizacion visual.
+Es relevante por su eficiencia: el LoRA ocupa unos 0,2 GB y se ha entrenado sobre Z-Image-Turbo en BF16, un modelo turbo que permite generar con solo 9 pasos y CFG 1.0, lo que reduce drasticamente el coste computacional frente a modelos de difusion tradicionales de 20 a 50 pasos. La licencia Apache-2.0 facilita su uso comercial, aunque el contenido tematico furry condiciona su aplicacion practica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion text-to-image; arquitectura del modelo base no detallada en la informacion disponible |
-| Parametros totales | no disponible (el repositorio ocupa 0,2 GB en safetensors; no se desglosa el numero de parametros del adaptador) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo text-to-image); longitud de prompt recomendada de 20 a 300 palabras |
-| Tipos de cuantizacion | el LoRA se distribuye en safetensors; el modelo base se ofrece en FP8 (10 GB) y BF16 (20 GB) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | LoRA (adapter de bajo rango) sobre un modelo de difusion text-to-image (Z-Image-Turbo) |
+| Parametros totales | no disponible (el repositorio ocupa 0,2 GB en formato safetensors) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; el prompt recomendado es de 20 a 300 palabras) |
+| Tipos de cuantizacion | El LoRA se distribuye en safetensors; el modelo base admite FP8 (unos 10 GB) y BF16 (unos 20 GB) |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (`kitsune_furry_girl.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base para modificar su comportamiento sin reentrenar todos los pesos. El modelo base declarado es Tongyi-MAI/Z-Image-Turbo, y el autor indica que el adaptador fue entrenado sobre la variante Z-Image-Turbo en BF16. No se especifica en la informacion disponible el rango del LoRA, el numero de pasos de entrenamiento, el tamano del dataset ni la composicion de las imagenes de entrenamiento.
+Se trata de un LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base Z-Image-Turbo para adaptar su comportamiento sin reentrenar los pesos completos. El autor indica que el entrenamiento se realizo sobre Z-Image-Turbo en precision BF16. No se especifican en la informacion disponible el rango del LoRA, el numero de pasos de entrenamiento, el tamano del dataset de imagenes ni la composicion del mismo.
 
-No se documenta el uso de tecnicas como RLHF, DPO o decodificacion especulativa, algo por otra parte ajeno a un adaptador de difusion. La innovacion tecnica relevante reside en el modelo base: Z-Image-Turbo esta disenado para generar con muy pocos pasos (9 en la configuracion recomendada) y CFG 1.0, lo que reduce el coste computacional por imagen. El LoRA hereda esas caracteristicas y anade la especializacion de personaje.
+El modelo base Z-Image-Turbo es un modelo de difusion text-to-image de tipo turbo, optimizado para generar en muy pocos pasos (9 pasos con CFG 1.0 segun las recomendaciones del autor). La innovacion practica del LoRA reside en su bajo coste de almacenamiento (0,2 GB) y en su compatibilidad declarada con otros LoRAs de Z-Image, lo que permite combinar estilos y personajes. No se documentan en la informacion disponible tecnicas adicionales como decodificacion especulativa o atencion lineal, propias de modelos de lenguaje y no de este tipo de adapter.
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image especializadas en un personaje furry tipo kitsune (chica zorro).
-- Activacion mediante palabras clave: "Kitsune Furry Girl" (la pagina de la version en Civitai indica "Kitsune").
-- Acepta prompts en lenguaje natural de 20 a 300 palabras, sin necesidad de formato de etiquetas.
-- Funciona sin prompts negativos segun el autor.
-- Compatible con otros LoRA de Z-Image, lo que permite combinar estilos y personajes.
-- Ajuste de intensidad del adaptador recomendado entre 0,6 y 1,0.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo puramente generativo de imagenes.
-- Capacidad multilingue limitada al ingles segun los metadatos del repositorio.
+- Generacion de imagenes text-to-image del personaje kitsune furry mediante la palabra de activacion `Kitsune Furry Girl`.
+- Control de la intensidad del personaje mediante fuerza de LoRA ajustable entre 0,6 y 1,0.
+- Aceptacion de prompts en lenguaje natural detallados (20 a 300 palabras), sin necesidad de negative prompt.
+- Generacion rapida con 9 pasos y CFG 1.0, compatible con los samplers `res_multistep` y `euler_ancestral` y los schedulers `simple` y `beta`.
+- Compatibilidad con otros LoRAs de Z-Image para combinar personaje y estilo.
+- Integracion en flujos de ComfyUI mediante el directorio `ComfyUI/models/loras/`.
+- Capacidad multilingue limitada al ingles segun la metadata del repositorio.
 
 ## Casos de uso
 
-- Ilustracion de personajes para ficcion y webcomics: el LoRA mantiene la identidad visual del personaje kitsune entre viñetas, lo que reduce el trabajo de retoque y garantiza consistencia en una serie de imagenes.
-- Creacion de avatares y retratos para comunidades furry: con la palabra de activacion y un prompt descriptivo de 20 a 300 palabras se obtienen retratos coherentes sin necesidad de describir cada rasgo morfologico.
-- Prototipado rapido de concept art: los 9 pasos de muestreo y CFG 1.0 permiten iterar decenas de variantes en poco tiempo antes de fijar un diseño definitivo.
-- Generacion de material promocional para proyectos de arte digital: banners, portadas y thumbnails con el personaje, combinando el LoRA con otros adaptadores de estilo del ecosistema Z-Image.
-- Integracion en pipelines de generacion por lotes: al ser un safetensors ligero (0,2 GB) se puede cargar y descargar rapidamente en entornos con GPUs modestas junto al modelo base en FP8.
-- Experimentacion artistica y estudios de estilo: permite analizar como un mismo prompt base se transforma al aplicar el adaptador con distintas intensidades (0,6 a 1,0), util para investigacion sobre control de identidad en difusion.
-- Base para entrenamiento de variantes: al estar bajo Apache-2.0 y ser un LoRA pequeno, sirve como punto de partida para fine-tuning adicional de otros personajes o poses.
+- Ilustracion de personajes para ficcion y webcomics: el LoRA permite mantener la coherencia visual de un personaje kitsune a lo largo de multiples escenas, cargandolo sobre Z-Image-Turbo y variando solo el prompt de entorno y pose.
+- Creacion de avatares y arte de perfil: con 9 pasos y CFG 1.0 se pueden generar variantes rapidas del personaje para su uso en foros, redes o comunidades furry.
+- Prototipado de arte conceptual: studios pequenos pueden explorar disenos de personaje con un coste de inferencia bajo gracias al modo turbo del modelo base.
+- Generacion de material para juegos indie o visual novels: el LoRA facilita producir retratos y expresiones consistentes del personaje para menus, dialogos o fichas de personaje.
+- Combinacion con LoRAs de estilo: al ser compatible con otros adapters de Z-Image, permite aplicar estilos artisticos (acuarela, cel shading, etc.) sobre el personaje sin perder su identidad.
+- Flujos automatizados en ComfyUI: al ser un safetensors ligero de 0,2 GB, se puede integrar en pipelines por lotes para generar catalogos de imagenes del personaje con distintas poses y fondos.
+- Experimentacion e investigacion en personalizacion de modelos de difusion: sirve como ejemplo de character LoRA de bajo rango entrenado sobre un modelo turbo, util para estudiar el equilibrio entre fuerza de LoRA y fidelidad al personaje.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FID, CLIP score, similitud de personaje) ni comparaciones numericas con otros LoRA. Los unicos parametros de rendimiento documentados son los de inferencia: 9 pasos, CFG 1.0, samplers res_multistep o euler_ancestral, schedulers simple o beta, e intensidad de LoRA de 0,6 a 1,0.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende del modelo base. La version FP8 de Z-Image-Turbo-AIO ocupa 10 GB y la BF16 ocupa 20 GB, por lo que se necesita al menos esa cantidad de VRAM para cargar los pesos, mas el margen para activaciones y el propio LoRA (0,2 GB).
-- GPU recomendadas: para la variante BF16, GPUs con 24 GB o mas (RTX 4090, A100 40 GB, H100). Para la variante FP8, GPUs de 12 a 16 GB pueden ser suficientes en funcion del backend y la resolucion.
-- Cabe en GPU de consumo: si, en el caso de la variante FP8 en tarjetas de 12-16 GB; la BF16 requiere modelos de gama alta con 24 GB.
-- Opciones de despliegue: el autor distribuye workflows oficiales a traves de Civitai y ofrece prueba online en TensorArt y SeaArt; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
-- Latencia y throughput: no disponibles. La configuracion de 9 pasos sugiere una generacion rapida, pero no se aportan tiempos medidos.
+- VRAM estimada: depende del checkpoint base. Con Z-Image-Turbo en FP8 (unos 10 GB) se requiere aproximadamente 10 a 12 GB de VRAM para inferencia; con BF16 (unos 20 GB) se necesitan aproximadamente 20 a 24 GB.
+- El LoRA en si anade un coste minimo de memoria (0,2 GB en disco) y no altera sustancialmente los requisitos del modelo base.
+- GPU recomendadas: NVIDIA RTX 4090 (24 GB) para BF16; RTX 4080, 4070 Ti Super o GPUs de 12 a 16 GB para FP8; A100 o H100 para despliegues de mayor throughput.
+- Cabe en GPU de consumo: si, en GPUs de 12 GB o mas usando el checkpoint FP8; en GPUs de 8 GB puede requerir cuantizaciones adicionales no documentadas en la informacion disponible.
+- Opciones de despliegue: ComfyUI (flujo recomendado por el autor), con soporte de los samplers `res_multistep` y `euler_ancestral`. No se documentan en la informacion disponible integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a modelos de difusion de imagen.
+- Latencia y throughput: no disponibles de forma explicita; el autor recomienda 9 pasos, lo que situa la generacion en el regimen de pocos segundos por imagen en GPUs de consumo modernas, aunque no se aportan cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Modelo base | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Kitsune Furry Girl - Z-Image | LoRA de personaje | Tongyi-MAI/Z-Image-Turbo | no disponible (0,2 GB) | no aplica | Apache-2.0 | Hugging Face, Civitai, SeaArt, TensorArt |
-| Z-Image-Turbo-AIO (FP8/BF16) | Modelo base text-to-image | no aplica | no disponible (10 GB FP8 / 20 GB BF16) | no aplica | Apache-2.0 (segun model card del LoRA) | Civitai, TensorArt |
-| Otros LoRA de personaje para Z-Image | LoRA de personaje | Tongyi-MAI/Z-Image-Turbo | no disponible | no aplica | variable | Civitai, Hugging Face |
+| Modelo | Tipo | Modelo base | Tamano | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kitsune Furry Girl Z-Image (SeeSee21) | Character LoRA | Z-Image-Turbo | 0,2 GB | Apache-2.0 | Hugging Face y Civitai |
+| Z-Image-Turbo-AIO (SeeSee21) | Checkpoint base empaquetado | Z-Image-Turbo | 10 GB (FP8) / 20 GB (BF16) | no disponible en la informacion | Hugging Face, Civitai y TensorArt |
+| Tongyi-MAI/Z-Image-Turbo | Modelo base text-to-image | no aplica | no disponible | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. La comparativa se limita a aspectos de formato, licencia y disponibilidad.
+No se dispone en la informacion proporcionada de otros character LoRAs comparables de Z-Image con los que establecer una comparacion cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador de nicho: su utilidad se restringe a la generacion del personaje kitsune; no aporta capacidades generales de razonamiento ni de lenguaje.
-- Dependencia estricta del modelo base: solo funciona con Z-Image-Turbo (y presumiblemente con sus variantes AIO FP8/BF16); no es portable a otras arquitecturas de difusion.
-- Idioma: los metadatos declaran solo ingles, por lo que los prompts en castellano pueden degradar la calidad o requerir traduccion previa.
-- Riesgo de sobreajuste al personaje: intensidades superiores a 1,0 pueden producir artefactos o rigidez en las poses; el autor recomienda mantenerse entre 0,6 y 1,0.
-- Sin datos de sesgo: no se documenta la composicion del dataset de entrenamiento, por lo que no es posible evaluar sesgos de representacion.
-- Riesgo de alucinacion visual: como todo modelo generativo, puede producir anatomia inconsistente (manos, colas, orejas) especialmente en resoluciones altas o prompts ambiguos.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre derechos de imagen del personaje ni sobre el contenido generado; conviene revisar la licencia del modelo base por separado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad ni de soporte a largo plazo.
-- No se documentan requisitos minimos de version del software de inferencia (ComfyUI, A1111 u otros), lo que puede generar incompatibilidades.
+- El LoRA no funciona de forma autonoma: requiere el checkpoint Z-Image-Turbo y no puede usarse sin el modelo base.
+- El idioma soportado es unicamente el ingles; los prompts en otros idiomas pueden degradar la fidelidad al personaje.
+- La palabra de activacion es obligatoria; sin `Kitsune Furry Girl` el LoRA puede no activarse o hacerlo de forma parcial.
+- El contenido tematico furry y de personaje antropomorfo puede no ser adecuado para todos los contextos comerciales o de marca; conviene revisar las politicas de la plataforma de destino.
+- Riesgo de sobreajuste al personaje con fuerzas de LoRA cercanas a 1,0, lo que puede reducir la diversidad de poses y expresiones.
+- No se documentan sesgos especificos ni tasas de alucinacion visual; como todo modelo de difusion, puede generar anatomia incorrecta o artefactos en manos y detalles finos.
+- Aunque la licencia del LoRA es Apache-2.0, el uso comercial del modelo base Z-Image-Turbo debe verificarse por separado, ya que su licencia no se detalla en la informacion disponible.
+- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, por lo que no hay evidencia de validacion por parte de la comunidad.
+- No se especifican limitaciones de resolucion de imagen ni de relacion de aspecto en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SeeSee21/Kitsune-Furry-Girl-Z-Image
+- Hugging Face del LoRA: https://huggingface.co/SeeSee21/Kitsune-Furry-Girl-Z-Image
+- Archivo de pesos: https://huggingface.co/SeeSee21/Kitsune-Furry-Girl-Z-Image/resolve/main/kitsune_furry_girl.safetensors
 - Modelo base en Hugging Face: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
-- Repositorio Z-Image-Turbo-AIO del autor: https://huggingface.co/SeeSee21/Z-Image-Turbo-AIO
-- Civitai (version Z-Image-Turbo-v1): https://civitai.red/models/2218232/kitsune-furry-girl-z-image-turbo
-- Civitai del autor: https://civitai.red/user/SeeSeeLP
 - Perfil del autor en Hugging Face: https://huggingface.co/SeeSee21
-- Descarga Z-Image-Turbo-AIO FP8 (10 GB): https://civitai.com/models/2173571?modelVersionId=2448013
-- Descarga Z-Image-Turbo-AIO BF16 (20 GB): https://civitai.com/models/2173571?modelVersionId=2447693
-- Workflows oficiales: https://civitai.com/models/2174008?modelVersionId=2480804
-- Prueba online en TensorArt: https://tensorart.me/de-DE/models/939302608026244936/Z-Image-Turbo-AIO-FP8-FP8
-- Prueba online en SeaArt: https://www.seaart.ai/models/detail/f6126554b57e05bb3012da66aebc9a1f
+- Checkpoint Z-Image-Turbo-AIO en Hugging Face: https://huggingface.co/SeeSee21/Z-Image-Turbo-AIO
+- Pagina del LoRA en Civitai: https://civitai.red/models/2218232
+- Descarga FP8 de Z-Image-Turbo-AIO en Civitai: https://civitai.red/models/2173571?modelVersionId=2448013
+- Descarga BF16 de Z-Image-Turbo-AIO en Civitai: https://civitai.red/models/2173571?modelVersionId=2447693
+- Demo en TensorArt: https://tensorart.me/de-DE/models/939302608026244936/Z-Image-Turbo-AIO-FP8-FP8
+- Canal de YouTube del autor: https://www.youtube.com/@SeeSee-AI
+- GitHub del autor: https://github.com/seesee75-commits
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

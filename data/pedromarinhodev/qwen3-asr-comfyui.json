@@ -41,16 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "精选ComfyUI 插件与自定义节点下载| WanAIGC",
-      "url": "https://wanaigc.com/nodes",
-      "snippet": "Qwen3-TTS 语音克隆和多角色配音。其特点包括脚本驱动的无限多角色配音、情感感知语音识别(ASR) 技术以及高效的语音资产管理功能。 语音生成 ..."
-    },
-    {
-      "title": "ComfyUI の記事と日報項目 - VFX DESK",
-      "url": "https://vfx-desk.com/tags/ComfyUI",
-      "snippet": "題名の副題は「Clean 'White Models' & Normal Guidance for MiniMax H3, Wan 2.1 & Video Diffusion」で、白モデル（形状だけを見せた素地の映像）と法線を使った ..."
-    }
-  ]
+  "sources": []
 }

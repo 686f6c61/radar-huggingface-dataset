@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "thecsguy/makase-v2-GGUF",
+  "slug": "thecsguy-makase-v2-gguf",
+  "author": "thecsguy",
+  "url": "https://huggingface.co/thecsguy/makase-v2-GGUF",
+  "created_at": "2026-12-11T18:50:25.000Z",
+  "updated_at": "2026-12-11T18:51:17.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "omarchy",
+    "hyprland",
+    "linux-desktop",
+    "text-generation",
+    "en",
+    "base_model:HuggingFaceTB/SmolLM2-135M",
+    "base_model:quantized:HuggingFaceTB/SmolLM2-135M",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 109742400,
+  "parameters_human": "109.7M",
+  "storage_bytes": 63827648,
+  "storage_human": "64 MB",
+  "context_length": 8192,
+  "base_model": "HuggingFaceTB/SmolLM2-135M",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

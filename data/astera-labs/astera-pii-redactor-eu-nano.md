@@ -2,117 +2,107 @@
 
 ## Resumen
 
-astera-pii-redactor-eu-nano es un modelo de clasificación de tokens (token-classification) especializado en la detección y redacción de información personal identificable (PII) y secretos, desarrollado por Astera-Labs. Resuelve un problema concreto de cumplimiento normativo: enmascarar datos sensibles en textos multilingües conforme a GDPR, HIPAA y PCI-DSS sin depender de PyTorch ni de GPU, ejecutándose en CPU estándar mediante ONNX Runtime.
+Astera-pii-redactor-eu-nano es un modelo de clasificación de tokens (token-classification) especializado en la detección y redacción de información personal identificable (PII) y secretos en textos multilingües. Lo desarrolla Astera-Labs y está diseñado para integrarse en pipelines empresariales de cumplimiento normativo (RGPD, HIPAA, PCI-DSS) con requisitos estrictos de latencia y despliegue en CPU.
 
-El modelo es la variante más pequeña de una familia de tres (nano, small y pro) y está construido sobre una arquitectura ModernBERT con 10,8 millones de parámetros y un vocabulario byte-fallback de 8.192 tokens, lo que evita el colapso a `<unk>` de nombres propios europeos, diéresis, IBANs o claves de API. Su peso en disco es de 10,5 MB en formato QUInt8 ONNX, con una latencia declarada de 3,53 ms para secuencias de 64 tokens.
+El modelo se basa en una arquitectura ModernBERT reducida de 4 capas (mmBERT-small) con 10.843.099 parámetros totales, un vocabulario de 8.192 tokens con fallback de bytes UTF-8 y una "red de seguridad" de checksums híbrida. Se distribuye principalmente como un único archivo ONNX cuantizado a QUInt8 de 10,52 MB, lo que permite inferencia sin PyTorch y con una latencia de 3,53 ms por petición en CPU x86 estándar.
 
-Su relevancia actual radica en el despliegue en entornos de borde, navegador y pipelines de logs de alto volumen, donde el coste por inferencia y la ausencia de GPU son restricciones críticas. Combina detección neuronal con validadores deterministas (Luhn, SEPA IBAN mod-97, EU VAT) y ofrece pseudonimización reversible mediante tokens como `<PERSON_1>` o `<BANK_ACCOUNT_1>`, además de permitir ajuste fino en menos de cinco minutos sobre esquemas propios de país o empresa.
+Su relevancia radica en la combinación de un tamaño extremadamente reducido (106 veces menor que alternativas como piiranha-v1), licencia Apache-2.0 totalmente permisiva para uso comercial y un conjunto de artefactos de cumplimiento empresarial (AI_BOM, informes de evaluación, auditoría de seguridad y mapeo regulatorio). Está pensado para despliegues en el borde (edge), logs y aplicaciones donde no es viable ejecutar modelos de cientos de megabytes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), exportado a ONNX |
-| Parametros totales | 10,8 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (se reportan latencias con L64) |
-| Tipos de cuantizacion | QUInt8 (ONNX), INT8 |
-| Idiomas soportados | en, de, fr, es, it, nl, multilingual |
+| Arquitectura | ModernBERT reducido (mmBERT-small), 4 capas, encoder tipo transformer |
+| Parametros totales | 10.843.099 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (la model card menciona latencia a L=64, pero no se declara la ventana máxima) |
+| Tipos de cuantizacion | QUInt8 (ONNX), 8-bit; pesos safetensors en precisión original |
+| Idiomas soportados | en, de, fr, es, it, nl y multilingüe |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX, safetensors |
-| Tamano en disco | 10,5 MB (QUInt8 ONNX) |
-| Tarea | token-classification (NER) |
-| Entidades soportadas | 29 tipos de PII y secretos |
-| Libreria | onnxruntime (sin PyTorch) |
+| Formato de pesos | ONNX (QUInt8, 10,52 MB) y safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura ModernBERT, un encoder transformer optimizado para eficiencia en CPU, con 10,8 millones de parámetros y un vocabulario byte-fallback de 8.192 tokens. Este vocabulario está diseñado para no colapsar a `<unk>` términos europeos como diéresis, nombres propios, IBANs o claves de API, lo que es crítico en tareas de redacción multilingüe.
+El modelo emplea una arquitectura ModernBERT de 4 capas (denominada mmBERT-small en la model card), con 10,8 millones de parámetros y un vocabulario de 8.192 tokens que incorpora fallback de bytes UTF-8 para evitar tokens desconocidos (`<unk>`) en textos con caracteres no latinos o símbolos. Incluye además una "red de seguridad" de checksums híbrida orientada a la detección de identificadores estructurados (IBAN, tarjetas, etc.).
 
-El entrenamiento se realizó exclusivamente sobre corpus comercialmente permisivos (CC-BY-4.0, Apache-2.0, CC0-1.0, MIT), sin contaminación de licencias CC-BY-NC, según declara el autor. El modelo combina detección neuronal con una capa de validadores deterministas (checksum Luhn para tarjetas, SEPA IBAN mod-97, EU VAT y validadores de secretos), lo que constituye una red de seguridad híbrida. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO.
+Los datos de entrenamiento declarados incluyen el dataset ai4privacy/pii-masking-300k y google-research-datasets/mbpp (este último empleado para medir la tasa de falsos positivos en código Python). La model card no detalla el número exacto de tokens de entrenamiento, la composición completa del dataset ni si se aplicaron técnicas de RLHF o DPO; al tratarse de un modelo de clasificación de tokens, el ajuste se realiza mediante supervisión sobre etiquetas de entidades. La innovación destacable es la exportación directa a QUInt8 ONNX y la inclusión de scripts de fine-tuning para personalizar entidades por país o empresa en menos de cinco minutos.
 
 ## Capacidades
 
-- Detección y redacción de 29 entidades PII y secretos: `ACCOUNT_ID`, `AGE`, `BANK_ACCOUNT`, `COORDINATE`, `CREDIT_CARD`, `CREDIT_CARD_CVV`, `DATE`, `DATE_OF_BIRTH`, `DEVICE_ID`, `DRIVER_LICENSE`, `EMAIL`, `IP_ADDRESS`, `LICENSE_NUMBER`, `LOCATION`, `MAC_ADDRESS`, `MEDICAL_ID`, `NATIONAL_ID`, `ORGANIZATION`, `PASSPORT`, `PASSWORD`, `PERSON`, `PHONE`, `POSTCODE`, `SECRET`, `STREET_ADDRESS`, `TAX_ID`, `URL`, `USERNAME`, `VEHICLE_ID`.
-- Pseudonimización reversible mediante tokens numerados (`<PERSON_1>`, `<BANK_ACCOUNT_1>`) con mapa de restauración.
-- Validación determinista de checksums: Luhn para tarjetas, SEPA IBAN mod-97, EU VAT y validadores de secretos.
-- Políticas de redacción en tiempo de ejecución: exclusión de entidades (`exclude_entities`) y patrones personalizados (`custom_patterns`).
-- Capacidades multilingües en inglés, alemán, francés, español, italiano y neerlandés.
-- Ajuste fino personalizado sobre esquemas propios de país o empresa en menos de cinco minutos, con re-exportación a QUInt8 ONNX.
-- Ejecución sin PyTorch, únicamente con onnxruntime en CPU.
-- No se declaran capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes; es un modelo exclusivamente de etiquetado de tokens.
+- Detección y clasificación de entidades PII en 29 categorías canónicas (nombres, direcciones, correos, teléfonos, IBAN, tarjetas, identificadores fiscales, etc.).
+- Redacción y pseudonimización de texto: sustitución de entidades por marcadores tipo `<PERSON_1>`, `<EMAIL_1>`, con mapa de restauración.
+- Detección de secretos y credenciales en textos y logs (etiquetas de compliance: GDPR, HIPAA, PCI-DSS).
+- Soporte multilingüe en seis idiomas europeos (inglés, alemán, francés, español, italiano y neerlandés).
+- Políticas de redacción configurables: exclusión de entidades, modo regulatorio y patrones personalizados (por ejemplo, identificadores internos mediante regex).
+- Inferencia en CPU sin dependencia de PyTorch (solo ONNX Runtime), apta para entornos edge.
+- Capacidad de fine-tuning y reexportación a QUInt8 ONNX para entidades personalizadas.
+- No es un modelo generativo: no produce texto libre, razonamiento ni código; su tarea es exclusivamente de etiquetado de tokens.
 
 ## Casos de uso
 
-- Redacción de PII en pipelines de logs de alto volumen: el modelo procesa secuencias de 64 tokens en 3,53 ms en CPU, lo que permite enmascarar datos sensibles en tiempo real antes de que los logs se almacenen o se envíen a sistemas externos.
-- Cumplimiento GDPR en atención al cliente: se integra en el preprocesamiento de conversaciones multi-turno para anonimizar nombres, correos, teléfonos e IBANs antes de que el texto llegue a un LLM o a un sistema de ticketing.
-- Cumplimiento HIPAA en el sector sanitario: detecta `MEDICAL_ID`, `DATE_OF_BIRTH`, `PERSON` y `STREET_ADDRESS` en historiales clínicos, permitiendo pseudonimizar registros antes de compartirlos con proveedores externos.
-- Cumplimiento PCI-DSS en pasarelas de pago: identifica `CREDIT_CARD`, `CREDIT_CARD_CVV` y `BANK_ACCOUNT` con validación Luhn e IBAN mod-97, reduciendo falsos positivos en datos financieros.
-- Despliegue en navegador y entornos de borde: al ser un modelo ONNX de 10,5 MB sin PyTorch, puede ejecutarse en el cliente para redactar formularios o textos antes de enviarlos al servidor, sin coste de GPU.
-- Protección de secretos en repositorios de código: con una tasa de falsos positivos declarada del 0% en 250 funciones Python reales (MBPP), es adecuado para escanear código en busca de `PASSWORD`, `SECRET`, `API keys` y `URLs` sin bloquear falsamente código legítimo.
-- Cumplimiento para agentes de IA y MCP: redacta PII en las entradas y salidas de herramientas de agentes antes de que se registren o se transmitan a terceros, alineándose con los requisitos de compliance de despliegues empresariales.
-- Localización por país o empresa: mediante ajuste fino en menos de cinco minutos o políticas en tiempo de ejecución, se adapta a identificadores nacionales como el NIR francés, la Steuer-ID alemana o identificadores internos de casos.
+- Redacción de logs de aplicación en producción: el modelo procesa cada línea o bloque de log en 3,53 ms en CPU, lo que permite insertarlo en el pipeline de logging para enmascarar correos, IBAN o identificadores antes de que se almacenen en sistemas de observabilidad.
+- Cumplimiento del RGPD en atención al cliente: se puede aplicar a transcripciones de conversaciones multi-turno para pseudonimizar nombres, direcciones y teléfonos antes de enviarlas a sistemas de analítica o a modelos generativos de terceros.
+- Saneamiento previo de prompts hacia LLM: actúa como filtro de entrada que elimina PII y secretos del texto del usuario antes de reenviarlo a una API externa, reduciendo el riesgo de fuga de datos.
+- Procesamiento de documentos financieros: detección de IBAN, números de tarjeta y códigos de identificación fiscal en extractos o facturas, con la red de checksums híbrida como refuerzo para identificadores estructurados.
+- Despliegue en el borde (edge) y dispositivos con recursos limitados: al ocupar 10,52 MB en ONNX QUInt8 y no requerir GPU, cabe en contenedores ligeros, funciones serverless o incluso entornos embebidos.
+- Anonimización de datasets para investigación: permite limpiar corpus multilingües antes de compartirlos o publicarlos, manteniendo la trazabilidad mediante el mapa de restauración de la pseudonimización.
+- Integración en pipelines de CI/CD para escaneo de secretos: la tasa de falsos positivos del 0,00 % en código Python (MBPP, 250 funciones) lo hace adecuado para revisar repositorios sin generar ruido excesivo.
 
 ## Benchmarks y rendimiento
 
-Los resultados declarados por el autor (no verificados de forma independiente) son los siguientes:
+Resultados declarados por el autor del modelo (no verificados de forma independiente):
 
-| Benchmark | Metrica | Valor |
+| Benchmark | astera-pii-redactor-eu-nano (10,5 MB) | iiiorg/piiranha-v1 (1.120 MB, NC-ND) |
 |---|---|---|
-| Zero-Shot ai4privacy-300k (29 entidades mapeadas) | Recall de PII | 63,42 |
-| Zero-Shot ai4privacy-300k (29 entidades mapeadas) | F2 de PII | 65,8 |
-| Zero-Shot ai4privacy-300k (29 entidades mapeadas) | F1 de span tipado | 61,36 |
-| MBPP Test (250 funciones Python reales) | Tasa de falsos positivos en codigo | 0,00 % |
+| Zero-shot ai4privacy-300k PII F2 | 65,8 % | 64,7 % |
+| Zero-shot ai4privacy-300k PII Recall | 63,4 % | No disponible |
+| Zero-shot ai4privacy-300k Typed Span F1 | 61,4 % | No disponible |
+| FPR en código Python real (MBPP, 250 funciones) | 0,00 % (0/250) | 3,20 % (8/250) |
+| Sondas empresariales multilingües y de secretos | 35/37 (0 FP en decoys) | 25/37 (1 FP en decoys) |
+| Recall PII multilingüe held-out (6 idiomas) | 95,7 % (94,0 % crítico) | No disponible |
+| Recall ciego en nivel crítico UE (6 idiomas) | 95,6 % | No disponible |
+| FPR en documentos empresariales con negativos difíciles | 0,17 % | No disponible |
 
-Comparativa declarada por el autor dentro de la familia:
-
-| Modelo | Tamano en disco (QUInt8 ONNX) | Parametros | Latencia CPU (L64) | Recall PII multilingue | F2 / F1 tipado zero-shot | FPR en codigo Python |
-|---|---|---|---|---|---|---|
-| astera-pii-redactor-eu-pro | 82,0 MB | 85,4 M | ~19 ms | 97,3 % (95,2 % critico) | 77,7 % / 65,0 % | 0,00 % (0/250) |
-| astera-pii-redactor-eu-small | 34,4 MB | 35,6 M | 10,4 ms | 96,9 % (94,9 % critico) | 76,8 % / 68,6 % | 0,00 % (0/250) |
-| astera-pii-redactor-eu-nano | 10,5 MB | 10,8 M | 3,53 ms | 95,7 % (94,0 % critico) | 65,8 % / 61,4 % | 0,00 % (0/250) |
-| iiiorg/piiranha-v1 (baseline, NC-ND) | 1.120 MB | 280 M | ~180 ms | no disponible | 64,7 % / no disponible | 3,20 % (8/250) |
+Además, la model card declara una latencia de 3,53 ms en CPU x86 estándar (batch size 1, longitud 64) y una reducción de tamaño de 106 veces frente a piiranha-v1.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0 GB; el modelo está diseñado para ejecutarse en CPU mediante onnxruntime, sin necesidad de GPU.
-- GPU recomendadas: no aplica; el modelo no requiere GPU. En caso de usarse, cualquier GPU con soporte ONNX Runtime serviría, pero no es el escenario previsto.
-- Cabe en cualquier CPU consumer moderna; el peso es de 10,5 MB en QUInt8 ONNX.
-- Opciones de despliegue: onnxruntime (principal), integración mediante el paquete `astera_pii` (`pip install git+https://github.com/Astera-Labs/astera-pii-redactor-eu.git`), exportación a otros runtimes ONNX.
-- Latencia declarada: 3,53 ms para secuencias de 64 tokens en CPU.
-- Throughput: no disponible de forma explícita, pero la latencia por secuencia de 64 tokens permite estimar un procesamiento de alto volumen en pipelines de logs.
+- VRAM estimada: no requiere GPU; el archivo ONNX QUInt8 de 10,52 MB puede ejecutarse íntegramente en CPU con un consumo de memoria del orden de decenas de MB.
+- GPU recomendadas: no necesarias. En caso de usarse, cualquier GPU moderna (RTX 4090, A100, H100) puede acelerar la inferencia mediante ONNX Runtime con proveedores CUDA, aunque el beneficio frente a CPU es marginal para este tamaño.
+- Cabe en cualquier GPU de consumo e incluso en CPU de un solo núcleo; también es apto para dispositivos edge.
+- Opciones de despliegue: ONNX Runtime (principal), SDK propio `astera_pii` instalable desde GitHub, y exportación a otros runtimes compatibles con ONNX. La model card no menciona soporte oficial para vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de clasificación de tokens de este tamaño).
+- Latencia y throughput: 3,53 ms por petición (BS=1, L=64) en CPU x86 estándar según el autor; aproximadamente 50 veces más rápido que piiranha-v1 (~180 ms).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Recall PII | F2 zero-shot | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| astera-pii-redactor-eu-nano | 10,8 M | no disponible | 95,7 % (declarado) | 65,8 % | Apache-2.0 | Hugging Face |
-| astera-pii-redactor-eu-small | 35,6 M | no disponible | 96,9 % (declarado) | 76,8 % | Apache-2.0 | Hugging Face |
-| astera-pii-redactor-eu-pro | 85,4 M | no disponible | 97,3 % (declarado) | 77,7 % | Apache-2.0 | Hugging Face |
-| iiiorg/piiranha-v1 | 280 M | no disponible | no disponible | 64,7 % | NC-ND | Hugging Face |
+| Modelo | Parámetros | Tamaño | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| astera-pii-redactor-eu-nano | 10,8 M | 10,5 MB (ONNX QUInt8) | No disponible | Apache-2.0 | PII y secretos, 29 entidades, 6 idiomas |
+| iiiorg/piiranha-v1 | No disponible | 1.120 MB | No disponible | NC-ND (no comercial) | PII multilingüe |
+| Modelos NER genéricos tipo spaCy o XLM-R fine-tuned | Variable (desde decenas de M hasta cientos de M) | Variable | Variable | Variable (MIT, Apache-2.0 o propietaria) | NER general, no específico de PII/secretos |
 
-La comparativa se limita a los datos declarados por el autor. El modelo nano sacrifica recall y F2 frente a sus hermanos small y pro a cambio de un tamano 3-8 veces menor y una latencia 3-5 veces inferior. Frente al baseline piiranha-v1, ofrece un tamano 100 veces menor, licencia Apache-2.0 comercialmente permisiva y una tasa de falsos positivos en código del 0% frente al 3,20% del baseline.
+La comparativa directa con piiranha-v1 es la única que aporta el autor: el modelo nano es 106 veces más pequeño, unas 50 veces más rápido en CPU, obtiene un F2 ligeramente superior en zero-shot (65,8 % frente a 64,7 %) y reduce los falsos positivos en código Python a cero. Para alternativas NER genéricas no se dispone de datos comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false` en el model-index).
-- El recall zero-shot en ai4privacy-300k es del 63,42 %, lo que implica que aproximadamente un tercio de las entidades PII no se detectan en ese conjunto; para producción con requisitos estrictos de compliance conviene evaluar con datos propios o considerar las variantes small o pro.
-- El F1 de span tipado zero-shot es del 61,36 %, inferior al de las variantes mayores de la familia.
-- No se especifican la longitud de contexto ni el número de tokens de entrenamiento, lo que limita la evaluación de su comportamiento en documentos largos.
-- Aunque soporta seis idiomas europeos, no se declaran métricas por idioma, por lo que el rendimiento puede variar entre ellos.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de falsos negativos (PII no detectada) y de falsos positivos en dominios no representados en el entrenamiento.
-- La licencia Apache-2.0 permite uso comercial, pero el autor declara que los pesos se entrenaron solo con corpus permisivos; no se aporta auditoría independiente de dicha procedencia más allá del `AI_BOM.json` incluido.
-- El modelo está pensado para redacción de PII, no para generación; no debe usarse como sustituto de un LLM en tareas de razonamiento o conversación.
-- La fecha de creación del repositorio (2026-12-08) y el número de descargas (0) indican que el modelo es muy reciente y carece de validación comunitaria.
+- Los resultados de benchmarks están declarados por el autor y no han sido verificados de forma independiente (`verified: false` en el model-index).
+- El recall zero-shot en ai4privacy-300k es del 63,4 %, lo que implica que aproximadamente un tercio de las entidades PII no se detectan en ese escenario; para producción con requisitos estrictos de cumplimiento conviene validar con datos propios y considerar fine-tuning.
+- No es un modelo generativo: no puede resumir, razonar ni generar texto; su uso está limitado al etiquetado de tokens.
+- La longitud máxima de contexto no está declarada en la información disponible; la latencia publicada corresponde a secuencias de 64 tokens, por lo que el rendimiento en documentos largos no está documentado.
+- Cobertura lingüística limitada a seis idiomas europeos; no se declara soporte para otras lenguas.
+- Riesgo de alucinación no aplicable en el sentido generativo, pero sí existe riesgo de falsos negativos y falsos positivos en la detección de entidades, especialmente en dominios no representados en el entrenamiento.
+- Aunque la licencia es Apache-2.0 y permisiva para uso comercial, el autor no detalla la procedencia completa de los datos de entrenamiento ni posibles sesgos en los datasets utilizados (ai4privacy-300k, MBPP).
+- El despliegue recomendado depende de ONNX Runtime y del SDK propio del autor; la integración con otros ecosistemas (vLLM, TGI) no está soportada de forma nativa.
+- La fecha de creación del repositorio (2026-12-08) y el bajo número de descargas (61) y likes (0) sugieren un modelo muy reciente y con poca validación por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Astera-Labs/astera-pii-redactor-eu-nano
+- Hugging Face: https://huggingface.co/Astera-Labs/astera-pii-redactor-eu-nano
 - Repositorio GitHub: https://github.com/Astera-Labs/astera-pii-redactor-eu
-- Notebook de localización y ajuste fino: https://github.com/Astera-Labs/astera-pii-redactor-eu/blob/main/notebooks/localize_and_finetune.ipynb
-- Script de ajuste fino personalizado: https://github.com/Astera-Labs/astera-pii-redactor-eu/blob/main/scripts/finetune_custom_pii.py
-- Variante small: https://huggingface.co/Astera-Labs/astera-pii-redactor-eu-small
-- Variante pro: https://huggingface.co/Astera-Labs/astera-pii-redactor-eu-pro
-- Baseline piiranha-v1: https://huggingface.co/iiiorg/piiranha-v1
-- Dataset ai4privacy/pii-masking-300k: https://huggingface.co/datasets/ai4privacy/pii-masking-300k
-- Dataset MBPP: https://huggingface.co/datasets/google-research-datasets/mbpp
+- Release v1.0.0: https://github.com/Astera-Labs/astera-pii-redactor-eu/releases/tag/v1.0.0
+- Notebook de inicio rápido en CPU: https://colab.research.google.com/github/Astera-Labs/astera-pii-redactor-eu/blob/main/notebooks/quickstart_cpu.ipynb
+- Notebook de localización y reentrenamiento: https://colab.research.google.com/github/Astera-Labs/astera-pii-redactor-eu/blob/main/notebooks/localize_and_finetune.ipynb
+- Script de fine-tuning: https://github.com/Astera-Labs/astera-pii-redactor-eu/blob/main/scripts/finetune_custom_pii.py
+- Organización en Hugging Face: https://huggingface.co/Astera-Labs
+- Perfil de GitHub: https://github.com/Astera-Labs
+- Modelo complementario astera-mcp-guard: https://huggingface.co/Astera-Labs/astera-mcp-guard-nano

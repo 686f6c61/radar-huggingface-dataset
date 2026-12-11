@@ -2,90 +2,114 @@
 
 ## Resumen
 
-Cinder no es un modelo de inteligencia artificial, sino una aplicación móvil para Android que actúa como cliente del CLI oficial de Claude Code de Anthropic. Desarrollada por SmallAICreator, la aplicación permite ejecutar el binario real de `claude` dentro de un sandbox Linux autocontenido (proot + Alpine rootfs) directamente en un teléfono, sin necesidad de root ni de un servidor remoto. La interfaz está construida con Jetpack Compose y renderiza la salida del CLI como un transcripto de chat con tarjetas de herramientas, diffs y un canvas de código.
+Cinder no es un modelo de lenguaje, sino una aplicación Android de código abierto que actúa como cliente móvil del CLI oficial de Claude Code. Desarrollada por SmallAICreator, permite ejecutar el binario `claude` de Anthropic dentro de un sandbox Linux autocontenido (proot con rootfs Alpine de 4 MB) sobre teléfonos arm64-v8a, con una interfaz Jetpack Compose que renderiza la salida como un transcript conversacional. El binario no se distribuye con la app: se descarga en tiempo de ejecución desde los servidores de Anthropic y se autentica mediante el OAuth propio del CLI.
 
-La relevancia de este proyecto radica en que resuelve el problema de ejecutar una herramienta de desarrollo de línea de comandos diseñada para escritorio en un dispositivo móvil, manteniendo la autenticación OAuth del propio CLI y descargando el binario en tiempo de ejecución desde los servidores de Anthropic. No se trata de una reimplementación ni de un wrapper web, sino de una infraestructura de sandboxing que permite que el binario oficial funcione en Android. La aplicación es de código abierto con licencia MIT, aunque no está disponible en Google Play y requiere instalación manual (sideload) para arquitectura arm64-v8a.
+Su relevancia radica en la ingeniería de portabilidad: hacer funcionar un binario Linux de aproximadamente 250 MB enlazado dinámicamente contra musl en Android, sin root, requirió fijar `targetSdk = 28` (porque API 29+ prohíbe ejecutar binarios desde el directorio de datos escribible de la app), resolver el renombrado silencioso de assets `.gz` por parte de aapt y construir un puente JNI PTY para flujos interactivos. Es una pieza de infraestructura de cliente, no un modelo entrenado, por lo que las secciones de arquitectura de red neuronal, benchmarks y cuantización no aplican.
+
+La ficha se redacta con la información disponible en la model card y en los metadatos de Hugging Face; los campos no cubiertos se marcan explícitamente como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Aplicacion Android (Jetpack Compose) + sandbox Linux (proot + Alpine rootfs) |
-| Parametros totales | no aplica (no es un modelo de IA) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica (depende del modelo de Claude Code) |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | no disponible (la interfaz esta en ingles, el CLI de Claude Code soporta varios idiomas) |
+| Arquitectura | No aplica (aplicación Android cliente; UI Jetpack Compose sobre sandbox proot + Alpine aarch64) |
+| Parametros totales | No disponible (no es un modelo de lenguaje) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (la ventana real se lee del CLI de Claude Code y se rastrea por conversación) |
+| Tipos de cuantizacion | No disponible (no aplica) |
+| Idiomas soportados | No disponible (la UI y el CLI dependen de Claude Code; la model card no especifica idiomas) |
 | Licencia | MIT |
-| Formato de pesos | no aplica (APK Android, binario `claude` descargado en runtime) |
+| Formato de pesos | No disponible (no hay pesos; el binario `claude` se descarga en runtime desde npm/Anthropic) |
+| Tamano del repositorio | 0,6 GB |
+| Plataforma | Android arm64-v8a, instalación por sideload |
+| `targetSdk` | 28 (deliberado, para permitir ejecución de binarios desde el directorio de datos) |
+| Sandbox | proot + rootfs Alpine musl aarch64 de 4 MB en almacenamiento privado de la app |
+| Puente con el CLI | `claude --print --input-format stream-json --output-format stream-json` + PTY JNI |
+| Autenticación | OAuth del propio CLI; la app no introduce ni almacena claves API |
+| Descargas en Hugging Face | 0 |
+| Likes | 0 |
+| Fecha de creación | 2026-09-02 |
+| Última actualización | 2026-11-03 |
 
 ## Arquitectura y entrenamiento
 
-No existe un modelo de lenguaje entrenado en este repositorio. La arquitectura de Cinder se compone de cinco capas principales: una interfaz de usuario en Jetpack Compose que muestra el transcripto, tarjetas de herramientas y diffs; un puente que invoca el CLI con `claude --print --input-format stream-json --output-format stream-json` y una PTY JNI para flujos interactivos; un sandbox basado en proot con una rootfs Alpine de 4 MB (musl, aarch64) en almacenamiento privado de la app; el motor que es el binario oficial de Anthropic descargado en tiempo de ejecución; y la autenticación mediante el OAuth propio del CLI, sin almacenar claves API.
+No hay entrenamiento ni red neuronal implicada. La arquitectura del proyecto se organiza en cinco capas: interfaz en Jetpack Compose (transcript, tarjetas de herramientas, diffs, canvas de código, terminal y pantalla de configuración); puente que invoca el CLI de Anthropic en modo stream-json más un PTY JNI para flujos interactivos; sandbox basado en proot con un rootfs Alpine musl aarch64 de 4 MB; motor, que es el binario `claude` descargado en tiempo de ejecución y nunca empaquetado; y autenticación delegada al OAuth del CLI.
 
-El desarrollo implicó resolver cinco problemas técnicos documentados en la model card: el binario de Claude Code está enlazado dinámicamente contra musl, lo que requiere proot con Alpine; el `targetSdk` se fijó en 28 deliberadamente porque Android impide ejecutar binarios desde el directorio de datos de la app en API 29+; aapt renombra silenciosamente los assets `.gz`, lo que se solucionó usando `.tgz` con `noCompress`; el login requiere una terminal real, resuelto con una librería JNI de forkpty; y la falta de SysV IPC en Android obligó a ejecutar apk bajo un proot anidado con `-0` para simular root de usuario.
+Las decisiones técnicas documentadas por el autor son las siguientes. El binario de Claude Code para `linux-arm64-musl` es dinámico y su intérprete es `/lib/ld-musl-aarch64.so.1`, una ruta absoluta que Android no expone y que no se puede crear sin root, de ahí el uso de proot con Alpine (4 MB frente a los aproximadamente 400 MB de una imagen Debian). Se fija `targetSdk = 28` porque las apps con API 29 o superior no pueden ejecutar binarios desde su propio directorio de datos escribible, lo que explica que la distribución sea solo por sideload (Play Store exige un target API actual). Además, aapt descomprime y renombra assets `.gz`, por lo que `assets/rootfs.tar.gz` llega como `assets/rootfs.tar` y provoca FileNotFoundException al abrirlo; el bootstrap debe contemplar ese comportamiento.
 
 ## Capacidades
 
-- Ejecuta el CLI oficial de Claude Code en Android, no una reimplementación ni un shell remoto.
-- Transcripto de chat con tarjetas de herramientas, diffs de edición y resultados plegables.
-- Canvas de código: los bloques de código se renderizan como paneles desplazables con botón de copiado.
-- Estado de archivos en vivo por operación: muestra líneas escritas, editadas, añadidas o eliminadas.
-- Marcadores de razonamiento cuando el modelo piensa.
-- Inicio de sesión con cuenta de Anthropic mediante `/login` en el chat, usando OAuth del CLI sobre una PTY real.
-- Historial de sesiones en un cajón lateral, con reanudación mediante `--resume`.
+- Ejecución del CLI real de Claude Code en el teléfono dentro de un sandbox Linux incluido en la app.
+- Transcript de chat al estilo de Claude Code con tarjetas de herramientas, diffs de edición y resultados colapsables.
+- Canvas de código: los bloques cercados se renderizan como paneles desplazables con botón de copia.
+- Estado de archivo en vivo por operación: creación, edición con recuento de líneas añadidas y eliminadas, append y borrado.
+- Marcador de turno en vivo con estados `working…`, `thinking… ~N tokens` y `responding… ~N tokens`, reloj y nivel de esfuerzo.
+- Parada por agente: los subagentes muestran spinner mientras corren y tick al terminar, con parada individual conectada a `stop_task`.
+- Renderizado de Markdown y LaTeX (encabezados, listas, tablas, citas, enlaces, código en línea y matemáticas en `$…$`, `$$…$$` y `\(…\)`) sin WebView ni KaTeX.
+- Prompts de permiso en el móvil con el comando o la ruta reales y tarjeta de permitir/denegar; los seis modos del CLI (`plan`, `manual`, `acceptEdits`, `auto`, `dontAsk`, `bypassPermissions`) son seleccionables.
+- Lectura real de la ventana de contexto desde el CLI, rastreada por conversación.
+- Panel de subagentes colapsable con nombres y salida acumulada.
+- Toggle de "ultracode" con resaltado al escribir la palabra clave y omisión de un solo turno.
+- Entrada por voz, con envío opcional al terminar el reconocimiento.
+- Búsqueda dentro de la conversación y pantalla de ajustes con buscador.
+- Supervivencia en segundo plano: servicio en primer plano y wake lock mantienen el proceso mientras hay un turno en vuelo, ya que el CLI es hijo de ese proceso.
+- Actualizador del CLI que comprueba la versión instalada y actualiza en el sitio.
+- Navegación atrás por capas (vista previa, cajón, búsqueda, chat) y, en la raíz, paso a segundo plano en lugar de finalizar.
+- Marcadores de despertar para turnos iniciados por monitor en segundo plano, tarea finalizada o disparo programado.
+- Inicio de sesión con cuenta de Anthropic mediante `/login` en el chat (OAuth del CLI sobre PTY real).
+- Historial de sesiones en cajón lateral con reanudación mediante `--resume`.
 - Selector de modelo en vivo que consulta `/v1/models` con la credencial OAuth almacenada.
-- Terminal integrada, subida de archivos y descarga con un toque de los archivos generados.
-- Limpieza del espacio de trabajo con un solo toque, sin reinstalar el CLI ni la rootfs.
-- Gestión de paquetes sin root: `apk add`, `npm -g`, `pip install`, además de herramientas de compilación y descompilación de APK.
+- Terminal integrado, subida de archivos y descarga con un toque de los archivos creados por el agente.
+- Limpieza de workspace con un toque sobre `/workspace`, sin tocar el CLI, el rootfs musl ni las toolchains instaladas.
+- Gestión de paquetes sin root: `apk add`, `npm -g`, `pip install` y herramientas de compilación/descompilación de APK.
 
 ## Casos de uso
 
-- Desarrollo de código en movilidad: un desarrollador puede editar, ejecutar y depurar proyectos directamente en su teléfono usando el agente de Claude Code, con la ventaja de que el binario es el oficial y el contexto se mantiene en el dispositivo.
-- Revisión de código y generación de parches: el transcripto con diffs y el canvas de código permiten revisar cambios propuestos por el agente y aplicarlos o descartarlos con precisión.
-- Automatización de tareas de mantenimiento: el agente puede ejecutar comandos de shell, instalar paquetes Alpine, módulos npm o librerías Python dentro del sandbox, lo que permite automatizar tareas repetitivas en un entorno aislado.
-- Aprendizaje y experimentación con Claude Code: los usuarios pueden probar el CLI de Anthropic sin necesidad de un ordenador, explorando sus capacidades de agente, tool calling y razonamiento multi-paso desde un dispositivo Android.
-- Gestión de sesiones de trabajo: el historial de sesiones y la reanudación con `--resume` permiten retomar conversaciones largas con contexto completo, útil para proyectos que se trabajan de forma intermitente.
-- Entorno de pruebas para desarrollo Android: el sandbox incluye herramientas de compilación de APK (aapt2, d8, apksigner, ecj) y descompilación (apktool, jadx), lo que permite analizar o construir APKs directamente en el teléfono.
+- Desarrollo asistido desde el móvil: revisar y aplicar cambios de código en un repositorio mientras se está fuera del escritorio, aprovechando el transcript con diffs y el canvas de código con botón de copia.
+- Revisión de parches en movilidad: usar los estados de archivo en vivo (`file edited · +12 −3 lines`) para validar qué tocó exactamente el agente antes de confirmar el cambio en el repositorio.
+- Automatización de tareas programadas: lanzar turnos desde un monitor en segundo plano o una tarea programada y distinguirlos por los marcadores de despertar, útil para informes periódicos o comprobaciones de estado.
+- Orquestación de subagentes: supervisar varios agentes en el panel de subagentes y detener individualmente el que se desvíe mediante `stop_task`, sin abortar el turno completo.
+- Flujos con aprobación humana: emplear los modos `manual` o `acceptEdits` para que cada comando o ruta quede aparcado con su tarjeta de permitir/denegar antes de ejecutarse, adecuado para entornos donde no se quiere autonomía total.
+- Preparación de toolchains en el dispositivo: instalar dependencias con `apk add`, `npm -g` o `pip install` y compilar o descompilar APK sin root, útil para pruebas rápidas de builds Android.
+- Dictado de prompts con entrada por voz y envío automático al terminar el reconocimiento, práctico para capturar ideas o instrucciones sin teclear.
+- Sesiones largas con reanudación: recuperar el contexto real de una conversación previa con `--resume` desde el historial lateral, manteniendo la ventana de contexto rastreada por conversación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al no ser un modelo de IA, no existen métricas de MMLU, HumanEval o GSM8K. El rendimiento depende del modelo de Claude Code seleccionado y de la capacidad del dispositivo Android.
+No se han publicado resultados de benchmarks en la informacion disponible. Cinder no es un modelo evaluable con MMLU, HumanEval o GSM8K; el rendimiento depende del modelo de Claude Code que el usuario seleccione y de la cuenta de Anthropic empleada. Tampoco se documentan latencia ni throughput del cliente.
 
 ## Requisitos de hardware
 
-- Dispositivo Android con arquitectura arm64-v8a (no compatible con x86 o ARM de 32 bits).
-- Android 9 (API 28) como objetivo, aunque puede funcionar en versiones superiores con sideload.
-- Almacenamiento suficiente para la rootfs Alpine (4 MB) más el binario de Claude Code (aproximadamente 250 MB) y el espacio de trabajo.
-- RAM recomendada: al menos 4 GB para ejecutar el CLI y el modelo de forma fluida; 6 GB o más para proyectos grandes.
-- No requiere root, bootloader desbloqueado ni kernel modificado; proot usa fake root en espacio de usuario.
-- Opciones de despliegue: instalación manual del APK (sideload); no está en Google Play.
-- El rendimiento de inferencia depende del modelo de Claude Code y de la conexión a internet, ya que el CLI se comunica con los servidores de Anthropic.
+- Dispositivo Android arm64-v8a; la distribución es solo por sideload, no hay versión para Play Store.
+- `targetSdk = 28` en la app; el sandbox requiere ejecutar binarios desde el directorio de datos escribible de la aplicación.
+- Espacio en almacenamiento privado de la app para el rootfs Alpine (4 MB), el binario `claude` descargado en runtime (aproximadamente 250 MB según la model card) y las toolchains que se instalen.
+- No se especifican requisitos mínimos de RAM, CPU ni versión de Android más allá de arm64-v8a.
+- No aplica VRAM ni GPU de escritorio: la inferencia ocurre en los servidores de Anthropic; el teléfono solo ejecuta el cliente y el sandbox.
+- Despliegue: instalación del APK por sideload; el CLI se descarga y actualiza desde la propia app, con inicio de sesión OAuth mediante `/login`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No aplica directamente, ya que Cinder no es un modelo. Como alternativa para ejecutar Claude Code en Android, se puede comparar con:
-
-| Alternativa | Descripcion | Ventajas | Limitaciones |
-|---|---|---|---|
-| Termux | Emulador de terminal Linux para Android | Permite instalar Node.js y ejecutar `claude` manualmente | Requiere configuración manual, no tiene UI de transcripto ni sandbox integrado |
-| Clientes web de Claude | Acceso via navegador | Sin instalacion, funciona en cualquier dispositivo | No ejecuta el CLI local, dependencia total de la web |
-| Cinder | App dedicada con sandbox y UI | Binario oficial, sandbox aislado, UI completa, sesiones persistentes | Solo arm64, sideload, targetSdk 28 |
+No disponible. Cinder no es un modelo de lenguaje y la información proporcionada no incluye clientes móviles comparables de Claude Code ni alternativas de sandbox Android con los que contrastar parámetros, contexto, rendimiento o disponibilidad. Como referencia cualitativa, el propio autor cita Termux como precedente del enfoque de `targetSdk = 28`, pero no se aportan datos comparativos de rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no contiene ningún peso ni arquitectura de red neuronal; es una aplicación cliente.
-- No está afiliado ni respaldado por Anthropic; es un proyecto no oficial.
-- Solo se puede instalar mediante sideload; no está disponible en Google Play debido al `targetSdk` 28, que es un requisito técnico para ejecutar binarios desde el directorio de datos.
-- El binario de Claude Code se descarga en tiempo de ejecución desde los servidores de Anthropic, por lo que requiere conexión a internet y una cuenta de Anthropic con los permisos correspondientes.
-- La autenticación se realiza mediante OAuth del propio CLI; no se almacenan claves API, pero el usuario debe iniciar sesión con su cuenta.
-- El sandbox usa proot con fake root; no es un aislamiento de seguridad a nivel de kernel y no debe usarse para ejecutar código no confiable.
-- La instalación de paquetes Alpine puede fallar en la escritura final de la base de datos debido a la falta de SysV IPC en Android; el fallo es cosmético y se filtra de la salida.
-- El rendimiento depende del hardware del dispositivo y de la latencia de red; no se garantiza una experiencia fluida en dispositivos de gama baja.
-- La licencia MIT cubre el código de la aplicación, pero el binario de Claude Code y el acceso a los modelos de Anthropic están sujetos a los términos de servicio de Anthropic.
+- No es un modelo de lenguaje: no genera texto por sí mismo, sino que actúa como front-end del CLI de Anthropic.
+- No oficial y sin afiliación con Anthropic; el binario `claude` pertenece a Anthropic y se descarga desde sus servidores en tiempo de ejecución.
+- Requiere una cuenta propia de Anthropic y el inicio de sesión OAuth del CLI; la app no gestiona claves API.
+- Solo arm64-v8a y solo sideload: no hay distribución en Play Store por el `targetSdk = 28` exigido por el sandbox.
+- El CLI es un proceso hijo de la app; finalizar la actividad en la raíz la envía a segundo plano para no matar un turno en curso, lo que puede afectar a la gestión de batería y a la política del sistema sobre servicios en primer plano.
+- La app depende de la estructura y del comportamiento del binario de Claude Code; los cambios en el CLI, en sus formatos stream-json o en los endpoints de autenticación pueden romper la integración.
+- Los modos `auto`, `dontAsk` y `bypassPermissions` reducen o eliminan las confirmaciones humanas y elevan el riesgo de ejecutar comandos o modificar archivos sin revisión.
+- Riesgo de alucinación y sesgos: heredados del modelo de Claude Code subyacente y de la cuenta utilizada; no se documentan evaluaciones propias.
+- Idiomas soportados no especificados en la información disponible.
+- Licencia MIT para el código de Cinder; las licencias de los componentes incluidos (proot, rootfs Alpine, bibliotecas de Termux) se acreditan por separado en la model card y deben respetarse en una redistribución.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SmallAICreator/cinder
-- Sitio de Cinder (empresa de trust and safety, no relacionada): https://cinder.ai/
-- Modelo TinyLlama-3T-Cinder-v1.2 (otro proyecto con nombre similar, no relacionado): https://huggingface.co/Josephgflowers/TinyLlama-3T-Cinder-v1.2
+- Model card en Hugging Face: https://huggingface.co/SmallAICreator/cinder
+- Repositorio o descarga del APK: no disponible en la información proporcionada
+- Paper, blog técnico o demo: no disponible en la información proporcionada
+- Claude Code (Anthropic): no disponible en la información proporcionada
+- proot: no disponible en la información proporcionada
+- Alpine Linux: no disponible en la información proporcionada

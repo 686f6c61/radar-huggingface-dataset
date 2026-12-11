@@ -2,97 +2,94 @@
 
 ## Resumen
 
-Year7-AI-35B-v1 es un adaptador LoRA sobre el modelo base Qwen4-35B-A3B, desarrollado por el usuario hardin y publicado en Hugging Face. Su propósito es responder preguntas sobre el currículum educativo de Nueva Gales del Sur (NSW) para el año 7 (Stage 4, años 7-8), vinculando cada consulta con su sílabo, área de enfoque y resultado de aprendizaje, y explicándola con las propias palabras del currículum oficial. Está dirigido a estudiantes, docentes y familias.
+Year7-AI-35B-v1 es un adaptador LoRA publicado por el usuario hardin sobre el modelo base Qwen4-35B-A3B de Unsloth, una arquitectura MoE (mixture of experts) de la familia Qwen4. El adaptador está especializado en responder preguntas sobre el currículo educativo de Nueva Gales del Sur (NSW) para el año 7 (Stage 4, cursos 7-8), vinculando cada consulta con su sílabo, área de enfoque y resultado de aprendizaje, y explicándola con las palabras propias del currículo oficial.
 
-El repositorio contiene únicamente el adaptador en formato GGUF para llama.cpp (bf16, 2,5 GB), no el modelo completo. El modelo fusionado y listo para ejecutar se distribuye en un repositorio aparte. El adaptador se entrena sobre Qwen4-35B-A3B, un modelo de arquitectura MoE (mixture of experts) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, lo que permite un despliegue relativamente eficiente.
+El modelo resuelve un problema muy concreto: ofrecer a estudiantes, docentes y familias una herramienta de consulta fiable sobre el contenido curricular obligatorio de Stage 4, separando lo que es mandatorio (resultados y contenidos) del material de apoyo (ejemplos, consejos didácticos, documentos). Está entrenado exclusivamente con datos verificados del sitio oficial curriculum.nsw.edu.au (instantánea del 7 de diciembre de 2026).
 
-La relevancia de este modelo es acotada: se trata de un ajuste fino de nicho, especializado exclusivamente en el currículum de NSW para un curso concreto, con cero descargas y cero likes en el momento de la ficha. Su interés radica en ser un ejemplo de adaptación LoRA sobre un MoE con expertos enrutados, y en su enfoque de entrenamiento con datos verificados y contraejemplos.
+Este repositorio contiene únicamente el adaptador LoRA en formato GGUF (bf16, 2,5 GB), pensado para aplicarse sobre el modelo base en llama.cpp. La versión fusionada y lista para ejecutar se distribuye en un repositorio aparte. Es relevante ahora porque demuestra el patrón de especialización vertical de modelos MoE grandes mediante LoRA de bajo rango sobre capas de expertos enrutados, con un conjunto de datos pequeño y verificado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) sobre transformer, basada en Qwen4-35B-A3B |
-| Parametros totales | 1.266.647.040 en el adaptador LoRA (el modelo base Qwen4-35B-A3B declara 35B totales) |
-| Parametros activos | Aproximadamente 3B en el modelo base (A3B); no disponible con precision para el adaptador |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Adaptador en bf16 (GGUF); el modelo base admite cuantizaciones GGUF estandar |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
+| Arquitectura | MoE (mixture of experts) sobre transformer, modelo base Qwen4-35B-A3B; adaptador LoRA |
+| Parametros totales | 1.266.647.040 (dato real del repositorio en safetensors); el modelo base Qwen4-35B-A3B no detalla su recuento exacto en la informacion disponible |
+| Parametros activos | no disponible (el modelo base es MoE con 256 expertos enrutados) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | adaptador en bf16; la version fusionada del repositorio hermano incluye IQ4_XS |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF (adaptador LoRA para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen4-35B-A3B, un modelo MoE con 256 expertos enrutados y expertos compartidos. El LoRA se entrena en bf16 (sin cuantización de 4 bits), con r=16, alpha=16, y se aplica sobre las capas de atención, los expertos compartidos y las 256 capas de expertos enrutados, lo que resulta en 931 millones de parámetros entrenables. El entrenamiento se realizó con Unsloth, con una tasa de aprendizaje de 2e-4, 3 épocas (7.374 pasos) y una GPU RTX PRO 6000 de 96 GB en Google Colab G4.
+El adaptador se aplica sobre Qwen4-35B-A3B, un modelo MoE con 256 capas de expertos enrutados y capas de expertos compartidos. El LoRA se entrena en bf16 (sin cuantizacion de 4 bits), con rango r=16 y alpha=16, aplicado sobre las capas de atención, los expertos compartidos y las 256 capas de expertos enrutados, lo que suma 931 millones de parámetros entrenables. El entrenamiento se realizó con Unsloth sobre una GPU RTX PRO 6000 de 96 GB en Google Colab (G4), con learning rate 2e-4 y 3 épocas (7.374 pasos).
 
-Los datos de entrenamiento consisten en 19.664 muestras de chat construidas a partir de una base de conocimiento verificada de las páginas públicas de Stage 4 de curriculum.nsw.edu.au (instantánea del 7 de diciembre de 2026): sílabos, áreas de enfoque, resultados, contenido, glosario, consejos didácticos y requisitos de curso. Se incluyen preguntas parafraseadas y contraejemplos para hechos que el modelo base fallaba. Quedan fuera del alcance Life Skills y otras etapas educativas.
+Los datos de entrenamiento consisten en 19.664 muestras de chat construidas a partir de una base de conocimiento verificada de las páginas públicas de Stage 4 de curriculum.nsw.edu.au (instantánea del 7 de diciembre de 2026): sílabos, áreas de enfoque, resultados, contenidos, glosario, consejos didácticos y requisitos de curso. Se incluyeron preguntas parafraseadas y contraejemplos para los hechos en los que el modelo base fallaba. Life Skills y otras etapas educativas quedan fuera del alcance. El modelo se entrenó con un bloque de pensamiento vacío, por lo que debe ejecutarse con el modo de razonamiento desactivado.
 
 ## Capacidades
 
-- Generación de texto y respuesta a preguntas sobre el currículum de NSW para el año 7 (Stage 4).
-- Vinculación de una consulta con su sílabo, área de enfoque y resultado de aprendizaje.
-- Explicación del contenido curricular con las propias palabras del sílabo.
-- Distinción entre contenido obligatorio (resultados y contenido) y material de apoyo (ejemplos, consejos didácticos, documentos).
-- Funcionamiento con el bloque de pensamiento vacío (thinking off); fue entrenado con un bloque think vacío.
-- Identidad estable con y sin system prompt.
-- No soporta tool calling ni function calling de forma declarada.
-- No dispone de capacidades de visión, audio ni agentes multi-paso.
-- Capacidad multilingüe limitada al inglés.
+- Consulta curricular: vincula una pregunta o material de estudio con su punto de conocimiento de Stage 4 (sílabo, área de enfoque, resultado) y lo explica con las palabras del propio sílabo.
+- Separación de contenido: distingue el contenido obligatorio (resultados y contenidos) del material de apoyo (ejemplos, consejos didácticos, documentos).
+- Respuesta restringida a la base de conocimiento: el prompt de sistema le indica que no invente contenido curricular.
+- Identidad estable: mantiene su rol con y sin prompt de sistema, según la evaluación del autor.
+- Orientación a estudiantes, docentes y familias: responde en inglés con un registro adaptado a esos tres perfiles.
+- Sin soporte documentado de tool calling, function calling, agentes, visión, audio ni razonamiento multi-paso.
+- Multilingüismo limitado al inglés (etiqueta de idioma `en`).
 
 ## Casos de uso
 
-- Asistencia al estudio para estudiantes de año 7: el modelo responde dudas sobre el currículum de NSW y las vincula con el resultado de aprendizaje correspondiente, útil para repasar antes de exámenes.
-- Apoyo a docentes en planificación: permite localizar rápidamente el área de enfoque y el resultado asociado a un contenido concreto del sílabo de Stage 4.
-- Orientación a familias: explica en lenguaje del sílabo qué se espera que aprenda el estudiante en cada materia, sin emitir juicios sobre resultados individuales.
-- Consulta de requisitos de curso: responde sobre requisitos y estructura de los cursos de año 7 según las páginas públicas de curriculum.nsw.edu.au.
-- Aclaración de terminología curricular: usa el glosario oficial para explicar términos del sílabo a quien no está familiarizado con la jerga educativa.
-- Diferenciación entre contenido obligatorio y material de apoyo: ayuda a distinguir qué es exigible de qué es orientativo, útil para equipos que preparan materiales didácticos.
-- Despliegue local en llama.cpp: al ser un adaptador GGUF, puede ejecutarse sobre el modelo base cuantizado en entornos con recursos limitados, aplicando el LoRA con el flag `--lora`.
+- Consulta de estudiantes de año 7: el alumno pregunta por un concepto de su materia y el modelo lo sitúa en el sílabo correspondiente y lo explica con la terminología oficial, lo que ayuda a estudiar alineado con lo que se evalúa.
+- Apoyo a docentes en planificación: un profesor introduce un fragmento de material y obtiene el resultado y el contenido de Stage 4 asociados, útil para verificar la cobertura curricular de una unidad didáctica.
+- Atención a familias: los padres consultan qué se espera que aprenda su hijo en una asignatura concreta y reciben una explicación basada en el currículo oficial, sin consejos sobre resultados individuales.
+- Verificación de alineación curricular: un centro educativo revisa si una actividad o recurso propio encaja con un resultado de aprendizaje concreto, usando el modelo como primer filtro antes de la revisión humana.
+- Generación de material de repaso: a partir de un resultado de aprendizaje, el modelo ayuda a redactar preguntas y explicaciones coherentes con el contenido obligatorio del sílabo.
+- Asistente interno de consulta normativa: integrado en un portal escolar para responder dudas sobre requisitos de curso y estructura del currículo de Stage 4, con la advertencia de que no sustituye la consulta al documento oficial.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado |
+| Evaluacion | Resultado |
 |---|---|
 | Knowledge gate (12 comprobaciones, greedy, thinking off) | 11/12 |
-| Identidad con y sin system prompt | Correcta |
+| Version fusionada IQ4_XS en el mismo gate | 12/12 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La única evaluación reportada es la puerta de conocimiento de 12 comprobaciones, con una brecha conocida: al preguntar cuántas horas de una lengua deben estudiar los estudiantes de NSW en los años 7-10, nombra los cuatro sílabos de Lenguas pero omite las 100 horas.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La única evaluación documentada es la puerta de conocimiento propia del autor. La laguna conocida: ante la pregunta sobre cuántas horas de una lengua deben estudiar los alumnos de NSW en los cursos 7-10, el adaptador nombra los cuatro sílabos de lenguas pero omite las 100 horas; la versión fusionada en IQ4_XS sí acierta esa respuesta.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA en sí ocupa 2,5 GB (bf16), pero requiere cargar el modelo base Qwen4-35B-A3B para funcionar.
-- El modelo base en BF16 requiere aproximadamente 70 GB de VRAM; con cuantización GGUF de 4 bits puede reducirse a unos 20-25 GB, aunque no se dispone de cifras exactas en la información proporcionada.
-- GPU recomendadas: para BF16, A100 80 GB, H100 80 GB o RTX PRO 6000 96 GB (la usada en el entrenamiento). Para cuantizaciones de 4 bits, una RTX 4090 de 24 GB podría ser suficiente, aunque no está confirmado.
-- Despliegue mediante llama.cpp: `llama-server -m Qwen4-35B-A3B-BF16-00001-of-00003.gguf --lora Year7-AI-35B-v1-LoRA-BF16.gguf`. Los archivos BF16 del modelo base dan el resultado más cercano; una base cuantizada también funciona.
-- No se dispone de datos de latencia ni throughput.
+- El adaptador LoRA en bf16 ocupa 2,5 GB y se aplica sobre el modelo base Qwen4-35B-A3B en formato GGUF; los requisitos de VRAM dependen del modelo base y de su cuantización, no del adaptador.
+- El autor entrenó el adaptador en una RTX PRO 6000 de 96 GB (Google Colab G4), lo que da una referencia del hardware usado en el ajuste, no de la inferencia.
+- Para inferencia se recomienda partir de los ficheros BF16 del modelo base GGUF de Unsloth para obtener el resultado más fiel; una base cuantizada también funciona según el autor.
+- Despliegue mediante llama.cpp: `llama-server -m Qwen4-35B-A3B-BF16-00001-of-00003.gguf --lora Year7-AI-35B-v1-LoRA-BF16.gguf`.
+- No se dispone de datos de latencia ni throughput en la información proporcionada.
+- No se dispone de estimaciones de VRAM para consumer GPU en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Year7-AI-35B-v1 (este) | 35B totales (3B activos) + LoRA de 931M entrenables | No disponible | Apache 2.0 | Hugging Face, adaptador GGUF |
-| Qwen4-35B-A3B (base) | 35B totales (3B activos) | No disponible | No disponible en la información | Hugging Face |
-| Modelos de educación genéricos | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
+|---|---|---|---|---|---|
+| Year7-AI-35B-v1 (este) | Adaptador LoRA de 931 M entrenables sobre base MoE | no disponible | Curriculo NSW Stage 4 | apache-2.0 | GGUF (LoRA) |
+| Qwen4-35B-A3B (base) | MoE, recuento no disponible | no disponible | Proposito general | no disponible en la informacion | safetensors, GGUF |
+| Year7-AI-35B-v1-GGUF (fusionado) | Modelo completo fusionado | no disponible | Curriculo NSW Stage 4 | apache-2.0 | GGUF (IQ4_XS) |
 
-No se dispone de información sobre modelos comparables especializados en el currículum de NSW. La comparación más directa es con su modelo base Qwen4-35B-A3B, del que hereda arquitectura, tamaño y contexto, y al que añade la especialización curricular mediante LoRA.
+No se dispone de información sobre otros adaptadores curriculares comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo puede equivocarse: debe verificarse cualquier dato importante contra el sílabo oficial en curriculum.nsw.edu.au.
-- Ámbito restringido: solo cubre el currículum de NSW para año 7 (Stage 4); Life Skills y otras etapas quedan fuera de alcance.
-- Solo idioma inglés; no soporta castellano ni otros idiomas.
-- Brecha conocida en la evaluación: omite las 100 horas al preguntar por las horas de lengua en los años 7-10.
-- No es un producto oficial de NESA y no está respaldado por NESA; el contenido curricular es copyright de NSW Education Standards Authority.
-- No debe usarse para emitir consejos sobre resultados individuales de un estudiante ni sobre elegibilidad.
-- Requiere el modelo base Qwen4-35B-A3B para funcionar; el repositorio solo contiene el adaptador.
-- Debe ejecutarse con thinking off y con el system prompt recomendado para un comportamiento correcto.
-- Cero descargas y cero likes: no hay evidencia de uso en producción ni validación comunitaria.
-- Licencia Apache 2.0 permite uso comercial, pero el contenido curricular subyacente está sujeto a los términos de NESA.
+- Puede equivocarse: el propio autor recomienda verificar cualquier dato importante contra el sílabo oficial en curriculum.nsw.edu.au.
+- Cobertura limitada al inglés y al currículo de NSW Stage 4; Life Skills y otras etapas quedan explícitamente fuera de alcance.
+- Debe ejecutarse con el modo de pensamiento desactivado, ya que se entrenó con un bloque de pensamiento vacío; usarlo con razonamiento activo puede degradar la calidad de las respuestas.
+- Requiere el prompt de sistema específico para mantener el rol y las restricciones de contenido.
+- No ofrece consejos sobre resultados individuales de alumnos ni sobre elegibilidad, por diseño.
+- El contenido curricular es propiedad de NSW Education Standards Authority (NESA); el modelo no es un producto oficial de NESA ni está respaldado por ella.
+- Licencia apache-2.0, que permite uso comercial, pero el contenido subyacente del currículo mantiene sus propios derechos.
+- Riesgo de alucinación en preguntas fuera de la base de conocimiento o en detalles numéricos concretos, como demuestra la laguna de las 100 horas en la versión LoRA.
+- Sin soporte documentado de tool calling ni de flujos agénticos.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/hardin/Year7-AI-35B-v1-LoRA-GGUF
+- Repositorio Hugging Face del adaptador: https://huggingface.co/hardin/Year7-AI-35B-v1-LoRA-GGUF
 - Modelo fusionado listo para ejecutar: https://huggingface.co/hardin/Year7-AI-35B-v1-GGUF
 - Modelo base: https://huggingface.co/unsloth/Qwen4-35B-A3B
-- GGUF del modelo base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Currículum oficial de NSW: https://curriculum.nsw.edu.au/
+- Modelo base en GGUF: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Currículo oficial de NSW: https://curriculum.nsw.edu.au/

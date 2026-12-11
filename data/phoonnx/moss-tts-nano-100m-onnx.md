@@ -2,77 +2,80 @@
 
 ## Resumen
 
-moss-tts-nano-100m-onnx es un modelo de síntesis de voz (text-to-speech) publicado por el usuario Phoonnx en Hugging Face. Se trata de una exportación a formato ONNX del modelo MOSS TTS en su variante "nano" de aproximadamente 100 millones de parámetros, empaquetada específicamente para su uso con la librería phoonnx, un motor de TTS del ecosistema de TigreGotico. El repositorio forma parte de la colección más amplia Phoonnx/phoonnx-moss, de la que este repositorio constituye la carpeta `tts-nano-100m-onnx` conservando la estructura de rutas original.
+MOSS-TTS-Nano-100M es un modelo de sintesis de voz (text-to-speech) desarrollado por OpenMOSS, empaquetado en formato ONNX por Phoonnx para su uso con la libreria phoonnx. Se trata de un modelo compacto de aproximadamente 100 millones de parametros, disenado para sintesis de voz multilingue en 19 idiomas, lo que lo hace adecuado para despliegues ligeros en entornos con recursos limitados.
 
-El modelo resuelve el problema de la síntesis de voz multilingüe ligera y desplegable en entornos con recursos limitados, al ofrecer una variante de 100 millones de parámetros exportada a ONNX. La elección de ONNX como formato de pesos facilita la inferencia en CPU y en hardware heterogéneo mediante ONNX Runtime, lo que lo hace adecuado para aplicaciones de borde y despliegues sin GPU dedicada.
+Este repositorio concreto (`Phoonnx/moss-tts-nano-100m-onnx`) es una conversion ONNX del modelo original `OpenMOSS-Team/MOSS-TTS-Nano-100M`, pensada para su integracion en el ecosistema phoonnx y en asistentes de voz basados en OVOS (Open Voice OS). La entrada de texto se realiza mediante puntos de codigo Unicode, procesados por la libreria scriptconv.
 
-La información pública disponible es muy limitada: la model card no incluye detalles sobre arquitectura interna, datos de entrenamiento, benchmarks ni licencia específica por componente (solo la licencia Apache 2.0 del repositorio completo). La fecha de creación del repositorio es noviembre de 2026 y el tamaño total es de 0,8 GB. Los identificadores de voz listados cubren 19 idiomas, entre ellos español, inglés, alemán, francés, chino, japonés y coreano.
+Su relevancia radica en que ofrece sintesis de voz multilingue con licencia Apache 2.0 en un formato ONNX portable, lo que facilita su ejecucion en CPU y entornos sin GPU dedicada, y su integracion en pipelines de asistentes de voz de codigo abierto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS de la familia MOSS, variante nano) |
-| Parámetros totales | aproximadamente 100 millones (según el nombre del modelo) |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | MOSS-TTS (text-to-speech) |
+| Parametros totales | ~100M (segun el nombre del modelo) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible; los pesos se distribuyen en formato ONNX |
-| Idiomas soportados | 19 identificadores de voz: ar, cs, da, de, el, en, es, fa, fr, hu, it, ja, ko, pl, pt, ru, sv, tr, zh |
-| Licencia | Apache 2.0 (según la model card del repositorio de origen) |
+| Tipos de cuantizacion | no disponible (formato ONNX) |
+| Idiomas soportados | ar, cs, da, de, el, en, es, fa, fr, hu, it, ja, ko, pl, pt, ru, sv, tr, zh (19 idiomas) |
+| Licencia | apache-2.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo en la documentación proporcionada. Por el nombre y la familia (MOSS TTS, variante nano de 100 millones de parámetros) se trata presumiblemente de un modelo de síntesis de voz neuronal, pero la model card no especifica si emplea un transformer, un modelo acústico basado en difusión, un vocoder neuronal o una combinación. Tampoco se detallan los datos de entrenamiento, el número de tokens, la composición del corpus ni si hubo etapas de ajuste fino con RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna del modelo MOSS-TTS mas alla de su denominacion. Se sabe que es un modelo de sintesis de voz de la familia MOSS-TTS de OpenMOSS, con aproximadamente 100 millones de parametros, y que la entrada de texto se realiza mediante puntos de codigo Unicode. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La innovación técnica documentada es la exportación a ONNX y la integración con la librería phoonnx, que permite invocar el modelo mediante identificadores de voz con el prefijo `mosstts/nano/<idioma>`. El repositorio conserva las rutas de archivos del repositorio matriz Phoonnx/phoonnx-moss, lo que sugiere que el modelo se distribuye como un artefacto dentro de un pipeline de TTS más amplio gestionado por phoonnx.
+La innovacion destacable de este repositorio es el empaquetado en ONNX para la libreria phoonnx, que permite ejecutar el modelo de forma portable. El front-end de texto delega en scriptconv, que normaliza el texto y lo convierte en la entrada del modelo mediante el `UnicodeCodepointPhonemizer`.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto de entrada.
-- Soporte multilingüe con 19 identificadores de voz: árabe, checo, danés, alemán, griego, inglés, español, persa, francés, húngaro, italiano, japonés, coreano, polaco, portugués, ruso, sueco, turco y chino.
-- Inferencia mediante ONNX Runtime, lo que permite ejecución en CPU y en aceleradores compatibles con ONNX.
-- Integración nativa con la librería phoonnx mediante identificadores de voz.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
+- Sintesis de voz (text-to-speech) a partir de texto Unicode.
+- Soporte multilingue en 19 idiomas: arabe, checo, danes, aleman, griego, ingles, espanol, persa, frances, hungaro, italiano, japones, coreano, polaco, portugues, ruso, sueco, turco y chino.
+- Integracion con la libreria phoonnx para generacion de audio WAV.
+- Integracion con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- No se ha documentado soporte de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
+- No se ha documentado soporte de vision ni audio de entrada.
 
 ## Casos de uso
 
-- Lectura de artículos y documentos en aplicaciones de accesibilidad: el modelo puede convertir texto a voz en 19 idiomas con un tamaño de 100 millones de parámetros, adecuado para ejecutarse en dispositivos de usuario sin depender de servicios en la nube.
-- Asistentes de voz en el borde (edge computing): gracias a la exportación ONNX y al reducido tamaño, puede desplegarse en dispositivos con CPU limitada para respuestas habladas en tiempo real.
-- Generación de audiolibros y contenido narrado: la variedad de identificadores de voz por idioma permite producir narraciones en múltiples lenguas desde un mismo motor.
-- Localización de contenido multimedia: conversión de guiones a voz en los 19 idiomas soportados para doblaje o subtitulado asistido.
-- Integración en pipelines de phoonnx: aplicaciones que ya usan la librería pueden seleccionar la voz `mosstts/nano/<idioma>` para síntesis sin gestionar manualmente los pesos ONNX.
-- Sistemas de anuncios y notificaciones habladas: la baja latencia esperada de un modelo de 100 millones de parámetros en ONNX Runtime lo hace apto para mensajes cortos en interfaces de usuario.
-- Prototipado e investigación en TTS: al ser un modelo pequeño y con licencia Apache 2.0, sirve como base para experimentación y ajuste en entornos académicos.
+- Asistentes de voz de codigo abierto: el modelo se integra en OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, permitiendo sintetizar respuestas habladas en 19 idiomas con un modelo ligero de ~100M de parametros.
+- Sintesis de voz en dispositivos con recursos limitados: al estar en formato ONNX y ser un modelo pequeno, puede ejecutarse en CPU y en hardware embebido sin GPU dedicada.
+- Generacion de audiolibros o contenido narrado multilingue: la cobertura de 19 idiomas permite producir narraciones en varios idiomas desde un unico modelo.
+- Accesibilidad: conversion de texto a voz para lectores de pantalla y aplicaciones de accesibilidad en entornos de escritorio o servidor.
+- Localizacion de contenido: generacion de locuciones en distintos idiomas para videos, tutoriales o interfaces de aplicaciones.
+- Integracion en pipelines Python: mediante la API de `TTSModelManager` de phoonnx, se puede invocar la sintesis y escribir directamente a un fichero WAV en flujos automatizados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; un modelo de 100 millones de parámetros en ONNX ocupa del orden de 0,4 GB en precisión FP32 y aproximadamente 0,2 GB en FP16, aunque el repositorio completo pesa 0,8 GB.
-- GPU recomendadas: no disponibles; al ser un modelo ONNX, puede ejecutarse en CPU y en GPU compatibles con ONNX Runtime (CUDA, DirectML, etc.).
-- Compatibilidad con GPU de consumo: previsiblemente sí, dado el reducido tamaño, aunque no se documentan requisitos oficiales.
-- Opciones de despliegue: ONNX Runtime y la librería phoonnx; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no a TTS).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un modelo de ~100M de parametros en ONNX, es previsible que quepa en CPU y en GPU de gama baja, pero no se confirman cifras.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; el formato ONNX sugiere viabilidad en CPU.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y ejecucion ONNX Runtime.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría con datos verificables de parámetros, contexto o rendimiento.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Como referencia cualitativa, se trata de un modelo TTS multilingue de ~100M de parametros con licencia Apache 2.0, empaquetado en ONNX, lo que lo situa en la categoria de TTS ligero para despliegue en CPU y asistentes de voz.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, riesgo de alucinación ni limitaciones específicas de contexto o idioma.
-- La licencia Apache 2.0 se declara para el repositorio de origen completo; no se detalla si algún componente concreto (pesos, vocoder, tokenizador) tiene condiciones distintas.
-- No se especifican los datos de entrenamiento, lo que impide evaluar sesgos de género, acento o dominio.
-- El modelo está empaquetado específicamente para la librería phoonnx; su uso fuera de ese ecosistema requiere cargar manualmente los archivos ONNX y gestionar el pipeline de TTS.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de validación en producción.
-- La fecha de creación (noviembre de 2026) y la ausencia de documentación adicional limitan la confianza en las especificaciones declaradas.
-- No se documentan límites de longitud de texto de entrada ni comportamiento en textos largos.
+- No se dispone de informacion sobre sesgos del modelo ni sobre la composicion de los datos de entrenamiento.
+- Riesgo de alucinacion o artefactos en la sintesis no documentado.
+- La calidad de la sintesis por idioma no esta cuantificada en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo upstream `OpenMOSS-Team/MOSS-TTS-Nano-100M`.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que su validacion por la comunidad es limitada.
+- La entrada de texto se basa en puntos de codigo Unicode mediante scriptconv; el comportamiento con texto no normalizado o con caracteres fuera del conjunto soportado no esta documentado.
+- El modelo esta pensado para sintesis de voz; no debe emplearse para tareas de generacion de texto, razonamiento o codigo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Phoonnx/moss-tts-nano-100m-onnx
-- Repositorio de origen: https://huggingface.co/Phoonnx/phoonnx-moss
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Modelo upstream: https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Nano-100M
+- Conversion ONNX upstream: https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Nano-100M-ONNX
+- Coleccion MOSS-TTS para phoonnx: https://huggingface.co/collections/Phoonnx/moss-tts-6af8ecba663438f590ae4f4e
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv

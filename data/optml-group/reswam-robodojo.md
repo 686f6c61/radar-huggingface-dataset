@@ -2,104 +2,106 @@
 
 ## Resumen
 
-ResWAM-RoboDojo es el checkpoint oficial multi-tarea del modelo ResWAM (Residual World-Action Model), desarrollado por el grupo OPTML (Michigan State University, Cisco, University of Michigan e IBM Research). Se trata de una política vision-language-action (VLA) aumentada con predicción de futuro, entrenada sobre el conjunto de simulación RoboDojo para manipulación bimanual con un robot ARX X5. El modelo aborda un problema concreto de los world-action models: la supervisión de observaciones futuras completas está dominada por contenido estático de fondo, lo que diluye la señal de aprendizaje sobre el movimiento del robot y los objetos.
+ResWAM-RoboDojo es un checkpoint oficial del modelo ResWAM (Residual World-Action Model), una política vision-language-action (VLA) bimanual multi-tarea desarrollada por OPTML-Group en colaboración con Michigan State University, Cisco, University of Michigan e IBM Research. El modelo resuelve el problema del control robótico de manipulación bimanual prediciendo no la observación futura completa, sino únicamente el residuo visual del cambio entre el fotograma actual y el futuro en un espacio DINOv3 congelado, lo que concentra el aprendizaje en el movimiento del brazo y los objetos manipulados en lugar del fondo estático.
 
-La innovación central es el *visual residual learning*: en lugar de predecir el frame futuro completo, el modelo supervisa únicamente el cambio de características entre el frame actual y el futuro en un espacio DINOv3 congelado. Esto concentra el aprendizaje en el brazo robótico y los objetos manipulados, y produce representaciones de mayor rango. El modelo totaliza 2,3B parámetros, con un backbone de texto de 16 capas, un DiT dual-branch ligero de 0,5B entrenado mediante conditional flow matching, y un DINOv3-B/16 congelado.
+La arquitectura combina un backbone de texto de 16 capas (RynnBrain-1.1-2B), un DiT de doble rama de 0.5B que entrena conjuntamente una rama de acción y una rama de residuo mediante flow matching condicional, y un codificador visual DINOv3-B/16 congelado, sumando 2.3B parámetros totales. El checkpoint está entrenado sobre el conjunto de simulación oficial de 35 tareas de RoboDojo y se evalúa sobre 42 tareas (54 configuraciones, 2.100 episodios), sin preentrenamiento en trayectorias robóticas externas.
 
-Es relevante porque logra estos resultados sin preentrenamiento en trayectorias robóticas externas, con un coste computacional bajo (3,9 TFLOPs en entrenamiento y 1,4 TFLOPs en inferencia) y una latencia de 99,7 ms por chunk de acción en RTX A6000, lo que lo hace viable para despliegue en bucle cerrado.
+Su relevancia actual radica en que demuestra que un world-action model ligero puede alcanzar resultados competitivos con un coste computacional muy reducido (2,7-4,0 TFLOPs en entrenamiento y 1,0-1,4 TFLOPs en inferencia), lo que facilita el despliegue en bucle cerrado sobre hardware asequible como una RTX A6000 con una latencia de 99,7 ms por chunk de acción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA con world-action model: backbone de texto de 16 capas + DiT dual-branch (rama de acción y rama residual) con conditional flow matching + DINOv3-B/16 congelado |
-| Parametros totales | 2,3B (backbone RynnBrain-1.1-2B + DiT de 0,5B + DINOv3-B/16 congelado) |
+| Arquitectura | VLA con world-action model: backbone de texto RynnBrain-1.1-2B (16 capas) + DiT de doble rama (acción y residuo) de 0.5B con flow matching condicional + DINOv3-B/16 congelado |
+| Parametros totales | 2,3B |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`model.pt`) |
+| Formato de pesos | PyTorch (`model.pt`), más `codec_statistics.json` y `resolved_config.json` |
 
 ## Arquitectura y entrenamiento
 
-ResWAM combina un backbone de texto de 16 capas (RynnBrain-1.1-2B) con un DiT dual-branch de 0,5B que entrena conjuntamente una rama de acción y una rama residual mediante conditional flow matching, sobre un extractor DINOv3-B/16 congelado. La rama residual predice el cambio de características entre el frame actual y el futuro en el espacio DINOv3, en lugar de la observación futura completa; según el paper, este objetivo produce un mayor rango de características y concentra espacialmente la señal en el brazo y los objetos manipulados. El horizonte de acción es H=32 (posiciones articulares bimanuales de 14 dimensiones del ARX X5 más pinzas), ejecutando 10 pasos antes de replanificar.
+ResWAM se construye sobre una política VLA que incorpora predicción de futuro mediante *visual residual learning*: en lugar de supervisar la observación futura completa, se supervisa solo el cambio de características entre el fotograma actual y el futuro en un espacio DINOv3 congelado. Según el paper, este objetivo de residuo produce un rango de características mayor y representaciones más diversas de los cambios de escena, y se concentra espacialmente en el brazo robótico y los objetos manipulados. La componente generativa es un DiT de doble rama de 0,5B que entrena conjuntamente una rama de acción y una rama de residuo mediante flow matching condicional, con decodificación de 10 pasos Euler.
 
-El checkpoint se entrena sobre el conjunto oficial de entrenamiento de RoboDojo de 35 tareas, sin preentrenamiento en trayectorias robóticas externas al benchmark. La evaluación cubre 42 tareas y 54 configuraciones (2.100 episodios). El coste computacional reportado es de 3,9 TFLOPs en entrenamiento y 1,4 TFLOPs en inferencia, con 99,7 ms por chunk de acción usando 10 pasos de Euler en una RTX A6000. No se detalla en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset, ni si se aplicaron RLHF o DPO.
+El checkpoint se entrena sobre el conjunto de entrenamiento oficial de 35 tareas de RoboDojo sin preentrenamiento en trayectorias robóticas externas al benchmark. La acción se representa como un horizonte de 32 pasos en 14 dimensiones (posiciones articulares bimanuales del ARX X5 más pinzas), ejecutando 10 pasos antes de replanificar. El entrenamiento consume 3,9 TFLOPs y la inferencia 1,4 TFLOPs. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de acciones robóticas bimanuales de 14 dimensiones (posiciones articulares del ARX X5 más pinzas) a partir de observaciones visuales e instrucciones.
-- Predicción de futuro mediante aprendizaje residual de características en espacio DINOv3, orientada a anticipar el efecto de las acciones sobre el mundo físico.
-- Manipulación multi-tarea: el checkpoint cubre las 35 tareas de entrenamiento de RoboDojo y se evalúa en 42 tareas con 54 configuraciones.
-- Generalización a variaciones de escena, precisión, tareas de horizonte largo y tareas con memoria (categorías evaluadas en RoboDojo).
-- Control en bucle cerrado con replanificación cada 10 pasos de un horizonte de 32.
-- Despliegue en robot real: el paper reporta resultados en tareas Open, Put y Stack con 80,0 % de media y 92,7 ms de latencia.
-- Soporte de tool calling, agentes, razonamiento multi-paso o capacidades multilingües: no disponible (no es un modelo de lenguaje de propósito general).
+- Control robótico de manipulación bimanual multi-tarea sobre el simulador RoboDojo (42 tareas, 54 configuraciones).
+- Predicción de acciones en bucle cerrado con horizonte de 32 pasos y replanificación cada 10 pasos.
+- World-action modeling: anticipa el efecto de sus acciones sobre el mundo mediante predicción del residuo visual futuro.
+- Manejo de tareas de generalización, precisión, horizonte largo y memoria, con mejor rendimiento en precisión y horizonte largo según los resultados reportados.
+- Evaluación en tareas reales de robot Open, Put y Stack (80,0 % de media, +10,0 % sobre π0.5) con latencia de 92,7 ms.
+- No se documentan en la información disponible capacidades de tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Manipulación bimanual en simulación: evaluación y desarrollo de políticas sobre el benchmark RoboDojo, usando el checkpoint como referencia oficial de 42 tareas y 54 configuraciones para comparar nuevas propuestas.
-- Investigación en world-action models: servir de base para estudiar el aprendizaje residual de características frente a la supervisión de observaciones futuras completas, con código de evaluación reproducible en el repositorio del proyecto.
-- Despliegue en robot real ARX X5: el modelo ejecuta tareas de apertura, colocación y apilamiento con 92,7 ms de latencia, adecuado para control en bucle cerrado en hardware de gama media.
-- Tareas de precisión: la categoría Precision obtiene el mejor resultado del checkpoint (14,75 % SR, 21,31 de score), por lo que es adecuado para escenarios que requieren colocación fina de objetos.
-- Tareas de horizonte largo: con 15,75 % SR y 25,52 de score en Long-Horizon, el modelo es útil para secuencias de manipulación de varios pasos con replanificación cada 10 acciones.
-- Tareas con memoria: la categoría Memory (9,00 % SR, 9,97 de score) permite abordar escenarios donde el estado relevante deja de ser visible y debe recordarse.
-- Base para fine-tuning en dominios específicos: al estar bajo licencia MIT y sin preentrenamiento robótico externo, puede reentrenarse sobre conjuntos propios de demostraciones bimanuales.
-- Evaluación comparativa de eficiencia: su bajo coste de inferencia (1,4 TFLOPs) permite integrarlo en pipelines de evaluación con múltiples GPUs (el script oficial admite `--gpus 0,1,2,3`).
+- Manipulación bimanual en simulación: el modelo se usa como política de control en RoboDojo para tareas de precisión y horizonte largo, aprovechando su horizonte de 32 pasos y su capacidad de anticipar el movimiento de objetos.
+- Investigación en world-action models: sirve como referencia reproducible para estudiar el aprendizaje de residuos visuales frente a la supervisión de observaciones completas, con pesos, estadísticas de normalización y configuración resuelta incluidas.
+- Evaluación comparativa de VLAs: al estar entrenado sin preentrenamiento robótico externo, permite comparar de forma controlada el efecto de la arquitectura frente a otros checkpoints con pretraining.
+- Despliegue en bucle cerrado sobre hardware de gama media: con 1,4 TFLOPs de inferencia y 99,7 ms por chunk en una RTX A6000, es adecuado para prototipos de laboratorio con requisitos de latencia moderados.
+- Tareas reales de pick-and-place, apertura y apilamiento: los resultados en robot real (Open, Put, Stack) indican viabilidad para manipulación bimanual básica en entornos controlados.
+- Base para fine-tuning en nuevos dominios: la licencia MIT y la estructura modular (backbone de texto, DiT y DINOv3 congelado) facilitan adaptar el checkpoint a otros robots o conjuntos de tareas.
+- Reproducción de experimentos académicos: los scripts de evaluación (`scripts/eval/eval_robodojo.py`) y la configuración resuelta permiten replicar los resultados del paper en múltiples GPUs.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en el paper y en la model card:
+Resultados reportados en la model card para RoboDojo (42 tareas, 54 configuraciones, 2.100 episodios), expresados como tasa de éxito (SR) y puntuación de progreso por etapa (Score):
 
-| Benchmark | Metrica | ResWAM |
+| Categoría | SR | Score |
 |---|---|---|
-| RoboDojo (42 tareas, 54 configuraciones, 2.100 episodios) | SR media / Score medio | 9,40 % / 13,41 |
-| RoboDojo - Generalization | SR / Score | 6,50 % / 9,12 |
-| RoboDojo - Precision | SR / Score | 14,75 % / 21,31 |
-| RoboDojo - Long-Horizon | SR / Score | 15,75 % / 25,52 |
-| RoboDojo - Memory | SR / Score | 9,00 % / 9,97 |
-| RoboDojo - Open | SR / Score | 1,00 % / 1,14 |
-| LIBERO-Plus | SR | 81,1 % |
-| RoboTwin 2.0 | SR | 93,8 % |
-| Robot real (Open, Put, Stack) | SR media | 80,0 % (+10,0 % sobre π0.5) |
+| Generalization | 6,50 % | 9,12 |
+| Precision | 14,75 % | 21,31 |
+| Long-Horizon | 15,75 % | 25,52 |
+| Memory | 9,00 % | 9,97 |
+| Open | 1,00 % | 1,14 |
+| **Media** | **9,40 %** | **13,41** |
 
-No se incluyen en la información disponible los resultados desglosados de los modelos comparados en LIBERO-Plus, RoboTwin 2.0 ni RoboDojo, más allá de la mejora de +10,0 % sobre π0.5 en robot real.
+Resultados adicionales citados en el abstract del paper:
+
+| Benchmark | Resultado |
+|---|---|
+| LIBERO-Plus | 81,1 % de éxito medio |
+| RoboTwin 2.0 | 93,8 % de éxito medio |
+| Robot real Open, Put, Stack | 80,0 % de media (+10,0 % sobre π0.5) |
+| Latencia en robot real | 92,7 ms |
+
+No se han publicado en la información disponible resultados de benchmarks de lenguaje general (MMLU, HumanEval, GSM8K) para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 2,3B parámetros en precisión completa se sitúa en torno a 9-10 GB de pesos, y el repositorio ocupa 9,3 GB.
-- GPU de referencia reportada: RTX A6000, con 99,7 ms por chunk de acción (10 pasos de Euler) y 1,4 TFLOPs de inferencia.
-- El script de evaluación oficial permite distribuir la evaluación en varias GPU (`--gpus 0,1,2,3`).
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible; por tamaño de pesos podría caber en GPUs de 16-24 GB, pero no se documenta.
-- Opciones de despliegue: inferencia mediante el script oficial `scripts/eval/eval_robodojo.py` sobre PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Throughput: no disponible; solo se reporta la latencia por chunk de acción.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 2,3B parámetros en precisión completa (FP32) el peso ronda los 9,3 GB, lo que coincide con el tamaño del repositorio. En FP16/BF16 se situaría en torno a 4,6 GB, aunque no se documentan cuantizaciones oficiales.
+- GPU recomendadas: RTX A6000 es la GPU usada en las mediciones oficiales (99,7 ms por chunk de acción con 10 pasos Euler). No se especifican otras GPU validadas.
+- Cabe en GPU de consumo: previsiblemente sí en modelos con 16-24 GB de VRAM en FP16, aunque no está confirmado en la documentación.
+- Opciones de despliegue: PyTorch con los scripts oficiales del repositorio (`scripts/eval/eval_robodojo.py`) y el simulador RoboDojo como dependencia. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 99,7 ms por chunk de acción en RTX A6000 (10 pasos Euler); 92,7 ms en robot real según el abstract. Coste de inferencia de 1,4 TFLOPs.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ResWAM-RoboDojo | 2,3B | no disponible | 9,40 % SR en RoboDojo; 81,1 % en LIBERO-Plus; 93,8 % en RoboTwin 2.0 | MIT | Hugging Face |
-| π0.5 | no disponible | no disponible | Referencia de comparación en robot real; ResWAM reporta +10,0 % sobre él | no disponible | no disponible |
-| Alternativas VLA de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ResWAM-RoboDojo | 2,3B | no disponible | VLA con world-action model y residuo visual | MIT | Hugging Face (OPTML-Group) |
+| π0.5 | no disponible en la información | no disponible | VLA de propósito general | no disponible | no disponible |
+| VLAs sobre RoboDojo (otros checkpoints) | no disponible | no disponible | Políticas VLA multi-tarea | no disponible | no disponible |
 
-La información proporcionada solo permite comparar de forma cuantitativa con π0.5 en las tareas reales Open, Put y Stack. No se dispone de datos de otros modelos comparables en RoboDojo, LIBERO-Plus ni RoboTwin 2.0.
+La información proporcionada solo permite comparar con π0.5 en la tarea real Open, Put y Stack, donde ResWAM supera en 10,0 puntos porcentuales (80,0 % frente a la referencia). No se dispone de datos suficientes para una comparativa detallada de parámetros, contexto o licencia frente a otras alternativas.
 
 ## Limitaciones y advertencias
 
-- Rendimiento absoluto bajo en RoboDojo: 9,40 % de éxito medio, con la categoría Open en solo 1,00 % SR, lo que limita su uso directo en producción sin fine-tuning.
-- Entrenado sin preentrenamiento robótico externo, lo que reduce la generalización fuera de las distribuciones de RoboDojo y del robot ARX X5.
-- El horizonte de acción está fijado a 32 pasos con replanificación cada 10; no se documenta adaptabilidad a otros robots o morfologías.
-- No se dispone de información sobre sesgos, tasas de alucinación ni comportamiento fuera de distribución más allá de las categorías evaluadas.
-- Idiomas soportados no disponibles; el modelo no está pensado para tareas lingüísticas generales.
-- Licencia MIT: permite uso comercial, pero no se documentan garantías ni condiciones adicionales más allá de la licencia estándar.
-- Los resultados de robot real se limitan a tres tareas (Open, Put, Stack) y a un único tipo de robot.
-- El repositorio incluye `model.pt` con código y metadatos embebidos, lo que exige confiar en el código del autor al cargarlo; conviene revisar el repositorio de código antes de desplegarlo.
+- Tasa de éxito media baja en RoboDojo (9,40 %), especialmente en la categoría Open (1,00 %), lo que limita su uso en producción sin fine-tuning o mejora adicional.
+- Entrenado sin preentrenamiento robótico externo, lo que puede reducir su generalización frente a políticas con pretraining a gran escala.
+- Resultados dependientes del simulador RoboDojo y del robot ARX X5; la transferencia a otros robots o morfologías no está documentada.
+- No se documentan sesgos, riesgos de alucinación ni comportamiento multilingüe, al no ser un modelo de lenguaje de propósito general.
+- La licencia MIT permite uso comercial, pero el modelo incorpora componentes de terceros (RynnBrain-1.1-2B y DINOv3-B/16) cuyas licencias deben verificarse por separado antes de un despliegue comercial.
+- No se especifican cuantizaciones oficiales ni soporte para frameworks de inferencia de alto rendimiento, lo que puede complicar el despliegue fuera del stack PyTorch oficial.
+- El periodo de evaluación (2.100 episodios) y la variabilidad entre configuraciones aconsejan tratar los resultados como indicativos y no como garantía de rendimiento en entornos reales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OPTML-Group/ResWAM-RoboDojo
-- Colección HF: https://huggingface.co/collections/OPTML-Group/reswam-6af8906dc9b6f21539b30934
+- Modelo en Hugging Face: https://huggingface.co/OPTML-Group/ResWAM-RoboDojo
+- Paper (arXiv): https://arxiv.org/abs/2611.19559
 - Página del proyecto: https://chongyu-fan.netlify.app/posts/reswam/
 - Código: https://github.com/OPTML-Group/ResWAM
-- Paper: *ResWAM: Learning What Changes, Not What Stays, for World-Action Models* (Fan, Liu, Kompella, Corso, Liu; arXiv preprint, 2026; enlace directo no disponible en la información proporcionada)
+- Colección en Hugging Face: https://huggingface.co/collections/OPTML-Group/reswam-6af8906dc9b6f21539b30934

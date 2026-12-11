@@ -2,76 +2,94 @@
 
 ## Resumen
 
-El repositorio `Snapkitty/bob-voyager` no es un modelo de inteligencia artificial, sino un sistema de telemetría espacial en tiempo real que rastrea la Estación Espacial Internacional (ISS) mediante una máquina de pila Forth. Desarrollado por SnapKitty Collective, el proyecto combina un backend Node.js sin dependencias, una API REST con datos orbitales keplerianos y una interfaz web con un intérprete Forth y un globo terráqueo en Canvas. Su propósito es ofrecer datos orbitales en vivo (posición, velocidad, periodo, delta-v, etc.) con una cadena de auditoría criptográfica WORM (Write Once Read Many) basada en SHA-256.
+BOB VOYAGER es un sistema de telemetria aeroespacial en tiempo real que rastrea la Estacion Espacial Internacional (NORAD 25544, modulo ZARYA) mediante una maquina de pila Forth. Lo desarrolla el colectivo SnapKitty Collective y se distribuye a traves del repositorio de Hugging Face Snapkitty/bob-voyager. No es un modelo de lenguaje: es una aplicacion Node.js sin dependencias que expone una API HTTP con datos orbitales calculados en vivo y un interprete Forth en el navegador para ejecutar calculos fisicos sobre la pila.
 
-Aunque no se trata de un modelo de lenguaje ni de un sistema de aprendizaje automático, su relevancia radica en su uso educativo: el Saint Errant Digital Institute (SEIT) lo despliega como currículo de ingeniería aeroespacial, permitiendo a estudiantes ejecutar palabras Forth como `VIS.VIVA` o `DELTA.V` para obtener cálculos orbitales reales. La licencia es Apache 2.0 y el código está disponible públicamente.
+El sistema consulta la API de wheretheiss.at cada 4,5 segundos, calcula elementos keplerianos (velocidad vis-viva, delta-v de reboost, periodo orbital, huella terrestre, angulos de elevacion a seis estaciones de seguimiento) y sella cada actualizacion con una cadena de hashes SHA-256 append-only (WORM, write once read many). La capa educativa SEIT (Saint Errant Digital Institute) lo emplea como curriculo aeroespacial en vivo.
+
+Su relevancia actual es acotada: no compite en la categoria de modelos generativos ni publica pesos, benchmarks ni capacidades de inferencia. Es una herramienta de visualizacion y auditoria de telemetria orbital con licencia propietaria (Sovereign Source License), lo que limita su reutilizacion comercial. La etiqueta `agents` del repositorio no se corresponde con ningun componente de agente autonomo descrito en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema de telemetria: backend Node.js (sin dependencias) + frontend HTML/Canvas + interprete Forth |
-| Parametros totales | No aplica (no es un modelo de IA) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | Ingles (interfaz y documentacion) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | No aplica (codigo fuente JavaScript, HTML, JSONL) |
+| Arquitectura | Aplicacion Node.js (backend) + interprete Forth en cliente (JavaScript) + API HTTP; no es un modelo neuronal |
+| Parametros totales | no disponible (no aplica) |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | no disponible |
+| Licencia | Sovereign Source License (propietaria, definida como `other`) |
+| Formato de pesos | no disponible (no hay pesos; codigo fuente `.mjs` y `.html`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del sistema se compone de un servidor Node.js (`src/server.mjs`) que consume la API pública `wheretheiss.at` cada 4,5 segundos para obtener la posición de la ISS. El servidor expone seis endpoints REST (`/api/telemetry`, `/api/worm`, `/api/track`, `/api/orbital`, `/api/groundstations`, `/api/health`) que sirven datos orbitales, historial de posiciones, ángulos de contacto con estaciones terrestres y el estado de la cadena WORM. El frontend (`public/index.html`) incluye un intérprete Forth que permite a los usuarios ejecutar palabras como `ISS.LAT`, `ORBITAL.PERIOD` o `FOOTPRINT` sobre los datos en vivo.
+La arquitectura es un pipeline de tres capas: un backend Node.js 18+ sin dependencias (`src/server.mjs`) que sondea la API de wheretheiss.at cada 4,5 segundos; un conjunto de seis endpoints HTTP (`/api/telemetry`, `/api/worm`, `/api/track`, `/api/orbital`, `/api/groundstations`, `/api/health`); y un frontend (`public/index.html`) con un interprete Forth y un globo Canvas. Los datos se persisten en dos ficheros JSONL append-only: `data/worm_chain.jsonl` (cadena de sellos criptograficos) y `data/telemetry.jsonl` (historial completo).
 
-No existe fase de entrenamiento, ya que no es un modelo de aprendizaje automático. Los cálculos orbitales se basan en constantes aeroespaciales estándar (μ = 398.600,4418 km³/s²) y en las ecuaciones de vis-viva y del periodo orbital. La cadena WORM se implementa como un archivo JSONL de solo apéndice donde cada entrada se enlaza criptográficamente con la anterior mediante SHA-256, garantizando integridad y trazabilidad.
+No existe entrenamiento, ajuste fino ni proceso de alineacion (RLHF/DPO) porque no hay modelo de aprendizaje automatico. La "inteligencia" del sistema reside en formulas de mecanica orbital clasica con constantes estandar: parametro gravitacional terrestre mu = 398.600,4418 km³/s², ecuacion vis-viva v² = mu(2/r - 1/a), periodo T = 2*pi*sqrt(a³/mu), inclinacion 51,6 grados y excentricidad 0,0001698. La innovacion tecnica destacable es la cadena WORM: cada evento se sella como hash_n = SHA-256(hash_{n-1} | evento | timestamp), lo que aporta evidencia a prueba de manipulacion sobre la telemetria registrada.
 
 ## Capacidades
 
-- Proporciona telemetría en tiempo real de la ISS: latitud, longitud, altitud, velocidad, elementos keplerianos completos.
-- Ejecuta cálculos orbitales mediante palabras Forth: periodo, semi-eje mayor, movimiento medio, apogeo/perigeo, radio de huella terrestre, delta-v para reboost.
-- Calcula distancias y ángulos de elevación a seis estaciones terrestres (San Francisco, JSC, TsUP, JAXA, ESA, Baikonur).
-- Mantiene una cadena de auditoría WORM con sellos SHA-256 encadenados, a prueba de manipulaciones.
-- Ofrece historial de posiciones (últimos 200 puntos) para trazar la órbita en un globo Canvas.
-- Incluye un endpoint de salud que reporta estado del servicio, número de sellos WORM y tiempo de actividad.
-- Funciona sin dependencias externas más allá de la API de `wheretheiss.at`; requiere solo Node.js 18+.
+- Consulta en vivo de posicion, altitud y velocidad de la ISS mediante el endpoint `/api/telemetry`.
+- Calculo de elementos keplerianos puros sin llamada externa (`/api/orbital`): semieje mayor, apogeo, perigeo, movimiento medio y periodo.
+- Calculo de delta-v necesario para reboost a orbita nominal de 420 km.
+- Estimacion de huella terrestre (radio de visibilidad en superficie) y deteccion de eclipse (ISS en sombra terrestre).
+- Calculo de distancias y angulos de elevacion a seis estaciones: San Francisco, JSC, TsUP, JAXA, ESA y Baikonur.
+- Interprete Forth en cliente con palabras dedicadas (`ISS.LAT`, `VIS.VIVA`, `ORBITAL.PERIOD`, `WORM.SEAL`, entre otras).
+- Auditoria criptografica append-only con verificacion de integridad de la cadena de hashes.
+- Historial de las ultimas 200 posiciones para reconstruccion de la traza orbital.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Educación aeroespacial: estudiantes de ingeniería pueden ejecutar `VIS.VIVA .` para obtener la velocidad orbital instantánea de la ISS y compararla con la teoría, sin necesidad de simulaciones.
-- Demostración de mecánica orbital: profesores pueden usar `ORBITAL.PERIOD` y `SEMI.MAJOR` para ilustrar la tercera ley de Kepler con datos reales.
-- Auditoría de datos de misión: la cadena WORM permite verificar que los datos de telemetría no han sido alterados, útil para proyectos de integridad de datos en entornos académicos o de investigación.
-- Visualización de órbitas en tiempo real: el globo Canvas con el historial de posiciones sirve para monitorizar el trayecto de la ISS en una pantalla pública o en un aula.
-- Cálculo de ventanas de comunicación: los endpoints de estaciones terrestres proporcionan ángulos de elevación y distancias, útiles para planificar pasos de la ISS sobre una ubicación concreta.
-- Prototipo de sistema de telemetría con cadena de bloques: el diseño WORM puede servir como referencia para implementar registros de auditoría inmutables en otros sistemas de datos críticos.
+- Seguimiento orbital en tiempo real: el endpoint `/api/telemetry` entrega posicion y elementos orbitales cada 4,5 segundos, adecuado para paneles de monitorizacion de misiones o visualizaciones de la ISS en una web.
+- Docencia de mecanica orbital: el estudiante ejecuta `VIS.VIVA .` o `DELTA.V .` en el interprete Forth y obtiene la velocidad real de la ISS o el coste de combustible de un reboost, sin simulaciones ni textos intermedios; es el uso declarado por la capa SEIT.
+- Auditoria de telemetria: la cadena WORM permite demostrar que un registro de posicion no se ha alterado, util en contextos de verificacion de datos de mision o peritaje.
+- Planificacion de contactos con estaciones terrestres: `/api/groundstations` calcula distancias y elevaciones a SF, JSC, TsUP, JAXA, ESA y Baikonur, lo que sirve para estimar ventanas de comunicacion.
+- Integracion en paneles educativos o divulgativos: el globo Canvas y el historial de 200 puntos permiten renderizar la traza orbital en un sitio web sin backend adicional.
+- Prototipado de APIs aeroespaciales: al no tener dependencias y arrancar con `node src/server.mjs` en el puerto 4299, sirve como esqueleto para servicios de telemetria con sellado criptografico.
+- Visualizacion de reboost y mantenimiento de orbita: el calculo de delta-v a 420 km ayuda a explicar el coste energetico de las maniobras de la ISS.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al no ser un modelo de IA, no existen métricas de precisión o velocidad de inferencia. El rendimiento del sistema depende de la latencia de la API externa `wheretheiss.at` y de la capacidad del servidor Node.js para manejar peticiones concurrentes; no se proporcionan datos de throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Muy ligero: al ser un servidor Node.js sin dependencias, puede ejecutarse en cualquier máquina con Node.js 18+ (incluso una Raspberry Pi).
-- Sin GPU: no requiere aceleración por hardware.
-- RAM estimada: menos de 100 MB en condiciones normales, dependiendo del número de peticiones concurrentes.
-- Almacenamiento: los archivos JSONL (`worm_chain.jsonl` y `telemetry.jsonl`) crecen con el tiempo; se estima un crecimiento de unos pocos KB por día.
-- Despliegue: se puede ejecutar localmente con `node src/server.mjs` en el puerto 4299, o detrás de un proxy inverso (Nginx, Caddy) para exposición pública.
-- No requiere servicios de inferencia como vLLM u Ollama; es un servicio web estándar.
+- No requiere GPU ni VRAM: es una aplicacion Node.js que consume CPU y memoria del proceso Node.
+- Requisito de runtime: Node.js 18 o superior; cero dependencias npm.
+- Memoria estimada: no disponible; el sistema mantiene en memoria el historial de 200 posiciones y la cadena WORM de los ultimos 50 sellos en las respuestas.
+- Almacenamiento: dos ficheros JSONL append-only que crecen con cada actualizacion (una cada 4,5 segundos), por lo que requiere politica de rotacion o archivo a largo plazo.
+- Despliegue: ejecucion directa con `node src/server.mjs` en el puerto 4299; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI porque no hay modelo que servir.
+- Latencia y throughput: no disponibles; la frecuencia de actualizacion de telemetria es de 4,5 segundos por diseno.
+- Conectividad: requiere acceso a la API externa wheretheiss.at para el endpoint de telemetria en vivo; `/api/orbital` funciona sin llamada externa.
 
 ## Comparativa con modelos similares
 
-No disponible. No existen modelos de IA comparables, ya que este repositorio no es un modelo de aprendizaje automático. En el ámbito de sistemas de telemetría espacial, alternativas como `iss-tracker` o `wheretheiss.at` ofrecen datos similares, pero no incorporan una máquina Forth ni una cadena WORM de auditoría.
+| Sistema | Tipo | Datos en vivo | Auditoria criptografica | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BOB VOYAGER (Snapkitty) | Telemetria orbital + interprete Forth | Si (wheretheiss.at, cada 4,5 s) | Si (cadena SHA-256 WORM) | Sovereign Source License (propietaria) | Hugging Face + GitHub |
+| Spot the Station (NASA) | Web/app de seguimiento de la ISS | Si | No documentada | Gubernamental, uso publico | Web publica |
+| N2YO / Heavens-Above | Servicios de seguimiento satelital | Si | No documentada | Comercial / freemium | Web publica |
+| Librerias SGP4 (p. ej. satellite.js) | Calculo orbital en JS | Depende del integrador | No | MIT / open source | npm |
+
+No se dispone de datos de rendimiento comparables entre estos sistemas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia de una API externa: el sistema requiere acceso a `wheretheiss.at`; si este servicio deja de estar disponible, la telemetría en vivo se interrumpe.
-- Sin soporte multiusuario: el servidor no implementa autenticación ni control de acceso; cualquier persona con acceso a la red puede consultar los endpoints.
-- Datos históricos limitados: solo se conservan los últimos 200 puntos de posición y los últimos 50 sellos WORM en la API; el historial completo se guarda en archivos JSONL locales.
-- No es un modelo de IA: no ofrece capacidades de generación de texto, razonamiento o procesamiento de lenguaje natural; su uso se limita a cálculos orbitales y visualización.
-- Documentación en inglés: la interfaz y los comentarios del código están en inglés, lo que puede suponer una barrera para usuarios hispanohablantes.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero requiere atribución y no ofrece garantías implícitas.
+- No es un modelo de lenguaje: no genera texto, no razona, no responde preguntas y no soporta agentes pese a la etiqueta `agents` del repositorio.
+- Dependencia critica de un tercero: la telemetria en vivo depende de la disponibilidad y precision de la API wheretheiss.at; una caida o cambio de formato degrada el servicio.
+- Precision orbital limitada: los elementos keplerianos publicados (inclinacion 51,6 grados, excentricidad 0,0001698) son aproximaciones; no se documenta el propagador utilizado (SGP4 u otro), lo que impide evaluar la precision frente a efemerides oficiales.
+- Licencia restrictiva: la Sovereign Source License es propietaria y no se especifican en la model card los permisos de uso comercial, modificacion o redistribucion; debe revisarse el texto completo en el enlace LICENSE antes de cualquier uso en produccion.
+- Riesgo de manipulacion del lado del cliente: el interprete Forth y el globo se ejecutan en el navegador; la integridad de la cadena WORM solo es verificable si el backend es de confianza y el fichero JSONL no se reescribe fuera del proceso.
+- Crecimiento no acotado de datos: los ficheros append-only crecen indefinidamente a razon de una entrada cada 4,5 segundos (unas 19.200 entradas diarias), sin politica de rotacion documentada.
+- Idiomas no declarados: la interfaz y la documentacion estan en ingles; no hay soporte multilingue.
+- Sin benchmarks ni validacion independiente: no hay resultados publicados que permitan comparar la exactitud de los calculos con herramientas de referencia.
+- Proyecto sin traccion: cero descargas y cero likes en el momento de la consulta, por lo que no existe comunidad ni soporte externo documentado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Snapkitty/bob-voyager
-- Sitio del autor (mencionado en la model card): `snapkittywest.github.io` (no verificado en la búsqueda web)
-- API de datos de la ISS utilizada: `wheretheiss.at` (referenciada en la documentación)
+- Codigo fuente en GitHub: https://github.com/SNAPKITTYWEST/bob-voyager
+- Texto de la licencia: https://huggingface.co/Snapkitty/bob-voyager/blob/main/LICENSE
+- Sitio del colectivo: https://snapkittywest.github.io
+- API de telemetria de origen: https://wheretheiss.at

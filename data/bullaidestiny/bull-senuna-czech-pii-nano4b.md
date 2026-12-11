@@ -2,92 +2,84 @@
 
 ## Resumen
 
-Bull-senuna-czech-pii-nano4b es un ajuste fino (fine-tune) del modelo NVIDIA Nemotron-3-Nano-4B-BF16, desarrollado por el usuario BullAIDestiny y publicado en Hugging Face. Su propósito es la detección y anonimización de información personal identificable (PII) en textos en checo y eslovaco, orientado a cumplir con el Reglamento General de Protección de Datos (GDPR). El modelo hereda la arquitectura Nemotron-H del modelo base de NVIDIA, con aproximadamente 3.970 millones de parámetros, y se distribuye bajo la licencia NVIDIA Nemotron Open Model License.
+Bull senuna czech pii nano4b es un ajuste fino (fine-tune) del modelo nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16, desarrollado por el usuario BullAIDestiny y publicado en Hugging Face. Está especializado en la detección y anonimización de información personal identificable (PII) en checo y eslovaco, con un enfoque orientado al cumplimiento del RGPD. El modelo parte de una arquitectura Nemotron-H de NVIDIA con aproximadamente 3.970 millones de parámetros y se distribuye en formato safetensors para su uso con la librería transformers.
 
-El modelo resuelve un problema concreto: la necesidad de herramientas de anonimización y reconocimiento de entidades nombradas (NER) específicas para lenguas eslavas occidentales con pocos recursos, donde los modelos multilingües genéricos suelen rendir peor. Al estar especializado en checo y eslovaco, se posiciona como una alternativa para pipelines de cumplimiento normativo en organizaciones que manejan documentación en estas lenguas.
+El modelo hereda la arquitectura híbrida Mamba-Transformer propia de la familia Nemotron-H, aunque la información publicada no detalla la composición exacta de capas ni la longitud de contexto efectiva tras el ajuste. Su valor principal radica en cubrir un nicho poco atendido: la detección de entidades personales en dos idiomas eslavos occidentales (cs, sk) con fines de anonimización y cumplimiento normativo europeo.
 
-Es relevante ahora porque la presión regulatoria del GDPR sobre el tratamiento de datos personales exige soluciones automatizadas y auditables. El modelo es de acceso restringido (gated), requiere aceptar condiciones en Hugging Face, y no cuenta con descargas ni valoraciones públicas en el momento de redactar esta ficha.
+La relevancia actual del modelo es limitada pero específica: se trata de un artefacto de nicho con muy pocas descargas (9 en el momento de la consulta) y sin métricas publicadas, por lo que debe evaluarse con cautela antes de usarlo en producción. El acceso está restringido (gated) y requiere aceptar las condiciones en Hugging Face, y la licencia es la NVIDIA Nemotron Open Model License, que impone restricciones adicionales al uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Nemotron-H (transformer hibrido, segun tag `nemotron_h`) |
-| Parametros totales | 3.973.556.832 (aprox. 3,97 B) |
-| Parametros activos | no disponible |
+| Arquitectura | Nemotron-H (hibrida Mamba-Transformer, segun la familia del modelo base; detalle exacto no disponible) |
+| Parametros totales | 3.973.556.832 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente BF16 por herencia del modelo base) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente BF16 por herencia del base) |
 | Idiomas soportados | checo (cs), eslovaco (sk) |
-| Licencia | NVIDIA Nemotron Open Model License |
+| Licencia | nvidia-nemotron-open-model-license |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 8,0 GB |
-| Modelo base | nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16 |
-| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Nemotron-H, una familia de transformers híbridos de NVIDIA que combina capas de atención con mecanismos de estado (SSM) para mejorar la eficiencia en contextos largos. El tag `nemotron_h` y la etiqueta `custom_code` indican que la implementación requiere código personalizado en la librería transformers, no un transformer estándar. El modelo base es NVIDIA-Nemotron-3-Nano-4B-BF16, de aproximadamente 3,97 mil millones de parámetros.
+El modelo es un fine-tune del checkpoint NVIDIA-Nemotron-3-Nano-4B-BF16, que pertenece a la familia Nemotron-H de NVIDIA, caracterizada por una arquitectura híbrida que combina capas de atención con capas de estado (Mamba/SSM). La información disponible no detalla la proporción exacta de capas de cada tipo, la dimensión oculta ni el número de cabezas de atención del checkpoint concreto.
 
-No se dispone de información sobre el proceso de ajuste fino: no se especifican el número de tokens de entrenamiento, la composición del dataset de PII en checo y eslovaco, ni si se emplearon técnicas de RLHF, DPO o supervisión con anotaciones NER. Tampoco se detalla si el fine-tune preservó las capacidades conversacionales del modelo base o si se especializó exclusivamente en la tarea de anonimización. Los tags `pii`, `anonymization`, `gdpr` y `ner` sugieren que el ajuste se orientó a la detección de entidades personales, pero no hay documentación técnica publicada en la información disponible.
+No se han publicado datos sobre el corpus de ajuste fino: se desconoce el número de tokens utilizados, la composición del dataset de PII en checo y eslovaco, ni si se emplearon técnicas de RLHF, DPO o ajuste supervisado convencional. Tampoco se documentan innovaciones técnicas específicas del fine-tune (decodificación especulativa, atención lineal u otras). La model card únicamente declara los tags de tarea (pii, anonymization, gdpr, ner) y los idiomas objetivo, sin aportar detalles de entrenamiento.
 
 ## Capacidades
 
-- Generación de texto en checo y eslovaco, heredada del modelo base Nemotron-3-Nano-4B.
-- Detección de información personal identificable (PII) en textos en checo y eslovaco, según los tags del repositorio.
-- Anonimización de entidades personales, orientada a flujos de cumplimiento GDPR.
-- Reconocimiento de entidades nombradas (NER) en las dos lenguas eslavas indicadas.
-- Capacidad conversacional (tag `conversational`), presumiblemente heredada del modelo base.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas a checo y eslovaco según los tags; no se documenta soporte de otras lenguas.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generación de texto conversacional en checo y eslovaco, heredada del modelo base.
+- Detección de entidades con nombre (NER) orientada a información personal identificable.
+- Anonimización de texto con fines de cumplimiento del RGPD.
+- Soporte de conversación multi-turno (tag conversational).
+- Compatibilidad con endpoints de Hugging Face (tag endpoints_compatible).
+- Capacidades de tool calling, agentes, razonamiento multi-paso, visión o audio: no disponibles o no documentadas en la información proporcionada.
 
 ## Casos de uso
 
-- Anonimización de expedientes clínicos en checo y eslovaco: el modelo puede procesar historiales médicos y sustituir nombres, identificadores y direcciones antes de archivarlos, reduciendo el riesgo de exposición de datos personales en entornos sanitarios.
-- Cumplimiento GDPR en atención al cliente: integrado en un pipeline de preprocesado, permite redactar PII de transcripciones de chats y correos antes de almacenarlos o enviarlos a sistemas de analítica.
-- Preparación de datasets para investigación: permite anonimizar corpus en checo y eslovaco antes de su publicación o compartición con terceros, facilitando la reutilización conforme a la normativa.
-- Redacción de documentos legales y contratos: detección de nombres, números de identificación y direcciones en contratos checos o eslovacos para su envío a revisores externos sin exponer datos personales.
-- Enmascarado de logs de aplicaciones: procesamiento de registros de sistemas que contienen datos de usuarios en checo o eslovaco para su retención conforme a políticas de privacidad.
-- Preprocesado para entrenamiento de modelos: limpieza y anonimización de corpus en estas lenguas antes de usarlos en el entrenamiento de otros modelos, evitando memorizar PII.
-- Verificación de cumplimiento en auditorías: uso como componente de detección en herramientas que auditan repositorios documentales para localizar datos personales no tratados.
+- Anonimización de documentos legales en checo y eslovaco: el modelo puede procesar contratos, expedientes o comunicaciones internas para enmascarar nombres, direcciones y números de identificación antes de su archivado o compartición, apoyándose en su ajuste específico sobre PII.
+- Cumplimiento del RGPD en pipelines de datos: integrado como paso previo al almacenamiento o al envío de textos a sistemas externos, permite reducir el riesgo de tratar datos personales sin base legal, dado que el modelo está entrenado para identificar ese tipo de entidades.
+- Preprocesado de corpus para investigación: investigadores que trabajen con textos checos o eslovacos pueden usar el modelo para eliminar PII de sus datasets antes de publicarlos o compartirlos con terceros.
+- Atención al cliente en checo y eslovaco: el modelo puede gestionar conversaciones multi-turno en ambos idiomas y, al mismo tiempo, detectar datos sensibles en las interacciones para su redacción automática en los registros.
+- Moderación y revisión de contenidos: en plataformas con usuarios checos o eslovacos, el modelo puede señalar fragmentos que contengan datos personales para su revisión manual o su eliminación automática.
+- Generación de datos sintéticos anonimizados: tras identificar las entidades personales, el modelo puede emplearse en un pipeline que sustituya esos valores por alternativas ficticias, manteniendo la coherencia del texto en checo y eslovaco.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos BF16 (8 GB de repositorio), se requieren aproximadamente 8-10 GB de VRAM para cargar el modelo completo; con cuantización a 8 bits, en torno a 4-5 GB; a 4 bits, en torno a 2,5-3 GB (estimaciones, no confirmadas en la información disponible).
-- GPU recomendadas: NVIDIA A100, H100 o L40S para despliegue en producción; RTX 4090 o RTX 3090 para desarrollo y pruebas.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 4090 (24 GB) y en GPUs con 12 GB o más si se cuantiza; en GPUs de 8 GB solo con cuantización agresiva.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (requerido por `custom_code`); compatibilidad con vLLM, llama.cpp u Ollama no confirmada en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con pesos BF16 (aproximadamente 8 GB de checkpoint), se requieren del orden de 8-10 GB de VRAM solo para los pesos; con cuantización a 8 bits, en torno a 4-5 GB, y a 4 bits, alrededor de 2,5-3 GB (estimaciones basadas en el recuento de parámetros, no en mediciones publicadas).
+- GPU recomendadas: A100, H100 o L40S para despliegues de producción con concurrencia; RTX 4090 o RTX 3090 para inferencia en una sola GPU con BF16.
+- Cabe en GPU de consumo: sí, en tarjetas con 12 GB o más de VRAM en BF16 (RTX 3060 12 GB, RTX 4070 Ti, RTX 4090); con cuantización a 4 bits podría caber en GPUs de 8 GB.
+- Opciones de despliegue: transformers (librería declarada), endpoints de Hugging Face (tag endpoints_compatible); compatibilidad con vLLM, llama.cpp, Ollama o TGI no está confirmada en la información disponible, especialmente por el uso de custom_code y la arquitectura Nemotron-H.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Acceso |
-|---|---|---|---|---|---|
-| Bull-senuna-czech-pii-nano4b | ~3,97 B | no disponible | cs, sk | NVIDIA Nemotron Open Model License | restringido (gated) |
-| NVIDIA-Nemotron-3-Nano-4B-BF16 (base) | ~4 B | no disponible | multilingüe (no detallado) | NVIDIA Nemotron Open Model License | público |
-| Modelos NER multilingües genéricos (p. ej. XLM-R) | ~0,3-0,6 B | ~512 tokens | multilingüe | variable | público |
+No se dispone de información sobre modelos comparables en la misma categoría (detección de PII en checo y eslovaco) dentro de la información proporcionada. Como referencia del modelo base, se puede comparar con la familia Nemotron-H de NVIDIA, pero no se han encontrado datos de rendimiento del fine-tune que permitan una comparación rigurosa.
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparativa se limita a parámetros, licencia y disponibilidad.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| bull-senuna-czech-pii-nano4b | 3,97 B | no disponible | cs, sk | nvidia-nemotron-open-model-license | gated |
+| nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16 | 3,97 B (aprox.) | no disponible | multilingue (no detallado) | nvidia-nemotron-open-model-license | publico |
+| Alternativas de PII en checo/eslovaco | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Idiomas limitados: solo checo y eslovaco; no se documenta soporte para otras lenguas, por lo que su uso fuera de estas lenguas no está validado.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de precisión, recall o F1 en tareas de NER o anonimización, lo que dificulta evaluar su idoneidad en producción.
-- Riesgo de alucinación y falsos negativos: al ser un modelo generativo, puede omitir entidades PII o generar sustituciones incorrectas; se recomienda validación humana en flujos de cumplimiento normativo.
-- Sesgos: no se documentan sesgos conocidos, pero al derivar de un modelo base entrenado con datos no especificados, puede heredar sesgos de género, nacionalidad o etnia en la detección de entidades.
-- Licencia: la NVIDIA Nemotron Open Model License impone condiciones específicas para uso comercial; es necesario revisar sus términos antes de desplegar el modelo en productos.
-- Requiere `trust_remote_code=True`: la etiqueta `custom_code` implica ejecutar código del repositorio, lo que introduce un riesgo de seguridad que debe evaluarse en entornos de producción.
-- Sin métricas de latencia ni throughput: no se puede estimar el coste operativo sin pruebas propias.
-- Fecha de creación futura (2026-12-08): la fecha indicada en los metadatos es posterior a la actual, lo que puede indicar un error de publicación o una fecha programada; conviene verificar la integridad del repositorio.
+- Sesgos conocidos: no documentados; al ser un fine-tune de un modelo base multilingüe, puede heredar sesgos del corpus original de NVIDIA.
+- Riesgo de alucinación: no evaluado; en tareas de anonimización, una falsa detección o una omisión pueden tener consecuencias legales, por lo que se recomienda validación humana.
+- Limitaciones de contexto e idioma: solo se declaran checo y eslovaco; el rendimiento en otros idiomas no está garantizado. La longitud de contexto efectiva no está documentada.
+- Restricciones de licencia: la NVIDIA Nemotron Open Model License puede imponer condiciones adicionales al uso comercial; es necesario revisar sus términos antes de desplegar el modelo en producción.
+- Acceso restringido: el modelo es gated y requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatización de despliegues.
+- Madurez: con 9 descargas y 0 likes, no hay evidencia de uso en producción ni validación independiente; el uso de custom_code en transformers puede requerir versiones específicas de la librería.
+- Caveat para producción: la ausencia de benchmarks y de documentación del dataset de entrenamiento impide evaluar su calidad frente a alternativas; se recomienda realizar una evaluación propia con datos representativos antes de adoptarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BullAIDestiny/bull-senuna-czech-pii-nano4b
+- Modelo en Hugging Face: https://huggingface.co/BullAIDestiny/bull-senuna-czech-pii-nano4b
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16
-- Licencia NVIDIA Nemotron Open Model License: no disponible en la información proporcionada.
+- Licencia NVIDIA Nemotron Open Model License: no disponible en la información proporcionada (consultar la model card del repositorio)
+- Paper, blog o repositorio adicional: no disponibles en la información proporcionada.

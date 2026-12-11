@@ -2,87 +2,90 @@
 
 ## Resumen
 
-`Nikonikoni666/agwam1` es un repositorio de modelo publicado en Hugging Face por el usuario Nikonikoni666. La ficha lo etiqueta como `robotics`, `world-action-model`, `openwam` y `libero`, y lo asocia a la librería `openwam` con pipeline de robótica. El acceso está restringido: requiere aceptar condiciones en Hugging Face. El repositorio ocupa 99,3 GB.
+agwam1 es un modelo de tipo world-action model (WAM) orientado a robótica, publicado por el usuario Nikonikoni666 en Hugging Face bajo el identificador `Nikonikoni666/agwam1`. El modelo se distribuye a través de la librería `openwam` y está etiquetado con los descriptores `openwam`, `robotics`, `world-action-model` y `libero`, lo que lo sitúa en la familia de modelos que combinan un modelo del mundo con una política de acción para control robótico, probablemente entrenado o evaluado sobre el benchmark LIBERO. El pipeline declarado es `robotics`.
 
-No se ha publicado en la información disponible una descripción técnica, paper, número de parámetros, arquitectura, longitud de contexto, idiomas, formatos de pesos ni resultados de benchmarks. Por tanto, no es posible evaluar su calidad, rendimiento o idoneidad para producción con los datos aportados. Su interés actual es el de un artefacto de investigación en robótica y modelos mundo-acción, pendiente de documentación y validación externa.
+La información pública disponible es extremadamente limitada: el repositorio no incluye model card con detalles de arquitectura, número de parámetros, longitud de contexto ni datos de entrenamiento. El tamaño del repositorio es de 3594 GB, un dato que sugiere la presencia de checkpoints de gran volumen o de múltiples variantes y artefactos auxiliares, pero que no permite inferir directamente el número de parámetros del modelo. El acceso está restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
 
-## Especificaciones técnicas
+La relevancia de este modelo radica en su categoría: los world-action models aplican modelos generativos del entorno para planificar y ejecutar acciones en robots, un área activa de investigación. Sin embargo, la ausencia de documentación técnica, benchmarks publicados y métricas de rendimiento hace que, a fecha de esta ficha, no sea posible evaluar su calidad de forma rigurosa.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible; las etiquetas indican `robotics` y `world-action-model`, sin detallar transformer, MoE, SSM ni híbrida |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible; no se indica que la arquitectura sea MoE |
+| Arquitectura | no disponible (etiquetado como world-action-model) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | GPL-2.0 |
-| Formato de pesos | no disponible; el repositorio ocupa 99,3 GB pero no se especifica safetensors, GGUF ni otro formato |
+| Formato de pesos | no disponible |
+| Libreria | openwam |
 | Pipeline | robotics |
-| Librería | openwam |
-| Acceso | restringido (gated); requiere aceptar condiciones en Hugging Face |
-| Descargas / me gusta | 0 / 0 |
-| Tamaño del repositorio | 99,3 GB |
+| Tamano del repositorio | 3594 GB |
+| Acceso | restringido (gated) |
+| Descargas | 0 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo. Las etiquetas `robotics` y `world-action-model` apuntan a un posible modelo de mundo o de acción para robótica, pero no se especifica si emplea transformer, MoE, SSM, arquitectura híbrida u otro diseño. Tampoco se documenta el número de parámetros, la ventana de contexto ni el formato de las observaciones y acciones.
+No se ha publicado información sobre la arquitectura interna del modelo en la información disponible. Las etiquetas indican que se trata de un world-action model, una categoría que habitualmente combina un modelo predictivo del entorno (world model) con un módulo de generación de acciones (policy), pero no se especifica si emplea un transformer, un modelo híbrido, un modelo de difusión o una arquitectura basada en estado. Tampoco se detalla el número de parámetros, la composición del dataset de entrenamiento, el número de tokens o muestras utilizadas, ni si se aplicaron técnicas de RLHF, DPO o aprendizaje por imitación.
 
-No se han publicado datos de entrenamiento: número de tokens, composición del dataset, uso de RLHF, DPO u otras técnicas de alineamiento, ni innovaciones como decodificación especulativa o atención lineal. La etiqueta `LIBERO` sugiere una posible relación con el benchmark de manipulación robótica LIBERO, pero no se aportan resultados, detalles de integración ni configuración experimental.
+Respecto al entrenamiento, la etiqueta `libero` sugiere vinculación con el benchmark LIBERO, orientado a aprendizaje de tareas de manipulación robótica a largo plazo, pero no se confirma si el modelo fue entrenado sobre ese dataset, evaluado en él o ambas cosas. No hay información sobre innovaciones técnicas como decodificación especulativa, atención lineal o mecanismos de planificación jerárquica.
 
 ## Capacidades
 
-- Modelo etiquetado como `robotics` y `world-action-model`; no se especifica si genera acciones, predice transiciones de estado o ambas cosas.
-- La etiqueta `LIBERO` sugiere una posible evaluación o integración en manipulación robótica, pero no hay métricas ni documentación que lo confirmen.
-- No se documentan capacidades de generación de texto, visión, audio, razonamiento matemático ni código.
-- No se documenta soporte de tool calling o function calling.
-- No se documenta soporte para agentes, razonamiento multi-paso ni modo thinking.
-- No se dispone de información sobre capacidades multilingües; el campo de idiomas figura como no disponible.
-- No se documentan capacidades especiales adicionales.
+- Control robótico y generación de acciones: el modelo está etiquetado como world-action model, por lo que su función prevista es producir acciones o trayectorias para agentes robóticos.
+- Modelado del entorno: la categoría WAM implica capacidad de predecir la evolución del entorno, aunque no se detalla el alcance ni la modalidad (visual, proprioceptiva, etc.).
+- Vinculación con tareas de manipulación: la etiqueta `libero` apunta a escenarios de manipulación de objetos a largo plazo.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes multi-paso: no disponible.
+- Capacidades multilingües: no disponible (no se declaran idiomas).
+- Capacidades especiales (thinking mode, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Reproducción de experimentos en LIBERO: si el modelo implementa una política o un modelo mundo-acción compatible con LIBERO, podría emplearse como baseline en experimentos de manipulación; requiere verificar la interfaz de observación y acción.
-- Evaluación comparativa de world-action models en simulación: podría integrarse en entornos simulados para medir tasas de éxito en tareas de manipulación, siempre que se documenten las entradas, salidas y condiciones de evaluación.
-- Investigación en planificación basada en modelo: si el modelo predice dinámica, podría utilizarse dentro de bucles de planificación para estimar consecuencias de acciones; no hay evidencia publicada de que lo haga.
-- Prototipos de laboratorio con robots manipuladores: uso controlado para probar políticas de imitación o control en entornos acotados; no es recomendable en producción sin benchmarks y validación física.
-- Generación de datos sintéticos de trayectorias: si el modelo produce rollouts, podría emplearse para aumentar datasets de robótica; la validez física de esas trayectorias tendría que verificarse experimentalmente.
-- Docencia y experimentación académica: el repositorio, con licencia GPL-2.0 y acceso restringido, puede servir para estudiar arquitecturas de modelos mundo-acción, aunque la ausencia de ficha técnica limita su uso como referencia.
+- Manipulación robótica en entornos simulados: el modelo podría emplearse para generar políticas de acción en tareas del benchmark LIBERO, aprovechando su etiquetado específico para ese conjunto de tareas.
+- Planificación a largo plazo en robots: un world-action model permite anticipar estados futuros del entorno y seleccionar acciones que maximicen el éxito de la tarea, lo que encaja en escenarios de manipulación con múltiples pasos.
+- Investigación en aprendizaje por imitación: el modelo puede servir como base para experimentos de imitación de demostraciones humanas en robótica de manipulación.
+- Evaluación comparativa de world models: al estar asociado a LIBERO, puede utilizarse como referencia en estudios que comparen distintas arquitecturas de WAM.
+- Prototipado de políticas en simulación antes de transferencia al mundo real: su uso en pipelines de simulación permite iterar sobre políticas sin riesgo físico.
+- Integración en frameworks de robótica basados en `openwam`: al distribuirse mediante esa librería, puede incorporarse a flujos de trabajo existentes de esa comunidad, siempre que se acepten las condiciones de acceso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La etiqueta `LIBERO` no viene acompañada de métricas, configuración experimental ni comparación con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; no se puede calcular de forma fiable sin conocer parámetros, precisión y arquitectura.
-- El tamaño del repositorio, 99,3 GB, es un dato de almacenamiento y transferencia, no una estimación directa de VRAM.
-- GPU recomendadas: no disponible; no se puede confirmar el uso de A100, H100, RTX 4090 u otras GPU.
-- Compatibilidad con GPU de consumo: no determinable con los datos aportados.
-- Opciones de despliegue: la librería declarada es `openwam` y el pipeline es `robotics`; no se confirma soporte de vLLM, llama.cpp, Ollama, TGI ni otras herramientas.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros y el formato de pesos.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la librería declarada es `openwam`; no se confirma soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
+- Nota: el tamaño del repositorio (3594 GB) implica requisitos de almacenamiento muy elevados para la descarga completa, independientemente de la VRAM necesaria para inferencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para identificar modelos comparables de la misma categoría, tamaño o tarea.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| agwam1 | no disponible | no disponible | GPL-2.0 | restringido en Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se dispone de información suficiente sobre parámetros, contexto o rendimiento para establecer una comparación rigurosa con otras alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No hay ficha técnica, paper ni documentación de arquitectura, entrenamiento o evaluación; el modelo no es evaluable en profundidad con la información disponible.
-- El repositorio tiene 0 descargas y 0 me gusta, lo que indica ausencia de validación comunitaria visible, aunque no determina por sí solo la calidad del modelo.
-- El acceso es restringido: es necesario aceptar condiciones en Hugging Face antes de descargar o usar los pesos.
-- La licencia GPL-2.0 permite uso comercial, pero impone obligaciones de copyleft al distribuir software derivado; conviene revisar la compatibilidad con el producto y el modelo de distribución.
-- El tamaño del repositorio, 99,3 GB, exige planificación de almacenamiento, ancho de banda y posible infraestructura de inferencia.
-- No se han publicado benchmarks, idiomas soportados, requisitos de hardware ni latencias.
-- Las búsquedas web proporcionadas no contienen resultados relevantes sobre el modelo; no aportan papers, repositorios auxiliares ni validación externa.
-- El riesgo de alucinación no está documentado; en un contexto robótico, el riesgo relevante sería la ejecución de acciones no validadas físicamente.
+- Ausencia total de model card: no hay documentación sobre arquitectura, entrenamiento, datos ni evaluación, lo que impide validar el comportamiento del modelo.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso en entornos automatizados o de investigación abierta.
+- Licencia GPL-2.0: implica obligaciones de copyleft; su integración en productos propietarios puede requerir la liberación del código derivado, lo que debe evaluarse antes de un uso comercial.
+- Riesgo de alucinación y comportamiento impredecible: sin benchmarks ni evaluación publicada, no puede descartarse que el modelo genere acciones incorrectas o inseguras en entornos físicos.
+- Sesgos desconocidos: al no documentarse el dataset de entrenamiento, no es posible identificar sesgos en la política aprendida.
+- Idiomas no declarados: no se especifica soporte lingüístico, lo que limita su uso en aplicaciones que requieran interacción en lenguaje natural.
+- Tamaño del repositorio desproporcionado (3594 GB): puede indicar artefactos redundantes o checkpoints múltiples; conviene inspeccionar la estructura antes de descargar.
+- Cero descargas y cero likes: no hay evidencia de uso comunitario ni validación externa.
+- Fecha de creación futura (2026-10-28): el metadato resulta anómalo y debe tratarse con cautela.
 
 ## Enlaces
 
-- [Hugging Face: Nikonikoni666/agwam1](https://huggingface.co/Nikonikoni666/agwam1)
-- No se han encontrado otros enlaces relevantes en la búsqueda web proporcionada.
+- Hugging Face: https://huggingface.co/Nikonikoni666/agwam1
+- Benchmark LIBERO (referencia de la etiqueta): no se proporciona enlace en la información disponible.
+- Librería openwam: no se proporciona enlace en la información disponible.
+- Paper o blog del modelo: no disponible.
+- Repositorio de código: no disponible.
+- Demo: no disponible.

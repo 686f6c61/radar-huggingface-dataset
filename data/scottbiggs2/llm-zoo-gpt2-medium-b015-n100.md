@@ -2,50 +2,51 @@
 
 ## Resumen
 
-`ScottBiggs2/llm-zoo-gpt2-medium-b015-n100` es un artefacto de investigación publicado en Hugging Face que contiene un zoo de 100 modelos GPT-2 medium, cada uno con 354.823.168 parámetros. Todos los miembros parten de un tronco compartido (trunk) entrenado durante 46.020 pasos de optimizador con semilla 1234, y después cada uno se ramifica entrenando un 15 % adicional de pasos (beta = 0,15) sobre una mezcla distinta de cinco dominios: web, código, matemáticas, libros y multilingüe. El objetivo no es ofrecer un modelo de propósito general, sino estudiar la estructura del espacio de pesos en una población de modelos que comparten inicialización y difieren únicamente en los datos de preentrenamiento.
+`llm-zoo-gpt2-medium-b015-n100` es un artefacto de investigación publicado por ScottBiggs2 (con la colaboración de Bedionita Soro, Saumya Gupta, Bruno Andreis y Sung Ju Hwang) que forma parte de un "zoo" de 100 modelos GPT-2 de tamaño medium, todos ellos ramificados desde un tronco común y entrenados sobre distintas mezclas de datos de preentrenamiento. El objetivo no es ofrecer un modelo de propósito general, sino estudiar la estructura del espacio de pesos en una población de modelos que comparten inicialización y difieren únicamente en la distribución de sus datos de entrenamiento.
 
-La arquitectura es la de GPT-2 medium estándar: 24 capas, tamaño oculto 1024 y 16 cabezas de atención, con vocabulario BPE de 50.257 tokens y `lm_head` atado a los embeddings de entrada. El presupuesto de entrenamiento es de 20 tokens por parámetro, sobre corpus públicos pequeños, sin instrucción ni ajuste de seguridad. Los pesos se distribuyen en float32, convertidos de vectores planos originales con verificación bit-exacta, y el repositorio ocupa 143,4 GB en total.
+Cada miembro del zoo es un transformer decoder-only de tipo GPT-2 con 24 capas, dimensión oculta 1024, 16 cabezas de atención y 354.823.168 parámetros. El tronco compartido se entrenó durante 46.020 pasos de optimizador y cada miembro continúa el entrenamiento durante una fracción beta = 0,15 del total de pasos sobre su propia mezcla, definida como un punto en el símplex de cinco dimensiones sobre web, código, matemáticas, libros y multilingüe.
 
-El interés del artefacto es metodológico: permite analizar cómo varían los pesos y las capacidades de 100 modelos que solo se diferencian en la mezcla de datos, con 20 anclas en mezclas repetidas y 80 singletons en mezclas distintas. No debe confundirse con un modelo listo para producción: la calidad de texto es débil por diseño y no hay resultados de benchmarks publicados en la información disponible.
+El repositorio ocupa 143,4 GB porque contiene los 100 checkpoints completos más el tronco. El paper asociado, "A Night at the LLM Zoo: Data Conditioned Flow Matching for Generating Pretrained LLM Weights" (arXiv 2611.07103), enmarca el zoo como base para estudiar la relación entre datos de entrenamiento y pesos resultantes. La licencia es Apache-2.0 y los pesos se distribuyen en safetensors en float32.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (GPT-2 medium) |
-| Parametros totales | 354.823.168 por miembro (100 miembros) |
+| Parametros totales | 354.823.168 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en float32) |
-| Idiomas soportados | no disponible (incluye dominio multilingüe fra_Latn en entrenamiento) |
+| Longitud de contexto | 1024 tokens (contexto estandar de GPT-2; no se especifica otra en la model card) |
+| Tipos de cuantizacion | no disponible (pesos publicados en float32; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponibles (el corpus multilingue usa fineweb-2 en `fra_Latn`, pero no se declara cobertura funcional) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (float32) + config.json por miembro |
+| Formato de pesos | safetensors (float32), tokenizer GPT-2 BPE de 50.257 tokens |
 
 ## Arquitectura y entrenamiento
 
-Cada miembro es un GPT-2 medium estándar: 24 capas, hidden size 1024, 16 cabezas de atención, vocabulario BPE de 50.257 tokens y `lm_head` atado a la embedding de entrada, con dropout 0,0. El entrenamiento parte de un tronco compartido entrenado durante 46.020 pasos de optimizador con semilla 1234; a partir de ahí, cada miembro entrena una fracción beta = 0,15 de 54.141 pasos adicionales sobre su propia mezcla de datos. El presupuesto global es de 20 tokens por parámetro.
+Arquitectura GPT-2 medium estandar: 24 capas, hidden size 1024, 16 cabezas de atención, `lm_head` atado a la embedding de entrada y dropout 0,0. El vocabulario es el BPE de GPT-2 (50.257 tokens). Los pesos se convierten desde vectores planos originales sin modificación y la conversión se verificó bit-exacta para todos los miembros.
 
-Las mezclas `pi` se definen sobre un símplex de cinco dominios: web (`HuggingFaceFW/fineweb-edu`, split `train`, muestra sample-10BT), código (`codeparrot/codeparrot-clean`, `train`), matemáticas (`open-web-math/open-web-math`, `train`), libros (`manu/project_gutenberg`, split `en`) y multilingüe (`HuggingFaceFW/fineweb-2`, `fra_Latn`, `train`). El zoo contiene 20 anclas en mezclas repetidas y 80 singletons en mezclas distintas, con semilla de plan de mezclas 0. La conversión de pesos desde vectores planos se verificó bit-exacta para cada miembro. No se menciona RLHF, DPO ni ninguna innovación de decodificación.
+El entrenamiento parte de un tronco compartido entrenado durante 46.020 pasos de optimizador con semilla 1234. Cada uno de los 100 miembros se ramifica y entrena beta = 0,15 × 54.141 pasos adicionales sobre su propia mezcla `pi`, que pondera cinco corpus públicos: `HuggingFaceFW/fineweb-edu` (sample-10BT, split train), `codeparrot/codeparrot-clean` (train), `open-web-math/open-web-math` (train), `manu/project_gutenberg` (split `en`) y `HuggingFaceFW/fineweb-2` (split `fra_Latn`, train). El presupuesto es de 20 tokens por parámetro. No hay RLHF, DPO ni instruction tuning. El plan de mezclas incluye 20 anclas con mezclas repetidas y 80 singletons con mezclas distintas, documentadas en `members.json`.
 
 ## Capacidades
 
-- Generación de texto autorregresiva básica, con calidad débil por el presupuesto reducido de entrenamiento y los corpus pequeños.
-- Cobertura parcial de cinco dominios (web, código, matemáticas, libros y multilingüe francés) según la mezcla `pi` de cada miembro.
+- Generación de texto autoregresiva básica, limitada por el presupuesto de entrenamiento (20 tokens por parámetro) y por corpus pequeños.
+- Modelado de lenguaje en cinco dominios concretos: web educativo, código Python, matemáticas, libros en inglés y francés.
+- Capacidad de servir como punto de muestreo del espacio de pesos para experimentos de flow matching condicionado por datos (el propósito principal del zoo).
 - No dispone de tool calling ni function calling.
-- No dispone de soporte de agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, visión ni audio.
-- No tiene ajuste de instrucciones ni de seguridad.
-- Capacidades multilingües limitadas al dominio `fra_Latn` presente en el entrenamiento; no se documentan idiomas soportados.
+- No dispone de modo de razonamiento multi-paso ni agentes.
+- No dispone de etiquetas think ni modo thinking.
+- No dispone de visión, audio ni multimodalidad.
+- Multilingüismo limitado al francés presente en fineweb-2; no se declara cobertura más amplia.
 
 ## Casos de uso
 
-- Estudio del espacio de pesos: comparar los 100 checkpoints para analizar cómo se relacionan las distancias en el espacio de pesos con las mezclas de datos, aprovechando que todos comparten tronco e inicialización.
-- Análisis de especialización por dominio: evaluar cada miembro en tareas de código, matemáticas o francés para trazar curvas de rendimiento frente a los pesos `pi` de la mezcla.
-- Investigación en merging de modelos: usar los miembros como población controlada para probar técnicas de interpolación o model soup, ya que las diferencias entre ellos son atribuibles solo a los datos.
-- Reproducibilidad de experimentos de scaling de datos: el zoo fija tokens por parámetro (20) y pasos de rama (beta = 0,15), lo que permite replicar condiciones controladas en estudios de mezclas.
-- Docencia y divulgación: ilustrar con checkpoints reales cómo un mismo tronco da lugar a comportamientos distintos según la distribución de preentrenamiento.
-- Auditoría de linaje de pesos: el manifiesto SHA-256 en `provenance/` permite verificar la integridad y el origen de cada checkpoint en pipelines de investigación.
-- Baseline negativo en evaluación: servir como referencia de modelo sin instrucción ni seguridad para contrastar con modelos alineados en estudios de robustez.
+- Investigación sobre el espacio de pesos: usar los 100 miembros como población para estudiar cómo varían los pesos en función de la mezcla de datos, tal como propone el paper asociado.
+- Entrenamiento de modelos generativos de pesos: emplear el zoo como dataset de pares (mezcla `pi`, pesos) para métodos de flow matching condicionado por datos.
+- Análisis de especialización por dominio: comparar `member_XXX` con mezclas cargadas hacia código o matemáticas para medir la transferencia entre distribución de datos y comportamiento.
+- Estudios de destilación y merging: usar los miembros como puntos de partida para experimentos de interpolación de pesos o task arithmetic dentro de un espacio controlado.
+- Reproducibilidad de experimentos: replicar el pipeline de entrenamiento del tronco y las ramas con las semillas documentadas (1234 para el tronco, 0 para el plan de mezclas).
+- Docencia y divulgación: ilustrar cómo cambia un modelo GPT-2 al variar únicamente la mezcla de preentrenamiento, con checkpoints completos y trazabilidad SHA-256.
+- Baseline ligero para pruebas de infraestructura: validar pipelines de `transformers` o de carga de safetensors con un checkpoint GPT-2 medium real.
 
 ## Benchmarks y rendimiento
 
@@ -53,43 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float32: aproximadamente 1,4 GB solo para pesos (354,8 M de parámetros × 4 bytes), más activaciones y caché KV según longitud de secuencia.
-- En float16 o bfloat16: alrededor de 0,7 GB para pesos; en cuantización de 8 bits, unos 0,35 GB; en 4 bits, unos 0,18 GB (estimaciones a partir del número de parámetros, no publicadas por el autor).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) puede alojar un miembro individual con holgura; para cargar varios miembros en paralelo se recomienda A100 o H100 con 40-80 GB.
-- Cabe en GPU consumer: sí, un miembro individual cabe incluso en GPUs de 8 GB en float16.
-- Opciones de despliegue: `transformers` con `GPT2LMHeadModel.from_pretrained(..., subfolder="members/member_XXX")`; compatible con vLLM, TGI y llama.cpp si se convierten los pesos a los formatos correspondientes (no documentado por el autor).
-- Latencia y throughput: no disponibles.
-- Almacenamiento: el repositorio completo ocupa 143,4 GB, por lo que conviene descargar solo los subdirectorios de los miembros necesarios.
+- VRAM estimada en float32: aproximadamente 1,4 GB solo para pesos (354,8 M × 4 bytes), más activaciones y caché KV.
+- VRAM estimada en float16/bfloat16: aproximadamente 0,7 GB para pesos.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para inferencia en fp16; A100, H100, RTX 4090, RTX 3090 o RTX 4080 son holgadas para este tamaño.
+- Cabe en GPU de consumo: sí, en GTX 1660, RTX 3060, RTX 4060 y superiores.
+- Opciones de despliegue: `transformers` (carga nativa vía `subfolder="members/member_XXX"`), vLLM y TGI para servir GPT-2, llama.cpp/Ollama solo si se convierten los pesos a GGUF (no se distribuyen en ese formato).
+- Latencia y throughput: no disponibles en la información proporcionada; por tamaño, es un modelo que cabe en una sola GPU y admite batching alto.
+- Nota de almacenamiento: el repo completo son 143,4 GB; conviene descargar solo el subdirectorio del miembro de interés.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Proposito |
+| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ScottBiggs2/llm-zoo-gpt2-medium-b015-n100 (miembro) | 354,8 M | no disponible | 20 tokens/param, 5 dominios | Apache-2.0 | Artefacto de investigación |
-| GPT-2 medium (OpenAI) | 355 M | 1024 tokens | WebText, ~40 GB | MIT (pesos originales) | Modelo de propósito general |
-| Pythia-410M (EleutherAI) | 410 M | 2048 tokens | The Pile, 300 B tokens | Apache-2.0 | Investigación de interpretabilidad |
-| GPT-2 small (OpenAI) | 124 M | 1024 tokens | WebText | MIT | Modelo de propósito general |
+| `ScottBiggs2/llm-zoo-gpt2-medium-b015-n100` | 354,8 M | 1024 | 20 tokens/param, 5 corpus, sin instruction tuning | Apache-2.0 | Hugging Face, 100 miembros |
+| GPT-2 medium (OpenAI) | 355 M | 1024 | WebText, sin instruction tuning | MIT (pesos originales) | Hugging Face, ampliamente replicado |
+| GPT-2 large (OpenAI) | 774 M | 1024 | WebText | MIT | Hugging Face |
+| Pythia-410M (EleutherAI) | 410 M | 2048 | The Pile, con checkpoints intermedios | Apache-2.0 | Hugging Face |
 
-La comparación con GPT-2 medium y Pythia-410M es la más directa por tamaño; el zoo se distingue por su naturaleza de población controlada (100 miembros con tronco común) y por un presupuesto de entrenamiento mucho menor que Pythia, lo que se traduce en peor calidad de texto.
+La comparación con GPT-2 medium es la más directa por arquitectura idéntica; el zoo añade la dimensión de población y trazabilidad de mezclas, pero renuncia a calidad de texto frente al original por el presupuesto de tokens y el tamaño de los corpus.
 
 ## Limitaciones y advertencias
 
-- Calidad de texto débil por diseño: entrenamiento desde cero con corpus pequeños y 20 tokens por parámetro.
-- Sin ajuste de instrucciones ni de seguridad: no es apto para uso conversacional directo.
-- Riesgo elevado de alucinación y de generar contenido sesgado o inapropiado, al no existir filtrado posterior.
-- Longitud de contexto no documentada; no se debe asumir la ventana de 1024 tokens de GPT-2 sin verificar la configuración.
-- Idiomas soportados no documentados; el multilingüe se limita a `fra_Latn` en entrenamiento.
-- Licencia Apache-2.0 para los pesos, pero los datasets de entrenamiento conservan sus propias licencias y términos; hay que revisar cada dataset card antes de reutilizar los datos.
-- El repositorio de 143,4 GB requiere planificación de almacenamiento y ancho de banda; la descarga parcial por subdirectorio es posible pero no está documentada explícitamente.
-- No hay preprint ni benchmarks publicados todavía ("link coming soon"), lo que limita la validación independiente.
-- No usar en producción como modelo de propósito general: es un artefacto de investigación.
+- Los propios autores declaran que son artefactos de investigación con calidad de texto débil, entrenados desde cero con presupuesto fijo y corpus pequeños.
+- Ausencia total de instruction tuning y de safety tuning: no deben desplegarse en aplicaciones de cara al usuario.
+- Riesgo elevado de alucinación y de generación incoherente por el bajo presupuesto de entrenamiento (20 tokens por parámetro).
+- Contexto limitado a 1024 tokens, insuficiente para casos de uso con documentos largos.
+- Cobertura idiomática no declarada; el multilingüismo se limita al francés presente en fineweb-2.
+- Sesgos heredados de fineweb-edu, codeparrot-clean, open-web-math, project Gutenberg y fineweb-2; cada dataset mantiene su propia licencia y debe revisarse antes de reutilizar los datos.
+- El repositorio de 143,4 GB puede agotar cuotas de disco; descargar solo el subdirectorio necesario.
+- Licencia Apache-2.0 permite uso comercial de los pesos, pero no de los datos de entrenamiento subyacentes.
+- No se distribuyen pesos cuantizados ni formato GGUF, lo que limita el despliegue en entornos de bajo consumo sin conversión previa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ScottBiggs2/llm-zoo-gpt2-medium-b015-n100
-- Preprint: no disponible (el autor indica "link coming soon")
-- Dataset web: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Dataset código: https://huggingface.co/datasets/codeparrot/codeparrot-clean
-- Dataset matemáticas: https://huggingface.co/datasets/open-web-math/open-web-math
-- Dataset libros: https://huggingface.co/datasets/manu/project_gutenberg
-- Dataset multilingüe: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Modelo en Hugging Face: https://huggingface.co/ScottBiggs2/llm-zoo-gpt2-medium-b015-n100
+- Paper: https://arxiv.org/abs/2611.07103
+- Código: https://github.com/ScottBiggs2/A-Night-at-the-LLM-Zoo
+- Colección GPT-2 Zoo: https://huggingface.co/collections/ScottBiggs2/gpt-2-zoo-6add2361acc7c9c710b8dbb6

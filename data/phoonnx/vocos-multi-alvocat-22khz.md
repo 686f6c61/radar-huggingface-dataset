@@ -2,92 +2,96 @@
 
 ## Resumen
 
-`vocos-multi-alvocat-22khz` es un vocoder neuronal publicado por Phoonnx como empaquetado ONNX del modelo original `projecte-aina/alvocat-vocos-22khz` desarrollado por Projecte AINA. Su funcion es convertir espectrogramas generados por modelos acusticos de sintesis de voz (FastPitch, Matcha, MixerTTS) en audio de dominio temporal a 22 kHz. No es un modelo de texto a voz completo, sino la etapa final del pipeline TTS: el componente que reconstruye la onda a partir de la representacion frecuencial.
+`vocos-multi-alvocat-22khz` es un vocoder neuronal, es decir, un modelo que transforma espectrogramas en forma de onda de audio, empaquetado en formato ONNX para la librería de síntesis de voz `phoonnx`. El modelo original es `projecte-aina/alvocat-vocos-22khz`, desarrollado por Projecte AINA (el proyecto de tecnologías del lenguaje del gobierno catalán), y este repositorio lo redistribuye Phoonnx con el objetivo de integrarlo en su pipeline de TTS.
 
-El modelo se distribuye dentro del ecosistema phoonnx, una libreria Python de TTS basada en ONNX, y se descarga automaticamente junto con las voces que lo requieren, por lo que el usuario final no necesita gestionarlo de forma independiente. Esta empaquetado para dar soporte a voces en catalan (`ca`) e ingles estadounidense (`en-US`) dentro de dicho ecosistema.
+Su función dentro de una arquitectura de dos etapas es la fase final: recibe la salida de un modelo acústico (un espectrograma mel) y la convierte en audio muestreado a 22 kHz. En concreto, la model card lo vincula al modelo acústico `matcha-ca-multispeaker_acoustic-espeak` para construir una voz catalana multispeaker.
 
-Su relevancia es practica: permite ejecutar TTS local en CPU o GPU sin dependencias de frameworks de deep learning pesados, con un repositorio de apenas 0,1 GB y pesos en formato ONNX. La licencia del modelo original es CC-BY-NC-4.0, lo que restringe el uso comercial.
+La relevancia de esta ficha es acotada: no es un modelo de lenguaje ni un sistema TTS completo, sino un componente de inferencia especializado. Su interés práctico reside en que permite desplegar TTS catalán en producción mediante ONNX Runtime, sin depender de PyTorch, y en que su licencia upstream es `cc-by-nc-4.0`, lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vocos (vocoder neuronal con ISTFT) |
+| Arquitectura | Vocoder neuronal basado en Vocos (reconstrucción ISTFT) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (vocoder, opera sobre espectrogramas) |
-| Tipos de cuantizacion | no disponible (pesos ONNX) |
-| Idiomas soportados | catalan (`ca`), ingles estadounidense (`en-US`) |
-| Licencia | CC-BY-NC-4.0 (upstream); empaquetado declarado como `other` |
+| Longitud de contexto | no aplica (modelo de audio, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
+| Idiomas soportados | catalán (`ca`); la model card menciona `en` en los metadatos del repo |
+| Licencia | `other` en este repo; upstream `cc-by-nc-4.0` |
 | Formato de pesos | ONNX |
-| Frecuencia de muestreo de salida | 22 kHz |
+| Frecuencia de muestreo | 22 kHz |
 | Tamano del repositorio | 0,1 GB |
-| Libreria | phoonnx |
+| Libreria de inferencia | phoonnx (ONNX Runtime) |
+| Pipeline | text-to-speech |
+| Modelo acustico asociado | `matcha-ca-multispeaker_acoustic-espeak` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Vocos, un vocoder neuronal que combina un backbone transformer sobre representaciones frecuenciales con una capa de ISTFT (transformada inversa de Fourier de corto tiempo) para sintetizar la forma de onda. A diferencia de los vocoders autoregresivos o basados en difusion, Vocos opera en una sola pasada sobre el espectrograma, lo que reduce la latencia de inferencia y simplifica el despliegue.
+El modelo se basa en Vocos, una arquitectura de vocoder que sustituye la generación de forma de onda en el dominio temporal por una predicción en el dominio de la frecuencia seguida de una transformada inversa de Fourier de corto plazo (ISTFT). Esta aproximación reduce el coste computacional frente a vocoders autoregresivos o basados en difusión, y es la razón por la que el modelo se distribuye en ONNX con un tamaño de repositorio de solo 0,1 GB.
 
-El entrenamiento corresponde al modelo upstream `projecte-aina/alvocat-vocos-22khz` de Projecte AINA; la model card no detalla el numero de tokens de audio, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o ajuste fino especifico. Esta version de Phoonnx es un empaquetado del modelo original en ONNX para su uso con la libreria phoonnx, sin cambios arquitectonicos documentados.
+La model card no aporta información sobre el número de tokens de audio, la composición del dataset de entrenamiento ni si hubo ajuste fino con criterios perceptuales (por ejemplo, pérdidas adversarias o discriminadores multiperiodo). Tampoco detalla la configuración interna de capas o canales. Todo ello debe considerarse no disponible en la información proporcionada. El modelo acústico que lo alimenta, `matcha-ca-multispeaker_acoustic-espeak`, emplea fonemización mediante eSpeak, lo que condiciona la calidad del espectrograma de entrada.
 
 ## Capacidades
 
-- Conversion de espectrogramas a audio de 22 kHz (sintesis de forma de onda).
-- Integracion como etapa final de pipelines TTS con modelos acusticos FastPitch, Matcha y MixerTTS.
-- Soporte de voces multihablante en catalan (Matcha multispeaker) e ingles estadounidense (LJSpeech, VCTK).
-- Ejecucion via ONNX Runtime, con despliegue en CPU y GPU sin framework de entrenamiento.
-- Descarga y gestion automatica a traves de phoonnx y su indice de voces.
-- No realiza texto a voz por si mismo: requiere un modelo acustico que genere el espectrograma de entrada.
-- No soporta tool calling, agentes, vision ni modo de razonamiento (no aplica a su funcion).
+- Conversión de espectrogramas mel en forma de onda de audio a 22 kHz.
+- Integración directa en pipelines TTS de dos etapas (acústico + vocoder) mediante la librería phoonnx.
+- Soporte multispeaker heredado del modelo acústico asociado.
+- Ejecución en ONNX Runtime, sin dependencia de PyTorch en tiempo de inferencia.
+- Descarga y gestión automática por parte de phoonnx al seleccionar la voz correspondiente.
+- No realiza síntesis de texto a audio por sí mismo: requiere un modelo acústico previo.
+- No soporta tool calling, agentes, razonamiento multi-paso ni procesamiento de texto.
 
 ## Casos de uso
 
-- Sintesis de voz en catalan con multiples hablantes: combinado con `matcha-ca-multispeaker_acoustic`, permite generar audio en catalan para asistentes y lectores de pantalla, aprovechando el soporte multihablante del modelo acustico emparejado.
-- Asistentes de voz embebidos en ingles: junto con FastPitch o MixerTTS, se usa como etapa de sintesis en dispositivos con recursos limitados gracias al formato ONNX y al reducido tamano del repositorio (0,1 GB).
-- Lectura de contenido en aplicaciones de accesibilidad: convierte texto a voz en tiempo real en local, sin enviar datos a servicios en la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
-- Prototipado de pipelines TTS: al integrarse en phoonnx con descarga automatica, sirve para evaluar rapidamente distintas voces y modelos acusticos sin gestion manual de dependencias.
-- Generacion de audiolibros y locuciones en catalan: la salida a 22 kHz es suficiente para contenido hablado de uso general en aplicaciones no comerciales (limitado por la licencia).
-- Integracion en OVOS (OpenVoiceOS): el ecosistema phoonnx lo utiliza como vocoder por defecto para voces compatibles, lo que permite dotar de sintesis de voz a asistentes de codigo abierto basados en OVOS.
-- Investigacion en sintesis de voz: sirve como componente de referencia para comparar vocoders y estudiar el impacto de la etapa de reconstruccion en la calidad percibida.
+- Síntesis de voz catalana en producción: combinado con `matcha-ca-multispeaker_acoustic-espeak`, permite generar audio a partir de texto en catalán dentro de un pipeline de dos etapas gestionado por phoonnx.
+- Asistentes de voz embebidos: al distribuirse en ONNX con un tamaño de 0,1 GB, puede desplegarse en entornos con recursos limitados donde no es viable cargar un stack completo de PyTorch.
+- Lectura de contenido en catalán: integración en lectores de pantalla o sistemas de accesibilidad que necesiten convertir texto a voz en esta lengua.
+- Generación de audiolibros y contenido narrado: el soporte multispeaker del modelo acústico asociado permite alternar voces en una misma producción.
+- Integración en OpenVoiceOS (OVOS): la model card indica explícitamente que phoonnx ejecuta el modelo tanto en Python como en OVOS, lo que facilita su uso en asistentes domésticos de código abierto.
+- Evaluación y prototipado de vocoders: sirve como referencia para comparar la calidad de Vocos frente a otros vocoders (HiFi-GAN, BigVGAN) en el mismo conjunto de espectrogramas.
+- Pipelines de investigación en TTS catalán: al ser un componente aislado, permite sustituir el vocoder manteniendo el modelo acústico y medir el impacto en calidad perceptual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas objetivas (MOS, MCD, PESQ) ni comparaciones con otros vocoders.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio de 0,1 GB sugiere un consumo de memoria muy bajo, apto para CPU.
-- GPU recomendadas: no disponible; al tratarse de un vocoder ligero en ONNX, no requiere GPU dedicada.
-- Cabe en GPU de consumo: previsiblemente si, en cualquier GPU consumer con soporte ONNX Runtime; no hay datos oficiales de compatibilidad.
-- Opciones de despliegue: ONNX Runtime a traves de la libreria phoonnx (Python y OVOS). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un vocoder.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible con precisión; dado el tamaño del repositorio (0,1 GB), la huella en memoria es muy reducida y cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con soporte ONNX Runtime, incluidas GTX 1050, RTX 2060, RTX 3060, RTX 4090, A100 o H100; el modelo no requiere una GPU de datacenter.
+- Cabe en GPU consumer: sí, con margen amplio.
+- Despliegue: ONNX Runtime a través de la librería phoonnx; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Frecuencia de salida | Formato | Licencia | Disponibilidad |
+| Modelo | Tipo | Frecuencia | Formato | Licencia | Idiomas |
 |---|---|---|---|---|---|
-| vocos-multi-alvocat-22khz (este) | Vocoder Vocos | 22 kHz | ONNX | CC-BY-NC-4.0 (upstream) | Hugging Face (Phoonnx) |
-| projecte-aina/alvocat-vocos-22khz | Vocoder Vocos | 22 kHz | no disponible | CC-BY-NC-4.0 | Hugging Face (Projecte AINA) |
-| HiFi-GAN | Vocoder GAN | variable (tipicamente 22,05 kHz) | PyTorch | variable segun version | Multiple |
-| BigVGAN | Vocoder GAN | variable (hasta 44,1 kHz) | PyTorch | MIT | Hugging Face |
+| `Phoonnx/vocos-multi-alvocat-22khz` | Vocoder Vocos | 22 kHz | ONNX | `other` (upstream `cc-by-nc-4.0`) | ca |
+| `projecte-aina/alvocat-vocos-22khz` | Vocoder Vocos (upstream) | 22 kHz | no disponible | `cc-by-nc-4.0` | ca |
+| HiFi-GAN | Vocoder GAN | 22,05 kHz (configuración habitual) | PyTorch | varía según implementación | no aplica |
+| BigVGAN | Vocoder GAN | 24 kHz (configuración habitual) | PyTorch | MIT (implementación de referencia) | no aplica |
 
-La comparativa se limita a caracteristicas publicas; no se dispone de datos de rendimiento comparativo entre estos vocoders en la informacion proporcionada.
+La comparación con HiFi-GAN y BigVGAN es orientativa: no se dispone de métricas de calidad que permitan establecer una jerarquía objetiva entre ellos y este modelo. La diferencia principal es de licencia y de formato: este vocoder es el único de la tabla que se distribuye en ONNX y con licencia no comercial explícita.
 
 ## Limitaciones y advertencias
 
-- La licencia upstream es CC-BY-NC-4.0, que prohibe el uso comercial; el empaquetado declara `other`, por lo que conviene verificar los terminos antes de cualquier despliegue en produccion.
-- No es un modelo de texto a voz autonomo: sin un modelo acustico que genere espectrogramas no produce audio.
-- Solo cubre voces en catalan e ingles estadounidense; no hay soporte documentado para otros idiomas.
-- La calidad del audio depende en gran medida del modelo acustico emparejado y de la calidad del espectrograma de entrada.
-- No se documentan sesgos especificos, pero al derivar de voces de LJSpeech y VCTK puede heredar sesgos de hablante, acento y genero presentes en esos corpus.
-- No hay datos publicados sobre alucinaciones, ya que la tarea no es generativa en texto; el riesgo se traslada al modelo acustico.
-- No se dispone de informacion sobre cuantizaciones adicionales ni sobre rendimiento en hardware concreto.
+- Licencia no comercial: el modelo upstream declara `cc-by-nc-4.0`, lo que impide el uso comercial sin autorización expresa. El repo de Phoonnx indica `other`, pero remite a la licencia upstream.
+- No es un modelo TTS completo: sin un modelo acústico compatible no produce audio a partir de texto.
+- Cobertura lingüística limitada al catalán en la práctica; el tag `en` de los metadatos no está respaldado por la model card.
+- Dependencia de eSpeak para la fonemización del modelo acústico asociado, lo que puede introducir errores en palabras fuera del léxico o en nombres propios.
+- Sin datos publicados sobre sesgos, robustez ante ruido en el espectrograma de entrada o comportamiento con hablantes no vistos.
+- Riesgo de artefactos audibles si el espectrograma de entrada se aleja de la distribución de entrenamiento del vocoder.
+- Ausencia de benchmarks y de documentación sobre el entrenamiento, lo que dificulta evaluar su calidad frente a alternativas.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de adopción muy reducido.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vocos-multi-alvocat-22khz
+- Repositorio en Hugging Face: https://huggingface.co/Phoonnx/vocos-multi-alvocat-22khz
 - Modelo upstream: https://huggingface.co/projecte-aina/alvocat-vocos-22khz
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
-- scriptconv: https://github.com/TigreGotico/scriptconv
-- Coleccion de vocoders de Phoonnx: https://huggingface.co/collections/Phoonnx/vocoders-6af8eab202014765d7fce3c9
-- Voces compatibles: [fastpitch-en_us-ljspeech_speedyspeech](https://huggingface.co/Phoonnx/fastpitch-en_us-ljspeech_speedyspeech), [fastpitch-en_us-vctk](https://huggingface.co/Phoonnx/fastpitch-en_us-vctk), [matcha-ca-multispeaker_acoustic](https://huggingface.co/Phoonnx/matcha-ca-multispeaker_acoustic), [mixertts-en_us-ljspeech-128](https://huggingface.co/Phoonnx/mixertts-en_us-ljspeech-128), [mixertts-en_us-ljspeech-384](https://huggingface.co/Phoonnx/mixertts-en_us-ljspeech-384), [mixertts-en_us-ljspeech-80](https://huggingface.co/Phoonnx/mixertts-en_us-ljspeech-80)
+- Modelo acústico asociado: https://huggingface.co/Phoonnx/matcha-ca-multispeaker_acoustic-espeak
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- scriptconv (normalización y fonemizadores): https://github.com/TigreGotico/scriptconv
+- Colección de vocoders de Phoonnx: https://huggingface.co/collections/Phoonnx/vocoders-6af8eab202014765d7fce3c9
+- Voz OpenVoiceOS asociada: https://huggingface.co/OpenVoiceOS/matxa-cat-multispeaker-vocos-2stage

@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Spotify - Web Player: Music for everyone",
-      "url": "https://open.spotify.com/",
-      "snippet": "Spotify is a digital music service that gives you access to millions of songs."
-    },
-    {
-      "title": "Mayday | Spotify",
-      "url": "https://open.spotify.com/artist/16s0YTFcyjP4kgFwt7ktrY",
-      "snippet": "Listen to Mayday on Spotify. Artist · 1.5M monthly listeners."
-    },
-    {
-      "title": "Spotify",
-      "url": "https://accounts.spotify.com/en/login?nosignup=true",
-      "snippet": "Log in to your Spotify account to access music, podcasts, and more."
-    },
-    {
-      "title": "Spotify",
-      "url": "https://accounts.spotify.com/fr/login",
-      "snippet": "Vous n'avez pas de compte ? S'inscrire"
-    },
-    {
-      "title": "‏Spotify Premium - Spotify (ישראל)",
-      "url": "https://www.spotify.com/il-he/premium/",
-      "snippet": "Spotify Premium הוא שירות מוזיקה דיגיטלי שנותן לכם גישה להאזנה למיליוני שירים ללא פרסומות."
-    }
-  ]
+  "sources": []
 }

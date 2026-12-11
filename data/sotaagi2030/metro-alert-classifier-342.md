@@ -2,86 +2,88 @@
 
 ## Resumen
 
-Metro-Alert-Classifier-342 es un modelo publicado en Hugging Face por el usuario SOTAagi2030 bajo licencia Apache 2.0. Segun la model card, se trata de un clasificador de alertas para el ambito del metro (transporte ferroviario urbano), promovido desde el paso de entrenamiento 700 tras superar una puerta de seguridad operativa. La model card documenta metricas de evaluacion concretas: recall del 95,1 %, tasa de falsos positivos del 2,7 % y latencia P95 de 68,0 ms, obtenidas a partir de 6 ejecuciones de entrenamiento elegibles.
+Metro-Alert-Classifier-342 es un modelo publicado en Hugging Face por el usuario SOTAagi2030 bajo licencia Apache 2.0 y etiquetado con la librería transformers. Por su nombre y por las métricas que reporta la model card (recall, tasa de falsos positivos y latencia P95), está orientado a la clasificación de alertas en el ámbito del transporte metropolitano, presumiblemente para detectar eventos o incidencias a partir de señales textuales o de sensores. El paquete corresponde a la release `metro-alert-2026-342`, promovida desde el paso de entrenamiento 700 tras superar una compuerta de seguridad operativa.
 
-El repositorio tiene un tamano de 0,0 GB y no incluye informacion sobre la arquitectura interna, el numero de parametros, la longitud de contexto ni los idiomas soportados. La model card es extremadamente escueta y se limita a una tabla de medidas de promocion, sin describir el dataset de entrenamiento, el procedimiento de evaluacion ni las clases de salida del clasificador.
+La información pública es muy limitada: el repositorio ocupa 0,0 GB, no declara pipeline, no especifica idiomas y no incluye arquitectura, número de parámetros ni longitud de contexto en la model card. Las únicas cifras técnicas disponibles son las de rendimiento declaradas por el autor: recall del 95,1 %, tasa de falsos positivos del 2,7 % y latencia P95 de 68,0 ms, sobre un conjunto de 6 ejecuciones de entrenamiento elegibles.
 
-Por su naturaleza (clasificador de alertas con requisitos de latencia baja y control de falsos positivos), el modelo parece orientado a un uso industrial muy especifico: la deteccion de eventos anomales en la operacion de una red de metro. No obstante, la ausencia de documentacion tecnica publica limita seriamente su evaluacion independiente y su reutilizacion fuera de ese contexto.
+Su relevancia actual es acotada y debe evaluarse con cautela: se trata de un artefacto recién creado (2 de noviembre de 2026) sin descargas ni interacciones, y sin documentación suficiente para reproducir su entrenamiento o verificar sus métricas de forma independiente. Resulta adecuado como punto de partida para experimentación, pero no como componente crítico en producción sin una evaluación propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (etiquetado como transformers; no se detalla la familia) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (tamaño del repositorio: 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo. La model card no indica si se trata de un transformer, un modelo basado en embeddings, un clasificador lineal sobre caracteristicas o cualquier otra familia. Tampoco se especifica el numero de parametros ni la configuracion de capas.
+No se ha publicado información sobre la arquitectura interna del modelo. La model card únicamente indica que el paquete se promovió desde el paso de entrenamiento 700 tras aplicar una "operations safety gate", y que hubo 6 ejecuciones de entrenamiento elegibles, con un registro de promoción que documenta los candidatos incluidos y excluidos. No se especifican el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal.
 
-Respecto al entrenamiento, la unica informacion publicada es que el paquete fue promovido desde el paso de entrenamiento 700 tras aplicar una "operations safety gate" (puerta de seguridad operativa). Se mencionan 6 ejecuciones de entrenamiento elegibles y un "promotion record" que documenta los candidatos incluidos y excluidos, pero dicho registro no esta disponible en el repositorio. No se detalla el volumen de datos, la composicion del dataset, ni si se aplicaron tecnicas de ajuste fino supervisado, RLHF o DPO.
+El dato más relevante del proceso es la existencia de un control de promoción basado en umbrales operativos, lo que sugiere un pipeline de selección de modelos orientado a métricas de producción (recall, falsos positivos y latencia) más que a benchmarks académicos. No obstante, sin acceso al registro de promoción ni a la configuración de entrenamiento, estos extremos no pueden verificarse.
 
 ## Capacidades
 
-- Clasificacion de alertas en el dominio del metro: la model card sugiere un uso como clasificador binario o multiclase de eventos de alerta, aunque no se enumeran las clases.
-- Metricas de evaluacion declaradas: recall del 95,1 %, tasa de falsos positivos del 2,7 % y latencia P95 de 68,0 ms.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que el paquete puede desplegarse en la infraestructura de inferencia de Hugging Face.
-- Generacion de texto: no disponible.
+- Clasificación de alertas: el nombre y las métricas declaradas apuntan a una tarea de clasificación binaria o multiclase de eventos, probablemente incidencias en el metro.
+- Detección con alto recall: el autor declara un recall del 95,1 %, orientado a minimizar alertas no detectadas.
+- Bajo índice de falsos positivos: 2,7 % declarado, relevante para reducir ruido operativo.
+- Latencia baja: P95 de 68,0 ms declarado, compatible con procesamiento en tiempo casi real.
+- Integración con transformers: al estar etiquetado con `library_name: transformers` y `endpoints_compatible`, se espera que pueda cargarse mediante la API estándar de Hugging Face.
 - Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Deteccion de incidencias en tiempo real en una red de metro: el modelo podria recibir senales o eventos del sistema de operacion y clasificarlos como alerta o no alerta, con una latencia P95 declarada de 68 ms que encaja en bucles de monitorizacion continua.
-- Triaje de alarmas en el centro de control: con una tasa de falsos positivos del 2,7 %, podria usarse para priorizar alertas y reducir la carga de operadores humanos, aunque la falta de documentacion sobre las clases de salida impide confirmar el esquema exacto.
-- Filtrado previo de eventos en pipelines de telemetria: al ser un clasificador ligero (repo de 0,0 GB), podria integrarse como etapa de preprocesado antes de sistemas de analitica o de escalado a operadores.
-- Monitorizacion de seguridad operativa: la mencion a una "operations safety gate" sugiere que el modelo fue validado para decisiones con impacto en seguridad, lo que permitiria usarlo como componente de alerta temprana en sistemas de supervision.
-- Integracion via endpoints compatibles: al estar etiquetado como `endpoints_compatible`, podria desplegarse como servicio gestionado en Hugging Face para alimentar dashboards de operacion.
-- Prototipado de clasificadores de dominio especifico: serviria como referencia de metricas (recall, FPR, latencia) para equipos que disenen sus propios clasificadores de alertas en transporte.
+- Monitorización de incidencias en tiempo real: el modelo podría clasificar flujos de eventos o mensajes del sistema de explotación del metro y marcar aquellos que requieren intervención, apoyándose en la latencia P95 declarada de 68 ms.
+- Triaje de avisos operativos: con un recall del 95,1 %, serviría para priorizar alertas críticas (averías, incidentes de seguridad) frente a avisos informativos, reduciendo el tiempo de respuesta del centro de control.
+- Filtrado de falsos positivos en paneles de alertas: la tasa de falsos positivos del 2,7 % permitiría reducir el ruido en sistemas de notificación ya existentes, siempre que se valide con datos propios.
+- Clasificación de reclamaciones o mensajes de usuarios: si el modelo acepta texto, podría etiquetar quejas y sugerencias de pasajeros por categoría para su enrutamiento automático.
+- Prototipado rápido en investigación aplicada al transporte: al ser un paquete pequeño y con licencia permisiva, es adecuado para experimentar en pipelines de clasificación antes de invertir en modelos mayores.
+- Evaluación comparativa de pipelines de promoción de modelos: el registro de promoción y las métricas declaradas permiten estudiar metodologías de selección de modelos basadas en umbrales operativos.
 
 ## Benchmarks y rendimiento
 
-La model card unicamente publica las medidas de promocion del modelo. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Los únicos datos publicados son las métricas declaradas por el autor en la model card, sin comparación con otros modelos:
 
-| Medida | Valor publicado |
+| Metrica | Valor declarado |
 |---|---|
 | Recall (%) | 95,1 |
 | Tasa de falsos positivos (%) | 2,7 |
 | Latencia P95 (ms) | 68,0 |
 | Ejecuciones de entrenamiento elegibles | 6 |
 
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el tamano del repo es de 0,0 GB, lo que sugiere un modelo muy pequeno, pero no se confirma el numero de parametros).
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0,0 GB, lo que impide estimar el número de parámetros y, por tanto, el consumo de memoria.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; por el tamano del repositorio, es plausible que quepa en GPU de consumo, pero no hay datos que lo confirmen.
-- Opciones de despliegue: la etiqueta `endpoints_compatible` sugiere despliegue en Hugging Face Endpoints; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: latencia P95 declarada de 68,0 ms; throughput no disponible.
+- Compatibilidad con GPU de consumo: no se puede confirmar sin conocer el tamaño del modelo; por el reducido tamaño del repositorio, es plausible que quepa en GPU de consumo, pero es una inferencia no verificada.
+- Opciones de despliegue: al estar etiquetado como `transformers` y `endpoints_compatible`, se espera compatibilidad con la API de transformers y con Hugging Face Inference Endpoints; el soporte de vLLM, llama.cpp, Ollama o TGI no está confirmado.
+- Latencia y throughput: el autor declara una latencia P95 de 68,0 ms; no se especifica el hardware de referencia ni el throughput.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (clasificadores de alertas para transporte ferroviario) ni se dispone de datos de arquitectura o parametros para establecer una comparacion rigurosa.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (clasificación de alertas de transporte) ni datos suficientes para establecer una comparación rigurosa de parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Documentacion insuficiente: la model card no describe arquitectura, parametros, datos de entrenamiento ni clases de salida, lo que impide una evaluacion tecnica independiente.
-- Sesgos conocidos: no disponible; no se documenta la composicion del dataset ni posibles sesgos en los datos de entrenamiento.
-- Riesgo de alucinacion: no aplica de forma directa a un clasificador, pero la tasa de falsos positivos del 2,7 % implica un volumen no despreciable de alertas erroneas en produccion.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia: licencia Apache 2.0, que permite uso comercial y modificacion, pero el autor no ofrece garantias ni documentacion de soporte.
-- Caveat para produccion: las metricas publicadas (recall, FPR, latencia) no van acompanadas de la metodologia de evaluacion, el conjunto de test ni el umbral de decision, por lo que no pueden reproducirse ni verificarse.
-- Ausencia de registro de promocion: la model card menciona un "promotion record" que documenta candidatos incluidos y excluidos, pero dicho registro no esta disponible en el repositorio.
-- Repositorio sin descargas ni likes: el modelo no cuenta con validacion de la comunidad en el momento de la consulta.
+- Documentación insuficiente: no se especifican arquitectura, parámetros, contexto ni datos de entrenamiento, lo que impide reproducir o auditar el modelo.
+- Métricas no verificadas: recall, tasa de falsos positivos y latencia son valores declarados por el autor, sin conjunto de evaluación público ni metodología descrita.
+- Sesgos desconocidos: al no publicarse la composición del dataset, no es posible evaluar sesgos geográficos, lingüísticos o de otro tipo.
+- Riesgo de alucinación: no evaluable en una tarea de clasificación, pero sin datos de calibración no se puede descartar un comportamiento errático fuera de la distribución de entrenamiento.
+- Limitaciones de contexto e idioma: no disponibles; se desconoce si el modelo está entrenado en castellano u otros idiomas.
+- Licencia: Apache 2.0 permite uso comercial y modificación, pero el autor no ofrece garantías sobre el rendimiento en dominios distintos al de entrenamiento.
+- Madurez: modelo con 0 descargas y 0 interacciones, creado y actualizado el mismo día; no hay evidencia de uso en producción ni validación por terceros.
+- Advertencia de producción: no debe desplegarse en sistemas críticos de seguridad sin una evaluación independiente sobre datos reales del dominio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SOTAagi2030/Metro-Alert-Classifier-342
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

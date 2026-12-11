@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "xxhama/bert-small-useragent",
+  "slug": "xxhama-bert-small-useragent",
+  "author": "xxhama",
+  "url": "https://huggingface.co/xxhama/bert-small-useragent",
+  "created_at": "2026-12-11T16:33:44.000Z",
+  "updated_at": "2026-12-11T16:33:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "text-classification",
+    "security",
+    "user-agent",
+    "bot-detection",
+    "web-traffic",
+    "log-analysis",
+    "elasticsearch",
+    "eland",
+    "en",
+    "base_model:google/bert_uncased_L-4_H-512_A-8",
+    "base_model:finetune:google/bert_uncased_L-4_H-512_A-8",
+    "license:apache-2.0",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 28765700,
+  "parameters_human": "28.8M",
+  "storage_bytes": 115071152,
+  "storage_human": "115 MB",
+  "context_length": null,
+  "base_model": "google/bert_uncased_L-4_H-512_A-8",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Tokenizing Carbon Offsets And Incentives in Regenerative Finance …",
+      "url": "https://www.linkedin.com/pulse/tokenizing-carbon-offsets-incentives-regenerative-finance-gebert",
+      "snippet": "Mar 1, 2023 · An introductory look at ReFi The field of Regenerative Finance, also known as \"ReFi,\" is one that is expanding within …Read more"
+    }
+  ]
+}

@@ -2,86 +2,87 @@
 
 ## Resumen
 
-qaatin-multilingual-mpnet es una conversión a ONNX del modelo de embeddings `sentence-transformers/paraphrase-multilingual-mpnet-base-v2`, publicada por el usuario ShaunDier como artefacto auxiliar del proyecto Qaatin. No se trata de un modelo nuevo ni de un reentrenamiento: los pesos son los mismos que los del modelo original de Sentence Transformers, pero reempaquetados para su uso con ONNX Runtime. El repositorio tiene un tamaño de 1,1 GB y se distribuye bajo licencia Apache 2.0.
+qaatin-multilingual-mpnet es una conversión a ONNX del modelo sentence-transformers/paraphrase-multilingual-mpnet-base-v2, publicada por el usuario ShaunDier para el proyecto Qaatin. No se trata de un modelo entrenado desde cero, sino de una redistribución de los pesos originales de paraphrase-multilingual-mpnet-base-v2 con un cambio de empaquetado: la tabla de embeddings se almacena por separado en un fichero `embeddings.npy` y el grafo ONNX (`model.onnx`) acepta `inputs_embeds` (filas de esa tabla) junto con `attention_mask`, devolviendo un vector por subpalabra.
 
-La particularidad de esta conversión es que la tabla de embeddings de palabras se almacena por separado en un fichero `embeddings.npy`, de modo que puede leerse de disco bajo demanda en lugar de residir íntegramente en memoria. El grafo `model.onnx` acepta `inputs_embeds` (filas de esa tabla) y `attention_mask`, y devuelve un vector por cada word piece; el vector de la frase se obtiene calculando la media de todos ellos (mean pooling).
+El modelo base es un encoder transformer de tipo MPNet, de la familia de sentence-transformers, diseñado para generar embeddings de frase y párrafo. La conversión mantiene la semántica del original: el vector de frase se obtiene promediando (mean pooling) los vectores por subpalabra que devuelve el grafo. El repositorio ocupa 1,1 GB y la licencia es Apache 2.0, heredada del modelo original.
 
-Su relevancia es limitada y muy específica: sirve como componente de inferencia ligero para el proyecto Qaatin y como ejemplo de despliegue ONNX de un encoder multilingüe. No aporta mejoras de calidad respecto al modelo base, no incluye datos de benchmarks propios y, en el momento de la consulta, no registra descargas ni interacciones en Hugging Face.
+La relevancia de esta ficha es limitada: el modelo no aporta mejoras de rendimiento ni de capacidades respecto al original, y su interés se reduce a quienes necesiten ejecutar el encoder con ONNX Runtime y una gestión externa de la tabla de embeddings. No hay pipeline declarado, ni idiomas declarados, ni descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (MPNet), exportado a ONNX; pooling por media de word pieces |
-| Parametros totales | no disponible (el modelo base paraphrase-multilingual-mpnet-base-v2 es de tipo base, sin cifra publicada en la informacion disponible) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer encoder tipo MPNet (modelo base: sentence-transformers/paraphrase-multilingual-mpnet-base-v2) |
+| Parametros totales | no disponible (el modelo base es de tamano base; la cifra exacta no se indica en la informacion proporcionada) |
+| Parametros activos | no aplica (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio contiene una exportacion ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible en la ficha del repositorio; el modelo base es multilingue (50+ idiomas segun su model card original, no verificado aqui) |
+| Tipos de cuantizacion | no disponible (el repositorio distribuye pesos ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (la model card no declara idiomas; el modelo base es multilingue) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX (`model.onnx`) mas tabla de embeddings en NumPy (`embeddings.npy`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base: un encoder transformer de tipo MPNet (variante de masked language modeling que combina enmascaramiento por tokens y permutaciones), entrenado originalmente por Sentence Transformers para producir embeddings de frase mediante aprendizaje contrastivo con pares de frases parafraseadas. Esta conversión no modifica ni reentrena los pesos; únicamente altera su representación.
+La arquitectura corresponde al modelo base paraphrase-multilingual-mpnet-base-v2: un encoder transformer de tipo MPNet entrenado con objetivos de similitud de frases en sentence-transformers. La conversión a ONNX no modifica los pesos ni el entrenamiento; únicamente cambia la interfaz de ejecución. El grafo `model.onnx` recibe `inputs_embeds`, que son filas de la tabla de embeddings almacenada aparte en `embeddings.npy`, y una `attention_mask`, y produce un vector por subpalabra. El vector de frase se calcula como la media de esos vectores (mean pooling).
 
-El cambio técnico introducido por el autor es la separación entre el grafo de cómputo y la tabla de embeddings. El `model.onnx` recibe directamente `inputs_embeds` y `attention_mask`, lo que permite cargar solo las filas de la tabla necesarias desde `embeddings.npy` en lugar de mantener toda la matriz en memoria. La salida es un vector por word piece y el embedding de frase se calcula como media de esos vectores. El proceso de construcción está automatizado en el script `tools/build_models.py` del repositorio del proyecto Qaatin. No se documentan datos de entrenamiento adicionales, ni fases de RLHF/DPO, ni innovaciones como decodificación especulativa o atención lineal.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO, ya que la model card no los documenta y se remite al modelo original. La innovación técnica de esta publicación es puramente de empaquetado: separar la tabla de embeddings permite leerla desde disco bajo demanda, lo que puede reducir el consumo de memoria en despliegues con ONNX Runtime. El repositorio se generó con `tools/build_models.py`, según indica el autor.
 
 ## Capacidades
 
-- Generación de embeddings de frase y de fragmentos de texto, aptos para búsqueda semántica y similitud entre textos.
-- Representación multilingüe heredada del modelo base, pensada para alinear frases de distintos idiomas en un mismo espacio vectorial.
-- Extracción de vectores por word piece, lo que permite construir representaciones a nivel de token además de a nivel de frase.
-- Ejecución mediante ONNX Runtime, con posibilidad de aceleración por CPU o GPU según el proveedor de ejecución configurado.
-- Carga parcial de la tabla de embeddings desde disco, útil en entornos con memoria limitada.
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni modo de pensamiento: es exclusivamente un encoder de embeddings.
+- Generación de embeddings de frase y párrafo mediante mean pooling de los vectores por subpalabra.
+- Búsqueda semántica y similitud entre textos, al estilo de sentence-transformers.
+- Ejecución con ONNX Runtime, con la tabla de embeddings leída desde disco.
+- Capacidades multilingües heredadas del modelo base (la model card no declara una lista concreta de idiomas).
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- No se documentan modos especiales como thinking, visión o audio.
+- No es un modelo generativo: no produce texto, solo representaciones vectoriales.
 
 ## Casos de uso
 
-- Búsqueda semántica en corpus multilingües: indexar documentos en varios idiomas y recuperar los más similares a una consulta codificando ambos con el mismo encoder, aprovechando el espacio vectorial compartido del modelo base.
-- Deduplicación de contenidos: calcular similitud coseno entre embeddings de artículos, tickets o registros para detectar duplicados y near-duplicates en pipelines de ingesta.
-- Clasificación de texto por similitud a prototipos: comparar el embedding de un documento con embeddings de referencia por categoría, sin necesidad de entrenar un clasificador supervisado.
-- Sistemas de recomendación basados en contenido: representar ítems y perfiles de usuario como vectores y ordenar candidatos por proximidad semántica.
-- Filtrado previo en pipelines RAG: usar el encoder para una primera fase de recuperación densa antes de un reranker más costoso, reduciendo el número de candidatos a evaluar.
-- Despliegue en entornos con memoria restringida: al mantener la tabla de embeddings en `embeddings.npy` y cargarla bajo demanda, el componente puede integrarse en servicios contenerizados con límites de RAM ajustados.
-- Extracción de características para modelos downstream: generar embeddings de entrada para clasificadores, clusterización o análisis de temas en lugar de entrenar representaciones desde cero.
+- Búsqueda semántica en producción con ONNX Runtime: el grafo acepta `inputs_embeds` y `attention_mask` y devuelve vectores por subpalabra, de modo que se puede indexar un corpus y recuperar documentos por similitud coseno sin depender de PyTorch.
+- Deduplicación de textos multilingües: al heredar el comportamiento del modelo base, permite agrupar documentos o titulares con significado equivalente en distintos idiomas mediante umbrales de similitud.
+- Clasificación de textos por vecino más cercano: los embeddings de frase sirven como entrada a clasificadores ligeros (k-NN, regresión logística) en pipelines donde el encoder se ejecuta en ONNX.
+- Despliegue en entornos con memoria limitada: al almacenar la tabla de embeddings en `embeddings.npy` y leerla desde disco, se puede ajustar la huella de memoria del proceso frente a cargar todo el modelo en RAM.
+- Sistemas de recomendación basados en contenido: comparar la representación vectorial de ítems y consultas de usuario para ordenar resultados por afinidad semántica.
+- Moderación o filtrado por similitud: comparar mensajes entrantes con una lista de patrones de referencia mediante similitud de embeddings, con la ventaja de ejecutarse sobre ONNX Runtime en infraestructura sin GPU.
+- Integración en aplicaciones de escritorio o edge: el formato ONNX y la separación de la tabla de embeddings facilitan empaquetar el encoder en aplicaciones que no incluyen PyTorch.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas propias (MTEB, pares de paráfrasis u otras) y no se dispone de cifras verificadas del modelo base en esta ficha; cualquier dato de rendimiento debería consultarse en la model card de `sentence-transformers/paraphrase-multilingual-mpnet-base-v2`.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con cifras verificadas; el repositorio ocupa 1,1 GB, lo que da una cota superior del espacio en disco necesario para pesos y tabla de embeddings.
-- GPU recomendadas: no disponible. Al ser una exportación ONNX de un encoder de tamaño base, puede ejecutarse en CPU y en GPUs de gama media, pero no se documentan configuraciones probadas.
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del artefacto, aunque no hay confirmación en la información proporcionada.
-- Opciones de despliegue: ONNX Runtime (principal, indicado por el autor); el modelo base también puede cargarse con sentence-transformers, pero esta conversión concreta está pensada para el flujo de Qaatin.
+- VRAM estimada: no disponible. El repositorio ocupa 1,1 GB, pero no se documenta el reparto entre grafo ONNX y tabla de embeddings ni el consumo en inferencia.
+- GPU recomendadas: no disponible. Al ser un encoder de tamaño base ejecutado con ONNX Runtime, es plausible su ejecución en CPU, pero no se aportan medidas.
+- Compatibilidad con GPU de consumo: no confirmada en la información proporcionada.
+- Opciones de despliegue: ONNX Runtime, que es el formato distribuido; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multilingue | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| qaatin-multilingual-mpnet (esta ficha) | no disponible | no disponible | sí (heredado del base) | Apache 2.0 | ONNX + NumPy | Conversión auxiliar del proyecto Qaatin, sin benchmarks propios |
-| sentence-transformers/paraphrase-multilingual-mpnet-base-v2 | no disponible | no disponible | sí | Apache 2.0 | safetensors / PyTorch | Modelo base original; referencia canónica para embeddings multilingües |
-| sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 | no disponible | no disponible | sí | Apache 2.0 | safetensors / PyTorch | Alternativa más ligera del mismo ecosistema; cifras de rendimiento no verificadas aqui |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| qaatin-multilingual-mpnet | no disponible (base) | no disponible | Apache 2.0 | ONNX + NumPy | Conversión con tabla de embeddings externa |
+| sentence-transformers/paraphrase-multilingual-mpnet-base-v2 | no disponible (base) | no disponible | Apache 2.0 | safetensors / PyTorch | Modelo original del que deriva |
+| Otras conversiones ONNX de sentence-transformers | no disponible | no disponible | segun modelo | ONNX | No se dispone de datos concretos en la informacion proporcionada |
 
-La comparación se limita a la familia de Sentence Transformers porque no se dispone de datos de benchmarks ni de parámetros verificados para establecer una comparación cuantitativa con alternativas de otros proveedores.
+No se dispone de resultados de rendimiento para establecer una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, respuestas ni razonamiento; solo embeddings.
-- Sin datos de evaluación propios: no hay benchmarks publicados en el repositorio que permitan validar la calidad de la conversión frente al modelo base.
-- Sin descargas ni validación comunitaria: el repositorio registra 0 descargas y 0 likes, por lo que no hay evidencia de uso en producción.
-- Idiomas no declarados en la ficha: aunque el modelo base es multilingüe, esta conversión no especifica la lista de idiomas soportados.
-- Contexto no documentado: se desconoce la longitud máxima de secuencia admitida por el grafo ONNX exportado.
-- Dependencia de un formato poco estándar: el uso de `inputs_embeds` y una tabla externa en `.npy` requiere adaptar el código de inferencia; no es un drop-in replacement para pipelines estándar de sentence-transformers.
-- Riesgo de sesgos heredados: al reutilizar los pesos originales, el modelo arrastra los sesgos del corpus de entrenamiento del modelo base, no analizados en esta ficha.
-- Licencia Apache 2.0: permite uso comercial con atribución y conservación del aviso de licencia; conviene revisar también las condiciones del modelo base.
-- Fecha de creación futura en los metadatos (2026-11-12): conviene verificar la procedencia y vigencia del repositorio antes de integrarlo en un proyecto.
+- No es un modelo generativo: no puede producir texto, código ni respuestas; solo embeddings.
+- La model card no declara idiomas soportados ni longitud de contexto, por lo que estos datos deben verificarse contra el modelo base antes de usarlo en producción.
+- Al derivar de paraphrase-multilingual-mpnet-base-v2, hereda los sesgos y las limitaciones del modelo original, que no se documentan en esta ficha.
+- No hay información sobre calibración, alucinación o robustez frente a dominios específicos.
+- El repositorio tiene cero descargas y cero likes en el momento de la consulta, sin evidencia de uso en producción.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y de los datos con los que se entrenó.
+- La interfaz ONNX exige gestionar manualmente la tabla de embeddings y el mean pooling; un uso incorrecto de `inputs_embeds` o de la máscara produce vectores de frase erróneos.
+- No se documentan versiones cuantizadas ni requisitos mínimos de ONNX Runtime.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ShaunDier/qaatin-multilingual-mpnet
+- Modelo en Hugging Face: https://huggingface.co/ShaunDier/qaatin-multilingual-mpnet
 - Modelo base: https://huggingface.co/sentence-transformers/paraphrase-multilingual-mpnet-base-v2
-- Proyecto Qaatin: https://github.com/ShaunDier/qaatin
+- Proyecto Qaatin: https://github.com/qaatin/qaatin

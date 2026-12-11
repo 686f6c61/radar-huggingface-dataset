@@ -2,94 +2,87 @@
 
 ## Resumen
 
-hyeyeon es un conjunto de checkpoints del códec de audio neuronal DAC (Descript Audio Codec) de 16 kHz, reentrenados desde cero sobre subconjuntos de hablantes de LibriSpeech train-clean-360. Lo publica el usuario Snooow1029 en Hugging Face y no constituye un modelo de lenguaje, sino un códec neuronal con encoder, cuantizador residual y decoder, pensado para comprimir y reconstruir audio de voz a 16 kHz mediante 12 codebooks. Su interes es experimental: sirve para estudiar como varian las metricas de reconstruccion (STOI, PESQ-WB, mel L1) segun el subconjunto de hablantes usado en el entrenamiento, con particiones y listas de ficheros publicadas.
+`Snooow1029/hyeyeon` es un repositorio de Hugging Face publicado por el usuario Snooow1029 que, según sus etiquetas, contiene artefactos relacionados con audio y códecs neuronales (DAC, *Descript Audio Codec*), junto con trazas de TensorBoard y referencias al dataset `openslr/librispeech_asr`. No se trata de un modelo de lenguaje al uso, sino presumiblemente de un *checkpoint* de un códec de audio neuronal entrenado o afinado sobre LibriSpeech, empaquetado con registros de entrenamiento.
 
-El repositorio contiene ocho modelos (seis de referencia, `ref_00` a `ref_05`, y dos objetivo, `target_00` y `target_01`), cada uno entrenado sobre unos 57 hablantes y aproximadamente 13 horas de audio, con checkpoints en 50k, 100k, 200k y 250k pasos. El codigo fuente de descript-audio-codec no se modifica (commit c7cfc5d), y se incluyen las configuraciones argbind, las particiones de entrenamiento y evaluacion y los manifiestos con semilla, lo que facilita la reproducibilidad.
+El repositorio tiene un tamaño de 78,4 GB, lo que sugiere pesos de un modelo de audio de tamaño considerable, posiblemente varios *checkpoints* o estados de optimizador incluidos. La licencia declarada es MIT, aunque el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
-La relevancia actual es acotada: no es un modelo de proposito general ni compite en benchmarks de lenguaje, sino un artefacto de investigacion sobre codecs neuronales y sobre el efecto de la composicion del corpus de entrenamiento en la calidad de reconstruccion. Su licencia MIT y el tamano del repositorio (14,9 GB) lo hacen util para experimentos controlados de audio, no para despliegues de producto sin una evaluacion previa.
+No hay información pública sobre arquitectura, parámetros, contexto, idiomas soportados ni resultados de benchmarks en los metadatos disponibles. La ficha se limita a lo verificable y marca explícitamente como "no disponible" todo aquello que no consta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DAC (Descript Audio Codec) 16 kHz: encoder convolucional, cuantizador residual con 12 codebooks y decoder convolucional |
+| Arquitectura | no disponible (etiquetas sugieren codec neuronal tipo DAC) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; ventana de audio de entrenamiento (crop) de 0,3795 s |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en `weights.pth` de PyTorch) |
-| Idiomas soportados | no disponible (entrenado sobre LibriSpeech, corpus de habla inglesa) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible (modelo orientado a audio) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (dataset de referencia en inglés: LibriSpeech) |
 | Licencia | MIT |
-| Formato de pesos | `.pth` (PyTorch), estructura `p1/<model>/<checkpoint>/{dac,discriminator}/weights.pth` |
+| Formato de pesos | no disponible (repo de 78,4 GB; no se especifica safetensors, GGUF ni bin) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del DAC oficial de 16 kHz, sin modificaciones en el codigo (commit c7cfc5d de descriptinc/descript-audio-codec). Se compone de un encoder convolucional que transforma la forma de onda en una representacion latente, un cuantizador vectorial residual con 12 codebooks que produce los tokens discretos, y un decoder convolucional que reconstruye la senal. El entrenamiento incluye un discriminador adversarial, cuyos pesos tambien se publican en cada checkpoint.
+La única información disponible son las etiquetas del repositorio: `audio`, `codec`, `dac` y `dataset:openslr/librispeech_asr`. La etiqueta `dac` apunta a *Descript Audio Codec*, una familia de códecs neuronales de audio que comprimen formas de onda en latentes discretos mediante un encoder, un cuantizador residual vectorial y un decoder. No obstante, no se confirma en los metadatos que el modelo sea exactamente DAC ni qué variante (24 kHz, 44,1 kHz, mono o estéreo) se ha utilizado.
 
-Cada modelo se entrena durante 250.000 pasos con batch de 12 y un crop de 0,3795 s, siguiendo por lo demas la receta oficial de 16 kHz. El entrenamiento se realizo en una NVIDIA B200 con cuatro modelos en paralelo, unas 26,5 horas por modelo. Los datos proceden de subconjuntos de hablantes de LibriSpeech train-clean-360: cada modelo ve unos 57 hablantes y cerca de 13 horas de audio. El repositorio documenta las particiones (`models.csv`, `speakers.csv`, `membership_speaker.csv`, `membership_utt.csv`, `train_<model>.csv`, `eval_set.csv`, `manifest.json`) con semilla y parametros, y las configuraciones argbind para `scripts/train.py`. No se documenta uso de RLHF ni de DPO, algo que no aplica a un codec.
+Respecto al entrenamiento, la referencia a `openslr/librispeech_asr` indica que el corpus de trabajo es LibriSpeech (960 horas de audio en inglés leído, 16 kHz). Se desconoce el número de pasos, la función de pérdida, si hubo discriminadores adversarios, cuantización residual vectorial (RVQ) con cuántos codebooks, ni si se aplicaron técnicas de refinamiento. La presencia de la etiqueta `tensorboard` sugiere que el repo incluye logs de entrenamiento, pero no se ha publicado un resumen de los mismos.
 
 ## Capacidades
 
-- Compresion y reconstruccion de audio de voz a 16 kHz mediante tokens discretos (12 codebooks).
-- Codificacion y decodificacion con el API de `descript-audio-codec` (`dac.DAC.load(...)`).
-- Proporciona checkpoints intermedios (50k, 100k, 200k, 250k) para estudiar la evolucion de la calidad con el entrenamiento.
-- Incluye el discriminador entrenado junto al codec en cada checkpoint.
-- Permite reproducir experimentos controlados de composicion de hablantes gracias a las listas de ficheros y al manifiesto con semilla.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio de entrada en sentido ASR ni generacion de texto: no es un modelo de lenguaje.
+- Codificación y decodificación de audio neuronal (compresión con pérdida a través de latentes discretos), según la etiqueta `codec`/`dac`.
+- Reconstrucción de formas de onda a partir de representaciones latentes, si el checkpoint está completo.
+- Posible uso como tokenizador de audio para modelos generativos posteriores (no confirmado).
+- No consta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales más allá del audio.
+- Capacidades multilingües: no disponibles; el dataset de referencia es en inglés.
+- No se documenta *thinking mode*, visión ni audio-texto.
 
 ## Casos de uso
 
-- Investigacion sobre codecs neuronales: comparar la calidad de reconstruccion entre subconjuntos de hablantes usando las particiones publicadas y las metricas STOI, PESQ-WB y mel L1 sobre `eval_set.csv`.
-- Estudio de ablacion de datos de entrenamiento: los pares `ref_*` y `target_*` permiten analizar como cambia la reconstruccion cuando varia la cobertura de hablantes, manteniendo fija la receta oficial.
-- Analisis de convergencia: los checkpoints en 50k, 100k, 200k y 250k pasos permiten trazar curvas de calidad frente a pasos de entrenamiento sin reentrenar.
-- Prototipado de pipelines de compresion de voz: usar el codec para tokenizar audio de 16 kHz en 12 codebooks y alimentar modelos posteriores de audio o de habla en entornos de laboratorio.
-- Reproduccion de experimentos: las configuraciones argbind y los manifiestos con semilla permiten repetir el entrenamiento en otra maquina sustituyendo la raiz de LibriSpeech.
-- Docencia y formacion: el repositorio separa pesos, configuraciones y particiones, lo que facilita explicar el funcionamiento interno de un codec con cuantizacion residual y entrenamiento adversarial.
+- Compresión de audio para almacenamiento: usar el códec para reducir el tamaño de archivos de voz manteniendo inteligibilidad, adecuado si el checkpoint reproduce fielmente la señal en el dominio de LibriSpeech.
+- Preprocesado para *speech-to-text*: convertir audio a latentes discretos que alimenten un modelo de reconocimiento de voz, aprovechando la naturaleza discreta del códec.
+- *Tokenización* de audio para modelos generativos: emplear los códigos latentes como vocabulario de audio en pipelines de síntesis o traducción de voz.
+- Investigación en códecs neuronales: comparar la reconstrucción frente a DAC original u otros códecs (EnCodec, SoundStream) sobre el mismo corpus.
+- Reproducción de experimentos: los logs de TensorBoard permiten auditar curvas de entrenamiento si se incluyen en el repo.
+- Filtrado y aumento de datos: decodificar y recodificar audio para generar variaciones controladas en un *dataset* de entrenamiento.
+- No se recomienda su uso en producción sin verificar la integridad de los pesos y la variante exacta del códec.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre dev-clean (500 ficheros, 12 codebooks, checkpoint `latest`):
-
-| Modelo | STOI | PESQ-WB | mel L1 |
-|---|---|---|---|
-| hyeyeon (`ref_*` / `target_*`, rango) | 0,968-0,970 | 3,64-3,73 | 0,430-0,447 |
-| DAC oficial 16 kHz (mismos ficheros) | 0,973 | 4,00 | 0,364 |
-
-No se han publicado resultados de benchmarks adicionales (por ejemplo, MUSHRA, ViSQOL o evaluaciones por hablante) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el autor no publica el numero de parametros ni el consumo de memoria del codec.
-- GPU recomendadas: no disponible. El entrenamiento se realizo en una NVIDIA B200 con cuatro modelos en paralelo, lo que da una referencia del coste de entrenamiento, no de inferencia.
-- GPU de consumo: no disponible; al ser un codec convolucional de audio, es plausible que quepa en GPU de consumo, pero no hay datos publicados que lo confirmen.
-- Opciones de despliegue: el unico camino documentado es PyTorch con `descript-audio-codec` (`dac.DAC.load`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada: no disponible. El tamaño del repo (78,4 GB) no equivale necesariamente al de los pesos en inferencia; podría incluir estados de optimizador y múltiples checkpoints.
+- GPU recomendadas: no disponible. Por el volumen del repo, se necesitaría al menos una GPU con 24 GB (RTX 4090, A10) para cargar pesos en FP16 si el modelo ronda los 10-20 GB, pero es una estimación sin confirmar.
+- ¿Cabe en GPU de consumo? No se puede determinar con los datos disponibles.
+- Opciones de despliegue: no documentadas. Si el checkpoint sigue el formato DAC, podría cargarse con la librería `descript-audio-codec`; si son pesos PyTorch genéricos, con `torch.load`. No consta soporte para vLLM, llama.cpp ni Ollama (no aplica a audio).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Frecuencia | Codebooks | Licencia | Calidad publicada |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hyeyeon | DAC 16 kHz reentrenado | 16 kHz | 12 | MIT | STOI 0,968-0,970; PESQ-WB 3,64-3,73; mel L1 0,430-0,447 |
-| DAC oficial 16 kHz (descriptinc) | DAC 16 kHz original | 16 kHz | 12 | MIT (segun el repositorio de referencia) | STOI 0,973; PESQ-WB 4,00; mel L1 0,364 |
-| EnCodec (Meta) | Codec neuronal | multiple | configurable | no disponible en la informacion proporcionada | no disponible |
-| SoundStream (Google) | Codec neuronal | multiple | configurable | no disponible en la informacion proporcionada | no disponible |
+| Snooow1029/hyeyeon | no disponible | no aplica | no disponible | MIT | Gated en HF |
+| Descript Audio Codec (DAC) | ~70-80 M (según variante) | no aplica | métricas publicadas en paper | MIT | Abierto en GitHub/HF |
+| EnCodec (Meta) | ~15-50 M | no aplica | métricas publicadas en paper | CC-BY-NC 4.0 (uso no comercial) | Abierto |
+| SoundStream (Google) | no disponible | no aplica | métricas publicadas en paper | no disponible | No publicado |
 
-La comparativa con EnCodec y SoundStream se incluye por categoria (codecs neuronales de audio), pero no se dispone de datos de parametros, contexto ni rendimiento en la informacion proporcionada para establecer una comparacion cuantitativa.
+La comparación es orientativa: no se dispone de métricas del modelo evaluado, por lo que no puede establecerse una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
-- Entrenado exclusivamente sobre subconjuntos de LibriSpeech train-clean-360 (habla inglesa leida); el comportamiento sobre otros idiomas, acentos o audio no leido no esta documentado.
-- La calidad de reconstruccion es inferior a la del DAC oficial de 16 kHz en las mismas condiciones (PESQ-WB 3,64-3,73 frente a 4,00; mel L1 0,430-0,447 frente a 0,364).
-- El autor no publica el numero de parametros, el consumo de VRAM ni latencias, lo que dificulta planificar un despliegue en produccion.
-- El repositorio ocupa 14,9 GB y contiene ocho modelos con cuatro checkpoints cada uno; conviene descargar solo los subdirectorios necesarios.
-- Las rutas de los CSV de particiones apuntan a la maquina original; es necesario sustituir la raiz de LibriSpeech antes de reutilizarlas.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta y no consta pipeline declarado; no hay validacion externa de los resultados.
-- Licencia MIT: permite uso comercial, pero al derivar del codigo de descript-audio-codec conviene revisar las condiciones de ese repositorio y de LibriSpeech antes de redistribuir pesos o audio.
-- Riesgo de sobreajuste a los hablantes de entrenamiento: cada modelo ve unos 57 hablantes, por lo que la generalizacion a voces no vistas no esta cuantificada en la informacion disponible.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face; no es descargable de forma anónima.
+- Sin documentación: no hay model card con arquitectura, hiperparámetros ni instrucciones de uso.
+- Integridad incierta: el repo de 78,4 GB puede contener checkpoints intermedios, estados de optimizador o logs, no necesariamente un modelo listo para inferencia.
+- Sesgos: si se entrenó con LibriSpeech, hereda el sesgo de dominio (inglés leído, principalmente hablantes adultos, condiciones de grabación controladas) y no generalizará bien a otros idiomas, acentos o audio ruidoso.
+- Alucinación: en códecs de audio el riesgo se manifiesta como artefactos de reconstrucción, no como texto inventado; no evaluado.
+- Licencia MIT declarada, pero al ser un repo gated conviene revisar los términos exactos antes de uso comercial.
+- Sin benchmarks ni validación independiente: no apto para producción sin evaluación propia.
+- Riesgo de que las etiquetas no reflejen el contenido real del repo (posible subida de prueba o experimental).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Snooow1029/hyeyeon
-- Perfil del autor: https://huggingface.co/Snooow1029
-- Repositorio de referencia del codec: https://github.com/descriptinc/descript-audio-codec
-- Dataset de entrenamiento: https://huggingface.co/datasets/openslr/librispeech_asr
+- Repositorio Hugging Face: https://huggingface.co/Snooow1029/hyeyeon
+- Dataset de referencia: https://huggingface.co/datasets/openslr/librispeech_asr
+- Descript Audio Codec (referencia por la etiqueta `dac`): https://github.com/descriptinc/descript-audio-codec
+- No se han encontrado papers, blogs ni demos adicionales en la información proporcionada.

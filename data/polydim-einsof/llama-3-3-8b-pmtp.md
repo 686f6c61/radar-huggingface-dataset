@@ -2,89 +2,87 @@
 
 ## Resumen
 
-llama-3.3-8b-pmtp es un adaptador publicado por Polydim-Einsof (Ariel García Traba, iniciativa POLYDIM-EINSOF) sobre el modelo base meta-llama/Llama-3.3-8B-Instruct. Según la model card, el adaptador implementa una transformación geométrica sobre el espacio latente del modelo: una proyección sobre una subvariedad de Stiefel denotada como St(4096, 2048) embebida en S^(2047), que reduce la dimensión del espacio de representación de 4096 a 2048 dimensiones canónicas. El autor lo presenta como un mecanismo de "razonamiento en variedad" (manifold reasoning) orientado a diálogo de alta calidad y síntesis conceptual multilingüe.
+llama-3.3-8b-pmtp es un artefacto publicado por el usuario Polydim-Einsof sobre el modelo base meta-llama/Llama-3.3-8B-Instruct. Segun la model card, no se trata de un adaptador PEFT ni de un modelo de lenguaje completo, sino de un "Continuous Stiefel Procrustes Projector": un conjunto de matrices de proyeccion isometrica (`pmtp_projection` y `stiefel_matrix`) pensadas para alinear representaciones latentes entre nodos de computo mediante un protocolo propio denominado PMTP (Phantom Memory Transfer Protocol). El autor lo describe como un mecanismo de "telepatia de memoria compartida sin tokens".
 
-El repositorio tiene un tamaño declarado de 0.0 GB, cero descargas y cero likes en el momento de la consulta, y no incluye pesos visibles en el listado de ficheros. La model card describe componentes de infraestructura propios (un "Silicon Contract" con C++20/Rust 2024/AVX2, un bus de memoria compartida PmtpShmBus en FP64, y una base de datos PostgreSQL 16 llamada polydim_vec_db con 1.740 teoremas formales), pero no documenta hiperparámetros de entrenamiento, composición del dataset ni resultados de evaluación.
+El repositorio ocupa 0,3 GB, lo que es coherente con un paquete de matrices y utilidades auxiliares mas que con un modelo de 8.000 millones de parametros en precision completa (que ocuparia decenas de GB). La model card declara explicitamente `peft_loadable: false` y advierte que el artefacto no debe cargarse como un LoRA convencional. Incluye ademas un paquete Python denominado `qlora_2027_core/`.
 
-La relevancia de esta ficha es fundamentalmente descriptiva: se trata de una publicación de investigación independiente con muy poca información verificable. Cualquier evaluación de producción debería tratar los datos de la model card como afirmaciones del autor no contrastadas y verificar la existencia real de pesos antes de planificar un despliegue.
+La relevancia practica es limitada: no hay evidencia publicada de evaluaciones, no se documentan datos de entrenamiento y la terminologia empleada (telepatia, ALADIN:9999, "soberania computacional") no se corresponde con metodos estandar revisados por la comunidad. Debe tratarse como un experimento de autor unico sin validacion independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Llama-3.3-8B-Instruct) con adaptador de proyección sobre subvariedad de Stiefel St(4096, 2048) en S^(2047) |
-| Parametros totales | 8 000 millones (heredados del modelo base; el adaptador no declara recuento propio) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama-3.3-8B-Instruct soporta 128 000 tokens, pero el adaptador no lo confirma) |
-| Tipos de cuantizacion | no disponible (el repo solo declara safetensors) |
-| Idiomas soportados | no disponibles (la model card menciona "cross-lingual" sin enumerar idiomas) |
-| Licencia | Llama 3.3 Community License |
-| Formato de pesos | safetensors (declarado en los tags del repositorio) |
+| Arquitectura | Proyector de matrices sobre Llama-3.3-8B-Instruct (no es un transformer completo en este repo) |
+| Parametros totales | no disponible (el repo pesa 0,3 GB y contiene matrices de proyeccion) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base, no documentada en este repo) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | llama3 (Llama 3 Community License) |
+| Formato de pesos | safetensors (`stiefel_matrix.safetensors`, clave `pmtp_projection`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Llama-3.3-8B-Instruct, un transformer decoder-only de 8 000 millones de parámetros con atención causal estándar y RoPE. Sobre esa base, el autor declara un adaptador geométrico que proyecta el espacio de representación de dimensión d_model = 4096 sobre un subespacio canónico de 2048 dimensiones, descrito como una variedad de Stiefel St(4096, 2048) embebida en una esfera S^(2047). El "Stiefel defect" reportado es 4.35e-09, calculado con un acumulador Neumaier en FP64, lo que sugiere que la ortogonalidad de la base proyectada se mantiene numéricamente en doble precisión.
+El artefacto se presenta como una proyeccion continua sobre la variedad de Stiefel, con retraccion polar de orden 4 y una invariante declarada de ortogonalidad ||W^T W - I_k||_F <= 1e-15. En terminos practicos, esto describe matrices cuyas columnas son ortonormales, lo que permite transformaciones que preservan normas y distancias (isometrias) entre espacios latentes. El autor afirma que estas matrices sirven para alinear representaciones vectoriales entre el modelo base y otros nodos de computo mediante un bus de memoria compartida (PMTP), evitando lo que denomina "colapso en tokens 1D".
 
-La model card menciona además un "Zero-Worm Protocol" para transferencia de pensamiento continuo mediante un identificador SLAB_ID, sin serialización intermedia en JSON o Markdown, y una integración con 1.740 teoremas formales almacenados en PostgreSQL 16. No se especifica el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO o ajuste supervisado adicional sobre el modelo base. Tampoco se documenta el procedimiento de optimización del adaptador ni el coste computacional asociado.
+No se documenta ningun proceso de entrenamiento: no hay numero de tokens, composicion del dataset, ni menciones a RLHF, DPO o ajuste supervisado. Tampoco se especifica como se obtuvieron las matrices de proyeccion ni que objetivo optimizan mas alla de la restriccion de ortogonalidad. La innovacion tecnica declarada (transferencia de memoria entre procesos sin serializacion a tokens) no viene acompanada de paper, codigo de evaluacion ni resultados reproducibles.
 
 ## Capacidades
 
-- Generación de texto y diálogo multi-turno, heredadas del modelo base Llama-3.3-8B-Instruct.
-- Razonamiento declarado sobre representaciones proyectadas en la subvariedad de Stiefel (la model card lo etiqueta como "conceptual synthesis" y "manifold reasoning"); no se aportan evidencias cuantitativas.
-- Capacidad multilingüe declarada de forma genérica ("cross-lingual"), sin listado de idiomas ni evaluaciones por idioma.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada (el modelo base lo soporta, pero el adaptador no lo confirma).
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo "thinking" explícito, visión o audio: no disponible.
-- Integración con el stack propietario del autor (PmtpShmBus, polydim_vec_db, SLAB_ID) descrita en la model card, sin documentación pública de API.
+- El repositorio no contiene un modelo generativo autonomo: es un conjunto de matrices de proyeccion y un paquete Python auxiliar (`qlora_2027_core/`).
+- Alineacion geometrica de representaciones latentes mediante matrices ortonormales (proyeccion sobre la variedad de Stiefel).
+- Carga de pesos en formato safetensors con una unica clave documentada (`pmtp_projection`).
+- Integracion declarada con el modelo base Llama-3.3-8B-Instruct, aunque sin instrucciones completas de aplicacion sobre el modelo.
+- Soporte de tool calling, agentes, vision, audio o modo thinking: no disponible en este artefacto (dependeria del modelo base, no del proyector).
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Investigación sobre geometría del espacio latente: el adaptador permite experimentar con proyecciones sobre subvariedades de Stiefel y medir su efecto en la calidad del diálogo frente al modelo base, siempre que se verifiquen los pesos.
-- Diálogo conversacional de dominio general: al heredar Llama-3.3-8B-Instruct, puede emplearse en asistentes multi-turno si el adaptador no degrada las capacidades originales, algo que requeriría validación propia.
-- Prototipado de sistemas de síntesis conceptual: la model card lo orienta a "conceptual synthesis", por lo que encaja en experimentos de resumen y reformulación de ideas complejas, con evaluación manual obligatoria.
-- Reproducción de resultados de investigación independiente: útil para grupos que quieran auditar las afirmaciones del autor sobre el defecto de Stiefel y el acumulador Neumaier en FP64.
-- Integración en pipelines propios del autor: el bus PmtpShmBus y la base polydim_vec_db están pensados para entornos C++20/Rust 2024 con AVX2, lo que limita su uso a infraestructura compatible.
-- Base para fine-tuning posterior: si los pesos están disponibles, puede servir como punto de partida para ajustes específicos de dominio, aunque la falta de benchmarks hace recomendable comparar contra el modelo base antes de invertir esfuerzo.
+- Investigacion sobre alineacion de espacios latentes: el artefacto puede servir como ejemplo de construccion de matrices ortonormales con retraccion polar para experimentos de traduccion entre representaciones de distintos modelos.
+- Estudio de metodos de proyeccion isometrica: util para quien quiera inspeccionar como se implementa una restriccion de Stiefel en tensores safetensors de forma aislada.
+- Reproducibilidad de experimentos de memoria compartida entre procesos: el autor menciona un bus PMTP con endpoint ALADIN:9999, que podria explorarse en entornos controlados de laboratorio.
+- Docencia sobre geometria de variedades aplicada a deep learning: las matrices permiten ilustrar conceptos de ortogonalidad y retraccion sin necesidad de entrenar un modelo.
+- Auditoria de artefactos no convencionales: caso de estudio para equipos de seguridad que evaluan repositorios con terminologia no estandar y afirmaciones no verificadas.
+- Base para comparaciones criticas: util como referencia negativa al documentar practicas de publicacion que carecen de evaluaciones y de datos de entrenamiento.
+
+En ningun caso se recomienda su uso en produccion ni como sustituto de un modelo de lenguaje funcional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni evaluaciones de diálogo, y el repositorio no contiene ficheros de resultados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia del modelo base de 8 000 millones de parámetros, en FP16 se requieren aproximadamente 16 GB de VRAM, y en cuantización de 4 bits en torno a 5-6 GB, pero el adaptador no documenta requisitos propios.
-- GPU recomendadas: no disponible. Por tamaño del modelo base, serían razonables A100 40 GB, H100 80 GB, L40S o RTX 4090 24 GB en FP16, y GPUs consumer de 8-12 GB con cuantización, siempre sujeto a verificación.
-- Compatibilidad con GPU consumer: probable por el tamaño del modelo base, no confirmada para el adaptador.
-- Opciones de despliegue: la model card menciona el tag de Ollama `llama3.3:8b` y un stack nativo C++20/Rust 2024 con AVX2 y PmtpShmBus; no se documenta compatibilidad con vLLM, llama.cpp, TGI ni Ollama más allá de esa referencia.
-- Latencia y throughput estimados: no disponible.
+- VRAM para el artefacto aislado: inferior a 1 GB, dado que el repositorio completo pesa 0,3 GB en safetensors.
+- Para usar el proyector junto al modelo base Llama-3.3-8B-Instruct: se requiere ademas la VRAM del modelo base (aproximadamente 16 GB en FP16, 8-10 GB en cuantizacion de 4 bits, cifras estimadas y no verificadas para este repo).
+- GPU recomendadas para el modelo base: A100 40/80 GB, H100, L40S; en consumer, RTX 4090 (24 GB) o RTX 3090 (24 GB) para FP16, y GPUs de 8-12 GB solo con cuantizacion agresiva.
+- Despliegue: el artefacto se carga con `safetensors.torch.load_file`; para el modelo base serian aplicables vLLM, TGI, llama.cpp u Ollama, aunque este repositorio no documenta integracion con ninguno de ellos.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Tipo de artefacto | Licencia | Evaluaciones publicadas |
 |---|---|---|---|---|---|
-| llama-3.3-8b-pmtp | 8 000 M (base) | no disponible | Llama 3.3 Community | Repo de 0.0 GB, 0 descargas | Adaptador geométrico sin benchmarks publicados |
-| meta-llama/Llama-3.3-8B-Instruct | 8 000 M | 128 000 tokens | Llama 3.3 Community | Público en Hugging Face | Modelo base oficial, con evaluaciones publicadas por Meta |
-| Qwen2.5-7B-Instruct | 7 600 M | 131 072 tokens | Apache 2.0 | Público en Hugging Face | Alternativa de tamaño similar con licencia permisiva |
-| Mistral-7B-Instruct-v0.3 | 7 200 M | 32 768 tokens | Apache 2.0 | Público en Hugging Face | Alternativa consolidada con ecosistema amplio |
+| llama-3.3-8b-pmtp | no disponible (repo de 0,3 GB) | no disponible | Matrices de proyeccion sobre Llama-3.3-8B-Instruct | llama3 | No |
+| meta-llama/Llama-3.3-8B-Instruct | 8,03 B | 128 000 tokens | Modelo instruct completo | llama3 | Si (model card oficial) |
+| Adaptadores LoRA tipicos para Llama-3.3-8B | 0,01-0,5 B (adaptador) | heredado del base | Adaptador PEFT cargable | variable | Variable |
 
-La comparación directa de rendimiento no es posible porque el adaptador no publica métricas. Frente al modelo base, la única diferencia documentada es la proyección geométrica y el stack propietario del autor.
+La comparacion directa no es posible en terminos de rendimiento porque el artefacto no es un modelo generativo ni un adaptador PEFT cargable. Frente a un LoRA convencional, la diferencia clave es que `peft_loadable: false` impide su uso con las herramientas estandar del ecosistema.
 
 ## Limitaciones y advertencias
 
-- Ausencia de pesos verificables: el repositorio declara 0.0 GB de tamaño, por lo que no se confirma que los safetensors estén realmente publicados.
-- Cero descargas y cero likes: no hay evidencia de uso ni de validación por parte de la comunidad.
-- Sin benchmarks ni evaluaciones: no se puede afirmar que el adaptador mejore, mantenga o degrade las capacidades del modelo base.
-- Afirmaciones no contrastadas: el "Stiefel defect" de 4.35e-09, los 1.740 teoremas formales y el "Zero-Worm Protocol" son declaraciones del autor sin reproducibilidad documentada.
-- Idiomas no especificados: la etiqueta "cross-lingual" no viene acompañada de listado ni de evaluaciones por idioma.
-- Riesgo de alucinación: heredado del modelo base y no mitigado de forma documentada; la falta de evaluación específica impide cuantificarlo.
-- Sesgos: no documentados; se heredan los del corpus de entrenamiento de Llama-3.3, sin análisis adicional por parte del autor.
-- Restricciones de licencia: la Llama 3.3 Community License impone condiciones de uso comercial, atribución y políticas de uso aceptable que deben revisarse antes de cualquier despliegue en producción.
-- Dependencia de infraestructura propietaria: el bus PmtpShmBus, la base polydim_vec_db y el contrato C++20/Rust 2024/AVX2 limitan la portabilidad y complican la auditoría independiente.
-- Fecha de creación futura (2026-11-09): conviene verificar la autenticidad y vigencia de la publicación antes de considerarla en un proyecto real.
+- No es un modelo de lenguaje: no genera texto por si mismo y no sustituye a Llama-3.3-8B-Instruct.
+- No es un adaptador PEFT cargable (`peft_loadable: false`), por lo que no funciona con `PeftModel.from_pretrained` ni con flujos habituales de LoRA.
+- Ausencia total de datos de entrenamiento, evaluaciones y reproducibilidad; las afirmaciones de la model card no estan verificadas por terceros.
+- Terminologia no estandar ("telepatia", "soberania computacional", "ALADIN:9999") que dificulta la validacion tecnica y puede indicar un proyecto especulativo.
+- Riesgo de confusion: usuarios poco experimentados podrian intentar desplegarlo como modelo y obtener errores o resultados sin sentido.
+- Licencia llama3: impone restricciones de uso comercial y obligaciones de atribucion heredadas del modelo base; conviene revisar los terminos de la Llama 3 Community License antes de cualquier uso.
+- Sin informacion sobre sesgos, alucinacion o cobertura idiomatica, ya que el artefacto no realiza inferencia.
+- Cero descargas y cero likes en el momento de la consulta: sin senales de adopcion ni de mantenimiento por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Polydim-Einsof/llama-3.3-8b-pmtp
-- Repositorio GitHub del autor: https://github.com/AGT1973/POLYDIM_EINSOF
+- Repositorio Hugging Face: https://huggingface.co/Polydim-Einsof/llama-3.3-8b-pmtp
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.3-8B-Instruct
-- Licencia Llama 3.3: https://www.llama.com/llama3_3/license/
+- Licencia Llama 3: https://llama.meta.com/llama3/license/
+- Paper, blog o demo adicionales: no disponible

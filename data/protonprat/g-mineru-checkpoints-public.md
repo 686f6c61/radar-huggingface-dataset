@@ -2,78 +2,84 @@
 
 ## Resumen
 
-G-Mineru-checkpoints-public es un repositorio de pesos intermedios (checkpoints) de un proyecto de investigación en OCR denominado G-Mineru, publicado por el usuario ProtonPrat. No se trata de un modelo final ni de un artefacto listo para producción, sino de un conjunto de respaldos de emergencia de checkpoints de entrenamiento que no estaban replicados en otros repositorios de Hugging Face en el momento de su creación. El repositorio se generó el 3 de noviembre de 2026 ante la retirada inminente del sistema de ficheros FSx `/fsxvision_new` donde residían los originales.
+G-Mineru-checkpoints-public es un repositorio de pesos intermedios (checkpoints) de un proyecto de investigación en OCR y parsing de documentos denominado G-Mineru, desarrollado por el usuario ProtonPrat. No se trata de un modelo final publicado con una model card convencional, sino de una copia de emergencia realizada el 3 de noviembre de 2026 ante la retirada inminente del sistema de ficheros FSx `/fsxvision_new`. El repositorio contiene únicamente los checkpoints que no estaban alojados en ningún otro repositorio de Hugging Face en esa fecha.
 
-El contenido son ficheros `.pt` de PyTorch (no safetensors ni GGUF) acompañados de `config.json`, logs y evaluaciones finales, organizados por experimentos (E020, E027, E031 con ablaciones A0-A6, E032 y E033). Los tags del repositorio indican que el trabajo se apoya en Florence-2 como base para OCR, con variantes que exploran tamaño de celda (2 px frente a 4 px), pérdida de trazo (stroke loss), congelación del encoder y configuraciones de tiras (strips) de distintas resoluciones. El tamaño total del repositorio es de 17,5 GB y cada checkpoint individual ronda los 1,5 GB, salvo la ablación A4 (torre base) que ocupa unos 443 MB.
+El contenido son ficheros `.pt` (PyTorch) de aproximadamente 1,5 GB cada uno, correspondientes a distintas fases de entrenamiento (E020, E027, E031, E032, E033) de un modelo basado en la arquitectura Florence-2, orientado a tareas de OCR y grounding de documentos. Se incluyen además ablaciones del experimento E031 con variaciones de configuración (tamaño de celda, función de pérdida de trazo, congelación del encoder, configuraciones de strips).
 
-La relevancia de este repositorio es fundamentalmente de trazabilidad y reproducibilidad para el equipo de investigación: permite recuperar snapshots concretos citados en análisis de fallos y benchmarks internos (por ejemplo, el checkpoint de E032 usado en el benchmark E030 o el de E027 usado en el análisis E029). No hay información pública sobre el modelo final, su licencia efectiva, sus idiomas o su rendimiento, por lo que debe tratarse como material de investigación crudo.
+El repositorio tiene un carácter marcadamente interno y experimental: no hay resultados de benchmarks publicados en la información disponible, no se declaran idiomas soportados y la licencia figura como "other" sin texto adicional. Es relevante como material de reproducibilidad para el equipo de investigación, no como modelo listo para producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (los tags y la model card apuntan a Florence-2 como base, sin detallar la arquitectura resultante) |
-| Parametros totales | No disponible (el tamaño de los ficheros ronda 1,5 GB en la mayoría de checkpoints, pero no se especifica el recuento de parámetros) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (solo se publican pesos en `.pt` de PyTorch) |
-| Idiomas soportados | No disponible |
-| Licencia | `other` (sin texto de licencia publicado en la información disponible) |
-| Formato de pesos | `.pt` (PyTorch), con `config.json` asociado en las ablaciones E031 |
+| Arquitectura | Florence-2 (transformer vision-language), según tags del repo |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | other (texto de licencia no disponible) |
+| Formato de pesos | PyTorch `.pt` (checkpoints); el repo declara tag safetensors pero los ficheros listados son `.pt` |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo. Los tags (`ocr`, `florence-2`) y los nombres de los experimentos permiten inferir que se parte de Florence-2 y se realizan adaptaciones orientadas a OCR denso: las ablaciones E031 varían el tamaño de celda (2 px en la configuración base, 4 px en A1), la presencia o ausencia de stroke loss (A2 la elimina), la congelación del encoder (A3), el tamaño de la torre (A4 usa torre base frente a torre grande en el resto) y la configuración de tiras (A5 solo p3; A6 8x128; base con p2p3 4x64). Cada ablación se entrena durante 21.000 pasos y se ejecuta con dos semillas en la configuración base (A0_s0 y A0_s1).
+Los checkpoints pertenecen a la familia Florence-2, un transformer vision-language con encoder de visión y decoder de texto, adaptado aquí para tareas de OCR denso y parsing de documentos (de ahí el nombre G-Mineru, en referencia a MinerU, herramienta de extracción de documentos). El tamaño de cada checkpoint ronda los 1,5 GB en precisión de entrenamiento, lo que sugiere un modelo de escala media (del orden de cientos de millones de parámetros), aunque el número exacto no está disponible.
 
-No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal. El repositorio incluye logs y evaluaciones por imagen en el respaldo S3 del equipo, pero no en este repositorio de Hugging Face.
+El repositorio documenta experimentos de ablación del run E031 (21.000 pasos cada uno) que exploran: tamaño de celda de 2 px frente a 4 px, presencia o ausencia de stroke loss, encoder congelado frente a entrenado, torre grande frente a torre base, y configuraciones de strips (p2p3 4x64, p3 solo, 8x128). También incluye checkpoints intermedios de runs largos (E032 en el paso 59.978, E033 en el paso 29.552, E020 en el paso 2.949). No se especifican en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO.
 
 ## Capacidades
 
-- No se documentan capacidades funcionales del modelo en la información disponible.
-- Por los tags y el nombre del proyecto (G-Mineru, OCR, Florence-2), el objetivo declarado es OCR, presumiblemente OCR denso y con grounding, pero no se detalla el conjunto exacto de tareas soportadas.
-- No hay información sobre tool calling, function calling ni soporte de agentes.
-- No hay información sobre capacidades multilingües.
-- No hay información sobre modos especiales (thinking, visión, audio) más allá de la referencia implícita a visión por el uso de Florence-2.
+- OCR de documentos: extracción de texto a partir de imágenes, según los tags `ocr` y el nombre del proyecto.
+- Grounding visual: los checkpoints E032 y E033 se asocian a un benchmark de "grounded OCR" (E030), lo que sugiere capacidad de localizar regiones de texto en la imagen.
+- Parsing de documentos estructurados: el proyecto G-Mineru apunta a la conversión de documentos a formatos estructurados.
+- Capacidades de vision-language heredadas de Florence-2 (descripción de imagen, detección de objetos), aunque no se confirman explícitamente en la información disponible.
+- Tool calling, agentes, modo thinking, audio y capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Reproducción de experimentos de investigación: los checkpoints E031 (A0-A6) permiten reproducir las ablaciones de tamaño de celda, stroke loss, congelación de encoder y configuración de tiras, comparando resultados con las dos semillas de la configuración base. Es el uso principal y el único claramente respaldado por la información disponible.
-- Análisis de fallos: el checkpoint `ckpt_e027_mid.pt` se usó en el análisis de fallos E029, por lo que sirve para reproducir dicho análisis y estudiar los modos de error del modelo en etapas intermedias del entrenamiento.
-- Evaluación comparativa interna: el checkpoint `e032_best_step59978.pt` se empleó en el benchmark E030, lo que permite reproducir esa comparativa con el mismo punto de control exacto.
-- Auditoría de trazabilidad: los checksums SHA-256 publicados permiten verificar la integridad de cada fichero frente a los originales en FSx y en el respaldo S3, útil en procesos de auditoría de experimentos.
-- Recuperación tras pérdida de datos: al ser un respaldo de emergencia, el repositorio sirve para restaurar snapshots que no estaban replicados en otros repositorios de Hugging Face.
-- Estudio de la evolución del entrenamiento: la inclusión de snapshots en distintos pasos (2949, 29552, 59978) permite analizar la dinámica de aprendizaje en distintas fases del entrenamiento.
+- Investigación en OCR y parsing de documentos: los checkpoints permiten reproducir los experimentos E020, E027, E031, E032 y E033 y comparar configuraciones de ablación (celda de 2 px frente a 4 px, stroke loss, encoder congelado) sin reentrenar desde cero.
+- Análisis de fallos en pipelines de OCR: el checkpoint `ckpt_e027_mid.pt` se usó específicamente en el análisis de fallos E029, por lo que sirve para estudiar modos de error del modelo en documentos reales.
+- Evaluación comparativa de variantes: los ocho checkpoints de ablación E031 (A0_s0, A0_s1, A1–A6) permiten medir el impacto de cada decisión de diseño sobre las métricas de evaluación por imagen incluidas en el repo.
+- Base para fine-tuning posterior: al ser pesos PyTorch completos con `config.json`, pueden cargarse con el código de GitHub `ProtonPratt/G-Mineru` y adaptarse a dominios documentales específicos (facturas, formularios, artículos científicos).
+- Replicación de benchmarks internos: el checkpoint E032 (paso 59.978) se usó en el benchmark E030, de modo que sirve para reproducir esas cifras de referencia.
+- Archivado y auditoría de experimentos: al incluir checksums SHA-256 y rutas de origen en FSx, el repo facilita la verificación de integridad de los pesos recuperados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona evaluaciones finales dentro de las carpetas de ablaciones E031 y referencias a un benchmark E030 y a un análisis de fallos E029, pero no se incluyen cifras en el repositorio ni en la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona evaluaciones finales por imagen y logs dentro de las carpetas de ablación, pero no se incluyen cifras en el texto proporcionado, por lo que no se presentan datos numéricos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión. A partir del tamaño de los ficheros (aproximadamente 1,5 GB por checkpoint en la mayoría de casos, 443 MB en A4), una carga en FP32 requeriría del orden de 1,5-2 GB de VRAM solo para pesos, más memoria para activaciones y el procesador de visión de Florence-2; una carga en FP16 reduciría aproximadamente a la mitad. Son estimaciones derivadas del tamaño de fichero, no datos publicados.
-- GPU recomendadas: no disponible. Por tamaño de pesos, cualquier GPU consumer con 8 GB o más debería poder cargar los checkpoints en FP16, pero no hay datos de latencia ni de throughput.
-- Compatibilidad con GPU consumer: probable por tamaño de pesos, pero no confirmada por el autor.
-- Opciones de despliegue: los pesos están en `.pt` de PyTorch, por lo que el despliegue requeriría el código del repositorio GitHub `ProtonPratt/G-Mineru`. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI; al no haber pesos en GGUF ni safetensors, estas herramientas no son aplicables directamente.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: cada checkpoint ocupa aproximadamente 1,5 GB en precisión de entrenamiento; en FP16 la inferencia requeriría del orden de 3–4 GB de VRAM más memoria para activaciones, aunque la cifra exacta no está disponible.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño, una GPU consumer con 8–16 GB (RTX 3060, 4060 Ti, 4070) sería suficiente para cargar un checkpoint en FP16, pero no se confirma.
+- Cabe en GPU consumer: probablemente sí, dado el tamaño de los pesos, aunque no se especifica.
+- Opciones de despliegue: el código asociado es `ProtonPratt/G-Mineru` en GitHub; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos ni datos de rendimiento que permitan establecer una comparativa rigurosa. El único punto de referencia explícito es Florence-2, usado como base según los tags, pero no se ofrecen métricas comparativas.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| G-Mineru-checkpoints-public | no disponible (~1,5 GB por checkpoint) | no disponible | OCR / parsing de documentos | other | Hugging Face, repo público |
+| Florence-2 (Microsoft) | 0,23B / 0,77B | no disponible | Vision-language general, OCR, grounding | MIT | Hugging Face, público |
+| MinerU (OpenDataLab) | no disponible | no disponible | Parsing de PDF a Markdown | AGPL-3.0 | GitHub, público |
+
+La comparación es orientativa: G-Mineru deriva de Florence-2 y comparte su arquitectura, mientras que MinerU es una herramienta de pipeline completa. No se dispone de métricas comparativas para G-Mineru.
 
 ## Limitaciones y advertencias
 
-- No es un modelo final: son checkpoints intermedios de investigación, sin garantía de calidad ni de comportamiento estable.
-- Licencia `other` sin texto publicado: no se puede determinar si el uso comercial está permitido; hay que contactar con el autor o consultar el repositorio principal antes de cualquier uso en producción.
-- Los pesos están en `.pt` de PyTorch, formato no seguro para carga de terceros y no compatible con los pipelines estándar de inferencia (safetensors, GGUF).
-- No hay model card técnica: se desconoce el dataset de entrenamiento, los idiomas, el contexto y las capacidades exactas, lo que impide evaluar sesgos y riesgos de alucinación.
-- El repositorio depende del código de GitHub `ProtonPratt/G-Mineru` para poder ejecutarse; sin él, los checkpoints son difícilmente utilizables.
-- Los checkpoints principales (E008-E013, E020, E026-E028, E032, E033, E033a, E043) están en un repositorio privado, por lo que este repositorio público está incompleto para reproducir el proyecto al completo.
-- Las fechas de creación y actualización (noviembre de 2026) y el contexto de respaldo de emergencia sugieren que el proyecto puede estar inactivo o en proceso de migración; conviene verificar el estado del repositorio principal antes de invertir esfuerzo.
-- No se han publicado evaluaciones de sesgo, robustez ni seguridad.
+- Repositorio de checkpoints intermedios, no un modelo final: los pesos corresponden a pasos concretos de entrenamiento y no se garantiza su convergencia ni calidad final.
+- Ausencia de model card convencional: no se documentan idiomas, contexto, cuantizaciones ni instrucciones de uso.
+- Licencia "other" sin texto: no se aclaran las restricciones de uso comercial; debe contactarse con el autor antes de cualquier uso en producción.
+- Riesgo de alucinación y errores de OCR: inherente a los modelos de visión-lenguaje; no hay evaluaciones publicadas que cuantifiquen la tasa de error.
+- Dependencia del código externo: los checkpoints requieren el repositorio GitHub `ProtonPratt/G-Mineru` para cargarse y ejecutarse; sin él, los ficheros `.pt` no son directamente utilizables.
+- Fecha de creación futura (2026): el repositorio está fechado en noviembre de 2026, lo que debe tenerse en cuenta al evaluar su vigencia.
+- Sin garantías de mantenimiento: el autor lo describe como copia de emergencia; los checkpoints principales están en un repo privado, lo que limita la reproducibilidad completa del proyecto.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/ProtonPrat/G-Mineru-checkpoints-public
-- Repositorio privado de checkpoints principales (referenciado en la model card): `ProtonPrat/G-Mineru-checkpoints`
-- Código en GitHub (referenciado en la model card): `ProtonPratt/G-Mineru`
-- Respaldo S3 del equipo: rutas FSx indicadas en la tabla de checksums de la model card (acceso no público)
+- Hugging Face: https://huggingface.co/ProtonPrat/G-Mineru-checkpoints-public
+- Repositorio privado de checkpoints principales: https://huggingface.co/ProtonPrat/G-Mineru-checkpoints
+- Código en GitHub: https://github.com/ProtonPratt/G-Mineru
+- Florence-2 (modelo base): https://huggingface.co/microsoft/Florence-2-large
+- MinerU (proyecto de referencia): https://github.com/opendatalab/MinerU

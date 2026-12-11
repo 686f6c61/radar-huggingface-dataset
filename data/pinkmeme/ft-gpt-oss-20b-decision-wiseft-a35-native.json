@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "pinkmeme/ft-gpt-oss-20b-decision-wiseft-a35-native",
+  "slug": "pinkmeme-ft-gpt-oss-20b-decision-wiseft-a35-native",
+  "author": "pinkmeme",
+  "url": "https://huggingface.co/pinkmeme/ft-gpt-oss-20b-decision-wiseft-a35-native",
+  "created_at": "2026-12-11T12:38:58.000Z",
+  "updated_at": "2026-12-11T12:40:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gpt_oss",
+    "white-circle-halo-competition",
+    "decision-model",
+    "gpt-oss",
+    "ft-gpt-oss",
+    "halo",
+    "en",
+    "dataset:pinkmeme/gpt-oss-20b-decision-data",
+    "base_model:openai/gpt-oss-20b",
+    "base_model:finetune:openai/gpt-oss-20b",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 20335623744,
+  "parameters_human": "20.34B",
+  "storage_bytes": 40700630270,
+  "storage_human": "40.7 GB",
+  "context_length": null,
+  "base_model": "openai/gpt-oss-20b",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

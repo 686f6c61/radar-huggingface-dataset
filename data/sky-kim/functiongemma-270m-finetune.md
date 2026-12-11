@@ -2,85 +2,83 @@
 
 ## Resumen
 
-FunctionGemma 270M fine-tune es un modelo de lenguaje pequeño (SLM) derivado de `google/functiongemma-270m-it`, una versión especializada del Gemma 3 270M de Google entrenada para function calling. El autor, Sky-Kim, ha aplicado un fine-tune con LoRA (r=16) sobre este base para adaptarlo a un escenario concreto de asistente doméstico inteligente bilingüe (coreano e inglés), y ha exportado el resultado a un único grafo ONNX ejecutable en Unity Sentis 2.6 para inferencia en dispositivos. El repositorio incluye el dataset generado, los scripts de entrenamiento y exportación, y el modelo fusionado, lo que lo convierte en una receta reproducible de principio a fin.
+FunctionGemma-270m-finetune es un ajuste fino del modelo google/functiongemma-270m-it, desarrollado por el usuario Sky-Kim, orientado a la llamada de funciones (function calling) en el ambito del hogar inteligente y con soporte bilingue ingles-coreano. El modelo parte de la arquitectura Gemma 3 de 270 millones de parametros y se especializa en transformar ordenes en lenguaje natural en llamadas estructuradas a un conjunto cerrado de 16 herramientas (luces, television, ordenador, aspirador, altavoz, volumen, ubicacion, clima, hora y busqueda web).
 
-El modelo resuelve el problema de traducir lenguaje natural a llamadas de función estructuradas (por ejemplo, `turn_on_light{room:"거실", brightness:30}`) en entornos con recursos limitados, sin depender de la nube. Su relevancia radica en demostrar un pipeline completo de fine-tune + exportación on-device para un caso de uso práctico, aprovechando la eficiencia del base de 270M parámetros y su formato nativo de salida de llamadas a herramientas. El contexto efectivo se ve limitado por la ventana deslizante de 512 tokens del base, aunque el modelo original soporta 128k.
+La relevancia de esta ficha reside en su enfoque de despliegue: no solo publica los pesos ajustados, sino tambien el dataset generado, los scripts de entrenamiento LoRA, el modelo fusionado y un grafo ONNX de aproximadamente 1 GB pensado para ejecutarse en dispositivo mediante Unity Sentis 2.6 (com.unity.ai.inference). Es, por tanto, una receta reproducible completa para integrar un modelo de lenguaje pequeno en un motor de videojuegos o aplicacion Unity sin depender de la nube.
 
-## Especificaciones técnicas
+El modelo conserva las caracteristicas del Gemma 3 base: 18 capas, atencion multi-query con head_dim 256, vocabulario de 262.144 tokens y atencion de ventana deslizante de 512 tokens. El ajuste se realizo con LoRA de rango 16 sobre 4.091 filas de datos bilingues, cubriendo llamadas simples, multiples y triples, ademas de rechazos explicitos para peticiones no soportadas.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3), 18 capas, atención multi-query (MQA), head_dim 256, vocab 262144, sliding window 512 |
-| Parametros totales | 270M (base) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 512 tokens (ventana deslizante; contexto total del base no especificado en la model card) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors FP32 y ONNX FP32) |
-| Idiomas soportados | Inglés (en), coreano (ko) |
-| Licencia | Gemma Terms of Use |
-| Formato de pesos | safetensors, ONNX (grafo único para Unity Sentis) |
+| Arquitectura | Transformer decoder-only (Gemma 3), 18 capas, atencion multi-query (MQA), head_dim 256, atencion de ventana deslizante de 512 tokens |
+| Parametros totales | 270 millones (modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventana deslizante de 512 tokens; longitud maxima de contexto completa no disponible |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada; el export ONNX se distribuye en precision del grafo original (~1 GB) |
+| Idiomas soportados | Ingles (en) y coreano (ko) |
+| Licencia | Gemma Terms of Use (licencia "gemma") |
+| Formato de pesos | safetensors (modelo fusionado), ONNX (grafo para Sentis), adaptador LoRA en el directorio work/ (no incluido en el repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Gemma 3 de 270M parámetros, con 18 capas, atención multi-query (MQA) y un head dimension de 256. El vocabulario es de 262144 tokens. La atención usa una ventana deslizante de 512 tokens en la mayoría de las capas, lo que obliga a gestionar una máscara de atención especial (`mask_sliding`) en la exportación ONNX.
+El modelo es un ajuste fino por LoRA (r=16) del FunctionGemma-270m-it de Google, que a su vez es un Gemma 3 de 270 millones de parametros. La arquitectura mantiene las 18 capas del original con atencion multi-query, dimension de cabeza de 256 y un vocabulario de 262.144 tokens. Un detalle critico es el uso de atencion de ventana deslizante de 512 tokens en la mayoria de capas, lo que obliga al runtime a construir una mascara deslizante explicita (`mask_sliding`); alimentar una mascara causal plana provoca que la generacion colapse silenciosamente cuando el prefijo supera los 512 tokens.
 
-El entrenamiento consiste en un fine-tune con LoRA (r=16) sobre el checkpoint `google/functiongemma-270m-it`, utilizando un dataset generado de 4.091 filas (3.764 para entrenamiento y 327 para validación) en inglés y coreano. Los ejemplos incluyen llamadas simples, múltiples (hasta triple intent) y casos de rechazo (refusals). El método es SFT con solo completions (completion-only). Tras el entrenamiento, el adaptador LoRA se fusiona en el modelo completo. La exportación a ONNX incluye una cirugía específica para Sentis (pesos inline, sustitución de GELU por tanh, caché KV como I/O del grafo) y finaliza con una compuerta de paridad ORT que verifica que el grafo exportado reproduce las llamadas esperadas.
+El entrenamiento consistio en SFT con LoRA de rango 16 y perdida restringida a los tokens de completacion (completion-only), fusionado posteriormente en un modelo completo. El dataset consta de 4.091 filas (3.764 de entrenamiento y 327 de validacion) en ingles y coreano, generadas de forma reproducible mediante semilla, e incluye llamadas simples, multiples y triples, ademas de casos de rechazo. Se entreno durante 5 epocas con tamano de lote 4 y checkpointing de gradientes en Apple MPS, aunque el pipeline tambien funciona en CUDA y CPU. El export a ONNX realiza cirugia especifica para Sentis: pesos en linea, sustitucion de Gelu por operaciones tanh, cache KV como entradas/salidas explicitas del grafo y tokens de parada 1, 50 y 106.
 
 ## Capacidades
 
-- Function calling nativo en el formato de FunctionGemma: `<start_function_call>call:tool{args}<end_function_call>`, con soporte para múltiples llamadas encadenadas.
-- Bilingüe inglés/coreano, con capacidad de generar argumentos en coreano (por ejemplo, nombres de habitaciones).
-- Reconoce 16 herramientas de domótica: luces (encender, apagar, color, brillo), TV, ordenador, aspiradora, música, volumen, ubicación, tiempo, búsqueda web.
-- Maneja intenciones múltiples (hasta triple llamada en una sola respuesta).
-- Implementa rechazo (refusal) para chit-chat, dispositivos no soportados y cambios relativos sin número, dejando que un router posterior escale.
-- Exportable a ONNX para inferencia en dispositivos con Unity Sentis.
-- Compatible con la API de transformers de Hugging Face (`AutoModelForCausalLM`).
+- Generacion de llamadas a funciones en el formato nativo plano de FunctionGemma, encadenadas para intenciones multiples.
+- Cobertura de 16 herramientas de hogar inteligente: encendido y apagado de luces con brillo y color, television, ordenador, aspirador, reproduccion musical por genero, control de volumen, ubicacion, clima, hora y busqueda web.
+- Soporte bilingue ingles-coreano, tanto en la orden de entrada como en los argumentos (por ejemplo, nombres de habitacion en coreano).
+- Manejo de llamadas simples, multiples y triples en una sola respuesta.
+- Rechazo explicito en texto de conversacion informal, dispositivos no soportados y cambios relativos sin valor numerico, pensado para que un enrutador posterior escale la peticion.
+- Salida estructurada delimitada por etiquetas start_function_call y end_function_call, con escape de cadenas mediante tokens de escape.
+- Capacidad de ejecucion en dispositivo mediante ONNX Runtime y Unity Sentis 2.6, con verificacion de paridad (ORT parity gate) sobre un conjunto de comandos reservados.
 
 ## Casos de uso
 
-- Asistente de voz para hogar inteligente en coreano o inglés: el modelo interpreta comandos como «거실 불 30퍼센트로 켜줘» y genera la llamada `turn_on_light{brightness:30, room:거실}` de forma directa, sin servidor.
-- Automatización de tareas domésticas con múltiples dispositivos: dado un comando que involucra varias acciones (encender luces y música), produce varias llamadas encadenadas en una sola salida.
-- Integración en aplicaciones Unity para realidad mixta o juegos: el grafo ONNX puede ejecutarse localmente en Sentis, permitiendo control por voz de objetos virtuales.
-- Prototipado rápido de agentes locales privados: al ser un modelo pequeño, puede ejecutarse en CPU o GPU de baja gama, manteniendo los datos del usuario en el dispositivo.
-- Enrutamiento de intenciones en pipelines de IA: el modelo actúa como primer paso para extraer llamadas a herramientas; un sistema posterior valida y ejecuta las acciones.
-- Educación e investigación en fine-tune de SLMs: el repositorio incluye scripts reproducibles (generación de dataset, LoRA, fusión, exportación ONNX) que sirven como plantilla para otros dominios.
+- Control por voz de hogar inteligente en aplicaciones Unity: el modelo recibe la transcripcion del usuario y emite la llamada estructurada que el motor ejecuta; su tamano de 270M y su grafo ONNX permiten inferencia local sin latencia de red.
+- Asistente embebido en dispositivos de consumo: al ejecutarse en Sentis sobre hardware modesto, puede desplegarse en gafas, altavoces o paneles sin enviar audio ni texto a la nube, lo que reduce costes y mejora la privacidad.
+- Enrutador de intenciones en pipelines de agentes: las respuestas de rechazo permiten que un sistema posterior decida escalar a un modelo mayor o a un humano cuando la peticion queda fuera del catalogo de herramientas.
+- Prototipado rapido de nuevos dominios: al ser una receta generica, basta con sustituir las herramientas y las utterances en schema.py y regenerar el dataset para adaptar el modelo a otro vertical (por ejemplo, electrodomesticos de cocina o domotica industrial).
+- Demostraciones y pruebas de integracion en videojuegos: el grafo ONNX se puede copiar directamente a un proyecto Unity mediante la variable FG_UNITY_ASSET, lo que facilita validar el comportamiento del asistente dentro del propio juego.
+- Investigacion sobre function calling en modelos pequenos: el paquete incluye dataset, scripts y registro de entrenamiento, lo que permite reproducir el ajuste y estudiar el comportamiento de un SLM en tareas de llamada a herramientas con datos controlados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks para este fine-tune específico en la información disponible. El modelo base FunctionGemma (Google) reporta una mejora de precisión del 47% tras fine-tuning en el dataset «Mobile Actions», pero ese dato no corresponde directamente a este adaptador. No hay cifras de MMLU, HumanEval ni otros tests estándar para este checkpoint.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente menciona una puerta de paridad sobre ONNX Runtime que verifica que un conjunto reservado de comandos (BENCH en schema.py) produce la llamada esperada, sin reportar metricas numericas de exactitud, MMLU, HumanEval ni similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para inferencia en FP32, el modelo de 270M requiere aproximadamente 1 GB de memoria; en FP16, unos 0.5 GB. Con cuantización a 4 bits (no disponible en el repo) podría bajar a ~0.2 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (por ejemplo, NVIDIA GTX 1650, RTX 3050, o integradas modernas). También funciona en CPU (Apple MPS, x86) según el autor.
-- Cabe en GPUs de consumo y en dispositivos móviles/edge, dado el tamaño del grafo ONNX (~1 GB).
-- Opciones de despliegue: transformers (PyTorch), ONNX Runtime, Unity Sentis 2.6 (vía `com.unity.ai.inference`).
-- Latencia y throughput: no disponibles; al ser un modelo de 270M, la generación de una llamada típica (64 tokens máx.) debería ser de decenas de milisegundos en GPU y cientos en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 270 millones de parametros en fp32 el modelo ronda 1,1 GB de pesos, y el grafo ONNX distribuido ocupa aproximadamente 1 GB.
+- GPU recomendadas: no se especifican; el entrenamiento se realizo en Apple MPS y el pipeline declara compatibilidad con CUDA y CPU.
+- Cabe en GPU de consumo: si, por el reducido numero de parametros; cualquier GPU con al menos 2-4 GB de memoria libre deberia poder alojarlo en fp32 o fp16, aunque no se aportan mediciones concretas.
+- Opciones de despliegue: transformers (PyTorch), ONNX Runtime para la puerta de paridad y Unity Sentis 2.6 mediante el paquete com.unity.ai.inference.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Especialización |
-|---|---|---|---|---|---|---|
-| Sky-Kim/functiongemma-270m-finetune | 270M | 512 (sliding) | en, ko | Gemma | safetensors, ONNX | Function calling domótico bilingüe |
-| google/functiongemma-270m-it | 270M | 128k | en (principal) | Gemma | safetensors | Function calling genérico |
-| Qwen2.5-0.5B-Instruct | 500M | 32k | multilingüe | Apache 2.0 | safetensors, GGUF | Instruct general, con tool calling limitado |
-
-La comparativa es orientativa; no hay benchmarks comunes publicados entre estos modelos. FunctionGemma base ofrece mayor contexto (128k) y es multilingüe en menor medida, mientras que el fine-tune de Sky-Kim sacrifica contexto (512) y lenguajes (solo en/ko) a cambio de una salida optimizada para domótica y una ruta de exportación on-device lista para Unity.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| Sky-Kim/functiongemma-270m-finetune | 270M | Ventana deslizante 512 | en, ko | Gemma Terms of Use | Function calling de hogar inteligente, export ONNX para Unity |
+| google/functiongemma-270m-it (base) | 270M | Ventana deslizante 512 | No disponible en la informacion | Gemma Terms of Use | Function calling generico; punto de partida del ajuste |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No se dispone de datos de otros modelos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Modelo pequeño (270M): puede alucinar llamadas a funciones; el propio autor recomienda poner un validador de esquema/whitelist entre la salida del modelo y la ejecución.
-- Ventana deslizante de 512 tokens: si el prefijo supera esa longitud, la generación colapsa si no se construye correctamente la máscara `mask_sliding`. Es crítico en producción.
-- Solo soporta inglés y coreano; no cubre otros idiomas.
-- Dominio limitado a las 16 herramientas definidas; cualquier dispositivo o acción fuera de ese conjunto se rechaza.
-- Licencia Gemma Terms of Use: permite uso comercial, pero con restricciones de atribución y prohibición de uso para ciertos fines (según los términos de Google).
-- El dataset de entrenamiento es sintético y generado por el autor; puede no reflejar la diversidad de comandos reales.
-- No se proporcionan cuantizaciones listas para usar (GGUF, AWQ, etc.); la exportación ONNX está pensada para Sentis y puede no ser directamente compatible con otros runtimes.
+- El modelo esta especializado en un catalogo cerrado de 16 herramientas de hogar inteligente; fuera de ese dominio su utilidad es limitada.
+- La model card advierte de que los SLM pequenos siguen alucinando llamadas ocasionalmente, por lo que recomienda interponer un validador de esquema o lista blanca entre la salida del modelo y la ejecucion real.
+- La atencion de ventana deslizante de 512 tokens exige construir la mascara correcta en el runtime; una mascara causal plana degrada la generacion de forma silenciosa al superar ese umbral.
+- El soporte linguistico se limita a ingles y coreano; no se declara castellano ni otros idiomas.
+- La licencia Gemma Terms of Use impone condiciones para uso comercial y redistribucion; debe revisarse antes de integrar el modelo en un producto.
+- No se han publicado benchmarks ni mediciones de latencia, lo que dificulta estimar su rendimiento en produccion sin evaluacion propia.
+- El repositorio tiene 0 descargas y solo 2 likes, por lo que no existe validacion comunitaria significativa del ajuste.
+- El adaptador LoRA y el registro de entrenamiento no se incluyen en el repositorio (directorio work/), aunque los scripts permiten regenerarlos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Sky-Kim/functiongemma-270m-finetune
-- Modelo base en Hugging Face: https://huggingface.co/google/functiongemma-270m-it
-- Documentación oficial de FunctionGemma (Google AI): https://ai.google.dev/gemma/docs/functiongemma
-- Página de FunctionGemma en Google DeepMind: https://deepmind.google/models/gemma/functiongemma/
-- Gemma Cookbook (sección FunctionGemma): https://deepwiki.com/google-gemini/gemma-cookbook/3.3-functiongemma-(function-calling)
-- Proyecto similar en GitHub (blumfontein/functiongemma): https://github.com/blumfontein/functiongemma
+- Modelo en Hugging Face: https://huggingface.co/Sky-Kim/functiongemma-270m-finetune
+- Modelo base: https://huggingface.co/google/functiongemma-270m-it
+- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms

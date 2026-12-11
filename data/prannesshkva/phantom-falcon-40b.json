@@ -55,31 +55,5 @@
   "renamed_to": "Prannesshkva/Ael-Pro-40B",
   "renamed_at": "2026-11-11T03:34:41.485Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "tiiuae/falcon-40b · Hugging Face",
-      "url": "https://huggingface.co/tiiuae/falcon-40b",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Falcon 40B",
-      "url": "https://falconllm.tii.ae/falcon-40b.html",
-      "snippet": "Trained on 40 billion parameters and one trillion tokens, Falcon 40B was the first home-grown open source, large language model (LLM) to be released with weights for research and commercial use. The model climbed to the top of the Hugging Face Leaderboard for Large Language Models within the week of its launch and gave the UAE a seat at the table among the world&#x27;s most advanced AI nations ..."
-    },
-    {
-      "title": "GitHub - Decentralised-AI/falcon-40b",
-      "url": "https://github.com/Decentralised-AI/falcon-40b",
-      "snippet": "Falcon-40B is a 40B parameters causal decoder-only model built by TII and trained on 1,000B tokens of RefinedWeb enhanced with curated corpora. It is made available under the TII Falcon LLM License. Paper coming soon 😊."
-    },
-    {
-      "title": "Prannesshkva (Prannessh KVA) - Hugging Face",
-      "url": "https://huggingface.co/Prannesshkva/datasets",
-      "snippet": "User profile of Prannessh KVA on Hugging Face"
-    },
-    {
-      "title": "Falcon 40B: Specs, Hardware & Live AI Battle | ModelVault",
-      "url": "https://www.modelvault.space/models/falcon-40b",
-      "snippet": "Falcon 40B is a versatile open-weight language model developed by TII Falcon. Built on modern Transformer architecture with Grouped-Query Attention (GQA) and Rotary Position Embeddings (RoPE), Falcon 40B delivers strong performance in instruction following, multi-turn dialogue, creative synthesis, and structured JSON output generation."
-    }
-  ]
+  "sources": []
 }

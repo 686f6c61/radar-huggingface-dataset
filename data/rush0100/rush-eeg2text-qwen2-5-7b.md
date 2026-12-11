@@ -2,107 +2,105 @@
 
 ## Resumen
 
-RUSH-EEG2Text-Qwen2.5-7B es un adaptador PEFT (LoRA) sobre Qwen/Qwen2.5-7B-Instruct para decodificacion de senales EEG a texto en ingles, desarrollado por Ratchaphon Khaemphukhiao (KMITL) junto con Zhenxi Song y Zhiguo Zhang (HIT Shenzhen) y Pattarapong Phasukkit (KMITL). El modelo resuelve el problema de la decodificacion cross-subject de actividad cerebral a lenguaje natural: convierte senales EEG de sujetos no vistos durante el entrenamiento en frases en ingles sin depender de teacher forcing en inferencia.
+RUSH-EEG2Text-Qwen2.5-7B es un adaptador LoRA sobre Qwen/Qwen2.5-7B-Instruct disenado para decodificacion de senales EEG a texto en lenguaje natural. Lo desarrolla Ratchaphon Khaemphukhiao (candidato de doctorado en KMITL, Tailandia) junto a Pattarapong Phasukkit, y se presenta como un borrador de trabajo previo a envio academico. El sistema combina un encoder neuronal con cuantizacion vectorial residual (RVQ) y geometria riemanniana sobre un conectoma cerebral jerarquico, cuyos tokens discretos se proyectan al espacio de embeddings del LLM base mediante un proyector de dos capas (768 a 3584).
 
-La propuesta tecnica combina un encoder 3D de 12 regiones de interes (ROI) con un cuello de botella tardio basado en conectoma Riemanniano y una cuantizacion vectorial residual (RVQ) euclidiana de 6 libros, que produce tokens cerebrales discretos. Un proyector de dos capas (768 a 3584) mapea esos tokens al espacio de embeddings de Qwen2.5-7B, y un adaptador LoRA de rango 16 (alpha 32, BF16) adapta el LLM. El corpus de entrenamiento son las cuatro tareas de lectura naturalista de ZuCo 1.0 y ZuCo 2.0 (18.276 ensayos, 30 sujetos).
+El modelo aborda el problema de la decodificacion EEG-a-texto entre sujetos (cross-subject), es decir, generar frases a partir de actividad cerebral de personas no vistas durante el entrenamiento. Su aportacion principal es un protocolo de evaluacion estrictamente libre de teacher forcing (beam search con num_beams=4) y una auditoria de sanidad frente a ruido gaussiano puro, lo que permite separar la senal neural real del sesgo del decodificador. Se entrena sobre las cuatro tareas de lectura naturalista de ZuCo 1.0 y ZuCo 2.0 (18.276 ensayos, 30 sujetos) y se evalua sobre cuatro sujetos completamente no vistos (ZMG, ZPH, YTL, YSL; 2.717 ensayos de test).
 
-Su relevancia actual reside en que reporta resultados estrictamente subject-independent (cuatro sujetos de test completamente no vistos: ZMG, ZPH, YTL, YSL; 2.717 ensayos) y con generacion libre de teacher forcing mediante beam search de 4 haces, validados contra una auditoria de ruido gaussiano puro. Es un artefacto de investigacion pequeno (0,6 GB) que empaqueta checkpoints de dos etapas, el proyector, el adaptador LoRA y los informes de evaluacion en JSON.
+Es relevante ahora porque la decodificacion neuronal a texto con LLM es un area emergente en interfaces cerebro-computadora, y este trabajo publica checkpoints intermedios (encoder, proyector y adaptador) junto con configuracion y reportes de evaluacion, lo que facilita la replicacion. El repositorio pesa 0,6 GB y la licencia es MIT, aunque el modelo solo declara soporte para ingles y se encuentra en estado de borrador pre-envio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder EEG 3D de 12 ROI + cuello de botella de conectoma Riemanniano + RVQ euclidiana de 6 libros + proyector 768 a 3584 + LoRA sobre Qwen2.5-7B-Instruct |
-| Parametros totales | No disponible (el LLM base Qwen2.5-7B-Instruct tiene 7.000 millones; el adaptador LoRA es de rango 16, alpha 32) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del LLM base Qwen2.5-7B-Instruct) |
-| Tipos de cuantizacion | No disponible (adaptador LoRA en BF16; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | LLM causal transformer (Qwen2.5-7B-Instruct) con adaptador LoRA r=16, alpha=32, BF16, mas encoder neuronal EEG con RVQ euclideo EMA de 6 libros y cuello de botella de conectoma tardio sobre 12 ROI 3D |
+| Parametros totales | no disponible (adaptador LoRA sobre un modelo base de 7B; el repositorio ocupa 0,6 GB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen2.5-7B-Instruct, no especificada en la informacion) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador PEFT) y checkpoints PyTorch .pt para encoder, RVQ y proyector |
+| Formato de pesos | safetensors (adaptador PEFT LoRA); checkpoints PyTorch .pt para encoder y proyector |
 
 ## Arquitectura y entrenamiento
 
-El sistema se organiza en dos etapas. La etapa 1 entrena un encoder 3D sobre 12 regiones de interes con un cuello de botella tardio de conectoma y una RVQ euclidiana de 6 libros con media movil exponencial (EMA), que discretiza la representacion cerebral en tokens. La etapa 2 ajusta de extremo a extremo el encoder neural y los pesos RVQ, entrena el proyector BrainToLLMProjector (768 a 3584) y aplica un adaptador LoRA de rango 16 y alpha 32 en BF16 sobre Qwen2.5-7B-Instruct, con un 50% de dropout programado sobre las palabras objetivo.
+El sistema tiene dos etapas. La etapa 1 entrena un encoder EEG 3D sobre 12 regiones de interes con un cuello de botella de conectoma tardio y un cuantizador vectorial residual euclideo con EMA de 6 libros, que convierte la senal cerebral en tokens discretos. La etapa 2 ajusta de extremo a extremo el encoder y el RVQ, y anade un proyector de dos capas (`BrainToLLMProjector`, 768 a 3584) que mapea los tokens cerebrales al espacio de embeddings de Qwen2.5-7B-Instruct. Sobre el LLM se aplica un adaptador LoRA de rango 16 y alpha 32 en BF16, entrenado con un 50% de dropout programado sobre la palabra objetivo (target-word dropout).
 
-Los datos de entrenamiento proceden de las cuatro tareas de lectura naturalista de ZuCo 1.0 y ZuCo 2.0 (task1-SR, task2-NR, task3-TSR y task2-NR-2.0), con 18.276 ensayos de 30 sujetos unicos. La evaluacion es estrictamente subject-independent sobre cuatro sujetos no vistos (ZMG, ZPH, YTL, YSL) con 2.717 ensayos de test, y la generacion se realiza sin teacher forcing con beam search de 4 haces, verificada contra una auditoria de sanidad con ruido gaussiano puro N(0, I). No se documentan detalles sobre volumen total de tokens, composicion exacta del dataset ni uso de RLHF o DPO.
+El entrenamiento usa las cuatro tareas de lectura naturalista de ZuCo 1.0 y ZuCo 2.0 (`task1-SR`, `task2-NR`, `task3-TSR`, `task2-NR-2.0`), con 18.276 ensayos de 30 sujetos. La evaluacion es estrictamente independiente del sujeto: cuatro sujetos no vistos (ZMG, ZPH, YTL, YSL) con 2.717 ensayos de test, decodificacion por beam search sin teacher forcing y una auditoria de sanidad con ruido gaussiano puro N(0, I). No se especifica el numero de tokens de entrenamiento del LLM ni la composicion detallada del dataset mas alla de ZuCo.
 
 ## Capacidades
 
-- Decodificacion EEG a texto en ingles: convierte senales de electroencefalografia en frases en lenguaje natural, incluyendo generacion de vocabulario abierto.
-- Generalizacion cross-subject: funciona sobre sujetos no vistos durante el entrenamiento (evaluado en ZMG, ZPH, YTL, YSL).
-- Generacion sin teacher forcing: produce texto de forma autorregresiva con beam search de 4 haces, sin depender de las palabras objetivo en inferencia.
-- Recuperacion de frases (retrieval): ranking de 1.313 frases candidatas mediante representaciones cerebrales, con metricas R@1, R@5, R@10 y MRR.
-- Tokenizacion cerebral discreta: representacion mediante RVQ de 6 libros con cuantizacion vectorial residual.
-- Capacidades heredadas del LLM base: al estar construido sobre Qwen2.5-7B-Instruct, el LLM conserva sus capacidades generales de generacion de texto, aunque el adaptador esta especializado en la tarea EEG a texto.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo thinking especifico en la informacion proporcionada.
+- Decodificacion EEG a texto: genera frases en ingles a partir de senales cerebrales de sujetos no vistos durante el entrenamiento.
+- Recuperacion zero-shot de frases: ranking de 1.313 frases candidatas a partir de EEG (R@1, R@5, R@10 y MRR).
+- Generacion libre de teacher forcing: produce texto sin condicionamiento sobre la respuesta correcta, mediante beam search con 4 haces.
+- Cuantizacion neuronal: representacion discreta de senales EEG mediante RVQ de 6 libros con EMA.
+- Modelado geometrico: uso de geometria riemanniana y conectoma cerebral jerarquico en el encoder.
+- Generacion de texto general: al estar basado en Qwen2.5-7B-Instruct, conserva las capacidades del LLM base, aunque el adaptador esta especializado en la tarea EEG-a-texto.
+- Soporte de tool calling / function calling: no disponible de forma especifica en este adaptador (heredado del modelo base, no documentado).
+- Soporte de agentes y razonamiento multi-paso: no documentado para este adaptador.
+- Capacidades multilingues: solo ingles declarado.
 
 ## Casos de uso
 
-- Investigacion en interfaces cerebro-computadora (BCI): permite evaluar protocolos de decodificacion de lenguaje a partir de EEG en sujetos nuevos, usando los checkpoints de etapa 1 y etapa 2 y los informes JSON incluidos para reproducir la evaluacion.
-- Rehabilitacion de la comunicacion: como base para sistemas de asistencia a personas con trastornos neuromotores que no pueden hablar ni escribir, decodificando actividad cerebral durante lectura naturalista hacia texto.
-- Neurociencia cognitiva computacional: el cuello de botella de conectoma Riemanniano y los tokens RVQ permiten estudiar que regiones y conexiones cerebrales portan informacion linguistica, comparando contra la linea base de ruido gaussiano.
-- Benchmarking de decodificacion neuronal: sirve como referencia reproducible (subject-independent, teacher-forcing-free) para comparar nuevos encoders EEG o nuevas estrategias de alineacion con LLM.
-- Analisis de lectura naturalista: al entrenarse sobre las tareas SR, NR y TSR de ZuCo, permite analizar la decodificacion durante lectura de frases y palabras en paradigmas controlados.
-- Prototipado de pipelines EEG-LLM: el proyector 768 a 3584 y el adaptador LoRA son piezas reutilizables para experimentar con otros LLM o con tecnicas de cuantizacion de senal cerebral.
-- Docencia y divulgacion: el repositorio incluye codigo, preprocesamiento y borrador LaTeX, lo que facilita su uso en cursos de BCI y aprendizaje profundo aplicado a senales biomedicas.
+- Investigacion en interfaces cerebro-computadora: el modelo sirve como linea base reproducible para decodificacion EEG-a-texto entre sujetos, con checkpoints de encoder, proyector y adaptador publicados y configuracion exacta de entrenamiento.
+- Rehabilitacion y comunicacion asistida: para pacientes con movilidad reducida, el sistema podria convertir actividad cerebral durante lectura en texto, aunque su WER del 90,85% lo situa todavia en fase de investigacion y no de uso clinico.
+- Evaluacion de metodos de decodificacion neuronal: la auditoria frente a ruido gaussiano permite comparar si una mejora proviene de la senal neural o del sesgo del decodificador, util para validar nuevos encoders.
+- Benchmark academico de cross-subject decoding: los cuatro sujetos de test no vistos y las metricas de retrieval y generacion permiten comparar arquitecturas de RVQ, conectomas y proyectores al LLM.
+- Prototipado de pipelines EEG-LLM: el proyector 768 a 3584 y el adaptador LoRA sirven como plantilla para conectar otros encoders neuronales con LLM causales de 7B.
+- Estudio de cuantizacion vectorial residual en senales biologicas: los seis libros RVQ con EMA y el cuello de botella de conectoma pueden reutilizarse en otras tareas de decodificacion de series temporales biologicas.
+- Docencia y divulgacion: el video explicativo y el borrador LaTeX del repositorio facilitan la ensenanza de tecnicas de decodificacion neuronal con LLM.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre sujetos de test no vistos (ZMG, ZPH, YTL, YSL).
+Etapa 1: recuperacion zero-shot de 1.313 frases sobre sujetos no vistos (ZMG, ZPH, YTL, YSL).
 
-Etapa 1: recuperacion zero-shot sobre 1.313 frases.
-
-| Condicion de entrada | R@1 (%) | R@5 (%) | R@10 (%) | MRR (%) | Rango mediana (de 1.313) |
+| Condicion de entrada | R@1 (%) | R@5 (%) | R@10 (%) | MRR (%) | Rango mediano (de 1.313) |
 |---|---|---|---|---|---|
 | EEG real de sujeto no visto | 9,90 | 35,08 | 56,09 | 23,14 | 9,0 |
 | Ruido gaussiano puro N(0, I) | 0,11 | 0,55 | 1,14 | 0,77 | 647,0 |
-| Diferencia (neural sanity gap) | +9,79 | +34,53 | +54,95 | +22,37 | No disponible |
+| Diferencia de sanidad neural | +9,79 | +34,53 | +54,95 | +22,37 | — |
 
-Etapa 2: generacion de vocabulario abierto estricta sin teacher forcing (LoRA sobre Qwen2.5-7B-Instruct).
+Etapa 2: generacion de vocabulario abierto estrictamente sin teacher forcing (LoRA sobre Qwen2.5-7B-Instruct).
 
 | Condicion de entrada | BLEU-1 (%) | BLEU-2 (%) | BLEU-3 (%) | BLEU-4 (%) | ROUGE-1 F1 (%) | WER (%) |
 |---|---|---|---|---|---|---|
-| EEG real de sujeto no visto (TF-Free) | 19,60 | 12,82 | 10,81 | 9,89 | 19,58 | 90,85 |
+| EEG real de sujeto no visto (sin teacher forcing) | 19,60 | 12,82 | 10,81 | 9,89 | 19,58 | 90,85 |
 | Ruido gaussiano puro N(0, I) | 8,77 | 2,17 | 0,78 | 0,43 | 11,15 | 182,92 |
-| Diferencia (neural sanity gap) | +10,83 | No disponible | No disponible | +9,46 | +8,43 | No disponible |
+| Diferencia de sanidad neural | +10,83 | — | — | +9,46 | +8,43 | — |
 
-No se han publicado resultados de benchmarks estandar de LLM (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado en la informacion disponible comparaciones con otros modelos EEG-a-texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. El adaptador LoRA es ligero (repo de 0,6 GB), pero requiere cargar el LLM base Qwen2.5-7B-Instruct; en BF16 el LLM base ocupa aproximadamente 14-15 GB de VRAM, y en cuantizacion de 4 bits alrededor de 4-5 GB, aunque estas cifras no las documenta el autor.
-- GPU recomendadas: no documentadas por el autor. Por tamano del LLM base, son razonables A100, H100, L40S o RTX 4090; el encoder y el proyector son de menor coste.
-- Cabe en GPU de consumo: si, en principio, con el LLM base cuantizado en 4 u 8 bits en GPUs de 8-24 GB (RTX 3060, 4060 Ti, 4070, 4080, 4090), aunque no hay cifras oficiales.
-- Opciones de despliegue: PEFT con Transformers para cargar el adaptador LoRA; vLLM o TGI para servir el LLM base con el adaptador; llama.cpp u Ollama solo si se convierte el modelo base a GGUF, lo cual no esta documentado. El encoder EEG y el proyector requieren PyTorch.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma especifica; al tratarse de un adaptador LoRA sobre Qwen2.5-7B-Instruct, requiere cargar el modelo base de 7B (aproximadamente 14-16 GB en BF16 o FP16, y del orden de 4-6 GB en cuantizacion de 4 bits) mas el encoder y el proyector.
+- GPU recomendadas: no especificadas en la informacion; por tamano del modelo base, una A100, H100 o RTX 4090 serian adecuadas, pero no se documenta.
+- Cabe en GPU de consumo: previsiblemente si, en GPUs con 16-24 GB de VRAM usando cuantizacion, aunque no se confirma en la informacion.
+- Opciones de despliegue: no documentadas; el adaptador es PEFT y los checkpoints del encoder y proyector son .pt, por lo que se requiere codigo propio del repositorio GitHub. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada. Se incluye una comparacion estructural con alternativas de la misma categoria (decodificacion EEG a texto).
+No se dispone en la informacion proporcionada de datos de otros modelos EEG-a-texto ni de comparaciones directas. Como referencia estructural, el modelo se apoya en Qwen2.5-7B-Instruct (7B parametros, licencia Apache 2.0 en su version original, contexto de 32K segun la documentacion publica del modelo base), pero no se han publicado en esta ficha metricas comparativas con alternativas de la misma tarea.
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RUSH-EEG2Text-Qwen2.5-7B | LLM base de 7.000 M + LoRA r=16 | No disponible | Encoder 3D 12 ROI + conectoma Riemanniano + RVQ + LoRA | MIT | Hugging Face y GitHub |
-| Alternativas EEG-to-text de la literatura | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se han identificado en la informacion proporcionada modelos comparables con metricas publicadas que permitan una comparacion cuantitativa directa.
+| RUSH-EEG2Text-Qwen2.5-7B | no disponible (LoRA sobre 7B) | no disponible | EEG-a-texto cross-subject | MIT | Hugging Face y GitHub |
+| Alternativas EEG-a-texto | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Rendimiento absoluto limitado: BLEU-4 de 9,89% y WER de 90,85% en sujetos no vistos indican que la mayoria del texto generado no coincide con la referencia; es un resultado de investigacion, no de produccion.
-- Dependencia del paradigma de lectura: entrenado exclusivamente con tareas de lectura naturalista de ZuCo 1.0 y ZuCo 2.0, por lo que la generalizacion a otros paradigmas, tareas o dispositivos EEG no esta demostrada.
-- Solo ingles: el modelo esta entrenado y evaluado unicamente en ingles.
-- Riesgo de alucinacion: al apoyarse en un LLM generativo, puede producir frases plausibles no sustentadas por la senal EEG; la auditoria con ruido gaussiano mitiga pero no elimina este riesgo.
-- Sesgos: no documentados por el autor; al proceder de un corpus limitado de 30 sujetos, pueden existir sesgos de dominio y de demografia no caracterizados.
-- Restricciones de licencia: licencia MIT, que permite uso comercial, pero el modelo base Qwen2.5-7B-Instruct tiene su propia licencia que debe respetarse por separado.
-- Caveat de produccion: el repositorio incluye checkpoints .pt y un adaptador PEFT; no se documentan procesos de cuantizacion, empaquetado para serving ni garantias de robustez ante artefactos EEG.
-- Sin soporte documentado de tool calling, agentes o multimodalidad mas alla de la senal EEG.
+- Calidad de decodificacion limitada: WER del 90,85% y BLEU-4 del 9,89% en sujetos no vistos, lo que impide su uso en produccion o aplicaciones clinicas reales.
+- Estado de borrador: el autor lo declara como "Pre-Submission Working Draft & Academic Collaboration Proposal", sin revision por pares.
+- Solo ingles: el unico idioma declarado es el ingles, y el corpus ZuCo son tareas de lectura en ese idioma.
+- Dependencia de senales EEG de laboratorio: los resultados se obtienen sobre datos de lectura naturalista con protocolos controlados; la generalizacion a otros paradigmas o dispositivos no esta demostrada.
+- Riesgo de alucinacion: al ser un LLM generativo, puede producir texto plausible no relacionado con la senal cerebral; la auditoria frente a ruido mitiga pero no elimina este riesgo.
+- Sesgos: no documentados; el corpus ZuCo procede de un numero reducido de sujetos y de un dominio concreto (resenas de cine), lo que puede sesgar el estilo y el vocabulario generado.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, pero los datos ZuCo subyacentes pueden tener sus propias condiciones de uso que no se detallan.
+- Sin cuantizaciones publicadas: no se ofrecen versiones GGUF ni cuantizadas, lo que complica el despliegue en entornos con recursos limitados.
+- Dependencia de codigo propio: el uso requiere el repositorio GitHub para cargar encoder, proyector y adaptador; no hay integracion directa con pipelines estandar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/RUSH0100/RUSH-EEG2Text-Qwen2.5-7B
+- Hugging Face: https://huggingface.co/RUSH0100/RUSH-EEG2Text-Qwen2.5-7B
 - Repositorio GitHub (codigo, preprocesamiento y borrador LaTeX): https://github.com/rush0100/RUSH-EEG2Text
+- Video explicativo conceptual: https://github.com/rush0100/RUSH-EEG2Text/raw/main/assets/rush-eeg2text-explained-simply.mp4
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Dataset ZuCo 1.0: https://osf.io/q3zws/
-- Dataset ZuCo 2.0: https://osf.io/2urht/

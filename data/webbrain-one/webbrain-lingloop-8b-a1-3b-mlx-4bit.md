@@ -2,95 +2,93 @@
 
 ## Resumen
 
-WebBrain-LingLoop-8B-A1.3B-MLX-4bit es la conversion a formato MLX con cuantizacion de 4 bits del modelo WebBrain-LingLoop-8B-A1.3B, un transformer con mezcla de expertos (MoE) y arquitectura de capas reutilizadas (looped transformer) construido sobre los pesos base de inclusionAI/Ling-3.0-tiny. Lo desarrolla el usuario webbrain-one y esta empaquetado especificamente para ejecucion en Apple Silicon mediante la libreria mlx-lm. El modelo totaliza 7.905.987.712 parametros y ocupa 5,2 GB en el repositorio.
+WebBrain-LingLoop-8B-A1.3B-MLX-4bit es una exportación cuantizada a 4 bits para MLX del modelo WebBrain-LingLoop-8B-A1.3B, un transformer híbrido de tipo mezcla de expertos (MoE) con capas recurrentes que el autor, webbrain-one, ha construido sobre los pesos base de inclusionAI/Ling-3.0-tiny. El modelo aplica una innovación estructural denominada "loop": las capas 4 a 19 del backbone se ejecutan dos veces con pesos compartidos, de modo que cada token atraviesa 40 ejecuciones de capa aunque el backbone solo tenga 24 capas. La arquitectura combina atención lineal (KDA) y atención multi-cabeza latente (MLA) con estado recurrente propio en cada pasada.
 
-La innovacion principal es el esquema de reutilizacion de capas: en lugar de ejecutar cada capa una sola vez, el modelo reutiliza los pesos de las capas centrales 4 a 19 en una segunda pasada, alcanzando 40 ejecuciones de capa por token. Un adaptador entrenado de 12,63 millones de parametros lee las activaciones de la primera pasada y controla las entradas a atencion y MoE en la segunda. Cada pasada mantiene su propio estado recurrente KDA y su propia cache KV de MLA.
+El modelo resuelve el problema de ejecutar un transformer con capacidad efectiva ampliada en hardware Apple Silicon, ya que esta exportación está pensada para MLX y MLX-LM. Los pesos totales son 7.905.987.712 parámetros (aproximadamente 7,9 mil millones), con 1,3 mil millones de parámetros activos por token según el sufijo A1.3B del nombre. El repositorio ocupa 5,2 GB en formato safetensors cuantizado.
 
-Es relevante porque combina tres tendencias recientes (MoE, looped transformers y cuantizacion de 4 bits para hardware de Apple) en un paquete listo para ejecutar en local con mlx-lm 0.32.2. La validacion publicada es limitada: coincidencia del token superior en 14 de 16 posiciones frente a la referencia PyTorch, y pruebas cortas de aritmetica, chat con streaming y una llamada a herramienta estructurada.
+Su relevancia actual radica en que demuestra una técnica poco habitual (looped transformer con adaptador entre pasadas) empaquetada para inferencia local en Mac, con un motor propio (LingLoop Engine) y un adaptador de 12,63 millones de parámetros que controla la segunda pasada. La licencia del modelo no está declarada en la información disponible, aunque se mencionan avisos MIT de los componentes base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas reutilizadas (looped transformer); atencion MLA y estado recurrente KDA |
-| Parametros totales | 7.905.987.712 |
-| Parametros activos | 1,3B (segun el nombre del modelo; no se detalla el reparto por experto) |
-| Longitud de contexto | 32.768 tokens (segun la configuracion del servidor en la validacion) |
-| Tipos de cuantizacion | 4-bit MLX affine con group size 64; embedding y cabeza de salida en precision original; adaptador de bucle en FP32 |
+| Arquitectura | Transformer híbrido MoE con capas recurrentes (bailing_hybrid), looped transformer con atención KDA y MLA |
+| Parametros totales | 7.905.987.712 (aprox. 7,9 B) |
+| Parametros activos | 1,3 B (según denominación A1.3B) |
+| Longitud de contexto | 32.768 tokens (probado en LingLoop Engine con servidor a 32.768 tokens) |
+| Tipos de cuantizacion | 4-bit afín con group size 64; embedding y cabeza de salida en precisión original; adaptador de loop en FP32 |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (se incluye el aviso MIT de inclusionAI como LICENSE.inclusionAI) |
-| Formato de pesos | safetensors (MLX), 5,2 GB en el repositorio |
+| Licencia | no disponible (se citan avisos MIT de inclusionAI y MLX-LM en el repo) |
+| Formato de pesos | safetensors (MLX, 4-bit) |
 
 ## Arquitectura y entrenamiento
 
-Ling-3.0-tiny ejecuta cada una de sus 24 capas una sola vez. LingLoop reutiliza los pesos de las capas centrales 4 a 19 en una segunda pasada, lo que produce 40 ejecuciones de capa por token. Ambas pasadas parten de la misma salida del preludio. Un adaptador de 12,63 millones de parametros lee las activaciones de la primera pasada y controla las entradas a atencion y MoE en la segunda. Cada pasada mantiene su propio estado recurrente KDA y su propia cache KV de MLA, de modo que el estado no se comparte entre pasadas.
+El backbone consta de 24 capas que se ejecutan una vez, salvo las capas 4 a 19 (16 capas) que se ejecutan dos veces con pesos compartidos. Cada token realiza por tanto 40 ejecuciones de capa. Ambas pasadas parten de la misma salida del preludio. Un adaptador de 12,63 millones de parámetros lee las activaciones de la primera pasada y actúa como puerta (gating) sobre la segunda. Cada pasada mantiene su propio estado recurrente KDA y su propia caché KV de MLA, lo que implica que el estado no se comparte entre pasadas. La arquitectura base es de tipo bailing_hybrid, derivada de inclusionAI/Ling-3.0-tiny.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card solo documenta el proceso de conversion: la cuantizacion de 4 bits se aplica a las matrices elegibles, mientras que embedding, cabeza de salida y adaptador de bucle conservan mayor precision. La conversion parte de los pesos originales del publicador, no de un GGUF previamente cuantizado, y el conversor verifica los digests SHA256 de los ficheros de origen antes de convertir.
+No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La información disponible se centra en el proceso de conversión y validación, no en el entrenamiento. La innovación técnica destacable es el mecanismo de loop con adaptador entre pasadas y el mantenimiento de estado separado por pasada. La cuantización 4-bit se aplica a las matrices elegibles con cuantización afín y group size 64, dejando embedding, cabeza de salida y adaptador en mayor precisión.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline text-generation, tag conversational).
-- Razonamiento aritmetico basico: la validacion incluye una prueba de calculo (17 x 23).
-- Llamada a herramientas estructurada (structured tool call), verificada en LingLoop Engine con contexto de 32.768 tokens.
-- Chat con streaming, validado en LingLoop Engine.
-- Modo thinking configurable mediante la plantilla de chat (`enable_thinking`), desactivado por defecto en el ejemplo de ejecucion.
-- Capacidades multilingues: no disponible.
-- Vision, audio u otras modalidades: no disponible.
+- Generación de texto y conversación multi-turno (pipeline text-generation, etiqueta conversational).
+- Razonamiento aritmético básico: la model card incluye una prueba con "17 por 23" y una validación de aritmética en LingLoop Engine.
+- Tool calling estructurado: la validación reporta una llamada a herramienta estructurada correcta en un servidor configurado a 32.768 tokens.
+- Chat con streaming: validado en LingLoop Engine.
+- Modo thinking configurable mediante plantilla de chat (enable_thinking), con etiquetas think gestionadas por la plantilla.
+- Ejecución local en Apple Silicon mediante MLX y MLX-LM.
+- Capacidades multilingües: no disponible.
+- Visión, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: el paquete MLX 4-bit permite ejecutar el modelo en equipos de sobremesa y portatiles Apple sin GPU dedicada, usando mlx-lm 0.32.2 o LingLoop Engine.
-- Prototipado de agentes con tool calling: la validacion confirma una llamada a herramienta estructurada sobre un servidor configurado con 32.768 tokens, adecuado para flujos de agente con contexto moderado.
-- Asistente conversacional con streaming: el soporte de chat con streaming en LingLoop Engine lo hace util para interfaces de chat interactivas en local.
-- Experimentacion con arquitecturas looped: sirve como banco de pruebas para investigar reutilizacion de capas, adaptadores entre pasadas y el coste de mantener estado KDA y MLA separado por pasada.
-- Tareas de calculo y razonamiento corto: la prueba de aritmetica incluida en la validacion sugiere uso en consultas puntuales de calculo, aunque sin benchmarks formales que respalden su fiabilidad.
-- Evaluacion comparativa de cuantizacion: al existir una version sin cuantizar del mismo modelo, permite medir el impacto de la cuantizacion 4-bit en la calidad de salida (14 de 16 coincidencias frente a 16 de 16 del puerto sin cuantizar).
+- Asistente local en Mac para tareas de chat y preguntas factuales: el modelo cabe en 5,2 GB y se ejecuta con MLX-LM o LingLoop Engine, lo que permite conversaciones privadas sin conexión en un portátil Apple Silicon.
+- Automatización de navegador y agentes web: el proyecto WebBrain se presenta como agente de navegador open source; este modelo puede gestionar tool calling estructurado, lo que encaja con la ejecución de acciones sobre páginas y PDFs.
+- Cálculo y razonamiento aritmético en flujos de trabajo: la validación incluye pruebas de aritmética, adecuado para asistentes que resuelven operaciones simples dentro de un pipeline mayor.
+- Prototipado de investigación sobre looped transformers: al ser una exportación fiel del modelo base con capas compartidas y adaptador entre pasadas, sirve para estudiar el efecto del loop en calidad y latencia sin reentrenar.
+- Servidor de inferencia local con contexto largo: con 32.768 tokens de contexto probados, puede usarse para resumir documentos extensos o mantener conversaciones con historial amplio en un servidor MLX.
+- Integración en herramientas de escritorio tipo chat con documentos: el banner del autor menciona chat con páginas y PDFs, por lo que el modelo encaja como motor de respuestas sobre contenido local.
+- Evaluación comparativa de cuantización: el repo incluye VALIDATION.json con coincidencia de token top entre la versión sin cuantizar y la 4-bit, útil para medir el impacto de la cuantización en tareas concretas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica validacion documentada es la siguiente:
-
-| Prueba | Resultado |
-|---|---|
-| Coincidencia del token superior frente a la referencia PyTorch (puerto sin cuantizar, runtime CPU de MLX) | 16 de 16 posiciones muestreadas en cuatro prompts |
-| Coincidencia del token superior frente a la referencia PyTorch (export 4-bit) | 14 de 16 posiciones |
-| LingLoop Engine: listado de modelo, aritmetica, chat con streaming, tool call estructurada | superadas (peticiones cortas, contexto de 32.768 tokens) |
-| Rendimiento en Apple Metal | no medido |
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta comprobaciones de fidelidad de la conversión: en el runtime CPU de MLX, el port sin cuantizar coincidió con la referencia de PyTorch en el token top en las 16 posiciones muestreadas de cuatro prompts, y la exportación 4-bit coincidió en 14 de 16. No hay cifras de MMLU, HumanEval, GSM8K ni latencia en Metal.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: el repositorio pesa 5,2 GB en 4-bit; se recomienda al menos 8 GB de memoria unificada disponible para cargar pesos y cache KV.
-- Hardware objetivo: Apple Silicon (M1, M2, M3, M4 y variantes Pro, Max y Ultra), ya que el formato es MLX.
-- GPU NVIDIA (A100, H100, RTX 4090): no soportadas por este export, que depende de MLX.
-- Despliegue: mlx-lm 0.32.2 con mlx 0.32.5, o LingLoop Engine (https://github.com/esokullu/lingloop-engine). Requiere `--trust-remote-code` con mlx-lm.
-- Latencia y throughput: no disponibles; el rendimiento en Metal no se ha medido.
+- VRAM/espacio: el repo ocupa 5,2 GB en 4-bit; en Apple Silicon se comparte memoria unificada, por lo que se recomienda al menos 8 GB de memoria unificada y preferiblemente 16 GB para contexto largo.
+- GPU recomendadas: Apple Silicon (series M1, M2, M3, M4) por el uso de MLX; no se documenta soporte para GPU NVIDIA en esta exportación.
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada suficiente; no se indica compatibilidad con RTX 4090 u otras GPU discretas.
+- Opciones de despliegue: MLX-LM (versiones fijadas mlx==0.32.5 y mlx-lm==0.32.2), LingLoop Engine (repositorio esokullu/lingloop-engine), con flag --trust-remote-code y plantilla de chat configurable.
+- Latencia y throughput: no disponibles; la model card indica explícitamente que las cifras de velocidad en Metal aún no están incluidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| WebBrain-LingLoop-8B-A1.3B-MLX-4bit | 7,9B totales, 1,3B activos | 32.768 | 4-bit MLX | no disponible | Hugging Face (webbrain-one) |
-| WebBrain-LingLoop-8B-A1.3B (base) | 7,9B totales, 1,3B activos | no disponible | sin cuantizar | no disponible | Hugging Face (webbrain-one) |
-| inclusionAI/Ling-3.0-tiny | no disponible | no disponible | no disponible | MIT (aviso incluido) | Hugging Face (inclusionAI) |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| WebBrain-LingLoop-8B-A1.3B-MLX-4bit | 7,9 B totales / 1,3 B activos | 32.768 tokens (probado) | no disponible | Hugging Face, MLX |
+| inclusionAI/Ling-3.0-tiny (base) | no disponible en la información | no disponible | MIT (según aviso en el repo) | Hugging Face |
+| WebBrain-LingLoop-8B-A1.3B (sin cuantizar) | 7,9 B totales / 1,3 B activos | no disponible | no disponible | Hugging Face, safetensors |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada, por lo que la comparativa se limita a parámetros, contexto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- La validacion 4-bit solo coincide con la referencia en 14 de 16 posiciones muestreadas; la cuantizacion introduce divergencias medibles en la generacion.
-- El rendimiento en Apple Metal no se ha medido; solo hay datos del runtime CPU de MLX.
-- Las pruebas funcionales (aritmetica, chat, tool call) fueron peticiones cortas, no evaluaciones exhaustivas.
-- La licencia del modelo no esta declarada. Solo se incluye el aviso MIT de inclusionAI para los pesos base; el uso comercial del checkpoint looped y del adaptador no esta cubierto explicitamente.
-- No hay informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion mas alla de lo esperable en un modelo de este tamano.
-- Depende de `--trust-remote-code` con mlx-lm, lo que implica ejecutar codigo del repositorio (`lingloop_mlx_model.py`); conviene revisarlo antes de usarlo en produccion.
-- Requiere versiones concretas de dependencias (mlx 0.32.5, mlx-lm 0.32.2); otras versiones pueden no ser compatibles.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente por parte de la comunidad.
+- La licencia del modelo no está declarada; antes de uso comercial hay que verificar los términos del modelo base inclusionAI/Ling-3.0-tiny y del autor.
+- La cuantización 4-bit introduce divergencia: coincidencia de 14 de 16 tokens top frente a la referencia sin cuantizar, lo que puede afectar a tareas sensibles a la precisión.
+- Solo se documenta ejecución en MLX y Apple Silicon; no hay soporte declarado para vLLM, llama.cpp, Ollama o TGI en esta exportación.
+- No hay datos de benchmarks estándar ni de latencia en Metal, lo que dificulta evaluar su calidad frente a alternativas.
+- No se especifican idiomas soportados; el comportamiento multilingüe es desconocido.
+- Riesgo de alucinación inherente a los modelos generativos; no se documentan mitigaciones específicas.
+- La validación se limita a cuatro prompts y 16 posiciones, una muestra pequeña que no garantiza comportamiento robusto en producción.
+- El uso de --trust-remote-code implica ejecutar código del repositorio; conviene revisar lingloop_mlx_model.py y verificar SHA256SUMS antes de desplegar.
+- El contexto de 32.768 tokens está probado en LingLoop Engine, pero no se detalla el comportamiento de la caché KV por pasada a esa longitud.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/webbrain-one/WebBrain-LingLoop-8B-A1.3B-MLX-4bit
-- Modelo base looped: https://huggingface.co/webbrain-one/WebBrain-LingLoop-8B-A1.3B
-- Pesos base originales: https://huggingface.co/inclusionAI/Ling-3.0-tiny
+- Modelo base sin cuantizar: https://huggingface.co/webbrain-one/WebBrain-LingLoop-8B-A1.3B
+- Pesos safetensors de referencia: https://huggingface.co/webbrain-one/WebBrain-LingLoop-8B-A1.3B/tree/6cd99926f92814c991585f48254dbd172cd8d162
+- Modelo base original: https://huggingface.co/inclusionAI/Ling-3.0-tiny
 - LingLoop Engine: https://github.com/esokullu/lingloop-engine
 - MLX-LM: https://github.com/ml-explore/mlx-lm
-- Fichero de validacion: https://huggingface.co/webbrain-one/WebBrain-LingLoop-8B-A1.3B-MLX-4bit/blob/main/VALIDATION.json
+- WebBrain: https://webbrain.one/
+- Repositorio WebBrain en GitHub: https://github.com/webbrain-one/webbrain

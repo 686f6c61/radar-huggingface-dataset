@@ -5,7 +5,7 @@
   "author": "turintech",
   "url": "https://huggingface.co/turintech/TabICLv2-Artemis-GPTQ",
   "created_at": "2026-12-10T15:49:44.000Z",
-  "updated_at": "2026-12-10T17:02:33.000Z",
+  "updated_at": "2026-12-11T10:12:54.000Z",
   "license": "bsd-3-clause",
   "license_family": "oss",
   "pipeline_tag": "tabular-classification",

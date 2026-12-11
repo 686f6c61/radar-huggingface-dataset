@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "Deepajii/vedant-brains-gguf",
+  "slug": "deepajii-vedant-brains-gguf",
+  "author": "Deepajii",
+  "url": "https://huggingface.co/Deepajii/vedant-brains-gguf",
+  "created_at": "2026-12-10T11:38:15.000Z",
+  "updated_at": "2026-12-11T13:03:39.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 432,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 15631567808,
+  "storage_human": "15.6 GB",
+  "context_length": 40960,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

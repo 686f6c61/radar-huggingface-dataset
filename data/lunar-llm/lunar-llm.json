@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "LUNAR-LLM/LUNAR-LLM",
+  "slug": "lunar-llm-lunar-llm",
+  "author": "LUNAR-LLM",
+  "url": "https://huggingface.co/LUNAR-LLM/LUNAR-LLM",
+  "created_at": "2026-12-11T17:07:27.000Z",
+  "updated_at": "2026-12-11T17:08:26.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Download - Lunar Client",
+      "url": "https://www.lunarclient.com/download",
+      "snippet": "Download Lunar Client, the most popular all-in-one modpack for all modern versions of Minecraft with countless mods, cosmetics, …"
+    },
+    {
+      "title": "The #1 Free Minecraft Client | Lunar Client",
+      "url": "https://www.lunarclient.com/",
+      "snippet": "Lunar Client is the free all-in-one modpack available on all versions of Minecraft that enhances your gameplay experience by …"
+    },
+    {
+      "title": "Lunar Client",
+      "url": "https://www-new.lunarclient.com/",
+      "snippet": "Lunar Client is the free all-in-one modpack available on all versions of Minecraft that enhances your gameplay experience by …"
+    },
+    {
+      "title": "Lunar: The smarter way to bank - Lunar",
+      "url": "https://www.lunar.app/en/personal",
+      "snippet": "How fast can I get started with Lunar? It’s easy! Just download Lunar in the App Store or Google Play and sign up in minutes."
+    },
+    {
+      "title": "LUNAR | Minecraft & Roblox",
+      "url": "https://www.lunar.gg/",
+      "snippet": "LUNAR LUNAR LUNAR LUNAR LUNAR LUNAR LUNAR LUNAR LUNAR LUNAR LUNAR LUNAR LUNAR LUNAR LUNAR LUNAR …"
+    }
+  ]
+}

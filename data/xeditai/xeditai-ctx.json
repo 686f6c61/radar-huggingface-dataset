@@ -5,7 +5,7 @@
   "author": "xeditai",
   "url": "https://huggingface.co/xeditai/xeditai-ctx",
   "created_at": "2026-12-10T03:52:30.000Z",
-  "updated_at": "2026-12-10T04:18:15.000Z",
+  "updated_at": "2026-12-11T00:18:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 10,
+  "downloads_30d": 87,
   "trending_score": 0,
   "parameters": 655360,
   "parameters_human": "655360",

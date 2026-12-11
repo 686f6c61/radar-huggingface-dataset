@@ -2,50 +2,51 @@
 
 ## Resumen
 
-PixelArt4x H3 Ref2VA LoRA es un adaptador LoRA para el modelo de generación de vídeo Minimax H3 (referenciado en los tags como `minimax-h3` y `pi-h3`), desarrollado por el usuario ElectronGirl y publicado en Hugging Face. Su propósito es especializar el modelo base en la generación de vídeo con estética pixel art, aplicando un factor de escalado 4x (de ahí el sufijo "4x" en el nombre). El adaptador está orientado a tareas de conversión y generación vídeo-a-vídeo, imagen-a-vídeo y texto-a-vídeo dentro de ese dominio estilístico concreto.
+ElectronGirl/pixelart4x-h3-ref2va-lora es un adaptador LoRA (Low-Rank Adaptation) desarrollado por el usuario ElectronGirl para el modelo base Minimax H3 (referido en las etiquetas como "minimax-h3" y "pi-h3"). Su propósito es especializar la generación de vídeo del modelo base hacia un estilo visual de pixel art con un factor de escalado 4x, partiendo de referencias visuales. Las etiquetas del repositorio indican que cubre múltiples modalidades de generación: texto a vídeo (t2v), imagen a vídeo (i2v), vídeo a vídeo (v2v), referencia a vídeo (ref2va), así como imagen a imagen (i2i).
 
-El repositorio tiene un tamaño de 3,8 GB, lo que es coherente con un adaptador LoRA de rango relativamente alto o con pesos almacenados en precisión completa (fp32/fp16), aunque no se especifica en la información disponible. El modelo está publicado bajo licencia "other" (no estándar) y con acceso restringido (gated), lo que obliga a aceptar condiciones adicionales en Hugging Face antes de poder descargarlo.
+El adaptador está pensado para flujos de trabajo donde se quiere convertir material de entrada (imágenes o vídeos de referencia) en secuencias animadas con estética retro de píxeles, manteniendo coherencia con la referencia aportada. El repositorio ocupa 4,2 GB, lo que sugiere que los pesos del LoRA se distribuyen en precisión alta o incluyen varios módulos (por ejemplo, adaptadores separados para distintas tareas ref2va y fl2va).
 
-La relevancia de esta ficha es limitada por la escasez de documentación pública: no hay pipeline declarado, no se listan idiomas soportados, no hay benchmarks y el número de descargas y likes es cero en el momento de la consulta. Se trata, por tanto, de un artefacto muy reciente y de nicho, pensado para investigadores y creadores que ya trabajan con el ecosistema Minimax H3 y quieren explorar la estilización pixel art en vídeo.
+Se trata de un modelo de nicho, con muy poca tracción pública (7 descargas y 0 likes en el momento de la consulta) y con acceso restringido (gated), por lo que para utilizarlo es necesario aceptar las condiciones en Hugging Face. La información técnica publicada es escasa: no se detallan parámetros, contexto, idiomas ni resultados de benchmarks.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base Minimax H3; arquitectura del base no disponible |
-| Parametros totales | no disponible (tamano del repo: 3,8 GB) |
-| Parametros activos | no aplica (no es MoE según la información disponible) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base Minimax H3 (familia "pi-h3"); arquitectura del base no disponible |
+| Parámetros totales | no disponible (tamaño del repo: 4,2 GB) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other (licencia no estándar, acceso restringido/gated) |
-| Formato de pesos | no disponible (repo de 3,8 GB; presumiblemente safetensors, sin confirmar) |
+| Licencia | other (acceso restringido, requiere aceptar condiciones) |
+| Formato de pesos | no disponible (repo de 4,2 GB; presumiblemente safetensors, no confirmado) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del adaptador ni del modelo base Minimax H3. Por los tags (`lora`, `ref2va`, `v2v`, `rv2v`, `r2v`, `t2v`) se deduce que se trata de un adaptador LoRA aplicado sobre un modelo de difusión o de generación de vídeo, y que cubre varias modalidades: texto-a-vídeo (t2v), vídeo-a-vídeo (v2v), referencia-a-vídeo con audio (ref2va) y variantes de referencia (r2v, rv2v). El tag `pixel-snap` sugiere algún tipo de post-proceso o técnica de alineación a rejilla de píxeles para forzar la estética pixel art.
+La información disponible no describe la arquitectura interna del adaptador ni del modelo base. Por las etiquetas y la librería declarada ("minimax-h3"), se trata de un LoRA diseñado para un modelo de generación de vídeo de la familia Minimax H3, con variantes de tarea ref2va (referencia a vídeo con audio, presumiblemente) y fl2va. El adaptador se aplica sobre el modelo base congelado y modifica un subconjunto de pesos para inducir el estilo pixel art y el escalado 4x.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.). Tampoco se documenta el rango del LoRA, el target de módulos ni los hiperparámetros de entrenamiento. Todo ello debe considerarse "no disponible" a efectos de esta ficha.
+No se han publicado detalles sobre el dataset de entrenamiento (número de pares referencia-salida, resolución, duración de los clips, composición), ni sobre el uso de RLHF, DPO u otras técnicas de alineación. Tampoco se documentan innovaciones técnicas específicas del adaptador más allá de su propósito estilístico y de las modalidades que cubre (t2v, i2v, v2v, rv2v, r2v, i2i).
 
 ## Capacidades
 
 - Generación de vídeo a partir de texto (t2v) con estética pixel art.
-- Conversión vídeo-a-vídeo (v2v) aplicando el estilo pixel art al metraje de entrada.
-- Variantes con referencia (r2v, rv2v) que permiten condicionar la generación a una imagen o vídeo de referencia.
-- Modalidad ref2va, que según la nomenclatura del ecosistema Minimax H3 apunta a referencia con audio o audio condicionado (no confirmado en la documentación).
-- Escalado 4x asociado al estilo pixel art (el sufijo "4x" sugiere upscaling o factor de resolución).
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no aplica a un modelo de vídeo).
-- Capacidades multilingües: no disponibles.
+- Generación de vídeo condicionada por imagen (i2v) y por referencia visual (ref2va), manteniendo el estilo de píxeles.
+- Transformación vídeo a vídeo (v2v) y variantes rv2v y r2v para reestilizar material existente.
+- Conversión imagen a imagen (i2i) con el mismo tratamiento pixel art.
+- Escalado 4x del material de entrada o de salida, según indica el nombre del modelo.
+- Soporte de "pixel-snap", presumiblemente una técnica de alineación a rejilla de píxeles para evitar artefactos de interpolación.
+- Capacidades multilingües: no disponible.
+- Tool calling, agentes o modo de razonamiento: no disponible (no aplica a un LoRA de generación de vídeo).
 
 ## Casos de uso
 
-- Creación de cortometrajes y animaciones con estética retro: el adaptador permite transformar metraje real o generado en vídeo pixel art, útil para estudios indie que quieran un look 8/16 bits sin pipeline manual de post-proceso.
-- Prototipado rápido de videojuegos: generar clips de referencia con estilo pixel art para validar dirección de arte antes de producir assets definitivos.
-- Publicidad y redes sociales con estética nostálgica: convertir anuncios o clips promocionales a pixel art 4x para campañas dirigidas a audiencias retro.
-- Restauración estilizada de archivo: aplicar v2v sobre metraje antiguo para homogeneizar el look a una estética pixel art coherente en proyectos documentales o museísticos.
-- Generación de cinemáticas para juegos: producir secuencias t2v/r2v con personajes y escenarios pixel art que sirvan como placeholders o contenido final en juegos de bajo presupuesto.
-- Investigación en estilización de vídeo: usar el LoRA como caso de estudio de adaptación de bajo rango sobre modelos de vídeo, comparando fidelidad temporal y coherencia de estilo frente a fine-tuning completo.
-- Previsualización de animaciones: a partir de un guion gráfico (storyboard) en imágenes, usar r2v para obtener un animático pixel art antes de la producción final.
+- Prototipado de videojuegos indie: generar clips de animación con estética pixel art a partir de sprites o referencias, útiles para cinemáticas o pantallas de título sin necesidad de un artista de animación dedicado.
+- Reestilización de metraje existente: aplicar v2v sobre vídeo grabado para convertirlo en animación pixel art 4x, por ejemplo para tráilers promocionales o contenido de redes sociales.
+- Creación de contenido para redes: producir bucles cortos animados en estilo retro a partir de una imagen de referencia (i2v/ref2va), agilizando la publicación de piezas visuales coherentes.
+- Diseño de assets para motores 2D: generar secuencias de fotogramas que luego se recortan y exportan como spritesheets, aprovechando la coherencia con la referencia aportada.
+- Previsualización de conceptos artísticos: convertir bocetos o moodboards (i2i) en animaciones pixel art para presentar direcciones de arte a clientes.
+- Educación y divulgación: ilustrar conceptos o narrativas con animaciones retro generadas a partir de texto (t2v), reduciendo la barrera técnica para creadores sin formación en animación.
+- Restauración estilizada de archivo: reestilizar material de baja resolución con v2v y el escalado 4x para obtener una versión pixel art coherente y de mayor tamaño.
 
 ## Benchmarks y rendimiento
 
@@ -53,30 +54,32 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del modelo base Minimax H3, que no se especifica. El adaptador en sí ocupa 3,8 GB en disco, pero la VRAM necesaria la determina el base.
-- GPU recomendadas: no disponible; en función del base, previsiblemente A100/H100 para producción y RTX 4090/3090 para experimentación, sin confirmar.
-- ¿Cabe en GPU de consumo? No disponible.
-- Opciones de despliegue: no disponible; el tag de librería `minimax-h3` sugiere un runtime propio del ecosistema Minimax, sin confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI (estos últimos orientados a LLM, no a vídeo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma específica; depende del modelo base Minimax H3 y de la precisión de carga. El repo del LoRA ocupa 4,2 GB, pero el consumo real vendrá dominado por el modelo base.
+- GPU recomendadas: no disponible. Para modelos de generación de vídeo de esta familia suele requerirse GPU de datacenter (A100, H100) o GPUs de consumo de gama alta con suficiente VRAM; no confirmado para este caso.
+- ¿Cabe en GPU de consumo? no disponible.
+- Opciones de despliegue: no disponible (la librería declarada es "minimax-h3"; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que además no son aplicables a generación de vídeo).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada adaptadores LoRA comparables para pixel art sobre Minimax H3 ni alternativas documentadas de la misma categoría con datos verificables.
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ElectronGirl/pixelart4x-h3-ref2va-lora | LoRA de estilización pixel art sobre Minimax H3 | no disponible (repo 4,2 GB) | no disponible | other (gated) | Hugging Face, acceso restringido |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de información sobre adaptadores LoRA equivalentes para estilización pixel art sobre modelos de vídeo que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones adicionales en Hugging Face antes de descargar los pesos, lo que puede impedir su uso automatizado en pipelines.
-- Licencia "other" no estándar: no se especifican los términos de uso comercial, por lo que debe revisarse el acuerdo asociado antes de utilizarlo en producción.
-- Documentación mínima: sin pipeline declarado, sin idiomas, sin benchmarks y sin información sobre el dataset de entrenamiento, lo que dificulta evaluar su calidad y reproducibilidad.
-- Dependencia total del modelo base Minimax H3: cualquier limitación, sesgo o restricción de licencia del base se hereda.
-- Riesgo de artefactos temporales y de alucinación visual: como todo modelo de generación de vídeo, puede producir inconsistencias entre fotogramas, especialmente en movimientos rápidos o escenas complejas.
-- Sesgos estilísticos: al estar especializado en pixel art, puede degradar la fidelidad en otros estilos o forzar la estética pixel incluso cuando no se desea.
-- Sin métricas de adopción (0 descargas, 0 likes) ni validación comunitaria: no hay evidencia pública de su rendimiento real.
-- Fecha de creación futura en los metadatos (2026-12-08): conviene verificar la integridad y procedencia del repositorio antes de confiar en él.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Licencia "other": es imprescindible revisar los términos concretos antes de cualquier uso comercial; la información pública no aclara si se permite uso comercial del adaptador ni del material generado.
+- Dependencia del modelo base: el LoRA no funciona de forma autónoma; requiere el modelo Minimax H3, cuyas condiciones de licencia y requisitos de hardware también aplican.
+- Documentación muy escasa: no hay información sobre dataset de entrenamiento, sesgos, tasas de alucinación visual (artefactos, incoherencias temporales) ni limitaciones idiomáticas.
+- Riesgo de artefactos en generación de vídeo: los adaptadores estilísticos de bajo rango pueden producir parpadeo entre fotogramas, pérdida de detalle en movimientos rápidos o inconsistencias en la rejilla de píxeles; no verificado en este caso.
+- Tracción mínima: 7 descargas y 0 likes indican ausencia de validación por parte de la comunidad; conviene evaluar la calidad con pruebas propias antes de integrarlo en producción.
+- Sin benchmarks publicados: no es posible estimar su rendimiento frente a alternativas con datos objetivos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ElectronGirl/pixelart4x-h3-ref2va-lora
-- Modelo base Minimax H3: no disponible en la información proporcionada
-- Paper, blog o repositorio del adaptador: no disponible
-- Demo: no disponible
+- Paper, blog, repositorio o demo adicionales: no disponible

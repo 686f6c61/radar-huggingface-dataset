@@ -47,16 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "SeeSee21 (Sebastian) - Hugging Face",
-      "url": "https://huggingface.co/SeeSee21",
-      "snippet": "👋 Welcome to my profile! I’m currently working on several AI-related projects, including optimized checkpoints, streamlined workflows, and custom LoRAs. I also enjoy creating AI-generated images ..."
-    },
-    {
-      "title": "Anime Collection_Illustrious - AI Art Model | PixAI",
-      "url": "https://pixai.art/en/model/1873258952674482658",
-      "snippet": "Generate stunning anime, character anime art with the 'Anime Collection_Illustrious' model on PixAI. Browse artworks made with this model and try it free."
-    }
-  ]
+  "sources": []
 }

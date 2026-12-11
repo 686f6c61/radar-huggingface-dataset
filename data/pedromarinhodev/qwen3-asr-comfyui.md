@@ -2,94 +2,102 @@
 
 ## Resumen
 
-PedroMarinhoDev/Qwen3-ASR-ComfyUI es un repositorio de conversion (no un modelo entrenado desde cero) que reempaqueta los pesos de Qwen3-ASR en formato safetensors para su uso con los nodos nativos de ComfyUI-Drama3. El autor distribuye dos variantes del modelo base de Qwen: Qwen3-ASR-1.7B y Qwen3-ASR-0.6B, cada una en un unico fichero bf16, para tareas de reconocimiento automatico del habla (ASR) dentro de flujos de ComfyUI.
+Qwen3-ASR-ComfyUI es un repositorio de pesos redistribuidos y adaptados del modelo de reconocimiento automático del habla Qwen3-ASR, empaquetado específicamente para su uso con los nodos nativos del paquete ComfyUI-Drama3. El autor, PedroMarinhoDev, no entrena un modelo nuevo: convierte los checkpoints bf16 originales de Qwen (ASR de 1.7B y 0.6B, más el alineador forzado de 0.6B) a un único archivo safetensors por tamaño, con el encoder de audio bajo el prefijo `audio_tower.` y el decodificador bajo `decoder.model.`, para que ComfyUI pueda cargarlos sin dependencias Python adicionales.
 
-El objetivo es evitar dependencias Python adicionales: los nodos ejecutan Qwen3-ASR sobre el decodificador Qwen3 ya presente en ComfyUI, junto a un codificador de audio nativo. El modelo resuelve transcripcion de voz a texto en 30 idiomas y 22 dialectos chinos, incluyendo canto, y esta pensado para integrarse en el nodo Encode Voice de Drama 3 o en cualquier audio de entrada del flujo.
+La relevancia del repositorio es de integración más que de investigación: permite transcribir audio en 30 idiomas y 22 dialectos chinos dentro de un flujo ComfyUI, con detección o forzado de idioma y un campo de contexto para sesgar el reconocimiento hacia nombres y términos propios. El alineador forzado añade marcas de tiempo por palabra, lo que habilita subtítulos sincronizados en el editor de Drama 3.
 
-Se trata de un modelo de audio-condicionado (audio encoder + decoder transformer) con dos tamanos de parametros (aproximadamente 1,7B y 0,6B). La licencia es Apache 2.0, heredada de los modelos originales de Qwen, y el repositorio no esta afiliado ni respaldado por el equipo de Qwen. Tiene cero descargas y cero likes en el momento de la consulta, por lo que es un artefacto reciente y de nicho orientado a usuarios de ComfyUI.
+Técnicamente se apoya en el decodificador Qwen3 nativo de ComfyUI con un encoder de audio añadido. El repo ocupa 7.5 GB e incluye tres archivos: 4.1 GB para el ASR de 1.7B, 1.6 GB para el de 0.6B y 1.8 GB para el alineador. La licencia es Apache 2.0, igual que los modelos originales de Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Audio encoder + decoder transformer (base Qwen3); encoder bajo `audio_tower.`, decoder bajo `decoder.model.` |
-| Parametros totales | 1,7B (variante grande) / 0,6B (variante pequena) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (unicos ficheros publicados) |
-| Idiomas soportados | 30 idiomas y 22 dialectos chinos |
+| Arquitectura | Transformer con encoder de audio y decodificador Qwen3 (según model card) |
+| Parametros totales | 1.7B (ASR grande), 0.6B (ASR pequeño), 0.6B (alineador forzado) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible; el encoder atiende en ventanas de 8 s en clips largos |
+| Tipos de cuantizacion | bf16 (único formato publicado en el repo) |
+| Idiomas soportados | 30 idiomas y 22 dialectos chinos (según model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`qwen3_asr_1.7b_bf16.safetensors` 4,1 GB; `qwen3_asr_0.6b_bf16.safetensors` 1,6 GB) |
+| Formato de pesos | safetensors (un archivo por modelo) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Qwen3-ASR de Qwen: un codificador de audio seguido de un decodificador transformer tipo Qwen3. El repositorio no entrena ni modifica los pesos: toma los tensores bf16 originales sin cambios y los reempaqueta con su herramienta `tools/convert.py asr`, situando el encoder de audio bajo el prefijo `audio_tower.` y el decodificador bajo `decoder.model.`. La cabeza LM se omite porque coincide con la tabla de embeddings (verificado tensor a tensor), y la configuracion del modelo se guarda en los metadatos del fichero.
+El repositorio no entrena ni afina ningún modelo: redistribuye los tensores bf16 originales de Qwen3-ASR-1.7B, Qwen3-ASR-0.6B y Qwen3-ForcedAligner-0.6B sin modificar, reorganizados en un solo archivo por checkpoint mediante `tools/convert.py asr`. La arquitectura subyacente combina un encoder de audio (`audio_tower.`) con un decodificador de la familia Qwen3 (`decoder.model.`), y la LM head se omite porque coincide tensor a tensor con la tabla de embeddings. La configuración del modelo se guarda en los metadatos del archivo safetensors.
 
-No se dispone de informacion detallada sobre el dataset de entrenamiento original (numero de tokens, composicion, uso de RLHF/DPO) en la documentacion proporcionada. Como innovacion practica destacable, el autor documenta una comparacion frente al paquete `qwen-asr` de Qwen: los ids del prompt son identicos, la salida del encoder coincide dentro de 1e-6 en fp32, el primer token generado es el mismo y las transcripciones coinciden en clips de hasta 8 s. En clips mas largos el encoder atiende en ventanas de 8 s, igual que el backend vLLM de Qwen (su backend transformers atiende al clip completo), lo que puede alterar una coma.
+El alineador forzado conserva su cabeza de clasificación (`timestamp_head.weight`), que asigna a cada palabra una marca temporal en pasos de 80 ms. En clips largos, el encoder atiende en ventanas de 8 s, replicando el comportamiento del backend vLLM de Qwen (su backend de transformers atiende el clip completo), lo que puede alterar puntuación menor. No se dispone de información sobre el dataset de entrenamiento, número de tokens, ni si hubo RLHF o DPO, ya que esos detalles pertenecen a los modelos originales de Qwen y no se documentan en este repositorio.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (speech-to-text) sobre cualquier audio de entrada.
-- Cobertura de 30 idiomas y 22 dialectos chinos.
-- Transcripcion de canto, segun la model card.
-- Deteccion automatica del idioma o forzado manual mediante el parametro `language`.
-- Parametro `context` para introducir nombres y terminos que mejoran el reconocimiento.
-- Devolucion conjunta del texto transcrito y del idioma detectado.
-- Integracion nativa en ComfyUI mediante los nodos Load Qwen3-ASR y Qwen3-ASR Transcribe, sin paquetes Python adicionales.
-- Escritura directa de la transcripcion en el nodo Encode Voice de Drama 3.
+- Reconocimiento automático del habla (ASR) en 30 idiomas y 22 dialectos chinos, incluyendo canto.
+- Detección automática de idioma o forzado manual mediante el parámetro `language`.
+- Sesgo de reconocimiento mediante un campo `context` para nombres propios y terminología específica.
+- Alineación forzada a nivel de palabra con resolución de 80 ms mediante Qwen3-ForcedAligner.
+- Integración nativa en ComfyUI con los nodos Load Qwen3-ASR y Qwen3-ASR Transcribe.
+- Salida de texto y del idioma detectado en una sola pasada.
+- Generación de subtítulos sincronizados palabra a palabra en el editor de Drama 3.
+- No se documentan capacidades de tool calling, agentes, visión ni audio generativo.
 
 ## Casos de uso
 
-- Subtitulado automatizado en flujos de ComfyUI: el nodo Load Qwen3-ASR mas Qwen3-ASR Transcribe devuelve el texto y el idioma de un clip, lo que permite generar subtitulos con deteccion automatica de idioma.
-- Doblaje y clonado de voz en Drama 3: la transcripcion se inserta directamente en Encode Voice, cerrando el bucle entre reconocimiento y sintesis dentro del mismo grafo.
-- Transcripcion de contenido multilingue: con 30 idiomas y 22 dialectos chinos, cubre audio en varios idiomas sin cambiar de modelo.
-- Procesado de audio musical con voz: la capacidad declarada de transcribir canto permite extraer letras de clips cantados.
-- Transcripcion asistida por contexto: usando el parametro `context` con nombres propios, marcas o jerga tecnica se mejora la precision en dominios especializados.
-- Prototipado rapido de pipelines ASR en local: al ejecutarse con el decodificador Qwen3 propio de ComfyUI, no requiere instalar dependencias adicionales.
-- Preprocesado para analisis de audio a granel: la variante 0.6B transcribe habla limpia de forma casi identica a la 1.7B en la mitad de tiempo, util para lotes grandes donde prima el rendimiento.
+- Transcripción de voz en flujos ComfyUI: el nodo Qwen3-ASR Transcribe convierte un clip de audio en texto directamente dentro del grafo, sin salir del entorno, lo que simplifica pipelines de vídeo con narración.
+- Subtitulado automático sincronizado: el alineador forzado proporciona la marca temporal de cada palabra, que el editor de Drama 3 usa para generar subtítulos que siguen la voz palabra a palabra.
+- Doblaje y localización: la detección de idioma y el soporte de 30 idiomas permiten transcribir material en varios idiomas y forzar el idioma cuando la detección automática falla en clips cortos o con ruido.
+- Transcripción con vocabulario específico: el campo `context` permite sesgar el reconocimiento hacia nombres de personajes, marcas o jerga técnica, útil en entrevistas, podcasts o documentales.
+- Contenido en chino con dialectos: el soporte de 22 dialectos chinos cubre casos que los ASR genéricos suelen fallar, como material audiovisual regional.
+- Prototipado rápido en estación de trabajo: con el modelo de 0.6B, un clip de 6,6 s se transcribe en aproximadamente 1 s en una RTX 3090, incluida la carga del modelo, lo que permite iterar sobre guiones y borradores.
+- Análisis de material musical o cantado: la model card indica soporte de canto, lo que abre la puerta a extraer letras de grabaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente aporta comparaciones cualitativas y de fidelidad frente al código original de Qwen:
 
-La unica medicion aportada por el autor es de latencia, no de calidad: en una RTX 3090, un clip de 6,6 s tarda aproximadamente 2 s con el modelo 1.7B y aproximadamente 1 s con el 0.6B, incluyendo la carga del modelo. No se ofrecen cifras de WER, MMLU ni otras metricas comparativas.
+| Prueba | Resultado |
+|---|---|
+| Ids de prompt frente a `qwen-asr` | idénticos |
+| Salida del encoder en fp32 | coincide dentro de 1e-6 |
+| Primer token generado | idéntico |
+| Transcripciones en clips de hasta 8 s | coincidentes |
+| Alineador en toma de 40 s (131 palabras) | 121 palabras con tiempos idénticos; el resto dentro de 0,16 s |
+| Clip de 6,6 s en RTX 3090 (1.7B) | ~2 s, carga incluida |
+| Clip de 6,6 s en RTX 3090 (0.6B) | ~1 s, carga incluida |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4,1 GB para el fichero 1.7B bf16 y 1,6 GB para el 0.6B bf16 (tamano del fichero de pesos; la VRAM real depende del runtime y debe sumar overhead).
-- GPU recomendadas: el autor cita una RTX 3090 como referencia. Cualquier GPU consumer con al menos 6-8 GB de VRAM deberia poder cargar cualquiera de las dos variantes.
-- Cabe en GPU consumer: si, ambas variantes por su tamano (1,6 GB y 4,1 GB de pesos).
-- Opciones de despliegue: los nodos de ComfyUI-Drama3 sobre el decodificador Qwen3 nativo de ComfyUI. El autor menciona que Qwen dispone de backends vLLM y transformers, pero el fichero esta pensado para ComfyUI.
-- Latencia: en RTX 3090, ~2 s (1.7B) y ~1 s (0.6B) para un clip de 6,6 s, carga del modelo incluida. No se aportan datos de throughput.
+- VRAM estimada: no disponible de forma explícita; por tamaño de archivo, el ASR de 1.7B en bf16 requiere al menos ~4,1 GB solo para pesos, el de 0.6B ~1,6 GB y el alineador ~1,8 GB, más overhead de activaciones y encoder de audio.
+- GPU recomendadas: RTX 3090 verificada en la model card; previsiblemente cualquier GPU con 8 GB o más para el modelo de 0.6B y 12 GB o más para el de 1.7B.
+- Cabe en GPU de consumo: sí, al menos el modelo de 0.6B y el alineador; el de 1.7B en bf16 debería caber en tarjetas de 8-12 GB, aunque no se documenta el consumo exacto.
+- Opciones de despliegue: ComfyUI con el paquete ComfyUI-Drama3 (v0.40 o superior); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI para estos archivos concretos.
+- Latencia y throughput: ~2 s por clip de 6,6 s con el 1.7B y ~1 s con el 0.6B en RTX 3090, incluyendo carga del modelo.
 
 ## Comparativa con modelos similares
 
-| Variante | Parametros | Formato | Tamano | Licencia | Rendimiento declarado |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen3-ASR 1.7B (este repo) | ~1,7B | safetensors bf16 | 4,1 GB | Apache 2.0 | ~2 s para clip de 6,6 s en RTX 3090 |
-| Qwen3-ASR 0.6B (este repo) | ~0,6B | safetensors bf16 | 1,6 GB | Apache 2.0 | ~1 s para clip de 6,6 s en RTX 3090; transcripciones casi identicas en habla limpia |
+| Qwen3-ASR-ComfyUI (este repo) | 1.7B / 0.6B + alineador 0.6B | no disponible (ventanas de 8 s en encoder) | 30 idiomas + 22 dialectos chinos | Apache 2.0 | safetensors |
+| Qwen3-ASR-1.7B original | 1.7B | no disponible | 30 idiomas + 22 dialectos chinos | Apache 2.0 | safetensors (checkpoint original) |
+| Qwen3-ASR-0.6B original | 0.6B | no disponible | 30 idiomas + 22 dialectos chinos | Apache 2.0 | safetensors (checkpoint original) |
+| Qwen3-ForcedAligner-0.6B original | 0.6B | no disponible | no disponible | Apache 2.0 | safetensors (checkpoint original) |
 
-No se dispone de datos de benchmarks ni de comparativas con alternativas externas (por ejemplo otros modelos ASR) en la informacion proporcionada. La comparativa con modelos de la misma categoria queda como no disponible.
+No se dispone de datos de benchmarks comparativos con otros ASR (Whisper, Parakeet, etc.) en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de calidad.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo: es un reempaquetado de los pesos de Qwen3-ASR; cualquier limitacion del modelo original se hereda.
-- No se han publicado benchmarks de calidad (WER u otros), por lo que el rendimiento real en produccion no esta cuantificado.
-- En clips de mas de 8 s el encoder atiende por ventanas de 8 s, a diferencia del backend transformers de Qwen (que atiende al clip completo); segun el autor esto puede alterar puntuacion, como una coma.
-- La cabeza LM coincide con la tabla de embeddings y se ha omitido del fichero: el decodificador debe aportarla desde ComfyUI. Cualquier discrepancia en el runtime puede afectar a la salida.
-- La longitud de contexto no esta documentada.
-- El modelo esta pensado para ComfyUI y sus nodos; su uso fuera de ese entorno no esta soportado por el autor.
-- Cero descargas y cero likes: artefacto sin validacion comunitaria ni historial de uso.
-- Aunque la licencia Apache 2.0 permite uso comercial, el repositorio no esta afiliado ni respaldado por el equipo de Qwen; conviene revisar LICENSE y NOTICE de los modelos originales.
-- Riesgo de sesgos y alucinacion: no documentado en la informacion disponible; al ser un modelo de transcripcion, errores de reconocimiento son posibles, especialmente en audio con ruido, acentos o dominios especializados.
+- El repositorio es una redistribución de pesos de Qwen, no un modelo propio; el autor declara no estar afiliado ni respaldado por el equipo Qwen.
+- Solo se publican pesos en bf16; no hay versiones cuantizadas (GGUF, int8, int4) en el repo, lo que limita el despliegue en hardware con poca VRAM.
+- En clips de más de 8 s el encoder atiende por ventanas, lo que puede introducir diferencias de puntuación (por ejemplo, comas) frente al backend de transformers de Qwen.
+- El alineador no es perfecto: en la prueba de 40 s, 10 de 131 palabras difirieron, con desviaciones de hasta 0,16 s.
+- No se documentan sesgos específicos, pero al heredar el comportamiento de Qwen3-ASR, es previsible que arrastre los sesgos del dataset original, no detallado aquí.
+- Riesgo de alucinación en audio ruidoso o con habla solapada: no se aportan tasas de error (WER) que permitan acotar el riesgo.
+- No se especifican los 30 idiomas concretos ni el rendimiento por idioma; el soporte multilingüe se anuncia pero no se cuantifica.
+- La licencia Apache 2.0 permite uso comercial, pero debe conservarse el aviso de licencia y el NOTICE del repositorio.
+- Dependencia de ComfyUI v0.40 o superior y del paquete ComfyUI-Drama3; no hay soporte documentado para otros runtimes.
+- El campo `context` y el forzado de idioma pueden degradar el reconocimiento si se usan con valores incorrectos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/PedroMarinhoDev/Qwen3-ASR-ComfyUI
-- Modelo original (1.7B): https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- Modelo base 0.6B: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
-- Nodos en GitHub (ComfyUI-Drama3): https://github.com/PedroMarinhoDev/ComfyUI-Drama3
+- Repositorio en Hugging Face: https://huggingface.co/PedroMarinhoDev/Qwen3-ASR-ComfyUI
+- Nodos en GitHub: https://github.com/PedroMarinhoDev/ComfyUI-Drama3
 - Drama 3 para ComfyUI: https://huggingface.co/PedroMarinhoDev/Drama-3-ComfyUI
-- Organizacion Qwen en GitHub: https://github.com/QwenLM/Qwen3-ASR
-- Referencia externa (indice de nodos ComfyUI): https://wanaigc.com/nodes
-- Referencia externa (articulos ComfyUI): https://vfx-desk.com/tags/ComfyUI
+- Modelo original Qwen3-ASR-1.7B: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
+- Repositorio Qwen3-ASR en GitHub: https://github.com/QwenLM/Qwen3-ASR

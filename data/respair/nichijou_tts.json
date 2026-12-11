@@ -57,11 +57,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Respair/Nichijou_TTS · Hugging Face",
-      "url": "https://huggingface.co/Respair/Nichijou_TTS",
-      "snippet": "Respair / Nichijou_TTS Like 0 Japanese English TTS speech Model card FilesFiles and versions xet Community Copy to bucket [TBA] a Powerful, large scale Japanese speech and conversation synthesizer It will be open sourced soon Downloads last month -"
-    }
-  ]
+  "sources": []
 }

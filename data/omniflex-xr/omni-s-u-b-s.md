@@ -2,64 +2,47 @@
 
 ## Resumen
 
-OMNI-S-U-B-S es un repositorio de pesos publicado en Hugging Face por el usuario OMNIFLEX-XR. Se trata de una publicacion sin documentacion tecnica asociada: la model card se limita a declarar `license: openrail` y no incluye descripcion, arquitectura, datos de entrenamiento ni ejemplos de uso. El repositorio no registra descargas ni "likes" en el momento de la consulta, y su fecha de creacion (3 de octubre de 2026) es apenas cuatro minutos anterior a la ultima actualizacion, lo que sugiere una subida recien creada o abandonada.
+OMNI-S-U-B-S es un modelo publicado en Hugging Face por el usuario OMNIFLEX-XR bajo licencia OpenRAIL. La model card asociada no incluye descripcion tecnica, arquitectura, datos de entrenamiento ni casos de uso, por lo que la informacion disponible se limita a los metadatos del repositorio: un tamano de 37,0 GB y ausencia total de descargas y valoraciones en el momento de la consulta.
 
-Los unicos datos verificables son el identificador del repositorio, el autor, la licencia (OpenRAIL), la region declarada (`us`) y el tamano del repositorio (5,8 GB). No hay informacion sobre el pipeline declarado, los idiomas soportados, el numero de parametros, la longitud de contexto ni los formatos de pesos disponibles.
+El tamano del repositorio (37 GB) sugiere pesos en precision alta (posiblemente safetensors en FP16/BF16), lo que situaria el modelo en el orden de decenas de miles de millones de parametros, aunque no es posible confirmar la cifra exacta ni la arquitectura sin documentacion adicional. No se dispone de informacion sobre longitud de contexto, tokenizador, idiomas soportados ni proceso de entrenamiento.
 
-Por todo lo anterior, esta ficha no puede certificar ninguna capacidad funcional del modelo. Cualquier evaluacion practica requiere descargar los pesos y realizar pruebas directas; hasta entonces, el modelo debe considerarse no verificado y no apto para integrarse en produccion.
+La relevancia actual del modelo es limitada desde un punto de vista practico: al no existir model card, benchmarks ni ejemplos de uso, su evaluacion requiere inspeccion directa de los ficheros del repositorio. Se recomienda precaucion antes de integrarlo en cualquier flujo de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Parametros totales | no disponible (el tamano del repo, 37,0 GB, sugiere un orden de decenas de miles de millones en FP16/BF16, sin confirmar) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | openrail (OpenRAIL) |
-| Formato de pesos | no disponible |
-| Autor | OMNIFLEX-XR |
-| ID en Hugging Face | OMNIFLEX-XR/OMNI-S-U-B-S |
-| Pipeline declarado | no disponible |
-| Etiquetas del repositorio | license:openrail, region:us |
-| Tamano del repositorio | 5,8 GB |
-| Fecha de creacion | 2026-10-03T14:45:58Z |
-| Ultima actualizacion | 2026-10-03T14:49:19Z |
-| Descargas | 0 |
-| Likes | 0 |
+| Licencia | openrail |
+| Formato de pesos | no disponible (el repositorio ocupa 37,0 GB; no se detalla el formato) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM), un modelo hibrido o cualquier otra familia. Tampoco hay informacion sobre el numero de tokens de entrenamiento, la composicion del corpus, el uso de tecnicas de ajuste fino alineado (RLHF, DPO, ORPO) ni sobre innovaciones tecnicas como atencion lineal, atencion con ventana deslizante o decodificacion especulativa.
+No se ha publicado informacion sobre la arquitectura del modelo en la model card disponible. No consta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o cualquier otra variante. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
-El unico indicio indirecto es el tamano del repositorio (5,8 GB). Ese volumen es compatible, por ejemplo, con pesos en precision fp16 de un modelo de aproximadamente 2.900 millones de parametros, o con pesos en fp32 de uno de aproximadamente 1.450 millones, asumiendo un unico checkpoint sin copias redundantes. Se trata de una estimacion aritmetica, no de un dato declarado por el autor, y no permite deducir la arquitectura ni la ventana de contexto.
+La unica informacion estructural inferible es el tamano del repositorio (37,0 GB), compatible con pesos en precision de 16 bits para un modelo de decenas de miles de millones de parametros, pero esta estimacion no puede confirmarse sin acceso a los ficheros de configuracion (config.json) y al inventario de pesos.
 
 ## Capacidades
 
-- Generacion de texto: no documentada. No hay evidencia publicada de que el modelo realice esta tarea.
-- Razonamiento y matematicas: no documentado.
-- Generacion de codigo: no documentada.
-- Vision, audio o multimodalidad: no documentado.
-- Soporte de tool calling o function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas; el campo de idiomas no aparece en la model card.
-- Modo de razonamiento explicito ("thinking mode"): no documentado.
-- Ejemplos de prompt o plantilla de chat: no disponibles en el repositorio.
+- No se ha documentado ninguna capacidad especifica en la informacion disponible.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni de razonamiento multi-paso.
+- No consta informacion sobre capacidades multilingues.
+- No consta la existencia de modo de razonamiento (etiquetas think), vision, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-Los siguientes escenarios son planteamientos genericos para un modelo de lenguaje de la categoria que sugiere el tamano del repositorio. No estan respaldados por documentacion del autor y deben validarse empiricamente antes de cualquier uso real.
-
-- Asistente conversacional de dominio acotado: si el modelo resulta ser un LLM instruido, podria desplegarse detras de una API de chat para responder consultas de un vertical concreto (por ejemplo, soporte interno), siempre que se valide primero la calidad de las respuestas y la adherencia a instrucciones.
-- Clasificacion y extraccion de informacion estructurada: uso como extractor de entidades o etiquetador de textos (categorias de tickets, sentimiento, campos de facturas) mediante ajuste fino supervisado sobre un conjunto etiquetado propio.
-- Generacion aumentada por recuperacion (RAG): integracion como generador en un pipeline que recupere fragmentos de una base documental vectorizada, quedando el contexto efectivo limitado por la ventana real del modelo, que se desconoce.
-- Resumen de documentos: condensacion de informes o actas en resumenes de longitud controlada, con verificacion humana obligatoria dada la ausencia de benchmarks de fidelidad.
-- Prototipado e investigacion academica: uso como checkpoint de partida en experimentos de ajuste fino (LoRA, QLoRA) para estudiar su comportamiento, dado que la licencia OpenRAIL permite uso de investigacion y comercial bajo condiciones.
-- Generacion de codigo asistida en el IDE: si el modelo tuviera competencia en codigo, podria conectarse a un servidor compatible con la API de OpenAI para autocompletado; sin benchmarks de HumanEval ni MBPP esta hipotesis carece de respaldo.
-- Traduccion automatica: uso potencial como traductor entre idiomas, condicionado a que la tokenizacion y el corpus de entrenamiento cubran las lenguas objetivo, algo que la model card no declara.
-- Filtrado y moderacion de contenido: clasificacion de textos toxicos o spam mediante ajuste fino, aprovechando un posible coste de inferencia bajo si el modelo es de menos de 3.000 millones de parametros.
+- Evaluacion experimental en laboratorio: el modelo puede cargarse en un entorno aislado para inspeccionar su comportamiento, siempre que se disponga de hardware suficiente para los 37,0 GB de pesos y se acepten los terminos de la licencia OpenRAIL.
+- Investigacion sobre modelos sin documentacion: util como caso de estudio sobre la importancia de las model cards y la trazabilidad en la publicacion de modelos abiertos.
+- Pruebas de compatibilidad de pipelines: puede emplearse para verificar que herramientas de inferencia (vLLM, TGI, llama.cpp) gestionan correctamente repositorios sin metadatos declarados.
+- Analisis de licencias OpenRAIL: sirve como ejemplo practico para estudiar las obligaciones de uso de la familia de licencias OpenRAIL en entornos corporativos.
+- Benchmarking interno de infraestructura: permite medir tiempos de descarga, carga y memoria requerida para un repositorio de 37,0 GB en distintas plataformas.
+- No se recomienda su uso en aplicaciones de produccion, atencion al cliente, generacion de codigo ni cualquier escenario con requisitos de calidad, seguridad o cumplimiento, dada la ausencia total de documentacion y validacion.
 
 ## Benchmarks y rendimiento
 
@@ -67,33 +50,26 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia aritmetica, un modelo de aproximadamente 2.900 millones de parametros requeriria del orden de 6 GB en fp16, 3-4 GB en cuantizacion de 4 bits y 12 GB en fp32, sin contar el cache KV.
-- Memoria para el cache KV: no estimable, ya que se desconocen el numero de capas, el numero de cabezas de atencion y la longitud de contexto.
-- GPU recomendadas: no disponibles. Si se confirma un tamano en torno a 3.000 millones de parametros, una RTX 3060 de 12 GB o una RTX 4090 de 24 GB serian suficientes para inferencia en fp16 con margen amplio.
-- Viabilidad en GPU de consumo: probable si el modelo esta en el rango de 1.000 a 4.000 millones de parametros, aunque no confirmado.
-- Opciones de despliegue: no documentadas por el autor. No se indica compatibilidad con vLLM, llama.cpp, Ollama, Text Generation Inference, TensorRT-LLM ni transformers.
-- Formatos de pesos disponibles: no disponibles. Se desconoce si el repositorio incluye safetensors, GGUF, binarios de PyTorch u otros.
+- VRAM estimada para inferencia en FP16/BF16: en torno a 37 GB solo para pesos, mas memoria adicional para el contexto y el runtime (estimacion orientativa basada en el tamano del repositorio; no confirmada).
+- GPU recomendadas para precision completa: A100 80 GB, H100 80 GB o configuraciones multi-GPU.
+- GPU de consumo: no cabe en GPUs de 24 GB (RTX 4090) en FP16 sin cuantizacion; seria necesario cuantizar a 8 o 4 bits, lo que reduciria el requisito a aproximadamente 18-20 GB o 9-10 GB respectivamente (estimacion orientativa).
+- Opciones de despliegue: no se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama o TGI; requiere verificacion previa de la arquitectura.
 - Latencia y throughput: no disponibles.
-- Nota: el repositorio pesa 5,8 GB, lo que permite descargarlo y probarlo en un equipo con espacio en disco suficiente, pero no acredita que sea ejecutable sin conocer la arquitectura.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables porque se desconocen el numero de parametros, la arquitectura, la ventana de contexto, la licencia efectiva mas alla de la etiqueta OpenRAIL y el rendimiento medido. Cualquier comparacion seria especulativa.
+No disponible. No se dispone de informacion suficiente sobre parametros, contexto, rendimiento ni arquitectura para establecer una comparacion rigurosa con modelos alternativos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Documentacion inexistente: la model card no aporta ni una sola frase descriptiva, lo que impide conocer el proposito del modelo, su plantilla de prompt o sus limitaciones declaradas por el autor.
-- Modelo no verificado: cero descargas y cero "likes" en el momento de la consulta; no hay evidencia de que terceros lo hayan evaluado.
-- Riesgo de alucinacion: no evaluable sin benchmarks, pero aplicable por defecto a cualquier modelo generativo sin datos de fidelidad publicados.
-- Sesgos: no documentados; no hay informacion sobre composicion del corpus ni sobre procesos de alineacion.
-- Cobertura idiomatica: desconocida. No se puede garantizar un rendimiento aceptable en castellano ni en ningun otro idioma.
-- Restricciones de licencia: la licencia OpenRAIL incorpora tipicamente un anexo de restricciones de uso (prohibicion de usos daninos, vigilancia masiva, suplantacion, etc.). Ese anexo no esta incluido en el repositorio consultado, por lo que las condiciones exactas de uso comercial no pueden verificarse aqui.
-- Riesgo de seguridad de la cadena de suministro: al tratarse de un repositorio sin documentacion, se recomienda auditar los pesos (por ejemplo, comprobando que no contengan codigo ejecutable en formato pickle) antes de cargarlos.
-- Fecha de creacion futura respecto a la mayoria de referencias disponibles: el repositorio esta fechado en octubre de 2026, lo que dificulta situarlo frente al estado del arte conocido.
-- Idoneidad para produccion: no recomendada sin una evaluacion previa completa de calidad, latencia, coste y seguridad.
+- Ausencia total de model card: no hay informacion sobre entrenamiento, datos, sesgos ni evaluacion.
+- Riesgo elevado de comportamiento impredecible y alucinaciones al no existir validacion publicada.
+- Idiomas soportados desconocidos; no se puede garantizar un rendimiento adecuado en castellano ni en ningun otro idioma.
+- Licencia OpenRAIL: permite uso comercial con restricciones de uso responsable recogidas en el anexo de la licencia; es necesario revisar dichas clausulas antes de cualquier despliegue.
+- Sin descargas ni likes en el momento de la consulta: no existe evidencia de uso por parte de la comunidad.
+- El tamano del repositorio (37,0 GB) implica costes significativos de almacenamiento y transferencia.
+- No apto para produccion sin una auditoria tecnica previa completa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/OMNIFLEX-XR/OMNI-S-U-B-S
-- Paper, blog tecnico, repositorio de codigo, demo o model card ampliada: no disponibles.
-- Nota: la busqueda web realizada no devolvio ningun resultado relacionado con este modelo ni con el autor OMNIFLEX-XR, por lo que no se ha podido recopilar documentacion adicional.
+- Modelo en Hugging Face: https://huggingface.co/OMNIFLEX-XR/OMNI-S-U-B-S

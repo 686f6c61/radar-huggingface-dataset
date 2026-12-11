@@ -37,11 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "SnapKitty Downloads — Sovereign OS Ecosystem",
-      "url": "https://collectivekitty.com/downloads",
-      "snippet": "Every component is downloadable, verifiable, and sovereign. No cloud lock-in. No vendor dependency. Built by one human + AI in days — what 16–27 engineers would ..."
-    }
-  ]
+  "sources": []
 }

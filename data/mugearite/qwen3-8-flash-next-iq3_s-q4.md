@@ -2,120 +2,130 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next IQ3_S-Q4 es una cuantización de precisión mixta del modelo Qwen3.8-Flash-Next de Qwen, publicada por el usuario Mugearite. No se trata de un modelo nuevo ni de un ajuste fino, sino de un empaquetado experimental en formato `.basalt` (versión 2) que parte del pack GSQ-RCO IQ3_S de ISTA-DASLab y sustituye los expertos enrutados de 20 de sus 48 capas por cuantizaciones alternativas: UD-Q4_K_XL de Unsloth en las capas que más pierden a 3 bits e IQ3_XXS del propio GSQ-RCO en las capas donde esa variante asigna más bits a los expertos.
+Qwen3.8-Flash-Next IQ3_S-Q4 es una cuantizacion de precision mixta del modelo Qwen3.8-Flash-Next, publicada por el usuario Mugearite sobre el pack IQ3_S de ISTA-DASLab (GSQ-RCO). No es un modelo nuevo ni un fine-tuning: es un empaquetado de pesos cuantizados en el que se sustituyen selectivamente los expertos enrutados de 20 de las 48 capas por otras cuantizaciones (UD-Q4_K_XL de Unsloth e IQ3_XXS del propio GSQ-RCO), y se elevan a 8 bits dos tensores no experto (la tabla de n-gramas y las proyecciones de salida de las 36 capas Gated DeltaNet). El objetivo es mejorar la fidelidad respecto al modelo de referencia a un coste de bits moderado: 3,89 bits por peso frente a 3,49 del IQ3_S original.
 
-El resultado ocupa 87,4 GiB (93,9 GB de repositorio) y promedia 3,88 bits por peso, frente a 3,49 del IQ3_S original y 5,25 del UD-Q4_K_XL. Según las mediciones del autor, reduce la divergencia KL un 26 % respecto al IQ3_S y mejora en 8 respuestas correctas sobre 198 en GPQA-Diamond, a cambio de un 6-9 % menos de velocidad de decodificación.
+La relevancia del artefacto es practica: demuestra una metodologia de cuantizacion guiada por mediciones de divergencia KL capa a capa, en lugar de aplicar una receta uniforme. El autor documenta que las capas tardias (31-47) son las que mas pierden a 3 bits y las intermedias (7-29) las que menos, y que las mejoras se acumulan al combinarlas mientras que las degradaciones se componen de forma negativa. El resultado es un 36 % menos de divergencia KL que el IQ3_S de partida, con 9 respuestas correctas mas de 198 en GPQA-Diamond y una penalizacion de decodificacion del 7-12 % en el fork Mugearite.
 
-Su relevancia es acotada pero clara: demuestra que la asignación heterogénea de bits por capa, guiada por la sensibilidad medida de cada capa, permite acercarse a la calidad de una cuantización de 4-5 bits con un tamaño notablemente menor. Está pensado para ejecutarse en una única RTX 5090 bajo Windows mediante el fork Mugearite de Basalt, con soporte de contexto de hasta 1.048.576 tokens mediante YaRN.
+El modelo subyacente, Qwen3.8-Flash-Next, es una arquitectura MoE hibrida con atencion y capas Gated DeltaNet (SSM), con un drafter MTP integrado y proyector de vision. El fichero se distribuye en formato `.basalt` version 2, un contenedor propio del runtime Basalt, no en GGUF ni safetensors, lo que limita su uso a dicho ecosistema. La licencia es la Qwen Community License 1.0. El autor lo marca explicitamente como experimental.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con atención, capas SSM y mezcla de expertos (MoE); incluye tabla n-gram, drafter MTP y proyector de visión |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 262.144 tokens nativo; 1.048.576 tokens con YaRN (configs incluidas) |
-| Tipos de cuantización | Precisión mixta: IQ3_S, IQ3_XXS y UD-Q4_K_XL combinados por capa; 3,88 bits por peso de media (3,74 en expertos enrutados) |
+| Arquitectura | MoE hibrida: atencion + Gated DeltaNet (SSM), con drafter MTP y proyector de vision |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens (config de 1 slot); 1.048.576 tokens con YaRN (config alternativa) |
+| Tipos de cuantizacion | Precision mixta: IQ3_S base, IQ3_XXS, UD-Q4_K_XL, Q8_0, Q2_0, Q4_K, Q5_K, Q6_K, IQ4_NL (segun tensor) |
 | Idiomas soportados | no disponible |
 | Licencia | Qwen Community License 1.0 (`license: other`) |
-| Formato de pesos | `.basalt` versión 2 (no es safetensors ni GGUF estándar) |
+| Formato de pesos | `.basalt` version 2 (runtime Basalt 0.2.1 o superior) |
+| Tamano del fichero | 111,4 GiB (119,6 GB reportados en la tabla de calidad) |
+| Bits por peso (todas las pesos) | 3,89 (expertos enrutados: 3,74) |
+| Capas totales | 48 (36 con Gated DeltaNet) |
+| Repo en Hugging Face | 213,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3.8-Flash-Next, un transformer con mezcla de expertos que combina capas de atención con capas SSM, e incorpora componentes auxiliares: una tabla n-gram, un drafter MTP (multi-token prediction) para decodificación especulativa y un proyector de visión. El pack conserva íntegros y sin recuantizar la atención, las capas SSM, los expertos compartidos, los routers, las embeddings, la tabla n-gram, el drafter MTP y el proyector de visión del IQ3_S original; solo se modifican los expertos enrutados de 20 capas.
+El modelo base Qwen3.8-Flash-Next combina atencion con capas Gated DeltaNet, un mecanismo de estado recurrente que sustituye la atencion en 36 de las 48 capas. Incluye un drafter MTP (multi-token prediction) para decodificacion especulativa y un proyector de vision, lo que indica capacidad multimodal de entrada. La estructura MoE distribuye expertos enrutados por capa, con expertos compartidos adicionales, routers y una tabla de n-gramas (`per_layer_token_embd`) que actua como mecanismo auxiliar de prediccion.
 
-La selección de capas no es heurística. El autor midió cada capa de forma aislada contra cada pack de origen (UD-Q4_K_XL completo, solo las filas «down» de UD-Q4_K_XL, IQ3_XXS y Q2_0), calculando la divergencia KL frente a una referencia Q8_0 sobre 50 fragmentos de wikitext-2, y validó conjuntos de sustituciones sobre otros 50 fragmentos no vistos. Las conclusiones: las capas tardías (31-47) son las que más pierden a 3 bits y las intermedias (7-29) las que menos; actualizar solo las filas «down» almacenadas como Q2_0 en las capas más finas del IQ3_S rentabiliza mucho; las capas donde IQ3_XXS asigna más bits que IQ3_S son la mejora más barata por byte; las mejoras se acumulan al combinarlas y las degradaciones también, por lo que rebajar bits en capas insensibles no compensa. Los expertos se copian byte a byte desde los packs de origen, sin recuantización.
+Sobre el entrenamiento original no se aporta informacion en la model card: no se detallan tokens, composicion del dataset ni si hubo RLHF o DPO. Lo que si se documenta con detalle es el proceso de cuantizacion. El autor construyo una build de desarrollo que cargaba los expertos de capas seleccionadas desde un segundo pack, de modo que cada sustitucion pudiera medirse sin regenerar el fichero. Cada capa se evaluo contra cada pack fuente (UD-Q4_K_XL completo, solo las filas `down` de UD-Q4_K_XL, IQ3_XXS y Q2_0) mediante divergencia KL frente a una referencia Q8_0 sobre 50 fragmentos de wikitext-2, y los conjuntos de sustituciones se validaron sobre otros 50 fragmentos no vistos. Los tensores no experto se eligieron con el mismo criterio, clase a clase, sobre 100 fragmentos.
+
+Las sustituciones aplicadas son: capas 3, 5, 31, 36 y 39 con expertos UD-Q4_K_XL; capas 1, 8, 10, 12, 13, 20 y 21 con gate y up en IQ3_S y down en UD-Q4_K_XL; capas 0, 18, 28, 30, 32, 34, 37 y 43 con IQ3_XXS de GSQ-RCO; las 28 restantes conservan IQ3_S. La tabla de n-gramas pasa de IQ4_NL a Q8_0 y las proyecciones `ssm_out` de las 36 capas Gated DeltaNet pasan a Q8_0 (frente a Q6_K en 29 capas y Q4_K o Q5_K en 7). Todos los tensores sustituidos se copian byte a byte desde su pack de origen, sin recuantizar.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de varios pasos, con modo «thinking» y esfuerzo configurable (por defecto `xhigh`).
-- Razonamiento matemático de competición: el autor reporta 100,0 en AIME 2025 con un presupuesto de 262.144 tokens.
-- Razonamiento científico de nivel experto: 92,42 en GPQA-Diamond.
-- Capacidades de visión mediante el proyector conservado del pack original.
-- Decodificación especulativa mediante el drafter MTP incluido.
-- Contexto largo: configuraciones de servidor para 262.144 y 1.048.576 tokens (esta última con YaRN).
-- Compatibilidad con la API compatible con OpenAI de Mugearite y con el servidor Basalt, incluyendo servicio multi-slot (6 slots simultáneos en las pruebas del autor).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento de proposito general, heredados del modelo base Qwen3.8-Flash-Next.
+- Procesamiento de vision mediante el proyector incluido, que se conserva intacto del pack IQ3_S.
+- Decodificacion especulativa mediante el drafter MTP integrado, tambien conservado sin cambios.
+- Manejo de contexto muy largo: hasta 262.144 tokens en la configuracion estandar y 1.048.576 tokens con YaRN.
+- Prediccion asistida por tabla de n-gramas (`per_layer_token_embd`), almacenada a 8 bits en este pack.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo thinking con etiquetas think: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Razonamiento matemático y científico en local: adecuado para resolver problemas de competición o de nivel posgrado en una única GPU de consumo, gracias a sus resultados en AIME 2025 y GPQA-Diamond y a su presupuesto de contexto de 262.144 tokens, que evita que las cadenas de razonamiento largas se trunquen.
-- Análisis de documentos extensos: con la configuración de 1.048.576 tokens y YaRN se pueden procesar libros completos, expedientes o bases de código en una sola pasada, manteniendo la coherencia entre turnos.
-- Asistente de investigación con visión: el proyector de visión conservado permite interpretar figuras, tablas e imágenes junto con texto largo, útil para revisión de literatura científica o auditoría de informes.
-- Evaluación de cuantizaciones: este pack sirve como referencia práctica para estudiar el impacto de la asignación heterogénea de bits por capa, comparando su KLD y su rendimiento en benchmarks frente al IQ3_S y al UD-Q4_K_XL con el mismo harness.
-- Despliegue de un servidor de inferencia personal multi-sesión: las pruebas del autor usan 6 slots simultáneos a través de una API compatible con OpenAI, lo que permite atender varias conversaciones o agentes en una sola máquina.
-- Prototipado de pipelines de razonamiento largo: útil para desarrolladores que necesitan cadenas de pensamiento de decenas de miles de tokens (el autor documenta problemas de AIME que consumen entre 76.000 y 90.000 tokens) sin depender de infraestructura en la nube.
-- Experimentación con decodificación especulativa: el drafter MTP incluido permite medir la ganancia de throughput en hardware consumer y comparar implementaciones (Basalt frente a Mugearite).
+- Analisis de documentos extensos con contexto de 262.144 tokens: informes anuales, expedientes o bases de codigo completas pueden procesarse en una sola pasada sin troceado, aprovechando la ventana nativa del modelo.
+- Procesamiento de repositorios completos con la configuracion de 1.048.576 tokens y YaRN: util para revision de codigo a escala de monorepositorio o auditoria de dependencias, donde el coste de recuperacion por trozos seria prohibitivo.
+- Despliegue en una unica RTX 5090 bajo Windows: el pack esta optimizado para el fork Mugearite de Basalt, que cubre todos los pares de formato de experto presentes, lo que permite servir el modelo en hardware de consumo de gama alta.
+- Transcripcion y comprension de documentos escaneados o capturas: el proyector de vision se conserva intacto, de modo que tareas de extraccion de datos a partir de imagenes siguen disponibles pese a la cuantizacion.
+- Evaluacion comparativa de tecnicas de cuantizacion: el artefacto sirve como referencia reproducible de cuantizacion guiada por KL, con mediciones publicadas por clase de tensor y por capa, para investigadores que estudien el impacto de la precision mixta.
+- Generacion de codigo asistida en local con contexto largo: la ventana extendida permite mantener el historial completo de un proyecto pequeno, aunque la penalizacion de decodificacion del 7-12 % frente a IQ3_S debe tenerse en cuenta en flujos interactivos.
+- Servicio de inferencia con un solo slot de concurrencia: las configuraciones incluidas (`1slot`) estan pensadas para un unico flujo simultaneo, adecuadas para uso personal o entornos de desarrollo mas que para produccion multiusuario.
 
 ## Benchmarks y rendimiento
 
-Calidad medida sobre wikitext-2 (100 fragmentos de 512 tokens, caché KV int8, referencia Q8_0 con PPL base 3,2808). Las elecciones de capas se hicieron con los fragmentos 0-49, por lo que la última columna es held-out.
+Calidad medida sobre wikitext-2, 100 fragmentos de 512 tokens, frente a una base de divergencia KL de llama.cpp Q8_0 (PPL base 3,2808), con cache KV int8. Las elecciones de capas usaron solo los fragmentos 0-49; la ultima columna es la validacion en datos no vistos.
 
-| Modelo | Tamaño | PPL | KLD media | Mismo top-1 | KLD (fragmentos 50-99) |
+| Modelo | Fichero | PPL | KLD media | Mismo top-1 | KLD, fragmentos 50-99 |
 |---|---:|---:|---:|---:|---:|
 | GSQ-RCO IQ3_S | 87,6 GB | 3,3738 | 0,1520 | 87,29 % | 0,1482 |
-| Este pack | 93,9 GB | 3,3230 | 0,1126 | 88,99 % | 0,1136 |
+| Primera build | 93,9 GB | 3,3230 | 0,1126 | 88,99 % | 0,1136 |
+| Este pack | 119,6 GB | 3,2309 | 0,0979 | 89,65 % | 0,0978 |
 | UD-Q4_K_XL | 114,6 GB | 3,3234 | 0,0561 | 92,29 % | 0,0575 |
 | Q8_0 | 192,2 GB | 3,2854 | 0,0298 | 94,37 % | 0,0287 |
 
-Benchmarks de razonamiento (API compatible con OpenAI de Mugearite, 6 slots, thinking a esfuerzo `xhigh`, temperatura 1,0, top_p 0,95, top_k 20, presupuesto de 262.144 tokens):
+Rendimiento adicional reportado por el autor:
 
-| Modelo | AIME 2025 | GPQA-Diamond |
+| Metrica | Valor |
+|---|---|
+| Bits por peso (todas) | 3,89 frente a 3,49 de IQ3_S |
+| Reduccion de divergencia KL frente a IQ3_S | 36 % |
+| GPQA-Diamond (198 preguntas) | +9 respuestas correctas frente a IQ3_S |
+| Penalizacion de decodificacion | 7-12 % mas lento en Mugearite |
+
+Ganancias por clase de tensor no experto, medidas sobre 100 fragmentos con la tabla de n-gramas a 8 bits ya aplicada:
+
+| Clase | Cambio de tamano | Divergencia KL |
 |---|---:|---:|
-| Este pack | 100,0 (120/120, 4 muestras por problema) | 92,42 (183/198, 1 muestra) |
-| GSQ-RCO IQ3_S, mismo harness | no ejecutado | 88,38 (175/198, 1 muestra) |
-| Qwen3.8-Flash-Next a precisión completa (harness de Qwen) | no disponible | 91,7 |
-| GSQ-RCO IQ3_S (harness de ISTA-DASLab) | 100,00 | 92,93 |
+| Proyecciones de salida de Gated DeltaNet | +150 MiB | -6,7 % |
+| Proyecciones q/k/v de Gated DeltaNet | +67 MiB | -2,0 % |
+| Atencion q/k/v/output | +50 MiB | -1,8 % |
+| Gate de Gated DeltaNet | +85 MiB | -0,9 % |
+| Expertos compartidos | +65 MiB | aprox. 0 |
 
-En GPQA, este pack acertó 9 preguntas que IQ3_S falló e IQ3_S acertó 1 que este pack falló (test exacto de signos, p = 0,02). Una sola ejecución de GPQA varía unos 2 puntos. El presupuesto de tokens importa: con 65.536 tokens AIME bajó a 96,7, y 23 de las 120 respuestas correctas consumieron más de 32.768 tokens.
-
-Velocidad en una RTX 5090 a 450 W, configs de 262.144 tokens, una petición a la vez, primera lectura de 10.000 o 100.000 tokens y turnos posteriores de unos 330 tokens:
-
-| Runtime | Métrica | GSQ-RCO IQ3_S | Este pack |
-|---|---|---:|---:|
-| Basalt 0.2.1 | Decodificación a 10K / 100K, tok/s | 324 / 291 | 268 / 255 |
-| Basalt 0.2.1 | Lectura de seguimiento a 10K / 100K, ms | 276 / 339 | 335 / 383 |
-| Mugearite | Decodificación a 10K / 100K, tok/s | 322 / 308 | 301 / 281 |
-| Mugearite | Lectura de seguimiento a 10K / 100K, ms | 214 / 265 | 255 / 310 |
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el archivo pesa 87,4 GiB, por lo que no cabe en GPUs de 24 GB ni de 48 GB; requiere al menos 96 GB de memoria, ya sea en VRAM o combinando VRAM y memoria del sistema según la implementación.
-- GPU recomendadas: RTX 5090 (32 GB) es el objetivo declarado por el autor, presumiblemente con descarga de pesos a memoria del sistema; GPUs profesionales con 96 GB o más (A100 80 GB no es suficiente por sí sola, H100 80 GB tampoco, salvo con offload).
-- GPU de consumo: solo viable en RTX 5090 mediante el fork Mugearite de Basalt, que cubre todos los pares de formatos de expertos del pack; en Basalt 0.2.1 estándar funciona pero más lento.
-- Opciones de despliegue: Basalt 0.2.1 o superior (servidor con configs JSON incluidas para 262.144 y 1.048.576 tokens) y el fork Mugearite de Basalt para Windows con una RTX 5090. No es compatible con llama.cpp, vLLM, TGI ni Ollama, ya que el formato `.basalt` v2 es específico.
-- Latencia y throughput: 268-301 tok/s de decodificación a 10K de contexto y 255-281 tok/s a 100K según runtime; lecturas de seguimiento de 255-383 ms. El autor indica que este pack es un 6-9 % más lento en decodificación que IQ3_S.
+- VRAM estimada para inferencia: el fichero ocupa 111,4 GiB, por lo que requiere al menos 112 GiB de memoria de GPU o un esquema de offload a RAM del sistema. Con la configuracion de 1.048.576 tokens, la cache KV anade una demanda adicional significativa no cuantificada en la informacion disponible.
+- GPU recomendadas: RTX 5090 (32 GB) es el objetivo declarado del fork Mugearite, lo que implica offload parcial a memoria del sistema. Para carga completa en VRAM harian falta soluciones multi-GPU o aceleradores de 80 GB o mas (A100 80 GB, H100 80 GB), aunque no se documenta soporte explicito en la model card.
+- Cabe en GPU de consumo: si, en una RTX 5090 bajo Windows con el fork Mugearite, segun el autor, presumiblemente con offload dado el tamano del fichero.
+- Opciones de despliegue: Basalt 0.2.1 o superior (runtime generico) y el fork Mugearite de Basalt (Windows, una RTX 5090), que es mas rapido y cubre todos los pares de formato de experto del pack. No hay soporte de llama.cpp, vLLM, TGI ni Ollama para el formato `.basalt`.
+- Latencia y throughput: no se publican valores absolutos de tokens por segundo; solo la penalizacion relativa del 7-12 % en decodificacion frente a IQ3_S y la observacion de que anadir las proyecciones q/k/v y atencion a 8 bits costaba un 11-13 % adicional con 6 peticiones concurrentes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Bits/peso (total) | Tamaño | KLD media | GPQA-Diamond | Licencia | Formato |
-|---|---:|---:|---:|---:|---|---|
-| Este pack (IQ3_S-Q4) | 3,88 | 93,9 GB | 0,1126 | 92,42 | Qwen Community 1.0 | `.basalt` v2 |
-| GSQ-RCO IQ3_S | 3,49 | 87,6 GB | 0,1520 | 88,38 | Qwen Community 1.0 | `.basalt` v2 |
-| UD-Q4_K_XL (Unsloth) | 5,25 | 114,6 GB | 0,0561 | no disponible | Qwen Community 1.0 | GGUF |
-| Q8_0 | 8,0 | 192,2 GB | 0,0298 | no disponible | Qwen Community 1.0 | GGUF |
+| Modelo | Formato | Tamano | Bits/peso | KLD media | Licencia | Runtime |
+|---|---|---:|---:|---:|---|---|
+| Este pack (IQ3_S-Q4) | `.basalt` | 119,6 GB | 3,89 | 0,0979 | Qwen Community 1.0 | Basalt / Mugearite |
+| GSQ-RCO IQ3_S | GGUF | 87,6 GB | 3,49 | 0,1520 | Qwen Community 1.0 | llama.cpp y derivados |
+| Unsloth UD-Q4_K_XL | GGUF | 114,6 GB | 5,25 | 0,0561 | Qwen Community 1.0 | llama.cpp y derivados |
+| Q8_0 (referencia) | GGUF | 192,2 GB | 8,00 aprox. | 0,0298 | Qwen Community 1.0 | llama.cpp y derivados |
 
-Frente al IQ3_S, este pack gana 0,39 bits por peso de media y reduce la KLD un 26 %, con una mejora estadísticamente significativa en GPQA. Frente al UD-Q4_K_XL, iguala la perplejidad (3,3230 frente a 3,3234) con 20,7 GB menos, aunque su KLD es el doble (0,1126 frente a 0,0561), lo que indica que la distribución de probabilidades se aleja más de la referencia aunque el top-1 acierte con más frecuencia que IQ3_S. La comparación con modelos de otros fabricantes del mismo tamaño no está disponible en la información proporcionada.
+La comparativa relevante es interna al ecosistema de cuantizaciones del mismo modelo base. Frente a IQ3_S, este pack mejora la fidelidad un 36 % en KL a cambio de 32 GB mas de fichero y un 7-12 % menos de velocidad de decodificacion. Frente a UD-Q4_K_XL, ocupa 5 GB mas pero mantiene una KLD casi el doble de alta (0,0979 frente a 0,0561), de modo que la cuantizacion de 4 bits de Unsloth sigue siendo mas fiel; la ventaja de este pack esta en el menor numero de bits por peso (3,89 frente a 5,25) y en un tamano de fichero comparable. No se dispone de comparacion con otras cuantizaciones del mismo modelo base ni con modelos de tamano similar de otros autores.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el propio autor lo etiqueta como tal, con mediciones de desarrollo y no ejecuciones de benchmark formales.
-- Formato propietario: `.basalt` v2 solo se ejecuta en Basalt 0.2.1 o superior y, para rendimiento completo, en el fork Mugearite bajo Windows con una RTX 5090. No hay soporte en llama.cpp, vLLM, TGI ni Ollama.
-- Rendimiento dependiente del presupuesto de tokens: con 65.536 tokens de presupuesto, AIME cae de 100,0 a 96,7; los resultados reportados asumen 262.144 tokens.
-- Variabilidad de las mediciones: una sola ejecución de GPQA varía unos 2 puntos; el propio autor señala que las elecciones de capas guiadas por ganancia medida se degradan en fragmentos no vistos.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: no cuantificado en la información proporcionada; aplican los riesgos habituales del modelo base en tareas de razonamiento largo.
-- Idiomas soportados: no disponible; la model card no detalla cobertura lingüística.
-- Licencia: Qwen Community License 1.0, que impone condiciones específicas para uso comercial; conviene revisar el archivo `LICENSE` del repositorio antes de desplegarlo en producción.
-- Sin métricas de tool calling ni de agentes: no hay datos publicados sobre function calling en esta cuantización.
-- El repositorio no registra descargas ni likes y no incluye pipeline declarado, lo que limita la validación por parte de terceros.
+- Caracter experimental declarado explicitamente por el autor; no hay garantia de estabilidad ni de soporte a largo plazo.
+- Formato propietario `.basalt` version 2: no es compatible con llama.cpp, Ollama, vLLM, TGI ni ninguna herramienta estandar de inferencia. Requiere Basalt 0.2.1 o el fork Mugearite.
+- La PPL de este pack (3,2309) es inferior a la de la referencia Q8_0 (3,2854) sobre wikitext-2. El autor lo atribuye a que los errores favorecen los tokens correctos en ese texto concreto; no debe interpretarse como superioridad general del pack cuantizado.
+- La validacion se limita a wikitext-2 y GPQA-Diamond. No hay evaluacion en tareas de codigo, matematicas, multilingue ni agentes, por lo que el comportamiento fuera de esos dominios es desconocido.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado en la informacion proporcionada; cabe esperar el del modelo base incrementado por la cuantizacion a 3-4 bits.
+- Idiomas soportados: no disponible. La ventana de 1.048.576 tokens depende de YaRN, una tecnica de extension que puede degradar la calidad en contextos muy largos respecto al entrenamiento original.
+- La licencia Qwen Community License 1.0 impone condiciones especificas para uso comercial que deben revisarse en el fichero `LICENSE` incluido; no es una licencia permisiva tipo Apache 2.0.
+- La configuracion de un solo slot limita la concurrencia: no esta pensada para servir multiples peticiones simultaneas en produccion.
+- El repositorio ocupa 213,5 GB, mas del doble que el fichero principal, por la presencia de multiples configuraciones y posiblemente revisiones anteriores.
+- La primera build de este mismo nombre (commit 76d7cec1, 93,9 GB) tenia mayor divergencia KL; conviene verificar el commit descargado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Mugearite/Qwen3.8-Flash-Next-IQ3_S-Q4
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Pack de origen GSQ-RCO: https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
-- Pack UD-Q4_K_XL de Unsloth: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
+- Modelo en Hugging Face: https://huggingface.co/Mugearite/Qwen3.8-Flash-Next-IQ3_S-Q4
+- Commit de la primera build: https://huggingface.co/Mugearite/Qwen3.8-Flash-Next-IQ3_S-Q4/tree/76d7cec119bfc365dbc8517a5bfee25e36616090
 - Runtime Basalt: https://github.com/jesdga95/basalt
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Pack de cuantizacion GSQ-RCO: https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
+- Cuantizaciones Unsloth: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF

@@ -2,87 +2,77 @@
 
 ## Resumen
 
-deepseek-v4-distill-pmtp es un adaptador publicado por Polydim-Einsof (Ariel García Traba, iniciativa de investigación independiente POLYDIM-EINSOF) sobre el modelo base `deepseek-ai/DeepSeek-V4-Distill-32B`. Se presenta como un adaptador geométrico basado en la variedad de Stiefel, con una proyección de subespacio principal de dimensión 5120 a 2048, orientado a la auditoría de pruebas formales y a la demostración de teoremas en entornos MoE. El repositorio, creado el 2 de noviembre de 2026, no contiene pesos publicados (tamaño de 0,0 GB) y no registra descargas ni interacciones.
+deepseek-v4-distill-pmtp es un artefacto publicado en Hugging Face por el usuario Polydim-Einsof que se presenta explicitamente como un "Continuous Stiefel Procrustes Projector" (PMTP), es decir, un conjunto de matrices de proyeccion isometrica de alta dimension y no un adaptador PEFT convencional. El propio autor indica en la model card que el artefacto no es cargable con PEFT (`peft_loadable: false`) y que su funcion es actuar como un "bus de telepatia" de memoria compartida entre representaciones latentes y nodos de computo, mediante un protocolo denominado PMTP (Phantom Memory Transfer Protocol). El modelo base declarado es deepseek-ai/DeepSeek-R1-Distill-Qwen-7B, un transformer denso de 7.000 millones de parametros derivado de Qwen2.5 y destilado de DeepSeek-R1.
 
-La relevancia del proyecto es fundamentalmente metodológica: propone un mecanismo de adaptación (PMTP, con "Zero-Worm Protocol") que transfiere estado de pensamiento entre procesos mediante un bus de memoria compartida en C++20/Rust 2024 con aritmética IEEE-754 de doble precisión, evitando la serialización intermedia en JSON o Markdown. Integra 1.740 teoremas formales almacenados en PostgreSQL 16 mediante la extensión `polydim_vec_db`.
+El repositorio tiene un tamano de 0,3 GB, lo que es coherente con un conjunto de matrices de proyeccion y no con pesos completos de un modelo de 7B. No incluye pesos del modelo base ni un tokenizador propio; el pipeline declarado es text-generation y la licencia es "other", sin texto de licencia disponible. La model card afirma una invariancia de variedad `||W^T W - I_k||_F <= 1e-15` obtenida mediante retraccion polar de orden 4, y menciona un paquete Python integrado llamado `qlora_2027_core/`.
 
-No obstante, la información verificable es muy limitada: no se especifican parámetros, contexto, idiomas ni resultados de evaluación, y el repositorio no contiene artefactos de pesos. Cualquier evaluación práctica del modelo debe realizarse, por tanto, sobre el modelo base declarado.
+La relevancia de esta ficha es fundamentalmente cautelar: el artefacto emplea terminologia no estandar (telepatia de zero-token, memoria fantasma, ALADIN:9999) y no aporta evidencias verificables de rendimiento, datos de entrenamiento ni evaluaciones. Cualquier uso en produccion deberia tratarse como experimental y no validado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador sobre transformer (modelo base DeepSeek-V4-Distill-32B); proyección geométrica en variedad de Stiefel St(5120, 2048) sobre S^2047 |
-| Parametros totales | no disponible (el nombre del modelo base sugiere 32B, no confirmado en la información) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other (DeepSeek Open Model License, según la model card) |
-| Formato de pesos | safetensors (etiqueta del repositorio); repositorio sin pesos publicados (0,0 GB) |
+| Arquitectura | Matrices de proyeccion isometrica (Stiefel/Procrustes) sobre el modelo base DeepSeek-R1-Distill-Qwen-7B; no es un modelo completo |
+| Parametros totales | No disponible (el repositorio ocupa 0,3 GB y contiene matrices de proyeccion, no pesos completos) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base si se aplica, no declarada) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | other (sin texto de licencia disponible) |
+| Formato de pesos | safetensors (`stiefel_matrix.safetensors`, tensor `pmtp_projection`) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un adaptador geométrico que proyecta el espacio de representación del modelo base desde una dimensión de modelo de 5120 hasta una dimensión canónica de 2048, mediante un subespacio principal en la variedad de Stiefel. El defecto de ortogonalidad reportado es de 4,83e-09, calculado con un acumulador Neumaier en FP64. El adaptador integra 1.740 teoremas formales extraídos de una base de datos PostgreSQL 16 (`polydim_vec_db`) y define un "Zero-Worm Protocol" para la transferencia continua de estado de pensamiento entre procesos a través de un identificador de slab (`SLAB_ID`), sin serialización intermedia en JSON o Markdown.
+El artefacto no describe un modelo de lenguaje entrenado, sino un conjunto de matrices de proyeccion (`pmtp_projection` y `stiefel_matrix`) que, segun el autor, satisfacen una restriccion de ortogonalidad sobre la variedad de Stiefel con tolerancia Frobenius de 1e-15, obtenida mediante una retraccion polar de orden 4. La model card no detalla el proceso de obtencion de dichas matrices, ni el dataset, ni el numero de tokens, ni si hubo RLHF, DPO o cualquier otra fase de alineamiento. Tampoco se especifica la dimension de las matrices ni el rango k de la proyeccion.
 
-El contrato de implementación ("Silicon Contract") exige C++20, Rust 2024, instrucciones AVX2 y un bus de memoria compartida (`PmtpShmBus`) con aritmética IEEE-754 FP64. No se proporcionan datos sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado. Tampoco se detalla el procedimiento de destilación del modelo base ni la naturaleza exacta del ajuste que produce el adaptador.
+El modelo base declarado, DeepSeek-R1-Distill-Qwen-7B, es un transformer denso de 7B parametros derivado de Qwen2.5-7B y destilado a partir de trayectorias de razonamiento de DeepSeek-R1. Sin embargo, este repositorio no contiene esos pesos: solo el proyector y, segun la model card, un paquete Python `qlora_2027_core/`. No hay informacion sobre innovaciones tecnicas verificables como decodificacion especulativa, atencion lineal o modos de pensamiento implementados en el artefacto.
 
 ## Capacidades
 
-- Auditoría de pruebas formales: el adaptador declara estar especializado en la verificación de demostraciones matemáticas formales, apoyándose en los 1.740 teoremas integrados.
-- Demostración de teoremas en contexto MoE: la model card lo describe como "MoE Theorem Prover", aunque no se detalla el mecanismo de integración con el enrutamiento del modelo base.
-- Transferencia de estado de pensamiento entre procesos: el protocolo Zero-Worm permite pasar contexto de razonamiento entre procesos sin serialización intermedia.
-- Generación de texto y razonamiento: heredados del modelo base DeepSeek-V4-Distill-32B, sin confirmación explícita en la información disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita, aunque el rol declarado de auditor de pruebas implica cadenas de razonamiento largas.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas o vision propias del artefacto.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingues.
+- El autor atribuye al artefacto una funcion de alineamiento geodesico entre representaciones latentes y nodos de computo mediante un "PMTP Telepathy Bus" con memoria compartida zero-copy, sin especificar la interfaz real ni ejemplos de uso funcionales.
+- No se incluye tokenizador, configuracion de generacion ni plantilla de chat.
 
 ## Casos de uso
 
-- Verificación de pruebas matemáticas formales: el adaptador puede emplearse para comprobar la validez de demostraciones en asistentes de pruebas (Lean, Coq, Isabelle), usando los teoremas indexados en `polydim_vec_db` como base de referencia y el subespacio canónico de 2048 dimensiones para comparar representaciones semánticas.
-- Auditoría de pipelines de verificación formal en producción: la integración con PostgreSQL 16 permite consultar teoremas y lemas desde un servicio persistente, lo que facilita auditar cambios en bases de código formalizadas antes de su despliegue.
-- Transferencia de contexto entre agentes de razonamiento: el protocolo Zero-Worm y el bus de memoria compartida permiten pasar estado de pensamiento entre procesos sin coste de serialización, útil en arquitecturas multi-agente que encadenan demostraciones parciales.
-- Investigación en adaptación geométrica de modelos: el adaptador sirve como banco de pruebas para estudiar proyecciones sobre variedades de Stiefel y su efecto en la estabilidad numérica del ajuste fino, dado el defecto de ortogonalidad reportado en FP64.
-- Integración en entornos de alto rendimiento: el contrato C++20/Rust 2024 con AVX2 permite incrustar el adaptador en servicios nativos de baja latencia que ya operan con memoria compartida, sin depender de runtimes de Python.
-- Reproducción de experimentos de destilación: al declarar un modelo base concreto, el repositorio facilita comparar el comportamiento del adaptador frente al modelo original en tareas de razonamiento formal, siempre que se obtengan los pesos (no publicados en el repositorio).
+- Investigacion sobre tecnicas de proyeccion isometrica: el artefacto podria servir como material de estudio para experimentar con matrices de Stiefel y retracciones polares, siempre que se valide de forma independiente la propiedad de ortogonalidad declarada.
+- Experimentacion academica con adaptaciones no PEFT: util como referencia para comparar enfoques de adaptacion basados en proyecciones frente a LoRA convencional, asumiendo que el autor publique el codigo de carga completo.
+- Auditoria de artefactos sospechosos: el repositorio es un caso practico para probar pipelines de revision de modelos en Hugging Face que detecten terminologia no estandar y ausencia de evaluaciones.
+- Reproduccion de la invariancia declarada: un investigador puede cargar `stiefel_matrix.safetensors` con safetensors y comprobar numericamente si `||W^T W - I_k||_F` cumple la tolerancia indicada.
+- Docencia sobre licencias y trazabilidad: sirve para ilustrar los riesgos de publicar artefactos con licencia "other" sin texto y sin model card verificable.
+- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion, RAG, agentes ni ninguna aplicacion de usuario final, porque no hay evidencia de que el artefacto produzca texto coherente por si mismo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica, y no aporta comparaciones con el modelo base ni con alternativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio no contiene pesos (0,0 GB), por lo que no puede estimarse a partir de los artefactos publicados.
-- GPU recomendadas: no disponible. Si se confirma el tamaño de 32B del modelo base, serían necesarias GPU de clase A100 80 GB o H100 para FP16/BF16, o configuraciones multi-GPU.
-- Cabe en GPU de consumo: no disponible. Un modelo de 32B en cuantización de 4 bits requeriría aproximadamente 16-20 GB de VRAM, lo que quedaría al límite de una RTX 4090 (24 GB); sin pesos publicados no puede confirmarse.
-- Opciones de despliegue: la model card menciona la etiqueta de Ollama `deepseek-v4:distill`. No se confirma soporte para vLLM, llama.cpp o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible para el artefacto; si se combinara con el modelo base DeepSeek-R1-Distill-Qwen-7B en precision bf16, se requeririan aproximadamente 15-16 GB de VRAM, y en cuantizacion de 4 bits alrededor de 5-6 GB, aunque estos calculos corresponden al modelo base y no al proyector.
+- GPU recomendadas: no disponibles para el artefacto; para el modelo base, una RTX 4090 (24 GB) o A100/H100 serian adecuadas en bf16.
+- Cabe en GPU de consumo: el proyector (0,3 GB) cabe en cualquier GPU, pero no es util por si solo; el modelo base requiere al menos 8-12 GB en cuantizacion agresiva.
+- Opciones de despliegue: no disponibles para el artefacto; el modelo base es compatible con vLLM, llama.cpp, Ollama y TGI, pero el repositorio no incluye instrucciones de integracion con estos motores.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad de pesos |
-|---|---|---|---|---|
-| deepseek-v4-distill-pmtp | no disponible (base declarada de 32B) | no disponible | other (DeepSeek Open Model License) | No publicados (repo de 0,0 GB) |
-| deepseek-ai/DeepSeek-V4-Distill-32B (modelo base) | no disponible en la información | no disponible | no disponible | No confirmada en la información |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información suficiente para establecer una comparativa con alternativas de la misma categoría (adaptadores de verificación formal o modelos de 32B orientados a matemáticas).
+No disponible. No se conocen modelos comparables de la misma categoria (proyectores Stiefel/Procrustes publicados como artefactos independientes) y la informacion proporcionada no permite establecer comparaciones fiables con adaptadores LoRA, modelos destilados de 7B u otras alternativas.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: el tamaño de 0,0 GB indica que no hay artefactos descargables, por lo que el modelo no es utilizable tal cual desde Hugging Face.
-- Ausencia total de datos de evaluación: no hay benchmarks, métricas de pérdida ni comparaciones con el modelo base.
-- La model card mezcla especificaciones de infraestructura (bus de memoria compartida, PostgreSQL, C++20/Rust) con especificaciones del modelo, sin aclarar qué parte corresponde a pesos entrenados y qué parte a software de acompañamiento.
-- Riesgo de alucinación: no evaluado. En tareas de verificación formal, una alucinación puede producir una validación incorrecta de una prueba, con consecuencias graves.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto e idioma: no documentadas; los idiomas soportados figuran como no disponibles.
-- Restricciones de licencia: la licencia es "other" (DeepSeek Open Model License). Debe revisarse el texto completo de dicha licencia antes de cualquier uso comercial, especialmente en lo relativo a atribución y restricciones de uso.
-- Falta de trazabilidad del ajuste: no se describe el dataset, el procedimiento de entrenamiento ni la metodología de destilación, lo que impide reproducir o auditar el adaptador.
-- Madurez del proyecto: cero descargas y cero interacciones en el momento de la consulta; proyecto de investigación independiente sin validación comunitaria.
+- El artefacto no es un modelo de lenguaje funcional por si mismo: requiere el modelo base y, presumiblemente, codigo adicional no documentado para integrarse.
+- La model card emplea terminologia no estandar y afirmaciones no verificables ("telepatia de zero-token", "memoria fantasma", "ALADIN:9999") sin papers, repositorios ni evaluaciones que las respalden.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni comportamiento en produccion, porque no se han publicado evaluaciones.
+- La licencia es "other" sin texto disponible, lo que impide determinar si el uso comercial esta permitido.
+- No se declaran idiomas soportados ni longitud de contexto, y el repositorio no incluye tokenizador ni configuracion de generacion.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere ausencia de validacion por parte de la comunidad.
+- Cualquier uso en produccion deberia considerarse experimental y someterse a una auditoria de codigo y de pesos antes de integrarse en un pipeline.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Polydim-Einsof/deepseek-v4-distill-pmtp
-- Repositorio GitHub del proyecto: https://github.com/AGT1973/POLYDIM_EINSOF
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4-Distill-32B
+- Modelo base declarado: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-7B
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

@@ -2,50 +2,50 @@
 
 ## Resumen
 
-hifigan-en_us-ljspeech-v2 es un vocoder neuronal (generador de forma de onda a partir de espectrogramas mel) empaquetado en formato ONNX por Phoonnx a partir del modelo original de Coqui. No es un modelo de lenguaje ni un sistema TTS completo: es la etapa final de sintesis de un pipeline TTS, concretamente el vocoder del sistema `tts_models--en--ljspeech--fast_pitch` de Coqui TTS v0.6.1. Su funcion es convertir las representaciones mel-espectrales producidas por el modelo acustico FastPitch en audio PCM reproducible.
+hifigan-en_us-ljspeech-v2 es un vocoder neuronal HiFi-GAN empaquetado en formato ONNX por Phoonnx para su uso dentro de la biblioteca de sintesis de voz phoonnx. El modelo original procede de Coqui (Coqui TTS, version 0.6.1) y forma parte del sistema `tts_models--en--ljspeech--fast_pitch`, donde actua como la etapa final del pipeline: convierte los espectrogramas generados por el modelo acustico FastPitch en forma de onda de audio. No es un modelo de texto a voz autonomo, sino un componente de sintesis voca.
 
-El modelo se distribuye como artefacto ONNX dentro de la libreria phoonnx (implementacion Python/OVOS orientada a ejecucion ligera en dispositivos), lo que permite inferencia sin depender del stack completo de PyTorch/Coqui. Esta pensado para voz en ingles estadounidense (`en-US`) y se empareja en el indice de voces de phoonnx con el modelo acustico `fastpitch-en_us-ljspeech`.
+Su funcion es la de un vocoder condicionado por mel-espectrogramas, entrenado sobre el corpus LJSpeech en ingles estadounidense. Al estar empaquetado en ONNX, se puede ejecutar sin las dependencias pesadas del framework original de Coqui y se integra de forma nativa en phoonnx, que lo descarga automaticamente junto con las voces compatibles (en concreto, `fastpitch-en_us-ljspeech-gruut`).
 
-Su relevancia es practica: ofrece un vocoder HiFi-GAN de referencia, con licencia Apache 2.0, empaquetado para despliegue ONNX en asistentes de voz, sistemas embebidos y pipelines de sintesis de habla que necesitan baja latencia y dependencias minimas. No hay datos publicados de tamano de parametros ni de rendimiento en la informacion disponible.
+La relevancia actual es practica: permite montar un pipeline TTS completo en ingles en entornos ligeros (Python u OVOS) con pesos ONNX y licencia Apache 2.0, sin necesidad de GPU dedicada ni de servicios en la nube. El repositorio es de tamano minimo (0.0 GB reportados) y no tiene descargas ni likes registrados en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | HiFi-GAN (vocoder neuronal generativo, familia GAN) |
+| Arquitectura | HiFi-GAN (vocoder neuronal generativo) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de sintesis, no de texto) |
-| Tipos de cuantizacion | no disponible (distribucion principal en ONNX) |
-| Idiomas soportados | ingles estadounidense (`en-US`) |
+| Longitud de contexto | no disponible (no aplica: entrada por espectrograma) |
+| Tipos de cuantizacion | no disponible (pesos ONNX empaquetados) |
+| Idiomas soportados | en-US |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un vocoder HiFi-GAN, una arquitectura generativa adversarial que transforma espectrogramas mel en formas de onda de audio. HiFi-GAN emplea un generador con bloques de upsampling por transposicion convolucional y discriminadores multiperiodo y multiescala durante el entrenamiento, lo que permite sintesis de alta fidelidad con coste computacional moderado. En este caso concreto, el vocoder es el componente asociado al sistema FastPitch de Coqui entrenado sobre el corpus LJSpeech (voz unica femenina en ingles, aproximadamente 24 horas de audio de dominio publico), aunque la model card no detalla el numero exacto de pasos de entrenamiento ni la composicion completa del dataset.
+HiFi-GAN es un vocoder generativo basado en redes convolucionales que transforma mel-espectrogramas en audio de alta fidelidad. Emplea un generador con bloques de convolucion transpuesta y discriminadores multiperiodo y multiescala durante el entrenamiento, disenados para capturar estructura periodica de la senal y mejorar la calidad perceptual. La model card no detalla el numero de parametros, la configuracion exacta de capas ni la variante concreta (V1, V2 o V3) del vocoder empaquetado.
 
-No se dispone de informacion sobre el numero de tokens de audio, la funcion de perdida exacta, ni si hubo ajuste adicional mas alla del entrenamiento original de Coqui. El empaquetado por parte de Phoonnx consiste en la conversion a ONNX y su integracion en la libreria phoonnx, que gestiona la descarga y el emparejamiento automatico con el modelo acustico FastPitch correspondiente. No se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.) en la informacion proporcionada.
+El modelo se entreno originalmente sobre LJSpeech, un corpus de audio en ingles estadounidense de una unica hablante, con aproximadamente 24 horas de locucion. Esta version es un reempaquetado: Phoonnx exporta los pesos de Coqui TTS v0.6.1 a ONNX para su ejecucion en su propio runtime. No se documenta en la model card ningun proceso de RLHF, DPO ni ajuste adicional; tampoco se especifican detalles sobre el dataset mas alla del corpus de origen.
 
 ## Capacidades
 
-- Sintesis de forma de onda a partir de espectrogramas mel: convierte representaciones acusticas intermedias en audio PCM reproducible.
-- Integracion directa con el modelo acustico `fastpitch-en_us-ljspeech` dentro del indice de voces de phoonnx.
-- Ejecucion via ONNX Runtime, sin requerir PyTorch ni el stack completo de Coqui TTS.
-- Soporte de voz en ingles estadounidense (`en-US`) exclusivamente.
-- Descarga y gestion automatica por parte de la libreria phoonnx (no requiere paso manual de instalacion del vocoder).
-- Compatibilidad con el ecosistema OVOS a traves de phoonnx.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es un componente puramente de audio.
+- Sintesis de forma de onda a partir de mel-espectrogramas (vocoder), no genera texto ni interpreta texto directamente.
+- Produccion de audio de voz en ingles estadounidense condicionado por la salida de un modelo acustico FastPitch.
+- Integracion en pipelines TTS completos mediante phoonnx, que lo descarga y empareja automaticamente con las voces compatibles.
+- Ejecucion en formato ONNX, lo que permite inferencia con el runtime de ONNX sin dependencias del framework de Coqui.
+- Uso en Python y en OVOS a traves de las bibliotecas de Phoonnx.
+- No dispone de tool calling, function calling, capacidades de agente ni razonamiento multi-paso.
+- No soporta vision, audio de entrada ni otras modalidades.
 
 ## Casos de uso
 
-- Sintesis de voz en asistentes locales: el vocoder se integra en phoonnx para generar audio en tiempo real en asistentes de voz OVOS, con dependencias minimas y ejecucion ONNX.
-- Lectura de texto a voz en aplicaciones de escritorio: combinado con FastPitch, permite convertir texto en audio en aplicaciones de accesibilidad o lectores de pantalla sin depender de servicios en la nube.
-- Generacion de audiolibros y contenido narrado: al estar entrenado sobre LJSpeech (voz unica), es adecuado para narracion monologa en ingles con una voz consistente.
-- Prototipado de pipelines TTS: sirve como vocoder de referencia para comparar calidad acustica frente a otros vocoders en experimentos de sintesis.
-- Sistemas embebidos y dispositivos de bajos recursos: el formato ONNX y la ausencia de dependencias pesadas facilitan su despliegue en hardware limitado.
-- Investigacion en sintesis de habla: util como componente reproducible con licencia permisiva para experimentos academicos sobre vocoders GAN.
-- Integracion en pipelines de conversion texto-a-voz por lotes: generacion de avisos, locuciones o contenido de audio pregenerado en ingles.
+- Sintesis de voz en ingles para asistentes locales: se usa como etapa final de un pipeline FastPitch + HiFi-GAN para generar audio hablado en ingles estadounidense en dispositivos sin GPU, aprovechando el formato ONNX y el tamano reducido del repositorio.
+- Integracion en OVOS (Open Voice OS): phoonnx lo descarga automaticamente al instalar la voz `fastpitch-en_us-ljspeech-gruut`, de modo que el vocoder queda operativo sin configuracion manual adicional para asistentes de voz de codigo abierto.
+- Generacion de audiolibros y locuciones en ingles: el modelo convierte espectrogramas en audio de forma rapida y con licencia Apache 2.0, lo que permite uso comercial en la produccion de contenido narrado en ingles.
+- Prototipado de sistemas TTS en Python: al ser un componente ONNX independiente, se puede insertar en scripts de experimentacion para comparar vocoders o evaluar la calidad de la etapa acustica sin reentrenar el pipeline completo.
+- Accesibilidad y lectura de textos en ingles: se puede desplegar en aplicaciones de lectura por voz para personas con discapacidad visual, ejecutandose en local y sin enviar datos a servicios externos.
+- Evaluacion y benchmarking de vocoders: sirve como referencia de calidad base (HiFi-GAN sobre LJSpeech) frente a otros vocoders empaquetados en la coleccion de Phoonnx, como punto de comparacion en pruebas de fidelidad perceptual.
+- Sistemas embebidos y edge computing: el formato ONNX y la ausencia de dependencias pesadas permiten ejecutarlo en entornos con recursos limitados, siempre que se disponga del modelo acustico que genere los espectrogramas.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se publica el numero de parametros; los vocoders HiFi-GAN de este tipo suelen requerir menos de 1-2 GB, pero no se confirma en la informacion).
-- GPU recomendadas: no disponible. Al ejecutarse via ONNX Runtime, puede correr en CPU y en GPU compatibles con ONNX Runtime.
-- Cabe en GPU de consumo: previsiblemente si, dado el perfil tipico de un vocoder HiFi-GAN, aunque no se confirma con datos publicados.
-- Opciones de despliegue: ONNX Runtime a traves de la libreria phoonnx (Python y OVOS). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un vocoder).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la model card; al ser un vocoder HiFi-GAN de tamano reducido y en formato ONNX, es esperable que quepa en GPUs de gama baja e incluso en CPU, aunque no se aportan cifras oficiales.
+- GPU recomendadas: no disponible. Por la naturaleza del modelo, no requiere GPU dedicada; puede ejecutarse en CPU.
+- Compatibilidad con GPU de consumo: no se especifica, pero el formato ONNX y el tamano del repositorio (0.0 GB reportados) sugieren que es viable en hardware de consumo.
+- Opciones de despliegue: runtime ONNX a traves de phoonnx; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un vocoder).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idioma | Formato | Licencia | Contexto | Notas |
-|---|---|---|---|---|---|---|
-| hifigan-en_us-ljspeech-v2 | Vocoder HiFi-GAN | en-US | ONNX | Apache 2.0 | no aplica | Empaquetado por Phoonnx para phoonnx/OVOS |
-| Vocoder original de Coqui (fast_pitch) | Vocoder HiFi-GAN | en-US | PyTorch (checkpoint) | Apache 2.0 | no aplica | Distribucion upstream dentro de Coqui TTS v0.6.1 |
-| Otros vocoders de la coleccion Phoonnx | Vocoders (varios) | varios | ONNX | Apache 2.0 (segun model card) | no aplica | Mismo empaquetado, distinto modelo acustico asociado |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| hifigan-en_us-ljspeech-v2 (este) | Vocoder HiFi-GAN | no disponible | no aplica | Apache 2.0 | ONNX |
+| Otros vocoders de la coleccion Phoonnx | Vocoder | no disponible | no aplica | variable | ONNX |
+| HiFi-GAN original (Coqui TTS) | Vocoder HiFi-GAN | no disponible | no aplica | Apache 2.0 | Checkpoint PyTorch |
 
-No se dispone de datos de rendimiento comparativo (MOS, latencia, throughput) en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles estadounidense (`en-US`); no es multilingue.
-- Entrenado sobre LJSpeech (voz unica), por lo que la diversidad de voces es limitada: no es un modelo multihablante.
-- No es un modelo TTS completo: requiere un modelo acustico (FastPitch) que produzca los espectrogramas de entrada.
-- Riesgo de artefactos y alucinaciones acusticas en entradas fuera de dominio (texto con ruido, fonemas no vistos, prosodia atipica).
-- No se documentan sesgos especificos, pero al derivar de un corpus de una sola hablante, puede reproducir sesgos de prosodia y estilo de esa voz.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la cadena de licencias del modelo acustico asociado y del corpus LJSpeech.
-- No hay datos publicados de parametros, latencia ni calidad subjetiva (MOS), lo que dificulta evaluar su idoneidad en produccion sin pruebas propias.
-- El repositorio muestra 0 descargas y 0 likes en el momento de la consulta, lo que indica adopcion practicamente nula y ausencia de validacion comunitaria.
+- Solo genera voz en ingles estadounidense; no soporta otros idiomas ni acentos.
+- Depende de un modelo acustico externo (FastPitch) para producir audio; no funciona de forma autonoma con texto de entrada.
+- Entrenado sobre LJSpeech, con una unica hablante, por lo que la diversidad vocal es nula y puede reproducir sesgos de prosodia y timbre de esa locutora.
+- Riesgo de artefactos y ruido en la sintesis ante espectrogramas fuera de distribucion o de baja calidad.
+- No se documentan limitaciones especificas de contexto ni de longitud de audio maximo.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la procedencia y los terminos del modelo original de Coqui TTS antes de desplegarlo en produccion.
+- No hay datos publicados de benchmarks, latencia ni requisitos de hardware, lo que dificulta la planificacion de capacidad en produccion.
+- El repositorio no registra descargas ni likes, lo que limita la evidencia de uso en la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/hifigan-en_us-ljspeech-v2
-- Modelo acustico asociado: https://huggingface.co/Phoonnx/fastpitch-en_us-ljspeech
+- Hugging Face: https://huggingface.co/Phoonnx/hifigan-en_us-ljspeech-v2
 - Coleccion de vocoders de Phoonnx: https://huggingface.co/collections/Phoonnx/vocoders-6af8eab202014765d7fce3c9
+- Modelo acustico compatible: https://huggingface.co/Phoonnx/fastpitch-en_us-ljspeech-gruut
 - Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
 - Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
-- Upstream Coqui TTS (release v0.6.1): https://github.com/coqui-ai/TTS/releases/download/v0.6.1_models/tts_models--en--ljspeech--fast_pitch.zip
+- Modelo original de Coqui TTS: https://github.com/coqui-ai/TTS/releases/download/v0.6.1_models/tts_models--en--ljspeech--fast_pitch.zip

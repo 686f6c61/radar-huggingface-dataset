@@ -1,0 +1,44 @@
+{
+  "schema": 2,
+  "id": "olenkadovb/ukrainian-school-math-gemma-ft01",
+  "slug": "olenkadovb-ukrainian-school-math-gemma-ft01",
+  "author": "olenkadovb",
+  "url": "https://huggingface.co/olenkadovb/ukrainian-school-math-gemma-ft01",
+  "created_at": "2026-12-11T18:34:25.000Z",
+  "updated_at": "2026-12-11T18:34:25.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Hemanta Doley - -- | LinkedIn",
+      "url": "https://www.linkedin.com/in/hemanta-doley-895548114",
+      "snippet": "-- · Education: Don Bosco Hs school · Location: United States · 1 connection on LinkedIn. View Hemanta Doley’s profile on LinkedIn, …Read more"
+    }
+  ]
+}

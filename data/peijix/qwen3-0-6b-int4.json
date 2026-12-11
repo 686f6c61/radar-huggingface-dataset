@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "peijix/qwen3-0.6b-int4",
+  "slug": "peijix-qwen3-0-6b-int4",
+  "author": "peijix",
+  "url": "https://huggingface.co/peijix/qwen3-0.6b-int4",
+  "created_at": "2026-12-11T19:18:29.000Z",
+  "updated_at": "2026-12-11T19:20:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "qwen3",
+    "int4",
+    "gptq",
+    "awq",
+    "triton",
+    "conversational",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen3-0.6B",
+    "base_model:quantized:Qwen/Qwen3-0.6B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-0.6B",
+  "formats": [],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Arm",
+      "url": "http://go/v1/AbOcZjM01caJaxxM4AGXxxJTQmw0MQ0b5wrCz0SBgCPLvqYVGSeGGGggzuUrtxFSZWbubyHfhAXFBFc4-BzKIQH7OxoCw0ChimCLUrPq8LUDr4O5--kGMmgS_MYZ6giDyYAQI3X5-yVAzdfBkZl6uEfVmCzIqZaqdHnhHfasrm8UI6XTSb0RG08eIBbPFvCjCZw6GjdV-ST876_nQH44b__lM81J5MC__bT6j_54Pmk6AxFhVv7_omUmE83QWx9pqsAT79fT7Hvbb2GwZ7HXxoBCFEg9iL-ptriUs8vVbuc8wiVdV-O1wTBFAQ",
+      "snippet": "A compact decoder-only causal language model for text generation and instruction following, using GPTQ INT4 weight quantization with dynamic INT8 activations to reduce size and memory use…"
+    }
+  ]
+}

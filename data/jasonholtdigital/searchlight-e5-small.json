@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "jasonholtdigital/searchlight-e5-small",
+  "slug": "jasonholtdigital-searchlight-e5-small",
+  "author": "jasonholtdigital",
+  "url": "https://huggingface.co/jasonholtdigital/searchlight-e5-small",
+  "created_at": "2026-12-11T06:19:13.000Z",
+  "updated_at": "2026-12-11T06:30:43.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "multilingual"
+  ],
+  "tags": [
+    "onnx",
+    "sentence-embeddings",
+    "searchlight",
+    "multilingual",
+    "base_model:intfloat/multilingual-e5-small",
+    "base_model:finetune:intfloat/multilingual-e5-small",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 84440881,
+  "storage_human": "84 MB",
+  "context_length": null,
+  "base_model": "intfloat/multilingual-e5-small",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

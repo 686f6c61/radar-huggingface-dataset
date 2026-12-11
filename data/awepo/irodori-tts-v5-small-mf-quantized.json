@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "awepo/Irodori-TTS-v5-Small-MF-Quantized",
+  "slug": "awepo-irodori-tts-v5-small-mf-quantized",
+  "author": "awepo",
+  "url": "https://huggingface.co/awepo/Irodori-TTS-v5-Small-MF-Quantized",
+  "created_at": "2026-12-11T13:49:25.000Z",
+  "updated_at": "2026-12-11T14:16:59.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "safetensors",
+    "speech",
+    "voice",
+    "tts",
+    "torchao",
+    "meanflow",
+    "text-to-speech",
+    "ja",
+    "base_model:Aratako/Irodori-TTS-v5-Small-MF",
+    "base_model:quantized:Aratako/Irodori-TTS-v5-Small-MF",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1435877580,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": "Aratako/Irodori-TTS-v5-Small-MF",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

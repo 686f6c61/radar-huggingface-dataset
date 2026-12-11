@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "Shunya-server/shunya-models",
+  "slug": "shunya-server-shunya-models",
+  "author": "Shunya-server",
+  "url": "https://huggingface.co/Shunya-server/shunya-models",
+  "created_at": "2026-10-15T16:17:45.000Z",
+  "updated_at": "2026-12-11T13:08:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "feature-extraction"
+  ],
+  "likes": 0,
+  "downloads_30d": 2228,
+  "trending_score": 0,
+  "parameters": 278042881,
+  "parameters_human": "278.0M",
+  "storage_bytes": 33874996480,
+  "storage_human": "33.9 GB",
+  "context_length": 512,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

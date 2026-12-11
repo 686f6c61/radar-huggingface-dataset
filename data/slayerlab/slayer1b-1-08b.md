@@ -2,81 +2,93 @@
 
 ## Resumen
 
-Slayer1B-1.08b es un modelo de lenguaje base de aproximadamente 1.070 millones de parámetros (1,07B) desarrollado por Arkadiusz Słota bajo el sello Fabryka AI SlayerLab. Forma parte de la línea Slayer1B, un proyecto abierto que construye desde cero un modelo lingüístico polaco de escala ~1B y lo mejora versión a versión, reentrenando cada iteración desde el checkpoint de la anterior antes de su decaimiento final de learning rate, incorporando nuevos datos. Todas las versiones, checkpoints y resultados se publican abiertamente.
+Slayer1B 1.08b es un experimento de preentrenamiento continuado (continued pretraining) llevado a cabo por SlayerLab (Fabryka AI), el laboratorio de Arkadiusz Słota. Se trata de una ablación de dos brazos paralelos que parte del checkpoint final de Slayer1B 1.07 (paso 22327) y entrena 746 pasos adicionales por brazo sobre un total de 782 237 696 tokens por brazo. El objetivo del experimento es aislar el efecto de inyectar datos de razonamiento paso a paso (matemáticas, código, lógica) frente a un control que solo recibe replay de datos en polaco.
 
-La versión 1.08b se plantea como continuación de la ablación 1.08 (comparación entre datos de razonamiento y un control polaco) y añade aproximadamente 0,5B tokens de texto web polaco no utilizados en versiones previas; la mezcla exacta de datos aún está por decidir. El modelo emplea una arquitectura transformer de 20 capas, dimensión 2048, 16 cabezas de atención, RoPE, SwiGLU, QK-Norm y value residual, con un contexto de 4096 tokens y un tokenizador de 32k entradas.
+El modelo es un transformer denso de aproximadamente 1.070 millones de parámetros (1,07B), con 20 capas, dimensión 2048, 16 cabezas de atención, RoPE, SwiGLU, QK-Norm y value residual. Mantiene la ventana de contexto de 4096 tokens y el tokenizador Slayer v6 de 32 768 entradas empleado en las versiones 1.00 a 1.07. Está orientado a los idiomas polaco e inglés.
 
-Es relevante ahora por dos motivos: representa uno de los pocos esfuerzos documentados para crear un modelo base polaco de ~1B con entrenamiento reproducible y pesos públicos, y porque su estado es explícitamente "en preparación", con los pesos aún no publicados. Cualquier evaluación debe tratar la ficha como una descripción del modelo planificado, no de un artefacto ya disponible.
+Es relevante ahora por su valor metodológico: la model card documenta explícitamente que las mediciones históricas de razonamiento no establecieron una ganancia frente al control de replay, y que el panel en inglés registró puntuaciones inferiores a 1.07 en ambos brazos. Además, los pesos no se publican en el repositorio, por lo que la ficha describe un experimento documentado, no un checkpoint descargable. No debe confundirse con el modelo posterior Slayer1B 1.08, que es un checkpoint distinto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only: 20 capas, dim 2048, 16 cabezas, RoPE, SwiGLU, QK-Norm, value residual |
-| Parametros totales | ~1,07B (aproximadamente 1.070 millones) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer denso (20 capas, dim 2048, 16 cabezas, RoPE, SwiGLU, QK-Norm, value residual) |
+| Parámetros totales | ~1,07B |
+| Parámetros activos | No aplica (modelo denso) |
 | Longitud de contexto | 4096 tokens |
-| Tipos de cuantizacion | no disponible (pesos aún no publicados; no se documentan formatos cuantizados) |
-| Idiomas soportados | polaco (pl), inglés (en) |
+| Tipos de cuantización | No disponible en la información proporcionada |
+| Idiomas soportados | Polaco (pl), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (pesos no publicados; librería declarada: PyTorch) |
+| Formato de pesos | No disponible (los pesos no se publican en este repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer decoder-only estándar con 20 capas y dimensión oculta de 2048, 16 cabezas de atención, embeddings posicionales rotatorios (RoPE), activación SwiGLU, normalización de query-key (QK-Norm) y una conexión de value residual. El tokenizador tiene un vocabulario de 32k entradas. El optimizador combina Muon y AdamW, una elección poco habitual que mezcla un optimizador ortogonal para matrices con AdamW para el resto de parámetros.
+La arquitectura es un transformer denso de tipo decoder con 20 capas, dimensión de modelo 2048 y 16 cabezas de atención. Incorpora RoPE para el codificado posicional, SwiGLU como función de activación en el bloque feed-forward, QK-Norm para estabilizar la atención y una conexión de value residual. El tokenizador es Slayer v6, con un vocabulario de 32 768 entradas, idéntico al usado en las versiones 1.00 a 1.07. El optimizador combina Muon y AdamW.
 
-El entrenamiento parte de la línea Slayer1B y se planea como continuación del checkpoint de la versión anterior antes de su decaimiento final de learning rate, con un decaimiento de LR al final de la ejecución. La mezcla de datos prevista combina los datos de razonamiento de la ablación 1.08 con aproximadamente 0,5B tokens de texto web polaco no empleados en versiones anteriores; la mezcla exacta, el checkpoint de partida y el esquema de learning rate están aún por decidir. La model card indica que la data card de 1.08b se publicará cuando los datos estén construidos, y que el dataset público existente (slayer-1.08-pretrain) corresponde a la ablación 1.08, no al conjunto de entrenamiento de 1.08b.
+El entrenamiento parte del checkpoint final de Slayer1B 1.07 (paso 22327) y ejecuta 746 pasos por brazo con un batch global de 256 secuencias de 4096 tokens (1 048 576 tokens por paso), lo que suma 782 237 696 tokens por brazo. La tasa de aprendizaje es constante a 6e-4, sin decaimiento, igual que en 1.07, de modo que los dos brazos difieren únicamente en los datos. El brazo 1.08b (p00) recibe datos de razonamiento paso a paso (matemáticas, código, lógica) más replay en polaco; el brazo de control (p00c) recibe solo replay en polaco. El entrenamiento se ejecutó el 7 de noviembre de 2026 sobre 8 GPU NVIDIA RTX 5090, con cuatro GPU por brazo y ambos brazos en paralelo. El procesamiento de datos (descontaminación, enmascarado de datos personales, escaneo de solapamiento con conjuntos reservados) se documenta en la data card SlayerLab/slayer-1.08b-pretrain.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en polaco e inglés como modelo base preentrenado.
-- Razonamiento y continuación de texto: la mezcla de datos prevista incorpora datos de razonamiento procedentes de la ablación 1.08.
-- No es un modelo instruido: no se ha sometido a fine-tuning de instrucciones ni a RLHF/DPO según la información disponible.
+- Generación de texto base en polaco e inglés, sin ajuste de instrucciones.
+- Preentrenamiento orientado a razonamiento paso a paso mediante datos de matemáticas, código y lógica en el brazo experimental.
+- Capacidad de continuación de texto y modelado de lenguaje general.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad documentada.
-- Capacidades multilingües: limitadas a los idiomas declarados (pl, en).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Contexto efectivo de 4096 tokens, adecuado para documentos cortos y conversaciones breves.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad verificada; el experimento no establece habilidad general de razonamiento.
+- Capacidades multilingües limitadas a polaco e inglés.
+- Modo thinking, visión o audio: no disponible.
+- No es un modelo instruction-tuned; las respuestas pueden ser inconsistentes.
 
 ## Casos de uso
 
-- Investigación sobre modelos lingüísticos de bajo recursos: sirve como base reproducible para estudiar el efecto de mezclas de datos polacos frente a datos de razonamiento en un modelo de ~1B, dado que el proyecto publica checkpoints y resultados de cada versión.
-- Continuación y generación de texto en polaco: adecuado para tareas de completado de texto, resumen o redacción asistida en dicho idioma, con la cautela de que al ser un modelo base las salidas pueden ser inconsistentes.
-- Fine-tuning posterior para tareas concretas: al ser un modelo base con licencia Apache 2.0 y pesos en PyTorch, puede servir de punto de partida para ajuste supervisado en clasificación, extracción o generación de dominio específico.
-- Experimentos de arquitectura: la combinación de Muon + AdamW, QK-Norm y value residual lo convierte en un banco de pruebas para comparar recetas de entrenamiento en modelos pequeños.
-- Evaluación comparativa de modelos polacos: permite contrastar el rendimiento de un modelo entrenado desde cero frente a modelos multilingües de tamaño similar en tareas de comprensión y generación en polaco.
-- Docencia y reproducción de pipelines: el carácter público de checkpoints y resultados facilita su uso en cursos o talleres sobre entrenamiento de LLM a pequeña escala.
+- Investigación sobre continued pretraining: el modelo sirve como referencia metodológica para estudiar el efecto de inyectar datos de razonamiento frente a un control de replay, con curvas de entrenamiento públicas y una comparación de brazos de igual longitud.
+- Reproducción de ablaciones controladas: la configuración documentada (misma tasa de aprendizaje, mismo número de pasos, misma cantidad de tokens, un solo seed) permite replicar el diseño experimental en otros dominios o idiomas.
+- Estudio de mezcla de datos en polaco: el brazo de control aísla el efecto del replay en polaco, útil para analizar olvido catastrófico y retención lingüística.
+- Análisis de evaluación y sensibilidad de benchmarks: la model card documenta que el conjunto inicial de razonamiento no discriminaba entre modelos y que el recalibrado tenía baja sensibilidad, lo que lo convierte en un caso de estudio sobre diseño de evaluaciones.
+- Base para experimentos de tokenización: al compartir el tokenizador Slayer v6 con las versiones 1.00 a 1.07, permite comparar el impacto del tokenizador en la estabilidad del entrenamiento continuado.
+- Referencia para planificación de hardware: el registro de 8 RTX 5090 con cuatro GPU por brazo y ambos en paralelo ofrece un punto de partida para estimar requisitos de cómputo en ablaciones de ~1B parámetros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card advierte explícitamente que no hay resultados de benchmarks para 1.08b y que los resultados de la ablación 1.08 no deben asumirse como resultados de 1.08b.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que las mediciones históricas de razonamiento no establecieron una ganancia frente al control de replay, que el conjunto inicial no discriminaba entre modelos y que el conjunto recalibrado tenía baja sensibilidad. Asimismo, señala que el panel en inglés registró puntuaciones inferiores a 1.07 en ambos brazos, sin aislar la causa. No se deben atribuir a este experimento los resultados de nueve tareas de Slayer1B 1.08 ni de la continuación 1.09.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de ~1,07B parámetros, en FP16/BF16 se necesitarían aproximadamente 2,1 GB solo para pesos, más memoria para caché KV y activaciones; en cuantización de 8 bits ~1,1 GB y en 4 bits ~0,6 GB, aunque estos cálculos no están confirmados por el autor.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; por tamaño, un modelo de ~1B en cuantización de 8 o 4 bits cabría previsiblemente en GPUs de consumo con 8 GB o más, pero no hay datos oficiales.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; los pesos aún no se han publicado y no se documentan formatos GGUF ni integraciones.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; para un modelo denso de ~1,07B, las estimaciones habituales rondarían 2-3 GB en cuantización de 4 bits y 4-5 GB en fp16, pero estos valores no están confirmados por el autor.
+- GPU recomendadas: el entrenamiento se realizó sobre 8 NVIDIA RTX 5090 (cuatro por brazo); no se documentan recomendaciones de inferencia.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño de ~1,07B, aunque no hay confirmación oficial.
+- Opciones de despliegue: no disponible; los pesos no se publican en este repositorio, por lo que no se puede desplegar desde esta fuente.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (modelos base polacos de ~1B) ni datos de rendimiento que permitan una comparación rigurosa.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad de pesos |
+|---|---|---|---|---|---|
+| Slayer1B 1.08b | ~1,07B | 4096 | pl, en | Apache 2.0 | No publicados en este repositorio |
+| Slayer1B 1.07 | ~1,07B (no confirmado) | 4096 | pl, en | Apache 2.0 | No disponible en la información proporcionada |
+| Slayer1B 1.08 | No disponible | No disponible | pl, en | Apache 2.0 | No disponible en la información proporcionada |
+
+La comparación con modelos de otros laboratorios del mismo tamaño no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado del modelo: los pesos no están publicados; la ficha describe un modelo planificado y los detalles pueden cambiar antes del lanzamiento.
-- Modelo base sin instruction tuning: las respuestas pueden ser inconsistentes y no siguen instrucciones de forma fiable.
-- Sin resultados de benchmarks publicados: no deben asumirse cifras de rendimiento de la ablación 1.08 como resultados de 1.08b.
-- Idiomas limitados a polaco e inglés; el rendimiento fuera de estos idiomas no está documentado.
-- Contexto de 4096 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Riesgo de alucinación y sesgos: al entrenarse parcialmente con texto web polaco, puede heredar sesgos y errores de esas fuentes; no se documentan medidas de mitigación.
-- Licencia Apache 2.0 para el modelo, pero las licencias de los datos se listarán en la data card de 1.08b, aún no publicada; conviene revisarlas antes de un uso comercial.
-- Sin soporte documentado de tool calling, agentes ni modos especiales de razonamiento.
+- Modelo base, no ajustado a instrucciones; las respuestas pueden ser inconsistentes.
+- Carácter experimental: tasa de aprendizaje constante, una sola ejecución por brazo y un solo seed; la comparación histórica de razonamiento tuvo baja sensibilidad.
+- Los experimentos no establecen habilidad general de razonamiento, fiabilidad en el seguimiento de instrucciones ni idoneidad profesional.
+- El panel en inglés registró puntuaciones inferiores a 1.07 en ambos brazos, sin que el experimento aislara la causa.
+- Los pesos no se publican en este repositorio, por lo que no es posible su uso directo ni su evaluación independiente desde esta fuente.
+- No debe confundirse con Slayer1B 1.08 ni atribuirle los resultados de nueve tareas de ese modelo o de la continuación 1.09.
+- Riesgo de alucinación: no cuantificado en la información proporcionada; en un modelo base sin ajuste, es esperable un comportamiento generativo no verificado.
+- Sesgos conocidos: no documentados en la información proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero las licencias de los datos se detallan en la data card y deben revisarse por separado.
+- Idiomas limitados a polaco e inglés; no se documenta soporte para castellano.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SlayerLab/Slayer1B-1.08b
-- Space del proyecto (misión Slayer 1B): https://huggingface.co/spaces/SlayerLab/Slayer1B
-- Versión 1.00 del modelo: https://huggingface.co/SlayerLab/Slayer1B-1.00
-- Dataset de la ablación 1.08: https://huggingface.co/datasets/SlayerLab/slayer-1.08-pretrain
+- Hugging Face: https://huggingface.co/SlayerLab/Slayer1B-1.08b
+- Modelo predecesor Slayer1B 1.07: https://huggingface.co/SlayerLab/Slayer1B-1.07
+- Modelo posterior Slayer1B 1.08: https://huggingface.co/SlayerLab/Slayer1B-1.08
+- Continuación Slayer1B 1.09: https://huggingface.co/SlayerLab/Slayer1B-1.09
+- Data card: https://huggingface.co/datasets/SlayerLab/slayer-1.08b-pretrain
+- Curva de entrenamiento del brazo 1.08b: https://track.fabryka.ai/run/751dff2d-d5a2-5f51-b458-0afffb35abe0
+- Curva de entrenamiento del brazo de control: https://track.fabryka.ai/run/fa2a3d80-5bfc-5732-8294-0c78cd442c88
+- Registro de evaluación versionado: https://huggingface.co/SlayerLab/Slayer1B-1.08b/blob/ed1ccd12f13965fc5265fdda105bb3033b5e779c/README.md

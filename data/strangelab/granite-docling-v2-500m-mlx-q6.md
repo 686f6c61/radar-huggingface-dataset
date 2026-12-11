@@ -2,105 +2,102 @@
 
 ## Resumen
 
-Granite Docling V2 500M MLX Q6 es una cuantización de 6 bits (con capas mixtas 6/8 bits) del checkpoint oficial de IBM `ibm-granite/granite-docling-v2-500m-mlx`, publicada por el usuario strangelab. El modelo original es un modelo visión-lenguaje de ~543 millones de parámetros diseñado específicamente para la conversión de imágenes de páginas de documentos y PDF a texto estructurado en formato DocLang, con especial énfasis en reconocimiento de tablas, orden de lectura y extracción de celdas numéricas. Esta versión cuantizada pesa 662,4 MB, un 39,1 % menos que los pesos MLX originales de IBM, y está pensada para ejecutarse en Apple Silicon mediante la librería `mlx-vlm`.
+Granite Docling V2 500M MLX Q6 es una cuantización de 6 bits del checkpoint oficial de IBM `ibm-granite/granite-docling-v2-500m-mlx`, publicada por el usuario strangelab. El modelo original es un modelo vision-language de 500 millones de parámetros especializado en el análisis de documentos: convierte páginas de PDF e imágenes en texto estructurado y tablas en formato DocLang, un formato intermedio que Docling puede deserializar a Markdown, HTML o JSON. Esta versión cuantizada reduce el peso de los pesos de 1,09 GB a 662,4 MB (un 39,1 % menos), manteniendo el codificador visual y el enrutador de densidad automática en sus pesos originales.
 
-La relevancia de esta ficha radica en que permite ejecutar un parser de documentos de calidad producción en hardware de consumo Apple (Mac con chip M-series) sin necesidad de GPU dedicada. El modelo conserva intactos el codificador de visión y el enrutador automático de densidad del checkpoint original, y mantiene la compatibilidad con el pipeline VLM de Docling 2.156.0 mediante el preset `granite_docling_v2_500m`.
+La relevancia de esta ficha radica en que permite ejecutar el pipeline de Docling sobre Apple Silicon con `mlx-vlm`, sin necesidad de GPUs NVIDIA ni de infraestructura en la nube. El modelo está pensado para tareas de extracción de tablas, reconocimiento de orden de lectura y conversión de documentos escaneados a Markdown, y su licencia Apache 2.0 facilita el uso comercial.
 
-Es importante señalar que esta no es una ficha de un modelo nuevo entrenado desde cero, sino de una cuantización concreta. Las capacidades, el entrenamiento y las limitaciones heredan del checkpoint base de IBM, mientras que los datos de evaluación propios se refieren únicamente a la comparación entre esta versión compacta y los pesos originales.
+El autor reporta que la cuantización conserva las 666 celdas numéricas correctas que el checkpoint original acierta en 16 páginas de OmniDocBench, aunque advierte de una regresión en tablas anchas con cabeceras rotadas, donde el modelo compacto devuelve 9 columnas frente a las 39 del original.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer (hereda de Granite Docling V2; detalles internos no disponibles en la información proporcionada) |
-| Parámetros totales | 543.529.218 (dato real de safetensors) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Vision-language transformer (Granite Docling V2, codificador visual + decoder de lenguaje) |
+| Parámetros totales | 543.529.218 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 6 bits mixto 6/8 bits (MLX); codificador de visión y enrutador de densidad sin cuantizar |
+| Tipos de cuantización | 6 bits mixto 6/8-bit (pesos 662,4 MB); codificador visual y enrutador de densidad en precisión original |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), repositorio de 0,7 GB |
+| Formato de pesos | safetensors (MLX), cuantización 6-bit |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint base es un modelo visión-lenguaje de IBM orientado a la tarea de conversión de documentos. La información proporcionada no detalla la arquitectura interna (número de capas, dimensión oculta, tipo de atención) ni los datos de entrenamiento del modelo original; para ello debe consultarse la model card de `ibm-granite/granite-docling-v2-500m-mlx`. Lo que sí se documenta en esta ficha es el proceso de cuantización: se aplicó una cuantización mixta de 6/8 bits a los pesos del transformer, manteniendo en precisión original el codificador de visión y el enrutador automático de densidad. Esta decisión de diseño busca preservar la calidad de percepción visual y la lógica de selección de ruta de densidad, que son críticas para el parsing de tablas densas.
+El modelo base es Granite Docling V2 500M de IBM, un modelo image-text-to-text que combina un codificador visual con un decoder de lenguaje para producir DocLang, un formato estructurado que captura bloques de texto, tablas, orden de lectura y coordenadas. Incluye un mecanismo de enrutamiento automático de densidad (`fine_route`) que decide la resolución de procesamiento según la página, y un drafter MTP opcional para decodificación especulativa que esta cuantización no incluye.
 
-Una innovación técnica destacable del ecosistema es el enrutamiento de densidad (`fine_route`), que permite al modelo elegir automáticamente entre una ruta de procesamiento fina y otra más gruesa según la densidad del documento. El paquete incluye la función `predict_fine_route` para calcular esta decisión manualmente. El ejemplo de Docling desactiva el drafter MTP opcional (`mlx_mtp_drafter: False`), que no está incluido en este paquete, lo que sugiere que el modelo base soporta decodificación especulativa con un modelo borrador MTP.
+Esta ficha no dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La model card remite a la model card original de IBM para los detalles de entrenamiento y limitaciones. La innovación principal de esta publicación es la cuantización mixta 6/8-bit con MLX, que reduce el peso un 39,1 % preservando el codificador visual y el enrutador de densidad en sus pesos originales.
 
 ## Capacidades
 
-- Conversión de imágenes de páginas y PDF a texto estructurado en formato DocLang, deserializable a Markdown mediante `DocLangDocDeserializer`.
-- Reconocimiento de tablas, incluyendo extracción de celdas numéricas y estructura de columnas.
-- Determinación del orden de lectura de bloques de texto.
-- Procesamiento multimodal imagen-texto (pipeline `image-text-to-text`).
-- Enrutamiento automático de densidad para adaptar el procesamiento a la complejidad del documento.
-- Integración con el pipeline VLM de Docling para conversión de PDF por rangos de páginas.
-- Ejecución en Apple Silicon mediante `mlx-vlm`.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Modo thinking, audio u otras capacidades especiales: no disponible en la información proporcionada.
+- Conversión de páginas de PDF e imágenes a texto estructurado en formato DocLang.
+- Extracción y reconocimiento de tablas, incluyendo estructura de filas y columnas.
+- Reconocimiento del orden de lectura en documentos con maquetación compleja.
+- Deserialización a Markdown mediante `DocLangDocDeserializer` de `docling-core`.
+- Integración con el pipeline VLM de Docling 2.156.0 en Apple Silicon.
+- Enrutamiento automático de densidad (`fine_route="auto"`) para adaptar la resolución por página.
+- Ejecución local en Apple Silicon mediante `mlx-vlm>=0.8.1`.
+- No se ha documentado soporte de tool calling, agentes multi-paso ni otras capacidades generales de chat.
 
 ## Casos de uso
 
-- Digitalización de facturas y documentos de procurement: el modelo convierte páginas de PDF a Markdown estructurado conservando el orden de lectura; el ejemplo de la model card usa una factura pública noruega y preserva las anclas de orden de lectura reportadas.
-- Extracción de tablas en informes financieros: gracias al reconocimiento de tablas y a la coincidencia de recuento de tablas anotadas en OmniDocBench, es adecuado para pipelines de extracción de datos tabulares donde se requiere conservar celdas numéricas exactas.
-- Procesamiento local en Mac para equipos con requisitos de privacidad: al ejecutarse en Apple Silicon con MLX, permite parsear documentos sensibles sin enviarlos a la nube.
-- Ingesta de documentación para RAG: la salida DocLang exportable a Markdown encaja directamente en pipelines de chunking y embeddings para bases de conocimiento.
-- Conversión por lotes de archivos PDF en flujos Docling: el preset `granite_docling_v2_500m` con `MlxVlmEngineOptions` permite integrar el modelo en un `DocumentConverter` y procesar rangos de páginas.
-- Análisis de documentos con tablas anchas y encabezados rotados: aunque con advertencias (ver limitaciones), puede usarse para explorar layout complejo, verificando manualmente las asignaciones de columna.
-- Automatización de back-office documental en macOS: al pesar 662,4 MB, cabe en equipos de desarrollo sin GPU dedicada y reduce el coste de infraestructura frente a alternativas en servidor.
+- Digitalización de facturas y albaranes: el modelo convierte páginas de PDF en Markdown con tablas estructuradas, adecuado para pipelines de contabilidad que necesitan extraer importes y referencias sin OCR manual.
+- Procesamiento de documentos de contratación pública: la model card verifica el modelo sobre una factura noruega de procurement, donde conserva los cuatro anclajes de orden de lectura reportados.
+- Extracción de tablas en informes financieros: el modelo devuelve tablas con recuentos de filas y columnas que coinciden con las anotaciones en OmniDocBench, útil para ingesta de datos tabulares.
+- Archivado y búsqueda documental: al generar DocLang estructurado, permite indexar documentos por bloques y secciones en lugar de por texto plano.
+- Ejecución local en portátiles Apple Silicon: con 662,4 MB de pesos, el modelo cabe en memoria unificada de cualquier Mac moderno y permite procesar documentos sin conexión ni envío de datos a la nube.
+- Preprocesado para RAG sobre PDFs: la salida Markdown con orden de lectura correcto mejora la calidad de los fragmentos que se indexan en un sistema de recuperación.
+- Validación de pipelines de Docling: sirve como checkpoint ligero para probar configuraciones de `VlmPipeline` y `MlxVlmEngineOptions` antes de desplegar el modelo original.
 
 ## Benchmarks y rendimiento
 
-Los datos de evaluación proporcionados comparan esta cuantización con el checkpoint MLX original de IBM, no con otros modelos del mercado.
-
-| Prueba | Esta versión Q6 | Checkpoint original IBM 500M MLX |
+| Métrica | IBM 500M MLX (stock) | Compact Q6 |
 |---|---|---|
-| Páginas OmniDocBench evaluadas (held-out) | 16 | 16 |
-| DocLang válido y recuento de tablas anotadas | Coincide | Coincide |
-| Celdas numéricas correctas (gold-matched) | 666 de 666 | 666 de 666 |
-| Pares vecinos anotados invertidos | 0 de 198 | 0 de 198 (205 pares coincidentes) |
-| Anclas de orden de lectura en factura noruega (pág. 5) | 4 de 4 en orden | 4 de 4 en orden |
-| Tabla ancha con encabezados rotados (imagen 1000×750) | 9 columnas | 39 columnas |
+| Celdas numéricas correctas retenidas (16 páginas OmniDocBench) | 666 | 666 |
+| Pares vecinos anotados sin invertir (de 198) | 205 pares coincidentes | ninguno invertido de los 198 |
+| Columnas en encuesta con cabeceras rotadas (imagen 1000×750) | 39 | 9 |
+| Anclajes de orden de lectura (página 5, factura noruega) | 4 | 4 |
+| Peso de los pesos | 1,09 GB (referencia) | 662,4 MB |
 
-No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para este modelo.
+Los datos proceden de la model card del autor y del fichero `benchmark.json` del repositorio. No se han publicado resultados de MMLU, HumanEval ni GSM8K, ya que el modelo está especializado en análisis de documentos y no en tareas generales de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: el paquete pesa 662,4 MB en disco; en memoria unificada de Apple Silicon se requiere espacio para pesos más activaciones y KV cache, no cuantificado en la información disponible.
-- GPU recomendadas: Apple Silicon (M-series) con MLX; no se documentan requisitos para GPU NVIDIA.
-- Cabe en consumer GPU: sí, en equipos Apple Silicon de consumo; para NVIDIA no hay datos.
-- Opciones de despliegue: `mlx-vlm>=0.8.1` y Docling `2.156.0` con `MlxVlmEngineOptions`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM/memoria unificada estimada: en torno a 1 GB para los pesos en 6 bits, más overhead de activaciones y del codificador visual; se recomienda al menos 4 GB de memoria unificada libre.
+- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante MLX. No está pensado para GPUs NVIDIA ni CUDA.
+- Cabe en cualquier Mac con Apple Silicon; no requiere GPU dedicada.
+- Opciones de despliegue: `mlx-vlm>=0.8.1` y Docling 2.156.0 con `MlxVlmEngineOptions` y `VlmEngineType.MLX`.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| strangelab/granite-docling-v2-500m-mlx-q6 | 543,5 M | no disponible | 6/8 bits MLX | Apache 2.0 | Hugging Face |
-| ibm-granite/granite-docling-v2-500m-mlx | 543,5 M (aprox.) | no disponible | pesos MLX originales | Apache 2.0 | Hugging Face |
-| Granite Docling V2 500M (formato original, no MLX) | 500 M (aprox.) | no disponible | no disponible | Apache 2.0 | Hugging Face (IBM) |
+| Granite Docling V2 500M MLX Q6 (esta ficha) | 543,5 M | no disponible | Análisis de documentos, tablas, DocLang | Apache 2.0 | Hugging Face, MLX |
+| IBM Granite Docling V2 500M MLX (stock) | 543,5 M | no disponible | Análisis de documentos, tablas, DocLang | Apache 2.0 | Hugging Face, MLX |
+| Docling nativo (sin VLM) | no aplica | no aplica | Conversión de PDF con reglas y OCR | MIT | Docling |
+| Otros VLM de documentos de ~500M | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con modelos de otras familias (por ejemplo, parsers de documentos alternativos) no está disponible en la información proporcionada.
+La comparativa se limita al checkpoint original de IBM y al pipeline nativo de Docling, únicos alternativas documentadas en la información disponible. No se dispone de datos de benchmarks comparativos con otros VLM de documentos.
 
 ## Limitaciones y advertencias
 
-- En tablas anchas con encabezados rotados, esta versión compacta puede devolver menos columnas que el checkpoint original: en la imagen de prueba de 1000×750 devolvió 9 columnas frente a 39 del original. Verificar manualmente la asignación de columnas antes de confiar en la salida.
-- El texto y los límites de bloque pueden diferir respecto al checkpoint original, aunque las métricas principales (celdas numéricas, orden de lectura, recuento de tablas) se mantuvieron en la evaluación reportada.
-- La evaluación se realizó sobre solo 16 páginas de OmniDocBench, una muestra pequeña; los resultados no garantizan el comportamiento en dominios no representados.
-- El drafter MTP opcional no está incluido en este paquete; si se necesita decodificación especulativa, debe usarse otro checkpoint.
-- Idiomas soportados no documentados; no se garantiza cobertura multilingüe más allá de lo que herede el modelo base.
-- Riesgo de alucinación en texto y estructura: no cuantificado en la información disponible.
-- Sesgos: no documentados en la información proporcionada; deben consultarse en la model card del checkpoint base de IBM.
-- Licencia Apache 2.0 permite uso comercial, pero las limitaciones y avisos del modelo base de IBM deben respetarse.
-- El modelo está orientado a Apple Silicon; no hay evidencia de funcionamiento en otras plataformas con este paquete.
+- Regresión en tablas anchas con cabeceras rotadas: el modelo compacto devuelve 9 columnas frente a las 39 del checkpoint original en la imagen de encuesta reportada en el issue #5705 de Docling. Verificar la asignación de columnas antes de confiar en la salida.
+- El drafter MTP opcional no está incluido en este paquete; el ejemplo de Docling lo desactiva explícitamente.
+- El texto de salida y los límites de bloque pueden diferir del checkpoint original aunque las métricas agregadas coincidan.
+- Solo funciona en Apple Silicon con MLX; no es portable a CUDA ni a CPU convencional sin conversión adicional.
+- No se dispone de información sobre sesgos, riesgo de alucinación en documentos fuera de distribución ni cobertura de idiomas.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar la model card original de IBM para condiciones adicionales del modelo base.
+- El modelo está especializado en documentos; no debe usarse como modelo de chat general ni para tareas de razonamiento abierto.
+- Requiere fijar la revisión del repositorio (`e1c38d5b...`) en producción para garantizar reproducibilidad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/strangelab/granite-docling-v2-500m-mlx-q6
-- Checkpoint base (IBM): https://huggingface.co/ibm-granite/granite-docling-v2-500m-mlx/tree/70a6d1f26caf56851ffd0d58af68459044477492
-- Benchmark del paquete: benchmark.json (referenciado en la model card)
-- OmniDocBench: https://huggingface.co/datasets/opendatalab/OmniDocBench
-- Issue Docling #2204 (factura noruega): https://github.com/docling-project/docling/issues/2204
-- Issue Docling #5705 (tabla ancha con encabezados rotados): https://github.com/docling-project/docling/issues/5705
-- PDF de ejemplo (procurement bill): https://kudos.dfo.no/dokument/c4bd8fc0-88c7-4cbc-8323-a29a4bd49f07/filer/48fbc753-7593-44e9-a84b-e8139a3aa6f6.pdf
+- Checkpoint original de IBM: https://huggingface.co/ibm-granite/granite-docling-v2-500m-mlx
+- Benchmark del autor: https://huggingface.co/strangelab/granite-docling-v2-500m-mlx-q6/blob/main/benchmark.json
+- Dataset OmniDocBench: https://huggingface.co/datasets/opendatalab/OmniDocBench
+- Issue de Docling #2204 (factura noruega): https://github.com/docling-project/docling/issues/2204
+- Issue de Docling #5705 (tablas con cabeceras rotadas): https://github.com/docling-project/docling/issues/5705
+- Documento de ejemplo (factura de procurement): https://kudos.dfo.no/dokument/c4bd8fc0-88c7-4cbc-8323-a29a4bd49f07/filer/48fbc753-7593-44e9-a84b-e8139a3aa6f6.pdf
+- Repositorio Docling: https://github.com/docling-project/docling
+- Librería mlx-vlm: https://github.com/Blaizzy/mlx-vlm

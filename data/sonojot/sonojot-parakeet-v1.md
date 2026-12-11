@@ -2,115 +2,117 @@
 
 ## Resumen
 
-SonoJot Parakeet v1 es un modelo de reconocimiento automatico del habla (ASR) en ingles, desarrollado por SonoJot como ajuste fino de NVIDIA Parakeet TDT 0.6B v2 (revision `ae9ad070`). El objetivo es reducir errores en dictado y habla conversacional, y se distribuye ya exportado para el runtime sherpa-onnx. La arquitectura, el tokenizer y el decodificado son identicos al modelo base: encoder FastConformer con decodificador TDT (Token-and-Duration Transducer).
+SonoJot Parakeet v1 es un modelo de reconocimiento automático de voz (ASR) en inglés, desarrollado por SonoJot para su aplicación de dictado. Se trata de un ajuste fino (fine-tune) del modelo de NVIDIA Parakeet TDT 0.6B v2, concretamente la revisión `ae9ad070`, con el objetivo de reducir errores en dictado y habla conversacional. La arquitectura, el tokenizer y el decodificado se mantienen sin cambios respecto al modelo original: un encoder FastConformer con un decodificador TDT (Token-and-Duration Transducer).
 
-El modelo conserva los 0,6 mil millones de parametros del original y esta disponible en dos builds ONNX: int8 (661 MB, orientado a CPU) y fp16 (1,26 GB, orientado a GPU). Requiere sherpa-onnx 1.13.8 o superior con `model_type="nemo_transducer"`. Solo soporta ingles y se publica bajo licencia CC BY 4.0.
+El modelo resuelve el problema de la transcripción precisa de voz en entornos de dictado y reuniones, donde el habla espontánea y los micrófonos de proximidad presentan retos distintos a los del habla leída. Su relevancia radica en que mejora los errores del modelo base en dominios concretos (dictado, reuniones, habla espontánea) manteniendo el mismo coste computacional y el mismo formato de despliegue que el original, lo que facilita su integración en producción.
 
-Su relevancia radica en que mejora de forma medible la tasa de error por palabra (WER) del modelo original en dominios de dictado, reuniones con microfono de solapa y habla espontanea, manteniendo el mismo coste computacional y el mismo formato de despliegue que los exports estandar de sherpa-onnx. La model card documenta la evaluacion con intervalos de confianza por bootstrap, lo que permite valorar la significancia de las mejoras.
+Con 0.6 mil millones de parámetros, el modelo se distribuye en formato ONNX cuantizado (int8 y fp16) para el runtime sherpa-onnx, con un tamaño de repositorio de 2.9 GB. Está disponible únicamente en inglés y bajo licencia CC BY 4.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | FastConformer encoder + TDT (Token-and-Duration Transducer) decoder |
-| Parametros totales | 0,6 mil millones (0.6B) |
-| Parametros activos | no aplica (no es MoE) |
+| Parámetros totales | 0.6B (600 millones) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (cuantizacion dinamica de ONNX Runtime) y fp16 (onnxconverter-common, entradas y salidas fp32) |
-| Idiomas soportados | ingles (`en`) |
+| Tipos de cuantización | int8 (662 MB) y fp16 (1.26 GB) |
+| Idiomas soportados | inglés únicamente |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX (encoder, decoder y joiner separados; `tokens.txt`) |
+| Formato de pesos | ONNX (`encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`; versiones fp16 equivalentes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transducer ASR: un encoder FastConformer procesa el audio y un decodificador TDT genera tokens junto con predicciones de duracion, con un joiner que combina ambas representaciones. El ajuste fino modifica todos los pesos excepto las estadisticas de BatchNorm del encoder, durante 5.000 pasos; despues se aplica una interpolacion en el espacio de pesos (promedio elemento a elemento entre el modelo ajustado y el original, alpha 0.5). El tokenizer y el decodificado no cambian respecto al base.
+El modelo emplea la arquitectura FastConformer como encoder y un decodificador TDT (Token-and-Duration Transducer), la misma que el modelo base de NVIDIA Parakeet TDT 0.6B v2. El ajuste fino se realizó sobre todos los pesos excepto las estadísticas de BatchNorm del encoder, durante 5.000 pasos, seguido de una interpolación en el espacio de pesos (promedio elemento a elemento entre los pesos ajustados y los originales, con alpha 0.5).
 
-Las transcripciones objetivo proceden de Qwen3-ASR 1.7B (Apache-2.0), conservadas solo cuando coincidian con Parakeet v2, con la transcripcion de origen o con IBM Granite Speech 4.1 2B NAR (Apache-2.0). El audio de entrenamiento es todo de licencia permisiva: audiolibros (LibriHeavy sobre LibriVox, dominio publico), videos web con subtitulos Creative Commons (YODAS English, CC BY 3.0), grabaciones publicas (The People's Speech, solo subconjuntos CC-BY), discursos del Parlamento Europeo (VoxPopuli, CC0), reuniones con microfonos close-talk (AMI y NOTSOFAR-1, CC BY 4.0; DiPCo, CDLA-Permissive-1.0) y unas 14 horas de grabaciones propias del desarrollador (aproximadamente el 1,1% del audio de entrenamiento, no distribuidas). La exportacion usa el recetario de sherpa-onnx v1.13.8; aplicar el mismo pipeline al modelo base reproduce el export int8 oficial dentro del ruido en todos los conjuntos evaluados.
+Los objetivos de entrenamiento fueron transcripciones generadas por Qwen3-ASR 1.7B (Apache-2.0), conservadas solo cuando coincidían con Parakeet v2, con la transcripción fuente original o con IBM Granite Speech 4.1 2B NAR (Apache-2.0). El audio de entrenamiento, todo con licencias permisivas, incluye audiolibros leídos (LibriHeavy sobre LibriVox, dominio público), vídeos web con subtítulos Creative Commons (YODAS English, CC BY 3.0), grabaciones públicas (The People's Speech, solo subconjuntos CC-BY), discursos del Parlamento Europeo (VoxPopuli, CC0), micrófonos de reuniones de proximidad (AMI y NOTSOFAR-1, CC BY 4.0; DiPCo, CDLA-Permissive-1.0) y aproximadamente 14 horas de grabaciones propias del desarrollador de SonoJot (aproximadamente el 1,1% del audio de entrenamiento), aportadas con consentimiento y no distribuidas.
+
+La exportación se realizó con el exportador ONNX de NeMo y la receta de sherpa-onnx v1.13.8. La cuantización int8 usa cuantización dinámica de ONNX Runtime (desde la revisión del 15 de noviembre de 2026, las 24 convoluciones depthwise del encoder permanecen en fp32), y la fp16 usa onnxconverter-common con entradas y salidas fp32.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en ingles (transcripcion de audio a texto).
-- Dictado: optimizado explicitamente para reducir errores en dictado y habla conversacional.
-- Transcripcion de reuniones con microfonos close-talk y de solapa.
-- Manejo de habla espontanea y de acentos (evaluado en VoxPopuli con acento ingles).
-- Decodificado por transducer TDT con prediccion de duraciones, sin necesidad de modelo de lenguaje externo.
-- Ejecucion en CPU (build int8) y en GPU (build fp16) mediante sherpa-onnx.
-- No soporta tool calling, function calling, agentes, vision ni audio mas alla de la transcripcion.
-- No es multilingue: solo ingles.
+- Reconocimiento automático de voz (ASR) en inglés, con salida de transcripción de texto.
+- Optimizado para dictado y habla conversacional, con mejoras específicas en micrófonos de proximidad y reuniones.
+- Decodificado TDT (Token-and-Duration Transducer), que combina predicción de tokens con predicción de duración.
+- Funciona con el runtime sherpa-onnx 1.13.8 o superior, con `model_type="nemo_transducer"`.
+- Compatible con despliegue en CPU (int8) y GPU (fp16).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente de ASR.
+- Capacidad multilingüe: no disponible (solo inglés).
+- No dispone de modo thinking, visión ni audio más allá de la transcripción de voz.
 
 ## Casos de uso
 
-- Dictado en aplicaciones de escritorio y moviles: el modelo esta ajustado especificamente sobre dictado y se distribuye en int8 (661 MB) para ejecucion local en CPU, lo que permite integrarlo en apps sin depender de la nube.
-- Transcripcion de reuniones con microfono de solapa: las evaluaciones en AMI y NOTSOFAR-1 muestran mejoras frente al modelo original (WER 7,72 frente a 8,81 en AMI test; 6,88 frente a 8,60 en NOTSOFAR-1 dev set 1), lo que lo hace adecuado para actas automaticas de reuniones.
-- Subtitulado y transcripcion de contenido grabado en ingles: util para podcasts, charlas TED y videos, con WER de 3,89 en TED talks y 3,27 en LibriSpeech test-other.
-- Analisis de llamadas y atencion al cliente: transcripcion de llamadas en ingles (WER 20,02 en Earnings-22) como paso previo a analitica, resumen o busqueda sobre las conversaciones.
-- Transcripcion de discursos parlamentarios y material institucional: VoxPopuli con acentos diversos, con WER de 16,28 en int8, mejorando el 18,95 del modelo original.
-- Procesamiento por lotes en servidores con GPU: el build fp16 (1,26 GB) permite mayor throughput en hardware con GPU manteniendo precision similar o superior al int8.
-- Integracion en pipelines de sherpa-onnx ya existentes: al mantener el layout, metadatos y tokenizer de los exports publicados de Parakeet v2, se puede sustituir el modelo sin cambios de codigo.
+- Dictado por voz en aplicaciones de escritorio y móviles: el modelo está específicamente ajustado para reducir errores en dictado, con una WER del 1,31% en las dictaciones retenidas del desarrollador (frente al 1,70% del modelo base), lo que lo hace adecuado para integrarse en la app SonoJot y en herramientas similares.
+- Transcripción de reuniones con micrófonos de proximidad: su ajuste sobre AMI y NOTSOFAR-1 reduce la WER del 8,81% al 7,72% en AMI y del 8,60% al 6,88% en NOTSOFAR-1, lo que permite generar actas y resúmenes de reuniones con mayor fidelidad.
+- Subtitulado y transcripción de habla espontánea: en conjuntos de habla espontánea pública (People's Speech y Common Voice Spontaneous) baja la WER del 8,56% al 7,54%, adecuado para transcripción de pódcast, entrevistas y vídeos informales.
+- Transcripción de discursos con acento: en VoxPopuli con acento inglés reduce la WER del 18,95% al 16,28%, útil para material parlamentario y conferencias con hablantes no nativos.
+- Procesamiento por lotes en CPU: la versión int8 (662 MB) permite desplegar transcripción masiva en servidores sin GPU mediante sherpa-onnx, con un coste de memoria reducido.
+- Integración en pipelines de accesibilidad: transcripción en tiempo real de conversaciones para personas con discapacidad auditiva, usando la versión fp16 en GPU para menor latencia.
+- Análisis de llamadas y atención al cliente: en Earnings-22 (llamadas de resultados empresariales) la WER se reduce del 20,60% al 20,02% en int8 y al 19,25% en fp16, lo que permite transcribir llamadas para análisis posterior, aunque con limitaciones en audio telefónico.
 
 ## Benchmarks y rendimiento
 
-WER (%) tras el normalizador de ingles de Whisper. Los modelos Parakeet se decodificaron con sherpa-onnx 1.13.8 en CPU. La negrita marca resultados int8 cuyo intervalo del 95% frente al int8 original excluye cero. "Stock" es el export int8 publicado del modelo original.
+Los resultados se miden en WER (%, menor es mejor) tras el normalizador de inglés de Whisper. Los modelos Parakeet se decodificaron con sherpa-onnx 1.13.8 en CPU, cada clip o segmento completo. Las diferencias se probaron con un bootstrap de conglomerados de 10.000 extracciones; la negrita marca un resultado int8 cuyo intervalo del 95% contra el int8 de stock excluye cero. "Stock" es la exportación int8 publicada del modelo original.
 
-| Conjunto de prueba | Palabras | Stock int8 | Este modelo, int8 | Este modelo, fp16 |
-| --- | ---: | ---: | ---: | ---: |
-| Dictados reservados del desarrollador (39) | 5.047 | 1,70 | **1,31** | 1,37 |
-| Reuniones con microfono del desarrollador (2) | 15.887 | 4,68 | **4,01** | 3,63 |
-| Habla espontanea publica (People's Speech y Common Voice Spontaneous, 187 clips) | 5.282 | 8,56 | **7,54** | 7,76 |
-| VoxPopuli con acento ingles (400 clips) | 10.675 | 18,95 | **16,28** | 17,12 |
-| AMI reuniones, microfonos de diadema (test) | 15.754 | 8,81 | **7,72** | 7,51 |
-| NOTSOFAR-1 reuniones, close-talk (dev set 1) | 46.212 | 8,60 | **6,88** | 6,75 |
+| Test set | Palabras | Stock int8 | Este modelo, int8 | Este modelo, fp16 |
+|---|---:|---:|---:|---:|
+| Dictados retenidos del desarrollador (39) | 5.047 | 1,70 | **1,31** | 1,37 |
+| Grabaciones de reunión retenidas del desarrollador (2) | 15.887 | 4,68 | **4,01** | 3,63 |
+| Habla espontánea pública (People's Speech y Common Voice Spontaneous, 187 clips) | 5.282 | 8,56 | **7,54** | 7,76 |
+| VoxPopuli inglés con acento (400 clips) | 10.675 | 18,95 | **16,28** | 17,12 |
+| Reuniones AMI, micrófonos de diadema (test) | 15.754 | 8,81 | **7,72** | 7,51 |
+| Reuniones NOTSOFAR-1, proximidad (dev set 1) | 46.212 | 8,60 | **6,88** | 6,75 |
 | LibriSpeech test-other | 52.882 | 3,27 | 3,27 | 3,20 |
 | Charlas TED (12) | 1.233 | 3,97 | 3,89 | 3,89 |
 | Llamadas Earnings-22 (30 extractos) | 1.039 | 20,60 | 20,02 | 19,25 |
 
-Comparativa frente a Qwen3-ASR 1.7B (WER %; * = el intervalo del 95% de la diferencia int8 − Qwen Q8 excluye cero):
+AMI, NOTSOFAR-1 y VoxPopuli tienen particiones de entrenamiento en la mezcla (sus hablantes de test se mantuvieron fuera), por lo que esas ganancias son en parte en dominio. People's Speech, Common Voice, TED, Earnings-22 y LibriSpeech están fuera de dominio.
 
-| Conjunto de prueba | Este modelo, int8 | Este modelo, fp16 | Qwen3-ASR 1.7B Q8 | Qwen3-ASR 1.7B Q4_K_M |
-| --- | ---: | ---: | ---: | ---: |
+Comparación contra Qwen3-ASR 1.7B, un modelo multilingüe más grande (WER %; * = el intervalo del 95% de la diferencia int8 − Qwen Q8 excluye cero):
+
+| Test set | Este modelo, int8 | Este modelo, fp16 | Qwen3-ASR 1.7B Q8 | Qwen3-ASR 1.7B Q4_K_M |
+|---|---:|---:|---:|---:|
 | Dictados del desarrollador | 1,31 | 1,37 | 1,70 | 1,84 |
-| Reuniones con microfono del desarrollador | 4,01* | 3,63 | 3,15 | 3,63 |
-| Habla espontanea publica | 7,54 | 7,76 | 7,16 | 7,06 |
-| Charlas TED | 3,89* | 3,89 | 2,60 | 2,51 |
-| VoxPopuli con acento ingles | 16,28* | 17,12 | 18,43 | 18,22 |
-
-Nota: AMI, NOTSOFAR-1 y VoxPopuli tienen particiones de entrenamiento en la mezcla (con hablantes de test reservados), por lo que parte de la mejora es en dominio. People's Speech, Common Voice, TED, Earnings-22 y LibriSpeech estan fuera de dominio.
+| Micrófono de reunión del desarrollador | 4,01* | 3,63 | 3,15 | 3,63 |
+| Habla espontánea pública | 7,54 | 7,76 | 7,16 | 7,06 |
+| Charlas TED | no disponible | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el build int8 ocupa 661 MB en disco y esta pensado para CPU; el build fp16 ocupa 1,26 GB y esta pensado para GPU, por lo que cabe en cualquier GPU con al menos 2 GB de VRAM libre.
-- GPU recomendadas: no se especifican en la informacion disponible; por tamano, cualquier GPU consumer (por ejemplo, RTX 3060 o superiores) puede ejecutar el build fp16, y el int8 funciona en CPU sin GPU.
-- Cabe en GPU consumer: si, el build fp16 de 1,26 GB es apto para GPUs consumer.
-- Opciones de despliegue: sherpa-onnx 1.13.8 o superior con `model_type="nemo_transducer"`; tambien es posible usar directamente los ficheros ONNX con ONNX Runtime.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: la versión int8 requiere aproximadamente 662 MB de memoria para los pesos, más el overhead del runtime; la versión fp16 requiere aproximadamente 1,26 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria para fp16; para int8 puede ejecutarse en CPU sin GPU.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares, así como en iGPU y CPU.
+- Opciones de despliegue: sherpa-onnx 1.13.8 o superior con `model_type="nemo_transducer"`; también puede ejecutarse mediante el ecosistema NeMo/ONNX Runtime.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | WER en dictado (referencia) | Licencia | Formato |
-| --- | --- | --- | --- | --- | --- |
-| SonoJot Parakeet v1 (este) | 0,6B | Ingles | 1,31 (int8) / 1,37 (fp16) | CC BY 4.0 | ONNX (sherpa-onnx) |
-| NVIDIA Parakeet TDT 0.6B v2 (stock int8) | 0,6B | Ingles | 1,70 | CC BY 4.0 | ONNX (sherpa-onnx) |
-| Qwen3-ASR 1.7B (Q8) | 1,7B | Multilingue | 1,70 | Apache-2.0 | GGUF |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | WER dictado (referencia) |
+|---|---|---|---|---|---|---|
+| SonoJot Parakeet v1 | 0.6B | no disponible | inglés | CC BY 4.0 | ONNX (int8/fp16) | 1,31 (int8) |
+| NVIDIA Parakeet TDT 0.6B v2 (stock) | 0.6B | no disponible | inglés | CC BY 4.0 | ONNX (int8/fp16) | 1,70 (int8) |
+| Qwen3-ASR 1.7B | 1.7B | no disponible | multilingüe | Apache-2.0 | GGUF | 1,70 (Q8) / 1,84 (Q4_K_M) |
 
-En los conjuntos evaluados, este modelo supera al stock int8 en dictado, reuniones, habla espontanea, VoxPopuli y AMI/NOTSOFAR-1, empata en LibriSpeech test-other y mejora ligeramente en TED y Earnings-22. Frente a Qwen3-ASR 1.7B Q8, es mejor en dictado y en VoxPopuli con acento, pero peor en reuniones con microfono del desarrollador, habla espontanea publica y TED talks; ademas, Qwen3-ASR es multilingue y este modelo no.
+El modelo de SonoJot mejora al stock de NVIDIA en los conjuntos de dictado, reuniones y habla espontánea, y supera a Qwen3-ASR 1.7B en dictado y en habla espontánea pública, aunque Qwen3-ASR es mejor en el micrófono de reunión del desarrollador (3,15 frente a 4,01 en int8). La principal ventaja de SonoJot es su menor tamaño (0.6B frente a 1.7B) y su formato ONNX optimizado para sherpa-onnx, lo que reduce los requisitos de hardware.
 
 ## Limitaciones y advertencias
 
-- Solo reconoce ingles; no admite otros idiomas.
-- Parte de las mejoras en AMI, NOTSOFAR-1 y VoxPopuli pueden deberse a que esas fuentes tienen particiones de entrenamiento en la mezcla (aunque con hablantes de test reservados), por lo que la mejora fuera de dominio puede ser menor.
-- El entrenamiento incluye unas 14 horas de grabaciones propias del desarrollador (aproximadamente el 1,1% del audio), lo que puede introducir un sesgo hacia las caracteristicas acusticas de ese entorno; esas grabaciones no se distribuyen.
-- Riesgo de alucinacion: no documentado en la informacion disponible; como todo modelo ASR, puede producir transcripciones erroneas en audio ruidoso o con acentos no representados.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- La licencia CC BY 4.0 permite uso comercial con atribucion; es necesario conservar el aviso de licencia y la atribucion a NVIDIA como autor del modelo original y a SonoJot por la modificacion. NVIDIA no respalda esta modificacion.
-- Requiere sherpa-onnx 1.13.8 o superior; versiones anteriores pueden no cargar el modelo.
-- El modelo no incluye capacidades de puntuacion o diarizacion propias mas alla de lo que produzca el decodificador transducer.
+- Solo soporta inglés; no es multilingüe.
+- Es un modelo de ASR puro: no genera texto libre, no razona, no soporta tool calling ni agentes.
+- Riesgo de alucinación en transcripciones: como todo modelo ASR, puede producir palabras o frases no presentes en el audio, especialmente en audio ruidoso o con acentos fuertes.
+- Los conjuntos AMI, NOTSOFAR-1 y VoxPopuli tienen particiones de entrenamiento en la mezcla, por lo que las ganancias en esos dominios son en parte en dominio y pueden no generalizar a otros hablantes.
+- El rendimiento en audio telefónico (Earnings-22) sigue siendo alto en errores (20,02% en int8), lo que limita su uso en call centers sin preprocesado.
+- La licencia CC BY 4.0 permite uso comercial con atribución, pero NVIDIA no respalda esta modificación; es necesario conservar la atribución a NVIDIA y a SonoJot.
+- Las grabaciones propias del desarrollador no se distribuyen, lo que puede afectar a la reproducibilidad del ajuste fino.
+- No se han publicado datos sobre sesgos demográficos o acústicos específicos.
+- La longitud de contexto no está documentada; el modelo procesa segmentos completos, pero se desconoce el límite máximo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SonoJot/sonojot-parakeet-v1
+- Hugging Face: https://huggingface.co/SonoJot/sonojot-parakeet-v1
 - Modelo base: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2
-- Aplicacion SonoJot: https://sonojot.com
+- Aplicación SonoJot: https://sonojot.com
 - Runtime sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
-- Export int8 de referencia: https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8
-- Export fp16 de referencia: https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-fp16
+- Exportación stock int8 de referencia: https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8
+- Exportación stock fp16 de referencia: https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-fp16
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

@@ -2,86 +2,106 @@
 
 ## Resumen
 
-LLaVA-NeXT-Mistral-7B-Age es un modelo alojado (hosted) publicado por el usuario tysirai en Hugging Face, orientado a una tarea muy concreta de vision-lenguaje: la estimacion de edad a partir de un recorte de rostro alineado. No se trata de un modelo entrenado desde cero, sino de un envoltorio de inferencia zero-shot sobre los pesos originales de llava-hf/llava-v1.6-mistral-7b-hf (commit 2424fdd47412), que se cargan desde su repositorio de origen y no se copian en este repositorio.
+LLaVA-NeXT-Mistral-7B-Age es un modelo de visión-lenguaje publicado por el usuario tysirai en Hugging Face, especializado en una única tarea: la estimación de edad aparente a partir de imágenes de rostros. No se trata de un modelo entrenado desde cero, sino de un envoltorio (pipeline "hosted") sobre los pesos originales de `llava-hf/llava-v1.6-mistral-7b-hf`, utilizado en modo zero-shot con un prompt específico (`age_integer_v1`) y decodificación greedy limitada a 8 tokens nuevos. La salida es un entero de edad en años y un indicador booleano de calidad del texto generado.
 
-El modelo expone una interfaz tipada con una entrada (`images`, de tipo `face`) y dos salidas: `age:years`, un tensor con la edad estimada en anos, y `text:clean`, un tensor booleano que indica si la respuesta textual del modelo es limpia. Internamente aplica un prompt fijo (age_integer_v1), decodificacion greedy, un maximo de 8 tokens nuevos y pesos en bfloat16; la edad se extrae como el primer entero de la respuesta y las respuestas sin numero se contabilizan como fallo.
+El modelo hereda la arquitectura LLaVA-NeXT con backbone Mistral-7B, es decir, un transformer de 7.000 millones de parámetros con un proyector multimodal que conecta un codificador visual con el modelo de lenguaje. La innovación respecto al LLaVA-NeXT original no está en los pesos, sino en el uso concreto: el autor demuestra que un VLM generalista, sin fine-tuning específico, puede obtener errores absolutos medios (MAE) competitivos en estimación de edad cuando se le fuerza a responder con un único entero.
 
-Su relevancia es acotada pero util como ejemplo de empaquetado reproducible de un VLM open source para una tarea downstream especifica, con licencia Apache-2.0 tanto en codigo como en pesos. El repositorio aparece vacio (0.0 GB) y sin descargas ni likes en el momento de la consulta, lo que sugiere un artefacto recien publicado o de uso interno.
+Su relevancia es acotada pero interesante para investigadores: sirve como referencia de baseline zero-shot en la Facial Age Estimation Leaderboard de TysirAI (versión 2026.1) y como ejemplo de reutilización de un VLM abierto para una tarea de regresión numérica. La licencia Apache-2.0 y la disponibilidad de los pesos base lo hacen fácilmente reproducible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | VLM basada en LLaVA-NeXT con backbone Mistral-7B (envoltorio hosted sobre llava-hf/llava-v1.6-mistral-7b-hf) |
-| Parametros totales | 7B (heredados del modelo base; no se especifica el recuento exacto en la informacion disponible) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible; la model card indica pesos en bfloat16 para la inferencia de referencia |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: undisclosed |
-| Formato de pesos | safetensors (los pesos no se copian: se cargan del repositorio llava-hf/llava-v1.6-mistral-7b-hf en el commit 2424fdd47412) |
+| Arquitectura | LLaVA-NeXT (transformer multimodal: codificador visual + proyector + Mistral-7B) |
+| Parámetros totales | 7.000 millones (backbone Mistral-7B) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (el backbone Mistral-7B soporta 32k tokens, pero no se confirma en la ficha) |
+| Tipos de cuantización | no disponible (los pesos base admiten cuantización estándar de transformers, pero no se documenta) |
+| Idiomas soportados | no disponible (el prompt de inferencia está en inglés) |
+| Licencia | Apache-2.0 (código y pesos); datos de entrenamiento no revelados |
+| Formato de pesos | safetensors (los pesos se cargan desde `llava-hf/llava-v1.6-mistral-7b-hf` en el commit `2424fdd47412`; el repo propio no copia los pesos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no entrena pesos nuevos: es un grafo de inferencia que carga los pesos de LLaVA-NeXT Mistral 7B desde su repositorio de origen y los aplica en modo zero-shot a la tarea de estimacion de edad. La arquitectura subyacente es la de LLaVA-NeXT, un VLM que combina un codificador visual con un modelo de lenguaje Mistral-7B y que fue presentado por Liu et al. en 2024 (blog de LLaVA-NeXT sobre razonamiento mejorado, OCR y conocimiento del mundo).
+El modelo es un pipeline "hosted" que no contiene pesos propios: en tiempo de inferencia carga `llava-hf/llava-v1.6-mistral-7b-hf` desde su repositorio original. LLaVA-NeXT combina un codificador visual (CLIP/SigLIP según la variante) con un proyector lineal o MLP que mapea los embeddings visuales al espacio del modelo de lenguaje, en este caso Mistral-7B. El resultado es un VLM capaz de razonar sobre imágenes y texto de forma conjunta.
 
-El pipeline de este envoltorio es determinista y minimalista: se parte de un recorte de rostro alineado segun el prefijo del protocolo, se aplica el prompt age_integer_v1, se decodifica con greedy, un maximo de 8 tokens nuevos y precision bfloat16, y se extrae el primer entero de la respuesta como edad. No hay datos de entrenamiento propios ni proceso de RLHF/DPO documentado; la model card declara explicitamente que los datos de entrenamiento estan undisclosed. La innovacion aqui es de empaquetado (interfaz tipada, salidas de fidelidad con tolerancias atol=0 y rtol=0 sobre `age:years`) mas que de modelado.
+No hay entrenamiento adicional documentado para la tarea de edad: el autor indica explícitamente "zero-shot use" del modelo base. El prompt `age_integer_v1` instruye al modelo a responder con un entero, se decodifica con greedy y un máximo de 8 tokens nuevos en bfloat16. La edad se extrae como el primer entero de la respuesta; si no aparece ningún número, la muestra se marca como fallo (`text:clean = false`). Los datos de entrenamiento del modelo base no se detallan ("undisclosed") y no se reporta ningún proceso de RLHF o DPO específico para esta tarea.
 
 ## Capacidades
 
-- Estimacion de edad a partir de un recorte de rostro alineado, devolviendo un valor numerico en anos (`age:years`).
-- Salida booleana de limpieza textual (`text:clean`) que indica si la respuesta del VLM es valida.
-- Inferencia zero-shot sobre un VLM multimodal con backbone Mistral-7B (capacidades heredadas del modelo base LLaVA-NeXT, no documentadas especificamente para este envoltorio).
-- Ejecucion determinista con decodificacion greedy y limite estricto de 8 tokens nuevos.
-- Manejo explicito de fallos: las respuestas sin numero se cuentan como fallo y no se puntuan.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision general, audio ni modo thinking.
+- Estimación de edad aparente a partir de una imagen de rostro, devolviendo un entero en años (`age:years`).
+- Indicador de validez de la respuesta (`text:clean`), que señala si el modelo produjo un número parseable.
+- Hereda las capacidades generales del VLM LLaVA-NeXT-Mistral-7B: descripción de imágenes, OCR, razonamiento visual y respuesta a preguntas sobre imágenes (no evaluadas en esta ficha).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no documentadas; el prompt de referencia está en inglés.
+- Capacidades especiales: no se documenta modo "thinking", visión más allá del rostro, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Moderacion y verificacion de edad en plataformas: el modelo puede clasificar un rostro alineado y devolver una edad estimada para activar flujos de verificacion adicionales, gracias a su interfaz tipada y salida numerica directa.
-- Analitica demografica agregada: procesar lotes de recortes faciales (`images` como tensor por lote) para estimar la distribucion de edades en un conjunto de imagenes, con la salida `age:years` lista para agregacion.
-- Control de calidad de pipelines de vision: usar `text:clean` como senal de validez de la respuesta del VLM para descartar inferencias mal formadas antes de downstream.
-- Pruebas de regresion de modelos VLM: el contrato de fidelidad (atol=0, rtol=0 sobre `age:years`) permite usarlo como referencia determinista en tests de integracion de sistemas multimodales.
-- Prototipado rapido de tareas face/age: al cargar los pesos desde llava-hf sin copiarlos, sirve para validar una hipotesis de producto (estimacion de edad zero-shot) sin entrenar nada.
-- Investigacion sobre robustez de VLMs: comparar la respuesta del modelo en distintos dispositivos o versiones de libreria, dado que la model card advierte que un VLM puede responder de forma distinta fuera de CUDA o con otra version.
-- Educacion y demos de empaquetado: ejemplo de como envolver un VLM open source con una interfaz tipada y metadatos de licencia y linaje reproducibles.
+- Baseline zero-shot en investigación de estimación de edad: usar el modelo como referencia para comparar métodos entrenados específicamente, ya que el autor reporta MAE y CS@5 sobre FG-NET, UTKFace, CACD y APPA-REAL en la leaderboard de TysirAI.
+- Filtrado automático de contenido por edad aparente: en plataformas de moderación, el pipeline puede estimar la edad de un rostro para activar revisiones adicionales cuando la predicción cae en rangos sensibles (menores), siempre con supervisión humana.
+- Análisis demográfico agregado: procesar lotes de imágenes en estudios de audiencia o retail para obtener distribuciones de edad aproximadas, aprovechando que la salida es un entero fácil de agregar.
+- Preetiquetado en pipelines de anotación: generar etiquetas iniciales de edad para que anotadores humanos las corrijan, reduciendo el coste de datasets de rostros.
+- Pruebas de robustez de VLMs: evaluar cómo un modelo generalista se comporta en una tarea de regresión numérica sin fine-tuning, midiendo la tasa de respuestas no parseables (`text:clean`).
+- Prototipado rápido de demos de visión: gracias a la API `tysirai.load(...)` y a la licencia Apache-2.0, se puede integrar en notebooks o demos sin gestionar pesos manualmente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica documentada es el conjunto de fidelidad (`fidelity`), con tolerancias atol=0 y rtol=0 para la salida `age:years`, generado en CUDA sobre rostros dibujados; no se aportan valores de error (MAE, exactitud) ni comparaciones con otros modelos.
+Resultados declarados por el autor en la model card (no verificados, `verified: false`). Métricas: MAE (error absoluto medio en años, menor es mejor) y CS@5 (porcentaje de predicciones dentro de ±5 años, mayor es mejor).
+
+| Dataset | Split | MAE | CS@5 |
+|---|---|---|---|
+| FG-NET | all | 3,05 | 84,67 |
+| UTKFace | folder8+folder9 (split0) | 4,88 | 66,81 |
+| UTKFace | folder0+folder1 (split1) | 4,98 | 66,32 |
+| UTKFace | folder2+folder3 (split2) | 4,93 | 66,81 |
+| UTKFace | folder3+folder4 (split3) | 4,97 | 66,82 |
+| UTKFace | folder4+folder5 (split4) | 4,91 | 66,63 |
+| CACD | test | 5,17 | 62,96 |
+| APPA-REAL | test | 3,42 | 79,56 (epsilon_error 0,26) |
+| Promedio leaderboard | 2026.1 | 4,38 | 71,43 |
+
+No se han publicado en la información disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K) para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; por el tamano del backbone (7B) y el uso de bfloat16, la inferencia de referencia requiere una GPU con memoria suficiente para pesos en bf16 mas el codificador visual y el overhead de activaciones.
-- GPU recomendadas: no especificadas en la informacion disponible; la model card solo indica que la fidelidad se genero en CUDA. Por el perfil del modelo base, son razonables GPU de datacenter (A100, H100) o consumer de gama alta, pero no se confirma.
-- Cabe en GPU consumer: no confirmado en la informacion proporcionada.
-- Opciones de despliegue: la via documentada es la libreria `tysirai` (`tysirai.load("hf://tysirai/LLaVA-NeXT-Mistral-7B-Age@v1")`); no se documentan vLLM, llama.cpp, Ollama ni TGI para este envoltorio.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia del backbone Mistral-7B en bfloat16, se necesitan aproximadamente 14-16 GB solo para los pesos, más el codificador visual y las activaciones.
+- GPU recomendadas: no documentadas por el autor. Por tamaño del backbone, cabría esperar A100, H100 o RTX 4090 para inferencia en precisión completa; no confirmado.
+- ¿Cabe en GPU de consumo? No confirmado; un Mistral-7B en bfloat16 requiere GPUs de 16 GB o más (RTX 4080/4090, por ejemplo), pero el pipeline completo con visión no está medido en la ficha.
+- Opciones de despliegue: la vía documentada es la API `tysirai.load("hf://tysirai/LLaVA-NeXT-Mistral-7B-Age@v1")`. No se documentan vLLM, llama.cpp, Ollama ni TGI para este pipeline.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tysirai/LLaVA-NeXT-Mistral-7B-Age | 7B (heredados) | no disponible | face/age/real (zero-shot) | Apache-2.0 | Hugging Face (hosted, 0 descargas) |
-| llava-hf/llava-v1.6-mistral-7b-hf | 7B | no disponible en la informacion | VLM general | Apache-2.0 | Hugging Face (modelo base) |
-| LLaVA-NeXT (familia, Liu et al.) | variable | no disponible en la informacion | VLM general | segun variante | blog y repositorios del proyecto |
+No se dispone de datos de benchmarks de modelos alternativos en la información proporcionada para una comparación cuantitativa. A modo orientativo estructural:
 
-La comparacion con alternativas especificas de estimacion de edad no esta disponible en la informacion proporcionada; el unico comparable directo documentado es el modelo base del que hereda los pesos.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tysirai/LLaVA-NeXT-Mistral-7B-Age | 7B | no disponible | Edad aparente (zero-shot) | Apache-2.0 | Hugging Face (pipeline hosted) |
+| llava-hf/llava-v1.6-mistral-7b-hf | 7B | 32k (según documentación del modelo base) | VLM generalista | Apache-2.0 | Hugging Face |
+| Modelos específicos de estimación de edad | no disponible | no disponible | Edad aparente (entrenados) | variable | no disponible |
+
+No se han publicado comparativas directas con otros modelos de estimación de edad en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al ser zero-shot sobre un VLM general, es esperable que herede sesgos del modelo base, pero no se cuantifican.
-- Riesgo de alucinacion: la model card contempla explicitamente respuestas sin numero, que se cuentan como fallo y no se puntuan; esto indica que el modelo puede no producir una edad valida.
-- Limitaciones de contexto e idioma: no disponibles; el prompt es fijo (age_integer_v1) y la decodificacion esta limitada a 8 tokens nuevos, lo que restringe la expresividad de la respuesta.
-- Restricciones de licencia: codigo y pesos son Apache-2.0, pero los datos de entrenamiento estan undisclosed, lo que puede afectar a auditorias de procedencia.
-- Caveat de reproducibilidad: la model card advierte que un VLM puede responder de forma distinta en otro dispositivo o version de libreria; la fidelidad solo se garantiza en CUDA con la configuracion de referencia.
-- Dependencia externa: los pesos se cargan del repositorio llava-hf en un commit concreto (2424fdd47412); cambios o indisponibilidad de ese repositorio afectan al modelo.
-- Entrada restringida: requiere el recorte de rostro alineado del prefijo del protocolo; no se documenta comportamiento con otros tipos de imagen.
-- Madurez: repositorio de 0.0 GB, 0 descargas y 0 likes en el momento de la consulta; sin garantias de mantenimiento.
+- El modelo no ha sido entrenado para estimar edad: es un uso zero-shot de un VLM generalista, por lo que la precisión depende del prompt y de la capacidad del backbone, no de un ajuste específico.
+- Riesgo de alucinación y respuestas no numéricas: el propio autor marca como fallo cualquier respuesta sin entero (`text:clean = false`); la tasa de fallos no se reporta.
+- Sesgos demográficos: los datasets de referencia (FG-NET, UTKFace, CACD, APPA-REAL) tienen distribuciones de edad, etnia y género desequilibradas; el modelo puede heredar esos sesgos y producir errores sistemáticos en grupos subrepresentados.
+- Idiomas: no se documenta soporte multilingüe; el prompt de referencia está en inglés y la salida esperada es un entero, lo que limita su uso fuera de ese idioma.
+- Datos de entrenamiento no revelados ("undisclosed"): no se puede auditar la composición del dataset del modelo base ni el del pipeline.
+- Restricciones de licencia: código y pesos son Apache-2.0, pero los datos de entrenamiento no se especifican, lo que puede afectar a despliegues comerciales que exijan trazabilidad de datos.
+- Uso responsable: la estimación de edad a partir de rostros es una tecnología sensible; en producción conviene combinarla con revisión humana y cumplir la normativa de protección de datos (RGPD) aplicable a biometría.
+- Benchmarks no verificados: todos los resultados de la model card están marcados como `verified: false` y provienen de la leaderboard del propio autor, por lo que deben tomarse con cautela.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/LLaVA-NeXT-Mistral-7B-Age
-- Pesos originales (modelo base): https://huggingface.co/llava-hf/llava-v1.6-mistral-7b-hf
-- Commit de los pesos externos: 2424fdd47412fccc66d91719126b420e9fbd7065
-- Paper/blog de linaje (LLaVA-NeXT, Liu et al., 2024): https://llava-vl.github.io/blog/2024-01-30-llava-next/
+- Pesos base (LLaVA-NeXT-Mistral-7B): https://huggingface.co/llava-hf/llava-v1.6-mistral-7b-hf
+- Paper / blog de LLaVA-NeXT: https://llava-vl.github.io/blog/2024-01-30-llava-next/
+- Resultados de la leaderboard (TysirAI age board 2026.1): https://huggingface.co/datasets/tysirai/Facial-Age-Estimation-Leaderboard-results/tree/2026.1
+- Dataset FG-NET-Age: https://huggingface.co/datasets/tysirai/FG-NET-Age
+- Dataset UTKFace-Age: https://huggingface.co/datasets/tysirai/UTKFace-Age
+- Dataset CACD-Age: https://huggingface.co/datasets/tysirai/CACD-Age
+- Dataset APPA-REAL-Age: https://huggingface.co/datasets/tysirai/APPA-REAL-Age

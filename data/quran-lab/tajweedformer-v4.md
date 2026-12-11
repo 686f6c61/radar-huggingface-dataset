@@ -2,92 +2,98 @@
 
 ## Resumen
 
-TajweedFormer V4 es un modelo de clasificación de audio de 65 millones de parámetros desarrollado por Quran Lab para evaluar la recitación del Corán según la lectura Hafs 'an 'Asim. El modelo escucha a una persona recitando un ayah conocido y señala, letra por letra, las discrepancias entre la recitación y la lectura esperada, cubriendo aspectos de tajwid como vocales, longitudes (madd), consonantes y qalqalah. Está diseñado como un modelo de streaming que ofrece resultados aproximadamente cada 160 ms durante la recitación, lo que permite una retroalimentación en tiempo real.
+TajweedFormer V4 es un modelo de reconocimiento automático de voz (ASR) especializado en recitación del Corán según la lectura Hafs 'an 'Asim, desarrollado por Quran-Lab. Con 65 millones de parámetros, su propósito no es transcribir texto, sino detectar a nivel de fonema qué sonido se pronunció, cuándo, cuánto se sostuvo y si una letra fue duplicada o rebotada, para que una aplicación externa construya la retroalimentación de tajweed comparándolo con el versículo esperado. Es relevante porque aborda un nicho muy concreto (enseñanza de recitación coránica) con un modelo pequeño, en streaming y pensado para ejecutarse en el dispositivo, sin depender de la nube.
 
-La relevancia técnica del modelo reside en su enfoque de despliegue: es un modelo de 65M de parámetros pensado para ejecutarse en el dispositivo (on-device), con SDKs nativos para iOS/macOS (Swift), Android y JVM (Kotlin), navegadores y Node (WebAssembly) y Windows/Linux x86-64 (C API). Todos los SDKs comparten el mismo runtime en C (`tajweedformer-engine`), lo que garantiza resultados idénticos entre plataformas.
+La arquitectura es un zipformer2 en modo streaming con salida CTC, exportado con cuatro contextos de streaming y un motor de CPU exacto que funciona en cualquier dispositivo; en móviles con NPU (Exynos 2500/2600, Tensor G3/G4/G5) se activa un programa NPU para el contexto por defecto tras superar un autotest. Una decisión técnica central es la ausencia total de modelo de lenguaje, transductor o rescoring textual: el autor argumenta que un LM "corregiría" en silencio lo que el recitador dijo, lo que sería inaceptable en un modelo de recitación.
 
-Un aspecto crítico es que los pesos no están publicados en Hugging Face. El acceso se gestiona a través del portal de Quran Lab mediante solicitud y aceptación de licencia, y el modelo se distribuye a aplicaciones aprobadas a través de los SDKs. La licencia es la NPL-1.2 (Quran-Lab No-Profit License), que permite uso y desarrollo libres pero prohíbe cobrar por el modelo, por el acceso a él o por cualquier funcionalidad que lo utilice.
+El modelo se distribuye únicamente a través del SDK propietario de Quran Lab: la página de Hugging Face no contiene pesos, y el SDK descarga el modelo desde servidores propios verificando cada archivo contra un manifiesto firmado. La licencia es `quran-lab-npl-1.3`, de tipo "other", lo que condiciona fuertemente su uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo de clasificación de audio en streaming) |
-| Parámetros totales | 65M |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Árabe (ar) |
-| Licencia | NPL-1.2 (Quran-Lab No-Profit License 1.2) |
-| Formato de pesos | No disponible (distribución vía SDK, no publicados en HF) |
+| Arquitectura | Zipformer2 en streaming con salida CTC |
+| Parametros totales | 65 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Cuatro contextos de streaming; el por defecto es `c16_l64` (el leaderboard usa `c24_l256`) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Árabe (recitación coránica, Hafs 'an 'Asim) |
+| Licencia | `quran-lab-npl-1.3` (tipo "other") |
+| Formato de pesos | No se distribuyen pesos en Hugging Face; el SDK descarga el checkpoint desde servidores de Quran Lab con manifiesto firmado (sha256 `9bb06bb1...`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo (tipo de transformer, capas, mecanismo de atención ni composición del dataset de entrenamiento). Se sabe que es un modelo de clasificación de audio con capacidad de streaming, con una latencia de actualización de resultados de hasta 160 ms, y que opera sobre recitación alineada con un ayah conocido de antemano. El modelo está especializado en la lectura Hafs 'an 'Asim y en la detección de fenómenos de tajwid concretos: vocales (cambio, omisión o adición), longitudes (madd), consonantes (sustitución u omisión) y qalqalah (rebote, en fase experimental y desactivado por defecto).
+El modelo es un zipformer2 en configuración streaming con cabecera CTC, entrenado con offset SwooshL 1 y exportado plegando ese offset de forma exacta en un grafo zipformer2 streaming estándar con offset 4. Se ofrecen cuatro contextos de streaming sobre un motor de CPU exacto; el contexto por defecto es `c16_l64`. En dispositivos con NPU compatible se ejecuta un programa NPU específico para ese contexto por defecto, condicionado a un autotest en el propio teléfono.
 
-El modelo se distribuye a través de un runtime en C (`tajweedformer-engine`) que incluye el motor de reconocimiento y el scorer de tajwid. Los SDKs de plataforma (Apple, Android, Web, C) se construyen sobre este runtime, lo que asegura consistencia de resultados entre plataformas. La verificación de integridad de los ficheros del modelo se realiza en el momento de la descarga por parte del SDK. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO.
+No se especifica en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset. Sí se indica que los umbrales de calibración (`calibration.json`) se ajustaron solo con material de desarrollo (157 hablantes, cada uno ponderado por igual, con salidas calculadas en los chunks del SDK y su volcado de fin de toma), y que los conjuntos de test se mantuvieron apartados y se leyeron después de fijar el método. La innovación destacable es la ausencia deliberada de modelo de lenguaje, transductor o prior textual, junto con la salida a nivel de fonema con marcas temporales (`firstMs`, `peakMs`, `lastMs`) y confianza por sonido.
 
 ## Capacidades
 
-- Clasificación de audio de recitación coránica con alineación a un ayah conocido (Hafs 'an 'Asim).
-- Detección de errores de vocales: vocal cambiada, omitida o añadida.
-- Detección de errores de longitud: vocal corta pronunciada como larga o viceversa.
-- Detección de errores de consonantes: sustitución de una consonante por otra u omisión.
-- Detección de madd con conteo incorrecto.
-- Detección de qalqalah ausente (experimental, desactivada por defecto).
-- Salida con la expectativa y lo escuchado para cada marca (flag).
-- Procesamiento en streaming con resultados cada 160 ms.
-- Ejecución on-device en iOS 15+, macOS 12+, Android 8.0+, JVM de escritorio, navegadores, Node y Windows/Linux x86-64.
-- Cuatro presets de sensibilidad configurables desde el portal sin necesidad de publicar una nueva versión de la app: Strict, Balanced (por defecto), Sensitive y Very sensitive.
-- Configuración remota de cada comprobación individual desde el portal de Quran Lab.
+- Reconocimiento de fonemas de recitación coránica en streaming, con nombre de sonido, tiempo de inicio, pico y fin, y confianza por token.
+- Detección de duración de vocales sostenidas (indicada por la separación temporal entre sonidos).
+- Detección de letras duplicadas o rebotadas (doubled or bounced), relevante para reglas de tajweed.
+- Salida incremental por chunks con campo `settled` e `isFinal`, apta para retroalimentación en vivo.
+- Ejecución en el dispositivo (on-device) con motor de CPU exacto en todas las plataformas y ruta NPU opcional en móviles compatibles.
+- SDK multiplataforma con API homogénea (Client, Model, Session, Heads, Backend) en Kotlin, Swift, JavaScript y C.
+- No incluye comparación con el versículo esperado ni puntuación de errores: el SDK es solo un motor de inferencia y el scorer es responsabilidad de la aplicación.
+- No soporta tool calling, agentes, visión ni audio más allá del reconocimiento de recitación.
 
 ## Casos de uso
 
-- Aplicaciones de aprendizaje de recitación con retroalimentación en tiempo real: el modelo procesa el audio del usuario mientras recita y devuelve marcas cada 160 ms, lo que permite corregir al instante vocales, longitudes y consonantes sin esperar a terminar el ayah.
-- Herramientas de autoevaluación para estudiantes de tajwid: el estudiante recita un ayah conocido y recibe un desglose letra por letra de las discrepancias, con la expectativa y lo escuchado, lo que facilita la práctica autónoma fuera del aula.
-- Asistencia al profesor en la corrección: el preset "Very sensitive" está pensado para que un docente revise las marcas detectadas y priorice los errores más relevantes de cada alumno.
-- Aplicaciones móviles offline: gracias a los SDKs de Apple y Android y a la ejecución on-device, la app puede funcionar sin conexión y sin enviar audio a servidores, lo que es adecuado para entornos con conectividad limitada o requisitos de privacidad.
-- Integración web y de escritorio: mediante WebAssembly (navegadores y Node) o la C API (Windows/Linux x86-64), se puede incorporar la evaluación de recitación en plataformas web educativas o aplicaciones de escritorio.
-- Control de calidad en la producción de contenido recitado: verificación automatizada de grabaciones de recitadores para detectar desviaciones antes de su publicación, usando los presets de sensibilidad según el nivel de rigor requerido.
-- Investigación en procesamiento de habla árabe y tajwid: el modelo y su runtime pueden servir como base para estudiar la detección automática de fenómenos fonéticos específicos del árabe coránico, aunque el acceso a los pesos está restringido a aplicaciones aprobadas.
+- Aplicaciones de aprendizaje de recitación: la app captura la recitación con el micrófono, recibe la secuencia de fonemas con tiempos y confianza, y compara contra el versículo esperado para señalar sonidos omitidos, sustituidos o mal sostenidos.
+- Retroalimentación en vivo durante la práctica: el modo streaming con `endOnSilenceMs` configurable permite mostrar al alumno cada sonido a medida que lo pronuncia, sin esperar a terminar la toma.
+- Corrección de duración de vocales (madd): la marca `lastMs` menos `firstMs` de cada vocal permite verificar si se sostuvo el tiempo requerido, con umbrales de partida tomados de `calibration.json`.
+- Detección de duplicación de letras (shadda) y rebote: la presencia o ausencia de un token duplicado en la secuencia decodificada sirve para validar estas reglas de tajweed.
+- Evaluación de alumnos en entornos educativos: el profesor puede procesar grabaciones y obtener una secuencia fonética con confidencias para revisar errores de consonante o de vocal de forma sistemática.
+- Aplicaciones offline en dispositivos de gama media: al ejecutarse en CPU en Android, iOS, macOS, web, Windows y Linux, permite apps de práctica sin conexión ni coste de inferencia en la nube.
+- Herramientas de investigación en fonética árabe coránica: la salida alineada temporalmente facilita analizar patrones de pronunciación de aprendices nativos y no nativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Metrica | Contexto | Resultado |
+|---|---|---|
+| Tasa de error de sonido (PER), audio de estudio | `c16_l64`, lectura de calibración | 1,23 % |
+| PER en leaderboard, audio de estudio | `c24_l256` | 0,57 % |
+| PER en leaderboard, copia por teléfono | `c24_l256` | 1,98 % |
+| PER en leaderboard, global | `c24_l256` | 1,27 % |
+| Falsos positivos en recitación correcta | `c16_l64`, umbrales `balanced` | 16 recitadores no vistos, 1.780 clips de estudio |
+| Errores de consonante detectados | L2-KSU, mitad de test | 1.598 errores etiquetados por profesores (no se indica tasa de acierto) |
+
+Los umbrales se ajustaron únicamente con material de desarrollo (157 hablantes) y los conjuntos de test se leyeron tras fijar el método. No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, que no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El modelo es de 65M de parámetros y está diseñado para ejecución on-device, pero no se especifican requisitos de memoria.
-- GPU recomendadas: no disponible. El modelo está orientado a CPU y dispositivos móviles mediante los SDKs, no a GPU de servidor.
-- Compatibilidad con GPU de consumo: no aplica según la información disponible; el despliegue previsto es en dispositivo (móvil, navegador, escritorio).
-- Opciones de despliegue: SDKs oficiales `tajweedformer-apple` (Swift), `tajweedformer-android` (Kotlin), `tajweedformer-web` (WebAssembly) y `tajweedformer-c` (C API y runner de servidor), todos sobre `tajweedformer-engine`.
-- Latencia y throughput: resultados de reconocimiento disponibles cada 160 ms durante la recitación. No se dispone de más datos de latencia o throughput.
+- El modelo tiene 65 M de parámetros y está diseñado explícitamente para ejecutarse en el dispositivo, por lo que cabe en cualquier móvil, tableta u ordenador de consumo actual.
+- En CPU se ejecuta mediante el motor exacto del SDK en Android, iOS, macOS, web, Windows y Linux.
+- Ruta NPU opcional en móviles con Exynos 2500 o 2600 y Tensor G3, G4 o G5, activada tras un autotest en el propio teléfono; si falla, se mantiene la CPU.
+- No se especifican requisitos de VRAM, GPU recomendadas, latencia ni throughput en la información disponible.
+- Opciones de despliegue: exclusivamente el SDK de Quran Lab (`@quran-lab/tajweedformer` en JavaScript, y equivalentes en Kotlin, Swift y C). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de clasificación de audio para tajwid coránico con características equivalentes (streaming, on-device, 65M de parámetros, licencia NPL-1.2).
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TajweedFormer V4 | 65 M | Cuatro contextos de streaming (`c16_l64` por defecto) | ASR de fonemas de recitación coránica | `quran-lab-npl-1.3` (other) | Solo vía SDK propietario; sin pesos en HF |
+| Whisper (variantes pequeñas) | 39 M–244 M | Ventana fija de 30 s | ASR general multilingüe | MIT | Pesos abiertos en HF |
+| Wav2Vec2 / XLS-R ajustados a árabe | 95 M–300 M+ | Ventana fija | ASR de árabe | MIT / Apache 2.0 según variante | Pesos abiertos en HF |
+
+La comparación es aproximada: Whisper y Wav2Vec2 son ASR de texto, no de fonemas con marcas temporales ni detección de tajweed, y no ofrecen streaming nativo. No se dispone de datos de benchmarks comunes para comparar directamente el rendimiento.
 
 ## Limitaciones y advertencias
 
-- Los pesos no están publicados en Hugging Face; el acceso requiere solicitud y aprobación a través del portal de Quran Lab, con aceptación de la licencia NPL-1.2.
-- La licencia NPL-1.2 prohíbe cobrar por el modelo, por el acceso a él o por cualquier funcionalidad que lo utilice; el uso comercial directo del modelo o de sus funcionalidades no está permitido.
-- El modelo solo soporta árabe y está especializado en la lectura Hafs 'an 'Asim; no es aplicable a otras lecturas (qira'at) ni a otros idiomas.
-- Requiere que el ayah recitado sea conocido de antemano; no está diseñado para transcripción libre ni para recitación sin referencia.
-- Shadda y madd lazim no se reportan en esta versión.
-- La detección de qalqalah es experimental y está desactivada por defecto.
-- El modelo puede generar falsos positivos, especialmente en los presets más sensibles; el preset "Strict" minimiza las marcas falsas y "Very sensitive" está pensado para revisión humana, no para uso automático sin supervisión.
-- No se dispone de información sobre sesgos, tasas de alucinación ni evaluación independiente del rendimiento.
-- El audio de recitación solo se comparte con Quran Lab si el usuario activa explícitamente esa opción; el reconocimiento se ejecuta en el dispositivo.
-- No se especifican requisitos de memoria ni de hardware más allá de las versiones mínimas de sistema operativo de los SDKs.
+- La licencia `quran-lab-npl-1.3` es de tipo "other" y no se detalla en la información disponible; debe revisarse el archivo LICENSE antes de cualquier uso comercial.
+- No se distribuyen pesos en Hugging Face: el modelo solo es accesible a través del SDK de Quran Lab, lo que impide su inspección, modificación o despliegue autónomo.
+- El SDK no incluye scorer ni comparación con el versículo esperado; cualquier afirmación de error al usuario es responsabilidad de la aplicación que lo integra.
+- El modelo solo cubre árabe en la lectura Hafs 'an 'Asim; no está entrenado para otras lecturas (qira'at) ni para árabe general.
+- No se especifican sesgos conocidos ni tasas de alucinación en la información disponible; al no usar LM, el riesgo de "corrección" silenciosa es bajo, pero la salida puede contener errores de fonema en audio ruidoso.
+- Los umbrales de calibración se ajustaron con 157 hablantes de desarrollo; el rendimiento en poblaciones muy distintas puede degradarse.
+- La ruta NPU depende de modelos concretos de móvil y de un autotest; en otros dispositivos se usa CPU, con latencia no documentada.
+- El tamaño del repo es de 0,1 GB y no contiene los pesos, solo la documentación y los assets.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Quran-Lab/tajweedformer-v4
-- Solicitud de acceso: https://portal.quranlab.ai/access
-- Documentación del portal: https://portal.quranlab.ai/docs
-- Runtime y scorer en C: https://github.com/Quran-Lab/tajweedformer-engine
-- Licencia NPL-1.2: https://github.com/Quran-Lab/tajweedformer-engine/blob/main/LICENSE
-- SDK Apple (Swift): https://github.com/Quran-Lab/tajweedformer-apple
-- SDK Android (Kotlin): https://github.com/Quran-Lab/tajweedformer-android
-- SDK Web (WebAssembly): https://github.com/Quran-Lab/tajweedformer-web
-- SDK C (Windows/Linux x86-64): https://github.com/Quran-Lab/tajweedformer-c
+- [Modelo en Hugging Face](https://huggingface.co/Quran-Lab/tajweedformer-v4)
+- [SDK de Quran Lab](https://sdk.quranlab.ai/go/hf-tajweedformer-v4)
+- [Leaderboard de ASR coránico](https://huggingface.co/spaces/Quran-Lab/quranic-asr-leaderboard)
+- [Película de lanzamiento en YouTube (árabe)](https://www.youtube.com/watch?v=134OkW4Bz-I)
+- [Licencia (LICENSE)](https://huggingface.co/Quran-Lab/tajweedformer-v4/blob/main/LICENSE)

@@ -2,87 +2,90 @@
 
 ## Resumen
 
-a2a_fruitV3_40 es una política de imitación (policy) para control robótico entrenada con flow matching, publicada por el usuario SeanLiu0272 (Haotian Liu) en Hugging Face. No se trata de un modelo de lenguaje: es un modelo de acción visomotora que, a partir de dos cámaras (una cámara de cabeza y una cámara de muñeca) y del estado del robot, predice una acción de 7 dimensiones para manipulación robótica en un entorno real. La arquitectura es `A2ANoiseImagePolicy` con el componente de ruido `a2a_noise` y 47,9 millones de parámetros.
+a2a_fruitV3_40 es un conjunto de checkpoints de política robótica basada en flow-matching, desarrollado por el usuario SeanLiu0272 y publicado en Hugging Face bajo el pipeline `robotics`. No se trata de un modelo de lenguaje, sino de un modelo de imitación (imitation learning) entrenado para control robótico real, concretamente sobre el dataset de teleoperación `fruitV3_40`, compuesto por 40 episodios grabados a 30 Hz con cámara de cabeza y cámara de muñeca a resolución 128x128, con un espacio de acción de 7 dimensiones.
 
-El modelo se ha entrenado sobre el conjunto de datos de robot real `fruitV3_40`, compuesto por 40 episodios de teleoperación a 30 Hz, con imágenes de 128x128 píxeles de las cámaras `agentview_rgb` y `robot0_eye_in_hand_rgb`. El repositorio ocupa 2,3 GB e incluye checkpoints periódicos, el estado completo de entrenamiento y los registros de W&B. Es relevante para quienes investigan en imitación robótica y flow matching porque publica artefactos intermedios reproducibles (semilla 42, split del 10 % de episodios para validación, manifiesto SHA-256), aunque se trata de una instantánea a mitad de entrenamiento y no de un modelo final.
+El núcleo del modelo es `A2ANoiseImagePolicy`, una política de flow-matching de aproximadamente 47,9 millones de parámetros que predice acciones motoras a partir de observaciones visuales. El repositorio incluye además dos ejecuciones adicionales de tareas reales (`nut_washer_v3_N77` y `pen_cabinet_N67`), ambas completadas con 500 épocas de entrenamiento, junto con los artefactos originales de fruit, que constituyen una instantánea tomada a mitad de entrenamiento (épocas 0-156 de 500 planificadas).
 
-Un dato crítico: el autor indica explícitamente que la instantánea se tomó en la época 156 de las 500 previstas, por lo que el modelo no está convergido ni validado más allá de la métrica interna `val_action_mse`. La licencia y los idiomas no están declarados en la model card ni en los metadatos del repositorio.
+La relevancia de esta ficha es acotada: se trata de un artefacto de investigación de nicho, con cero descargas y cero likes en el momento de la consulta, sin licencia declarada ni idiomas especificados. Su interés radica en ser un ejemplo reproducible de flow-matching aplicado a manipulación robótica real, con código disponible en GitHub y checkpoints con checksums SHA-256 verificables.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | `A2ANoiseImagePolicy` con flow matching (`a2a_noise`); política visomotora para robótica |
-| Parámetros totales | 47,9 M |
+| Arquitectura | Política de flow-matching (`a2a_noise`, `A2ANoiseImagePolicy`) |
+| Parámetros totales | 47,9 M (artefactos originales fruit) |
 | Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada de imágenes 128x128 y estado del robot) |
+| Longitud de contexto | no disponible (no aplica; modelo de control robótico) |
 | Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | checkpoints PyTorch (`.ckpt`) cargados con `torch.load(..., pickle_module=dill, weights_only=False)` |
+| Formato de pesos | checkpoints PyTorch (`.ckpt`, cargados con `torch.load` y `dill`) |
 
 ## Arquitectura y entrenamiento
 
-La política sigue un esquema de flow matching aplicado a la generación de acciones: en lugar de predecir directamente la acción, el modelo aprende un campo de velocidad que transforma una distribución de ruido en la distribución de acciones expertas, condicionado por las observaciones visuales y el estado del robot. La clase concreta es `A2ANoiseImagePolicy` con el módulo de ruido `a2a_noise`, y el total de parámetros asciende a 47,9 M. La entrada combina dos flujos de imagen de 128x128 (`agentview_rgb` y `robot0_eye_in_hand_rgb`) y produce una acción de 7 dimensiones.
+El modelo emplea una política de flow-matching condicionada por observaciones visuales. La entrada combina la cámara de cabeza (`agentview_rgb`) y la cámara de muñeca (`robot0_eye_in_hand_rgb`), ambas a 128x128, y produce un vector de acción de 7 dimensiones. El entrenamiento se realizó sobre el dataset de teleoperación `fruitV3_40` (40 episodios a 30 Hz), con un split del 10 % de episodios fijado con semilla 42, según se documenta en `split.json` y `run_info.json`.
 
-El entrenamiento se realizó sobre el dataset `fruitV3_40`, con 40 episodios de teleoperación a 30 Hz. El split de validación es determinista (semilla 42, 10 % de episodios). La instantánea publicada corresponde a las épocas 0-156 de un plan de 500 épocas; el mejor checkpoint según `val_action_mse` se alcanzó en la época 25 con un valor de 0,00887. El repositorio incluye EMA del modelo, normalizador, estado del optimizador y RNG para reanudar el entrenamiento con `--resume`. El código de entrenamiento está en el repositorio de GitHub del autor, bajo `roboverse_learn/il/`.
+Los artefactos originales de fruit corresponden a una instantánea de las épocas 0-156 de un plan de 500 épocas; el checkpoint de la época 250 se añadió posteriormente de forma separada. El mejor checkpoint de fruit registra un `val_action_mse` de 0,00887 en la época 25. Las dos ejecuciones añadidas el 2026-11-11 completaron 500 épocas cada una y guardan cinco checkpoints por ejecución (incluido `best.ckpt`). La ejecución `nut_washer_v3_N77` alcanzó su mejor validación en la época 10 con MSE 0,005429, y `pen_cabinet_N67` también en la época 10 con MSE 0,003564. El entrenamiento se orquestó con Hydra y se registró en Weights & Biases (run `xcmtu4i1`).
 
 ## Capacidades
 
-- Predicción de acciones de 7 dimensiones para control de robot manipulador a partir de observaciones visuales y de estado.
-- Fusión de dos vistas de cámara (cabeza y muñeca) en una única política visomotora.
-- Aprendizaje por imitación con flow matching, orientado a generar trayectorias multimodales suaves.
-- Entrenamiento reanudable: los checkpoints incluyen optimizador, RNG y normalizador.
-- Registro completo de métricas de validación (`val_action_mse`) y visualizaciones latentes.
-- No soporta tool calling, function calling, agentes basados en texto, razonamiento simbólico, matemáticas ni capacidades multilingües: no es un modelo de lenguaje.
+- Generación de acciones motoras de 7 dimensiones a partir de observaciones visuales de dos cámaras.
+- Aprendizaje por imitación mediante flow-matching, adecuado para políticas de manipulación robótica.
+- Control reactivo a 30 Hz, coincidiendo con la frecuencia de captura del dataset de entrenamiento.
+- Soporte de reanudación de entrenamiento: `latest.ckpt` incluye estado completo (optimizador, RNG) y admite `--resume`.
+- Checkpoints periódicos y `best.ckpt` para evaluación y despliegue.
+- No dispone de tool calling, function calling, razonamiento multi-paso, capacidades multilingües ni modos de pensamiento; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigación en imitación robótica: reproducir el pipeline de flow matching con los checkpoints y el split de semilla 42 para comparar variantes de política sobre el mismo dataset.
-- Manipulación de frutas en entorno real: la política está entrenada específicamente sobre el dataset `fruitV3_40`, por lo que su uso previsto es la recogida o manipulación de piezas en una celda con las mismas cámaras y el mismo robot.
-- Punto de partida para fine-tuning: el checkpoint `latest.ckpt` incluye estado completo y permite reanudar con `--resume` sobre nuevos episodios de teleoperación.
-- Evaluación de robustez visomotora: al disponer de checkpoints en las épocas 50, 100 y 150, se puede medir la degradación o mejora de la política a lo largo del entrenamiento.
-- Reproducibilidad de experimentos: el manifiesto `MANIFEST.sha256`, los ficheros `.hydra/` y `launch_*.txt` permiten reconstruir exactamente la configuración de entrenamiento.
-- Análisis de representaciones latentes: el directorio `latent_viz/` y los registros de W&B (`xcmtu4i1`) sirven para estudiar cómo evoluciona el espacio latente de la política.
-- Docencia y prototipado: con 47,9 M de parámetros, el modelo es lo bastante pequeño para iterar en un solo equipo con GPU de gama media.
+- Manipulación de fruta en entorno real: la política entrenada sobre `fruitV3_40` puede ejecutar tareas de recogida o colocación de piezas de fruta usando las dos cámaras como entrada, aprovechando que el modelo fue ajustado específicamente a esa distribución visual y de acciones.
+- Atornillado de tuerca y arandela: el checkpoint `nut_washer_v3_N77` (mejor MSE 0,005429) está entrenado para esta tarea concreta y puede desplegarse directamente en el robot correspondiente para secuencias de ensamblaje.
+- Inserción de bolígrafo en armario: el checkpoint `pen_cabinet_N67` (mejor MSE 0,003564) sirve para tareas de colocación precisa en un receptáculo, un caso típico de manipulación fina donde el flow-matching modela la distribución multimodal de trayectorias.
+- Reanudación y ajuste fino de entrenamientos: `latest.ckpt` permite continuar el entrenamiento desde la época 156 con el estado del optimizador y del generador aleatorio, útil para experimentos de investigación que necesiten reproducir o extender la ejecución original.
+- Evaluación comparativa de políticas de imitación: los checkpoints periódicos (50, 100, 150, 250, 200, 300, 400, 500) permiten analizar la evolución del error de validación a lo largo del entrenamiento y comparar estrategias de selección de checkpoint.
+- Reproducibilidad y auditoría: `MANIFEST.sha256` y los ficheros de configuración (`.hydra/`, `launch_*.txt`, `split.json`) permiten verificar la integridad de los artefactos y reproducir la partición de episodios con semilla 42.
+- Investigación en flow-matching para robótica: el código en GitHub (`roboverse_learn/il/il_run_real_robot.sh`) y los scripts documentados en `README_real_robot.md` permiten reutilizar la receta de entrenamiento en nuevos datasets de teleoperación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única métrica reportada es la pérdida de validación `val_action_mse = 0,00887` en la época 25, que no es comparable con métricas de éxito en tarea ni con otros modelos sin el mismo protocolo de evaluación.
+Los únicos datos de rendimiento publicados son errores de validación de acción (MSE), no benchmarks estándar de lenguaje o visión.
+
+| Ejecución | Mejor época | Mejor val_action_mse |
+|---|---|---|
+| fruitV3_40 (original) | 25 | 0,00887 |
+| nut_washer_v3_N77 | 10 | 0,005429 |
+| pen_cabinet_N67 | 10 | 0,003564 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni equivalentes de robótica como success rate en simulador) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 47,9 M de parámetros en fp32 el peso ronda los 190 MB, y el cuello de botella real son las dos cámaras de 128x128 y el preprocesado, no el modelo.
-- GPU recomendadas: cualquier GPU con soporte CUDA y al menos 2-4 GB de VRAM debería bastar para inferencia; no hay cifras oficiales del autor.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier RTX de la serie 20 o superior, dado el tamaño reducido del modelo.
-- Opciones de despliegue: no hay integración documentada con vLLM, llama.cpp, Ollama ni TGI (no aplican a una política robótica). La carga se realiza con `torch.load` y `pickle_module=dill`, seguido de `load_state_dict` y `.to(device)` del normalizador.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 47,9 M de parámetros, el modelo es muy ligero y cabe holgadamente en cualquier GPU consumer, aunque el consumo real depende del pipeline de percepción y del robot.
+- GPU recomendadas: no disponibles en la documentación; por tamaño, una RTX 4090 o incluso GPUs de gama media serían suficientes para la política, pero no se especifica.
+- Cabe en GPU consumer: sí, previsiblemente, dado el reducido número de parámetros; sin confirmación oficial.
+- Opciones de despliegue: carga mediante `torch.load(path, map_location="cpu", pickle_module=dill, weights_only=False)` y posterior `.to(device)` del normalizador tras `load_state_dict`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| a2a_fruitV3_40 | 47,9 M | 2 cámaras 128x128 + estado, acción 7-d | no disponible | Hugging Face |
-| Otras políticas de imitación visomotora (p. ej. ACT, Diffusion Policy) | no disponible en la información | no disponible | no disponible | no disponible |
-
-No se dispone de datos de benchmarks ni de especificaciones de alternativas en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa fiable.
+No disponible. La información proporcionada no incluye modelos comparables de flow-matching para manipulación robótica ni datos que permitan una comparación rigurosa de parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Instantánea a mitad de entrenamiento: cubre las épocas 0-156 de 500 previstas; no es un modelo convergido ni validado en tarea real más allá de la pérdida de validación.
-- El mejor checkpoint según `val_action_mse` es de la época 25, lo que sugiere que el entrenamiento posterior no ha mejorado esa métrica en el momento de la instantánea.
-- Licencia no declarada: no se puede asumir uso comercial ni redistribución sin contactar con el autor.
-- Especialización estrecha: entrenado sobre 40 episodios de un único dataset y un único robot; no se espera generalización a otras cámaras, objetos o morfologías sin reentrenamiento.
-- Riesgo de sobreajuste y de fallo fuera de distribución en posiciones, iluminación o texturas no vistas durante la teleoperación.
-- No es un modelo de lenguaje: no admite prompts textuales, tool calling ni razonamiento simbólico.
-- La carga requiere `pickle_module=dill` y `weights_only=False`, lo que implica confiar en el contenido del checkpoint; conviene verificar `MANIFEST.sha256` antes de cargarlo.
-- Los registros de W&B están parcialmente omitidos (log binario `.wandb` no incluido, correo redactado), lo que limita la auditoría completa del entrenamiento.
+- No es un modelo de lenguaje: no admite prompts de texto, tool calling ni razonamiento multi-paso; cualquier uso fuera del control robótico carece de sentido.
+- Licencia no declarada: no se especifican condiciones de uso comercial, redistribución ni modificación; debe contactarse con el autor antes de cualquier uso en producción.
+- Artefacto de investigación con cero descargas y cero likes: no hay evidencia de validación por terceros ni de éxito en tareas fuera de las ejecuciones documentadas.
+- Los artefactos originales de fruit son una instantánea a mitad de entrenamiento (épocas 0-156 de 500); no representan un modelo final convergido.
+- El mejor checkpoint de fruit se alcanzó en la época 25, lo que sugiere posible sobreajuste o estancamiento posterior; los MSE de validación deben interpretarse con cautela.
+- Dependencia estricta de la configuración de cámaras y del robot del dataset (`agentview_rgb`, `robot0_eye_in_hand_rgb`, 128x128, acción de 7 dimensiones); no es transferible sin reentrenamiento.
+- Riesgo de fallo en distribución: cambios de iluminación, posición de cámara u objeto pueden degradar el rendimiento sin que existan métricas publicadas de robustez.
+- No se documentan sesgos ni evaluaciones de seguridad física; en robótica real, un fallo de política puede causar daños materiales o personales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SeanLiu0272/a2a_fruitV3_40
-- Perfil del autor: https://huggingface.co/SeanLiu0272
+- Hugging Face: https://huggingface.co/SeanLiu0272/a2a_fruitV3_40
 - Repositorio de código: https://github.com/seanliu7081/A2A_Flow_Matching
 - Script de entrenamiento: `roboverse_learn/il/il_run_real_robot.sh`
-- Documentación de entrenamiento en robot real: `roboverse_learn/il/README_real_robot.md`
-- Run de W&B: `xcmtu4i1`
+- Documentación de entrenamiento: `roboverse_learn/il/README_real_robot.md`
+- Run de Weights & Biases: `xcmtu4i1` (log binario omitido en el repositorio)
+- Checksums: `MANIFEST.sha256` en la raíz del repositorio

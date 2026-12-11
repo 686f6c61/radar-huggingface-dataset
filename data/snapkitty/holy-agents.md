@@ -2,78 +2,88 @@
 
 ## Resumen
 
-Holy Agents es un sistema de agentes de software presentado por Snapkitty como parte de su ecosistema SnapKitty OS. No se trata de un modelo de lenguaje o de un sistema de IA generativa, sino de un "runtime" de agentes gobernados por reglas religiosas, concretamente una constitución bíblica. El proyecto define un pipeline de cinco agentes (SCRIBE, JUDGE, PROPHET, SENTINEL y LEDGE) que deben validar cualquier acción antes de ejecutarla, siguiendo tres puertas: la puerta de la Escritura, la puerta de la Lógica y la puerta del Testigo.
+Holy Agents es un runtime de agentes publicado por Snapkitty (usuario Snapkitty en Hugging Face, repositorio fuente en github.com/SNAPKITTYWEST/holy-agents) bajo la etiqueta de "faith-governed agent runtime for SnapKitty OS". No se trata de un modelo de lenguaje con pesos entrenados, sino de un repositorio de software que orquesta un pipeline de agentes (SCRIBE, JUDGE, PROPHET, SENTINEL, LEDGE) con validacion logica en Lean 4 y un registro append-only (WORM) de decisiones. La model card no declara arquitectura de red neuronal, numero de parametros, contexto ni datos de entrenamiento.
 
-El sistema incorpora verificación formal mediante Lean 4, un asistente de pruebas interactivo, para comprobar que las acciones no violan reglas declaradas (RTRUST). Incluye una API REST con endpoints para consultar estado, enviar consultas y verificar la integridad de una cadena WORM (write-once, read-many). El proyecto se distribuye bajo licencia MIT, aunque los metadatos de Hugging Face no especifican licencia. La fecha de creación es septiembre de 2026 y no registra descargas ni valoraciones.
+El sistema propone un flujo de cinco etapas antes de ejecutar cualquier accion: recuperacion de "constitucion" biblica (Scripture Gate), formalizacion logica verificable en Lean (Logic Gate) y firma/registro de la accion (Witness Gate). Se distribuye como proyecto Node.js con API HTTP y pruebas automatizadas, y su relevancia actual es la de un experimento de gobernanza de agentes con verificacion formal y trazabilidad, no la de un modelo generativo evaluable por benchmarks.
 
-La relevancia de este proyecto radica en su enfoque inusual: aplicar gobernanza ética y verificación formal a agentes autónomos, aunque su base teológica limita su aplicabilidad general. No hay información sobre arquitectura de red neuronal, parámetros, entrenamiento o capacidades de procesamiento de lenguaje, por lo que no puede evaluarse como un modelo de IA convencional.
+Al no existir pesos, tokenizador ni pipeline declarado, esta ficha documenta el artefacto como lo que es: un framework de agentes. Cualquier dato de rendimiento, contexto o cuantizacion debe considerarse no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema de agentes (no es un modelo de red neuronal) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT (según model card); no disponible en metadatos de Hugging Face |
-| Formato de pesos | no disponible (no hay pesos; es un runtime de agentes) |
+| Arquitectura | No disponible (runtime de agentes en Node.js con validador formal en Lean 4; no se declara red neuronal) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (no se publican pesos) |
+| Idiomas soportados | No disponibles |
+| Licencia | Sovereign Source License (license_name: sovereign-source-license, license: other) |
+| Formato de pesos | No disponible (repositorio de codigo; no hay safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-Holy Agents no es un modelo entrenado con datos. Es un sistema de software compuesto por cinco agentes que operan en pipeline: SCRIBE (recuperación teológica), JUDGE (validación lógica formal), PROPHET (detección de riesgos morales), SENTINEL (seguridad) y LEDGE (sellado WORM). El flujo de arranque comienza con la intención del usuario, pasa por cada agente y termina con la ejecución o el "arrepentimiento" (repent). La verificación formal se implementa en Lean 4, en el archivo `lean/TheologyValidator.lean`, que comprueba si las acciones violan reglas RTRUST declaradas.
+La "arquitectura" descrita es un pipeline de agentes con cinco roles: SCRIBE (recuperacion teologica: escrituras, comentarios, diccionario, Wikipedia), JUDGE (conversion de afirmaciones en logica verificable por Lean), PROPHET (deteccion de contradiccion, orgullo, explotacion y engano), SENTINEL (bloqueo de salidas inseguras, enganosas o sin cita) y LEDGE (sellado de cada decision en un log append-only tipo WORM). El flujo de arranque es USER INTENT → SCRIBE → JUDGE → PROPHET → SENTINEL → LEDGE → accion o "arrepentimiento". La especificacion formal se encuentra en `lean/TheologyValidator.lean` y comprueba si las acciones violan reglas RTRUST declaradas; se ejecuta con `npm run verify`.
 
-No se proporciona información sobre datos de entrenamiento, número de tokens, técnicas de RLHF o DPO, ni innovaciones en atención o decodificación. El sistema se construye con npm (JavaScript/TypeScript) y expone una API REST. La documentación menciona comandos como `npm run doctor`, `npm test` y `npm run verify`, lo que sugiere un desarrollo convencional de software, no un pipeline de IA.
+No se documenta ningun proceso de entrenamiento: no hay numero de tokens, composicion de dataset, RLHF, DPO ni ajuste fino. El repositorio se distribuye como proyecto Node.js (comandos `npm install`, `npm run build`, `npm run doctor`, `npm test`, `npm start`) con una API HTTP que expone `/health`, `/query`, `/state`, `/worm`, `/worm/verify`, `/agents/:name` y `/agents/:name/action`. La innovacion tecnica declarada es la combinacion de verificacion formal en Lean 4 con un sello criptografico append-only y una puerta de seguridad previa a la ejecucion; no hay decodificacion especulativa, atencion lineal ni mecanismos de inferencia neuronal.
 
 ## Capacidades
 
-- Ejecución de un pipeline de agentes con gobernanza basada en reglas bíblicas (constitución).
-- Verificación formal de acciones mediante Lean 4, comprobando consistencia lógica contra reglas RTRUST.
-- Recuperación de información teológica (SCRIBE) desde escrituras, comentarios, diccionarios y Wikipedia.
-- Validación de razonamiento (JUDGE) convirtiendo afirmaciones en lógica comprobable.
-- Detección de riesgos morales (PROPHET): contradicción, orgullo, explotación, engaño.
-- Control de seguridad (SENTINEL) que bloquea salidas inseguras, engañosas o sin citas.
-- Sellado de decisiones en un registro de solo escritura (WORM) mediante LEDGE, con verificación de integridad de la cadena.
-- API REST con endpoints para salud, consulta, estado, cadena WORM, verificación y acciones de agentes.
+- Orquestacion de agentes con roles diferenciados (SCRIBE, JUDGE, PROPHET, SENTINEL, LEDGE) y estado consultable por agente via `/agents/:name`.
+- Recuperacion documental: busqueda en escrituras, comentarios, diccionario y Wikipedia segun la model card.
+- Validacion logica formal: traduccion de afirmaciones a logica comprobable en Lean 4 y verificacion de reglas RTRUST.
+- Deteccion de riesgos morales y de seguridad: contradiccion, orgullo, explotacion y engano (PROPHET), y bloqueo de salida insegura o sin cita (SENTINEL).
+- Trazabilidad: cadena WORM append-only con endpoint de verificacion de integridad (`/worm/verify`).
+- API HTTP para integrar el pipeline en otros sistemas; eventos de accion por agente.
+- No se declaran capacidades de generacion de texto, codigo, matematicas, vision, audio, tool calling generico ni modo de razonamiento extendido mas alla de la formalizacion Lean.
 
 ## Casos de uso
 
-- Auditoría de decisiones automatizadas: el pipeline de agentes puede registrar cada decisión en una cadena WORM, lo que permite auditar posteriormente qué reglas se aplicaron y por qué se tomó una acción. Útil en entornos donde se requiere trazabilidad completa.
-- Verificación formal de políticas: el módulo Lean 4 permite comprobar formalmente que una acción no viola un conjunto de reglas declaradas, lo que puede aplicarse a sistemas de control de acceso o cumplimiento normativo.
-- Gobernanza de agentes autónomos: si se integra en un sistema multiagente, Holy Agents puede servir como capa de control que impide acciones no autorizadas por la constitución definida.
-- Sistema de alerta temprana: el agente PROPHET detecta patrones de contradicción, orgullo o engaño en las entradas, lo que podría usarse para filtrar contenido o detectar intentos de manipulación.
-- Registro inmutable de eventos: el sellado WORM de LEDGE proporciona un registro de solo escritura, útil para sistemas de logging donde la integridad es crítica (por ejemplo, registros de cumplimiento).
-- Entorno educativo sobre agentes con ética: el proyecto puede servir como ejemplo de cómo implementar una capa de gobernanza ética en agentes, aunque su base religiosa limita su uso general.
+- Auditoria de decisiones automatizadas: cada accion pasa por LEDGE y queda sellada en una cadena WORM verificable, lo que permite reconstruir por que se autorizo o bloqueo una accion en un entorno con requisitos de cumplimiento.
+- Gate de seguridad previo a la ejecucion: SENTINEL actua como ultima puerta antes de ejecutar una accion, util en pipelines donde una salida sin cita o potencialmente enganosa no debe llegar a produccion.
+- Verificacion formal de reglas de negocio: el validador `lean/TheologyValidator.lean` permite codificar reglas RTRUST y comprobar mecanicamente si una accion las viola, como paso de CI antes de desplegar cambios en el runtime.
+- Prototipado de agentes con separacion de responsabilidades: los cinco roles permiten experimentar con arquitecturas multiagente donde recuperacion, validacion logica y seguridad son etapas distintas y auditables.
+- Integracion via API en sistemas existentes: los endpoints `/query`, `/state` y `/agents/:name/action` permiten conectar el pipeline a un backend propio para pruebas de concepto de gobernanza de agentes.
+- Investigacion en gobernanza de IA: el enfoque "source → definition → Lean check → SENTINEL pass → WORM seal" sirve como banco de pruebas academico para estudiar verificacion formal aplicada a agentes.
+- Monitorizacion de integridad: el endpoint `/worm/verify` permite comprobar periodicamente que el registro de decisiones no ha sido alterado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos sobre precisión, latencia, throughput ni comparaciones con otros sistemas. El proyecto no presenta métricas de rendimiento en la model card.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de hardware en la documentación.
-- Al ser un runtime de agentes (no un modelo de IA), no requiere GPU ni VRAM para inferencia.
-- El sistema se ejecuta con Node.js (npm), por lo que puede desplegarse en cualquier servidor con Node.js instalado.
-- La verificación Lean 4 requiere el compilador de Lean 4, que es una herramienta de CPU.
-- No hay información sobre latencia o throughput; dependerá de la implementación y de los recursos del servidor.
+- VRAM estimada: no aplica; el artefacto no publica pesos ni requiere GPU para su funcionamiento declarado.
+- GPU recomendadas: no disponibles; no se declara inferencia neuronal.
+- Cabe en GPU consumer: no aplica.
+- Despliegue: el proyecto se ejecuta como aplicacion Node.js (`npm install`, `npm run build`, `npm run doctor`, `npm test`, `npm start`), con verificacion Lean 4 mediante `npm run verify`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Holy Agents no es un modelo de lenguaje ni un sistema de IA comparable con LLMs como Llama, Mistral o Qwen. Su naturaleza es la de un framework de agentes con verificación formal, sin parámetros ni capacidades de generación de texto. No se han encontrado proyectos similares en la información proporcionada.
+| Sistema | Tipo | Parametros | Contexto | Licencia | Verificacion formal | Registro WORM |
+|---|---|---|---|---|---|---|
+| Holy Agents (Snapkitty) | Runtime de agentes | No disponible | No disponible | Sovereign Source License | Si (Lean 4) | Si |
+| LangGraph | Framework de agentes | No aplica | Depende del LLM | MIT | No | No |
+| CrewAI | Framework multiagente | No aplica | Depende del LLM | MIT | No | No |
+| AutoGen (Microsoft) | Framework multiagente | No aplica | Depende del LLM | MIT | No | No |
+
+La comparacion es estructural, no de rendimiento: Holy Agents se diferencia por incorporar un validador Lean y un sello append-only, pero no ofrece datos de calidad, latencia ni resultados medibles frente a estos frameworks.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA generativa: no puede generar texto, código ni razonar sobre dominios generales. Su función se limita a la validación de acciones según reglas teológicas.
-- Base religiosa explícita: el sistema está diseñado en torno a una constitución bíblica, lo que lo hace inadecuado para entornos seculares o donde se requiera neutralidad ética.
-- Dependencia de Lean 4: la verificación formal requiere conocimientos de Lean 4 para modificar o ampliar las reglas RTRUST.
-- Sin documentación sobre seguridad: no se detallan medidas de seguridad del runtime, autenticación de la API o protección contra ataques.
-- Licencia MIT: permite uso comercial, pero la ausencia de metadatos de licencia en Hugging Face puede generar incertidumbre legal.
-- Sin mantenimiento aparente: el proyecto tiene cero descargas y cero likes, lo que sugiere que es un experimento sin comunidad activa.
-- Riesgo de alucinación: no aplica, al no ser un modelo generativo, pero el agente SCRIBE podría recuperar información teológica errónea si las fuentes no están curadas.
+- No es un modelo de lenguaje: no hay pesos, tokenizador, contexto ni capacidad generativa evaluable; no puede usarse como sustituto de un LLM.
+- Ausencia total de benchmarks, metricas de latencia o evaluaciones de calidad; cualquier afirmacion de rendimiento carece de respaldo publicado.
+- La licencia "Sovereign Source License" no es una licencia open source reconocida por la OSI; las condiciones exactas estan en el archivo LICENSE del repositorio y deben revisarse antes de cualquier uso comercial.
+- El sistema incorpora una "constitucion biblica" como criterio normativo, lo que introduce un sesgo ideologico explicito en la puerta Scripture; no es neutral respecto a valores.
+- Riesgo de alucinacion en la etapa SCRIBE al depender de recuperacion en fuentes externas (Wikipedia, comentarios) sin que se documente un mecanismo de verificacion factual de esas fuentes.
+- La garantia de seguridad depende de la cobertura de reglas RTRUST codificadas en Lean; reglas incompletas dejan acciones sin cubrir.
+- Proyecto con 0 descargas y 0 likes en Hugging Face en la fecha de consulta: madurez y mantenimiento no verificables.
+- Idiomas soportados no declarados; el contenido teologico y las fuentes de recuperacion parecen orientados al ingles.
+- No se documenta escalado, concurrencia ni comportamiento bajo carga del servidor Node.js.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Snapkitty/holy-agents
-- No se han encontrado otros enlaces (papers, blogs, repos) en la información proporcionada.
+- Repositorio fuente: https://github.com/SNAPKITTYWEST/holy-agents
+- Licencia: https://huggingface.co/Snapkitty/holy-agents/blob/main/LICENSE

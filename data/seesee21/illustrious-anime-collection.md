@@ -2,89 +2,96 @@
 
 ## Resumen
 
-Illustrious-Anime-Collection es una colección de adaptadores LoRA de estilo anime con estética Illustrious, publicada por SeeSee21 (Sebastian) en Hugging Face. No se trata de un modelo base, sino de un conjunto de siete adaptadores que se acoplan sobre cuatro arquitecturas de generación de imagen distintas: Chroma HD, Z-Image, Qwen-Image y Ernie-Image. El repositorio ocupa 3,0 GB y cada adaptador ronda los 360 MB en formato safetensors, lo que refleja el tamaño típico de un LoRA de rango moderado sobre modelos de difusión de gran escala.
+Illustrious Anime Collection es una colección de adaptadores LoRA para generación de imágenes texto-a-imagen, publicada por el usuario SeeSee21 en Hugging Face. No se trata de un modelo fundacional, sino de un conjunto de cinco adaptadores que transfieren el estilo visual "Illustrious" (estética anime detallada, colores vibrantes y composiciones cinematográficas) sobre cuatro arquitecturas base distintas: Chroma HD, Z-Image, Qwen-Image y ERNIE-Image. Cada adaptador está entrenado específicamente para su modelo base correspondiente y no es intercambiable entre ellos.
 
-El objetivo del proyecto es transferir el vocabulario visual y la estética de Illustrious (personajes detallados, colorido vívido, composiciones cinemáticas de anime) a generadores de imagen modernos que, de serie, no producen ese estilo. La activación se realiza mediante la frase "anime illustrious" al inicio del prompt, y el autor recomienda lenguaje natural descriptivo en lugar de cadenas de etiquetas separadas por comas. La colección está en desarrollo activo y se actualiza a partir de comentarios de la comunidad y pruebas reales.
+La colección resuelve un problema práctico para artistas y desarrolladores que trabajan con modelos de difusión modernos: conseguir un look anime consistente sin tener que reentrenar el modelo completo. Al ofrecer variantes para cuatro bases diferentes, el autor permite reutilizar el mismo estilo visual independientemente de la arquitectura de generación que se esté utilizando en producción.
 
-La relevancia actual del proyecto radica en su cobertura multiarquitectura: es el primer LoRA de estilo Illustrious publicado para Ernie-Image de Baidu, un DiT single-stream de 8B con buena adherencia a instrucciones y renderizado de texto, y también ofrece adaptadores para Chroma, Z-Image-Turbo y Qwen-Image. La licencia Apache 2.0 permite uso comercial, aunque las condiciones de los modelos base subyacentes deben verificarse por separado.
+El repositorio ocupa 3,0 GB en total e incluye archivos safetensors individuales de entre 170 MB y 673 MB. La licencia es Apache 2.0 y el único idioma declarado es el inglés, aunque los prompts funcionan en la práctica en otros idiomas según el modelo base subyacente. La relevancia actual radica en la proliferación de bases de difusión de alta calidad (Qwen-Image, ERNIE-Image, Z-Image) y la necesidad de adaptadores de estilo ligeros y bien documentados para ellas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelos base DiT de difusión: Chroma HD, Z-Image-Turbo, Qwen-Image y Ernie-Image (8B single-stream DiT) |
-| Parametros totales | no disponible (adaptadores LoRA de ~360 MB por variante; el modelo base Ernie-Image tiene 8B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo text-to-image, no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors sin cuantizacion declarada; la cuantizacion dependera del runtime del modelo base) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
+| Arquitectura | LoRA (adaptadores de bajo rango) sobre modelos de difusión texto-a-imagen |
+| Parametros totales | no disponible (depende del rango y las capas adaptadas; los archivos pesan entre 170 MB y 673 MB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (depende del codificador de texto del modelo base) |
+| Tipos de cuantizacion | no disponible (los LoRA se aplican sobre pesos del base; el base admite sus propias cuantizaciones) |
+| Idiomas soportados | en (inglés declarado) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La colección no entrena un modelo desde cero, sino que entrena adaptadores LoRA sobre cuatro bases de difusión con arquitectura transformer (DiT). Cada variante se entrena sobre el modelo base correspondiente: Chroma-Anime (V1, V2 y V3), Qwen-Anime (V1 y V2), Z-Image-Turbo-Anime (V1) y Ernie-Anime (V1). El adaptador de Ernie se describe como adaptado del dataset refinado de Chroma-Anime-V3 y reentrenado para el motor de generación de Ernie; es compatible tanto con Ernie-Image Base (SFT, 50 pasos) como con Ernie-Image-Turbo (variante destilada DMD+RL de 8 pasos).
+Cada adaptador es un LoRA independiente entrenado sobre su modelo base concreto. La colección incluye cinco archivos: Ernie-Anime-V1 (para ERNIE-Image Base y Turbo, ~378 MB), Z-Image-Turbo-Anime-V1 (para Z-Image Base y Turbo, ~170 MB), Qwen-Anime-V2 y Qwen-Anime-V1 (para Qwen-Image, ~425 MB cada uno) y Chroma-Anime-V3 (para Chroma HD, ~449 MB; existe también una V2 de 673 MB). Los adaptadores modifican las capas de atención y proyección del modelo de difusión para sesgar la distribución de salida hacia el estilo anime Illustrious.
 
-No se detalla en la informacion disponible el numero de tokens o imagenes del dataset, la composicion exacta del mismo, ni si se emplearon tecnicas de RLHF o DPO. La model card menciona entrenamiento activo con retroalimentacion de la comunidad y pruebas reales, y describe el resultado estilistico como una mezcla de cel shading y pintura (cel/painterly hybrid). El archivo de Ernie-Anime-V1 ocupa aproximadamente 360 MB, coherente con un LoRA de rango moderado sobre un modelo base de 8B.
+No se especifican en la información disponible el número de pasos de entrenamiento, el tamaño del dataset, la composición de las imágenes de entrenamiento ni si se emplearon técnicas de regularización o captions automáticos. Tampoco se documenta el rango del LoRA ni qué módulos concretos se adaptan. La model card indica que el desarrollo se guía por feedback de la comunidad y pruebas reales, y recomienda una fuerza de 0,8 con sampler Euler y clip skip 1, lo que sugiere un entrenamiento orientado a un equilibrio entre fidelidad de estilo y preservación de la composición del prompt.
 
 ## Capacidades
 
-- Generación de imagen text-to-image con estética anime estilo Illustrious.
-- Transferencia de estilo sobre cuatro arquitecturas distintas: Chroma HD, Z-Image (Turbo), Qwen-Image y Ernie-Image (Base y Turbo).
-- Activación mediante la frase "anime illustrious" al inicio del prompt; el resto del prompt funciona mejor con lenguaje natural descriptivo.
-- Personajes detallados, colores vivos y composiciones cinemáticas de anime.
-- Consistencia de personaje estable a 1024 px y relaciones de aspecto verticales (según la variante Ernie).
-- Renderizado de texto preservado dentro del estilo anime en la variante Ernie, útil para pósteres y composiciones con texto.
-- Composición sensible al layout en la variante Ernie, adecuada para escenas multipanel.
-- Enfoque artístico SFW con precisión anatómica declarada por el autor.
-- No dispone de tool calling, agentes, modo thinking ni capacidades multimodales de audio o vídeo; es exclusivamente un adaptador de generación de imagen.
+- Generación de imágenes texto-a-imagen con estética anime estilo Illustrious: personajes detallados, colores saturados y composiciones cinematográficas.
+- Aplicable a cuatro arquitecturas base distintas mediante el adaptador correspondiente: Chroma HD, Z-Image (Base y Turbo), Qwen-Image y ERNIE-Image (Base y Turbo).
+- Compatible con flujos de trabajo en ComfyUI mediante el nodo LoRA Loader.
+- Los prompts funcionan mejor en frases naturales que en listas de etiquetas, según la recomendación del autor.
+- Soporte de estilos variados dentro de la estética anime (escenas, retratos, composiciones amplias) según los ejemplos de la galería.
+- No incluye tool calling, razonamiento multi-paso ni capacidades de agente: es exclusivamente un adaptador de generación de imágenes.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Ilustración de personajes para proyectos de anime o manga: el LoRA, aplicado con fuerza 0.8 sobre el modelo base, produce personajes detallados y consistentes a 1024 px, adecuado para hojas de personaje y key art.
-- Generación de key visuals y pósteres: la variante Ernie-Anime-V1 preserva el renderizado de texto del modelo base, lo que permite componer carteles con tipografía legible dentro de la estética anime.
-- Fondos y arte conceptual para videojuegos: las composiciones cinemáticas y el colorido vivo del estilo Illustrious sirven para explorar direcciones visuales antes de la producción final.
-- Iteración rápida en pipelines de prototipado: sobre Z-Image-Turbo, con 8 pasos y CFG 1, el adaptador permite generar borradores en pocos pasos para revisar variantes de estilo.
-- Ilustración editorial y portadas: combinando el LoRA con prompts descriptivos en lenguaje natural se obtienen escenas multipanel y layouts sensibles, útiles para revistas y fanzines.
-- Producción de arte para redes sociales y comunidades de anime: el adaptador puede integrarse en flujos de generación masiva con ComfyUI o A1111 para crear ilustraciones de estilo consistente.
-- Exploración artística y studies de estilo: al ser Apache 2.0, el adaptador puede usarse en investigación sobre transferencia de estilo y en comparaciones entre arquitecturas base.
+- Ilustración de personajes para ficción y fan art: el adaptador Qwen-Anime-V2, con sus 425 MB y su condición de versión "más refinada", permite generar retratos anime detallados sobre Qwen-Image manteniendo coherencia de estilo entre iteraciones.
+- Creación de keyframes para animación: Chroma-Anime-V3, descrito como la edición Chroma "más equilibrada", se usaría en ComfyUI para generar fotogramas con composición cinematográfica que luego se interpolan en un pipeline de vídeo.
+- Prototipado rápido en estudios pequeños: Z-Image-Turbo-Anime-V1 pesa solo 170 MB y funciona tanto en la variante Base como en Turbo de Z-Image, lo que lo hace adecuado para equipos con GPUs de gama media que necesitan iterar rápido.
+- Producción de assets para videojuegos indie: ERNIE-Anime-V1 cubre Base y Turbo con un único archivo de 378 MB, simplificando la gestión de versiones al generar sprites y arte conceptual con estética anime consistente.
+- Exploración de estilo comparativa: al existir variantes para cuatro bases, un artista puede generar la misma escena en Qwen-Image, Chroma, Z-Image y ERNIE-Image y comparar resultados para elegir la base que mejor se adapte a su proyecto.
+- Integración en pipelines de generación por lotes: los archivos safetensors se cargan directamente en ComfyUI y pueden encadenarse con otros nodos (upscalers, ControlNet del base) para producir series de imágenes con estilo uniforme.
+- Docencia y demostración de LoRA: la colección sirve como ejemplo práctico de cómo un mismo estilo puede transferirse a arquitecturas dispares mediante adaptadores de bajo rango, útil en talleres de difusión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card y los resultados de búsqueda no incluyen métricas cuantitativas (FID, CLIP score, preferencia humana) ni comparaciones numéricas con otros LoRA de estilo anime.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El adaptador LoRA en sí ocupa unos 360 MB por variante; el consumo real lo determina el modelo base sobre el que se aplica (Chroma, Z-Image, Qwen-Image o Ernie-Image de 8B).
-- GPU recomendadas: no disponible en la informacion proporcionada. Para modelos base de difusión de escala 8B se requieren habitualmente GPUs de gama alta (A100, H100 o RTX 4090), pero el autor no publica requisitos concretos.
-- Compatibilidad con GPU de consumo: no confirmada. Depende del modelo base y de la cuantizacion aplicada al mismo; el adaptador por sí solo no condiciona el requisito.
-- Opciones de despliegue: no se especifican en la model card. Los LoRA en safetensors son compatibles con runtimes habituales de difusión (por ejemplo ComfyUI, Automatic1111, Diffusers), pero no hay confirmación explícita del autor.
-- Latencia y throughput: no disponible. La model card indica parámetros de muestreo orientativos (20-30 pasos en modelos base, 8 pasos en variantes Turbo, 50 pasos en Ernie-Image Base, sampler Euler, CFG 3-5 o 1 en Turbo), pero no ofrece cifras de latencia.
+- El LoRA en sí es ligero (170-673 MB), pero requiere cargar el modelo base completo para funcionar; los requisitos de VRAM dependen enteramente de la base elegida.
+- Qwen-Image y ERNIE-Image son modelos de difusión de gran tamaño: se recomienda GPU con al menos 16-24 GB de VRAM para inferencia cómoda en precisión completa, y 8-12 GB con cuantizaciones del base.
+- Chroma HD y Z-Image Turbo admiten configuraciones más ligeras; Z-Image Turbo está diseñado para generación rápida y puede ejecutarse en GPUs consumer de gama media-alta (RTX 3060 12 GB en adelante, según la cuantización del base).
+- GPU recomendadas: RTX 4090 (24 GB) para todas las bases sin cuantizar; A100/H100 para despliegues por lotes o servidores; RTX 3060/4060 Ti 16 GB para Z-Image Turbo y Chroma con cuantización.
+- Despliegue: ComfyUI es el entorno documentado por el autor (ruta `ComfyUI/models/loras/`); también puede usarse con Diffusers cargando el LoRA sobre el pipeline del base, o con Automatic1111/Forge si soportan la arquitectura base correspondiente.
+- Latencia y throughput: no disponibles en la información proporcionada; dependen del base, la resolución, los pasos de muestreo y el hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Bases soportadas | Tamaño | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Illustrious-Anime-Collection (SeeSee21) | LoRA multi-base (Chroma, Z-Image, Qwen, Ernie) | ~360 MB por adaptador | no aplica | apache-2.0 | Hugging Face, Civitai |
-| Anime Collection_Illustrious (PixAI) | Modelo/colección de estilo anime | no disponible | no aplica | no disponible | PixAI |
-| LoRA de estilo anime para SDXL (categoria general) | LoRA sobre SDXL | no disponible | no aplica | variable | Civitai, Hugging Face |
+| Illustrious Anime Collection (SeeSee21) | Colección LoRA | Chroma, Z-Image, Qwen-Image, ERNIE-Image | 170-673 MB por adaptador | Apache 2.0 | Hugging Face, Civitai |
+| LoRA de estilo anime genéricos para SDXL | LoRA individual | SDXL | 50-200 MB típico | Variable | Civitai, Hugging Face |
+| Adaptadores oficiales de Qwen-Image | LoRA/fine-tune | Qwen-Image | no disponible | según Qwen | Hugging Face |
+| no disponible | - | - | - | - | - |
 
-No se dispone de datos de rendimiento comparativos entre estas alternativas en la informacion proporcionada. La comparativa se limita a tipo, licencia y disponibilidad; los parámetros y métricas de calidad de las alternativas no están publicados en las fuentes consultadas.
+La comparativa directa es limitada porque no se dispone de datos de rendimiento ni de otros adaptadores equivalentes que cubran simultáneamente cuatro bases. La principal diferencia frente a LoRA de estilo para SDXL es la cobertura multi-arquitectura y la licencia Apache 2.0 explícita.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador LoRA, no un modelo autónomo: requiere descargar y ejecutar el modelo base correspondiente (Chroma, Z-Image, Qwen-Image o Ernie-Image), con sus propios requisitos de hardware y licencia.
-- La activación depende de la frase exacta "anime illustrious" al inicio del prompt; omitirla puede reducir o anular el efecto del estilo.
-- Los prompts funcionan mejor en inglés y con lenguaje natural descriptivo; el soporte multilingüe no está declarado (idioma: en).
-- Riesgo de sesgos estilísticos y de representación propios de los datasets de anime, no documentados por el autor.
-- No hay información publicada sobre tasas de alucinación visual, artefactos anatómicos o fallos en composiciones complejas.
-- La licencia Apache 2.0 cubre el adaptador, pero no sustituye las licencias de los modelos base; conviene revisar las condiciones de Chroma, Z-Image, Qwen-Image y Ernie-Image antes de uso comercial.
-- El proyecto está en desarrollo activo y las versiones pueden cambiar; las variantes V1, V2 y V3 tienen comportamientos y datasets distintos, por lo que los resultados no son intercambiables.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validación por parte de la comunidad es todavía limitada.
+- No es un modelo autónomo: sin el modelo base correspondiente no genera nada; el usuario debe descargar y configurar Qwen-Image, Chroma, Z-Image o ERNIE-Image por separado.
+- Cada adaptador solo funciona con su base designada; usar Ernie-Anime-V1 sobre Qwen-Image, por ejemplo, no producirá resultados válidos.
+- El idioma declarado es únicamente inglés; los prompts en castellano pueden degradar la calidad según la comprensión multilingüe del codificador de texto del base.
+- Sesgos conocidos: no documentados en la información disponible; los modelos de anime suelen heredar sesgos de estilo, proporciones y representación del dataset de entrenamiento del base y del propio LoRA.
+- Riesgo de alucinación visual: como todo modelo generativo, puede producir anatomía incorrecta, texto ilegible en imágenes y artefactos en manos y ojos, especialmente con prompts complejos.
+- La fuerza recomendada de 0,8 es una guía; valores superiores pueden saturar el estilo y degradar la adherencia al prompt.
+- Licencia Apache 2.0 permite uso comercial del adaptador, pero el modelo base puede tener su propia licencia (Qwen, ERNIE, Chroma, Z-Image) que debe verificarse por separado antes de producción.
+- El repositorio tiene 0 descargas y solo 2 likes en el momento de la consulta: es un proyecto de autor individual sin validación comunitaria amplia; conviene probarlo antes de integrarlo en flujos críticos.
+- No se documentan pasos de entrenamiento, dataset ni metodología de evaluación, lo que dificulta auditar la calidad y reproducibilidad del adaptador.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SeeSee21/Illustrious-Anime-Collection
 - Perfil del autor en Hugging Face: https://huggingface.co/SeeSee21
 - Civitai: https://civitai.red/models/1994924
-- PixAI (Anime Collection_Illustrious): https://pixai.art/en/model/1873258952674482658
+- YouTube del autor: https://www.youtube.com/@SeeSee-AI
+- GitHub del autor: https://github.com/seesee75-commits
+- Modelo base Qwen-Image: https://huggingface.co/Qwen/Qwen-Image
+- Modelo base Chroma (lodestones): https://huggingface.co/lodestones/Chroma
+- Modelo base Z-Image-Turbo: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
+- Modelo base ERNIE-Image: https://huggingface.co/baidu/ERNIE-Image
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

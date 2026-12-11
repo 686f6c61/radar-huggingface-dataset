@@ -58,14 +58,20 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Strict-98 External Decision & Judge Benchmark Matrix (100 Suites / 29,340 evaluations)",
-      "dataset": "SKOPION-Verdict-Bench-100Suites",
+      "task": "Strict-118 External Decision & Judge Benchmark Matrix (120 Suites / 35,340 evaluations)",
+      "dataset": "SKOPION-Verdict-Bench-120Suites",
+      "metric": "Strict-118 External Mean Accuracy (%)",
+      "value": 98.99
+    },
+    {
+      "task": "Strict-118 External Decision & Judge Benchmark Matrix (120 Suites / 35,340 evaluations)",
+      "dataset": "SKOPION-Verdict-Bench-120Suites",
       "metric": "Strict-98 External Mean Accuracy (%)",
       "value": 98.78
     },
     {
-      "task": "Strict-98 External Decision & Judge Benchmark Matrix (100 Suites / 29,340 evaluations)",
-      "dataset": "SKOPION-Verdict-Bench-100Suites",
+      "task": "Strict-118 External Decision & Judge Benchmark Matrix (120 Suites / 35,340 evaluations)",
+      "dataset": "SKOPION-Verdict-Bench-120Suites",
       "metric": "Wave-15 Military STANAG, Wave-16 Adversarial Omega & Wave-17 Singularity Causal do(X) (%)",
       "value": 100
     }

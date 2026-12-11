@@ -2,105 +2,100 @@
 
 ## Resumen
 
-Kromoss MLX Q4 es una cuantizacion de 4 bits en formato MLX del modelo de generacion de imagenes Kromoss 5B, un fine-tune de MOSS-Image-SFT desarrollado por OpenMOSS. El paquete lo publica Ouinche (DiffusionBear) y esta especificamente orientado a Macs con Apple Silicon de 16 GB de memoria unificada, un segmento donde los modelos de difusion de gran tamano suelen quedar fuera de alcance por falta de VRAM.
+Kromoss 5B (MLX 4-bit Q4-G64) es una cuantizacion de 4 bits en formato MLX del modelo de difusion texto-a-imagen `lodestones/Kromoss`, un fine-tune de `OpenMOSS-Team/MOSS-Image-SFT`. Lo publica el desarrollador Ouinche dentro del proyecto DiffusionBear, un estudio grafico para macOS, y su objetivo es hacer viable la generacion de imagenes de un modelo de 5.000 millones de parametros en Macs con Apple Silicon y 16 GB de memoria unificada, un hardware que de otro modo no podria cargar los pesos en BF16 (10,16 GB solo el transformer).
 
-El modelo resuelve el problema de ejecutar un transformer de difusion (DiT) de 5.000 millones de parametros en hardware de consumo Apple. La cuantizacion affine de 4 bits con `group_size=64` reduce el transformer de 10,16 GB en BF16 a 2,66 GiB, y el pack completo ocupa unos 4,02 GiB. Se apoya en un text encoder Qwen 3.5 compartido y cuantizado a 8 bits que se descarga aparte (unos 10 GB).
+El paquete incluye el transformer DiT cuantizado a 4 bits afines con `group_size=64`, un LoRA DMD2 de 8 pasos de rango 128, el VAE FLUX.2 en BF16 y el tokenizer Qwen 3.5; en total unos 4,02 GiB. El text encoder se distribuye aparte como repositorio hermano (`Ouinche/moss-image-qwen3.5-te-mlx-q8g64`, en Q8, ~10 GB), de modo que quien ya tenga instalado MOSS-Image no lo vuelva a descargar.
 
-La relevancia actual esta en que permite text-to-image de calidad con solo 8 pasos de inferencia gracias a un LoRA DMD2 de rango 128 incluido, y en que se integra de forma nativa en la aplicacion DiffusionBear para macOS. La licencia Apache 2.0 facilita su uso comercial, aunque el rendimiento medido en un M1 de 16 GB es lento (unos 148 segundos por imagen a 512x768).
+Es relevante porque demuestra que la inferencia de modelos de difusion de escala media es posible en hardware de consumo Apple sin GPU dedicada, a costa de tiempos de generacion altos: 354 s para 1024x1024 en 8 pasos y 149 s para 512x768 en 8 pasos sobre un M1 de 16 GB. La licencia es Apache-2.0 y los idiomas declarados son ingles, chino y frances.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) sobre MOSS-Image, con VAE FLUX.2 (`AutoencoderKLFlux2`, decoder de 4 canales `[96,192,384,384]`) y text encoder Qwen 3.5 |
+| Arquitectura | DiT (diffusion transformer) con VAE FLUX.2 (`AutoencoderKLFlux2`, decoder de 4 canales `[96,192,384,384]`) y text encoder Qwen 3.5 |
 | Parametros totales | 5B (transformer DiT) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX 4-bit affine, `group_size=64` (transformer); text encoder MLX Q8 `group_size=64`; VAE en BF16 |
+| Longitud de contexto | no disponible (modelo texto-a-imagen; el contexto lo fija el text encoder Qwen 3.5) |
+| Tipos de cuantizacion | MLX 4-bit afines, `group_size=64` (transformer); BF16 (VAE); Q8-G64 en el text encoder hermano |
 | Idiomas soportados | en, zh, fr |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (MLX); transformer 2,66 GiB, LoRA DMD2 1,11 GiB, VAE 238 MiB, tokenizer 19 MiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura MOSS-Image: un transformer de difusion (DiT) de 5B parametros que opera sobre latentes producidos por un VAE FLUX.2, condicionado por un text encoder Qwen 3.5 con plantilla de chat. El scheduler es FlowMatch con `shift=5.0` y `training_shift=1.0`. Kromoss es un fine-tune de MOSS-Image-SFT publicado por lodestones; la model card no detalla la composicion del dataset de entrenamiento ni el numero de tokens o imagenes utilizadas.
+El modelo es un diffusion transformer (DiT) de 5.000 millones de parametros que genera latentes que decodifica un VAE de FLUX.2 en BF16. El scheduler es FlowMatch con `shift=5.0` y `training_shift=1.0`. El text encoder es Qwen 3.5 con plantilla de chat, distribuido en Q8 como repositorio separado. La decodificacion se hace en tres etapas (`te -> dit -> vae`) en ejecucion pura MLX.
 
-La innovacion practica del paquete es doble. Por un lado, la cuantizacion MLX 4-bit affine con grupo de 64 reduce el peso del DiT de 10,16 GB a 2,66 GiB manteniendo el VAE en BF16 para preservar calidad de reconstruccion. Por otro, incorpora un LoRA DMD2 de rango 128 (`8-steps-dmd2-lora.safetensors`, 1,11 GiB) que permite generar en 8 pasos con CFG 1.0, frente a los 50 pasos con CFG 3.0 del modo estandar sin LoRA. El text encoder se distribuye como repositorio hermano compartido para evitar descargas redundantes de 10-19 GB.
+El checkpoint base `lodestones/Kromoss` es un fine-tune de `OpenMOSS-Team/MOSS-Image-SFT`, e incluye un LoRA DMD2 de rango 128 entrenado para destilar la generacion en 8 pasos. Esta version no entrena nada nuevo: solo cuantiza el transformer a 4 bits afines con grupo de 64 y empaqueta el resto de componentes. La model card no detalla el dataset de entrenamiento original, el numero de tokens ni si hubo RLHF o DPO; esos datos corresponden al modelo upstream y no se reproducen aqui.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen condicionada por prompts en ingles, chino y frances.
-- Generacion rapida en 8 pasos mediante el LoRA DMD2 incluido (CFG 1.0).
-- Generacion de mayor calidad en 50 pasos sin LoRA (CFG 3.0).
-- Control de semilla para reproducibilidad (el ejemplo documentado usa seed 1003).
-- Soporte de resoluciones no cuadradas, como 512x768 en el ejemplo verificado.
-- Tipografia y elementos de texto dentro de la imagen (el ejemplo incluye un titulo "KROMOSS" renderizado).
-- Integracion nativa con la GUI DiffusionBear en macOS y reutilizacion del text encoder Qwen 3.5 Q8 compartido.
-- No se documenta soporte de tool calling, agentes, vision de entrada ni audio; es un modelo exclusivamente de generacion de imagenes.
+- Generacion de imagenes texto-a-imagen en resoluciones de 512x768 y 1024x1024.
+- Generacion rapida en 8 pasos con CFG 1.0 usando el LoRA DMD2 incluido.
+- Generacion estandar en 50 pasos con CFG 3.0 y `uncond_skip_layers=[22]` sin LoRA.
+- Soporte de prompts en ingles, chino y frances.
+- Renderizado de texto dentro de la imagen (el ejemplo de referencia genera un cartel con la palabra KROMOSS).
+- Estilos ilustrados complejos: el ejemplo botanico produce linea de tinta fina, aguadas de acuarela y tipografia limpia.
+- Control de semilla para reproducibilidad (con la salvedad de que MLX y torch generan ruido latente distinto para la misma semilla).
+- No se documenta soporte de tool calling, agentes, vision de entrada, audio ni modo de razonamiento; es un modelo puramente generativo de imagen.
 
 ## Casos de uso
 
-- Ilustracion editorial y botanica: el modelo esta verificado con prompts de laminas botanicas vintage con linework de tinta y acuarela; adecuado para generar ilustraciones de estilo editorial en local sin depender de servicios en la nube.
-- Prototipado de conceptos en Mac: un disenador con un Mac de 16 GB puede iterar prompts y semillas en DiffusionBear sin GPU dedicada, usando el modo de 8 pasos para exploracion rapida.
-- Generacion de assets para juegos indie: texturas, ilustraciones de cartas o fondos a 512x768 con control de semilla, integrables en pipelines de assets 2D.
-- Creacion de contenido multilingue: al soportar en, zh y fr, permite generar imagenes a partir de prompts en estos idiomas para mercados o campanas localizadas.
-- Maquetas con texto integrado: la capacidad de renderizar titulos tipograficos permite generar portadas, posters o mockups preliminares con texto en la propia imagen.
-- Automatizacion de catalogos visuales: mediante descarga standalone con `hf download` e inferencia MLX por etapas (`te -> dit -> vae`), se puede integrar en scripts por lotes para generar variaciones de producto o ilustraciones.
-- Experimentacion en investigacion: el stack MLX puro y la separacion por etapas facilitan medir latencia y memoria por componente en Apple Silicon.
+- Ilustracion editorial en Mac: un disenador con un MacBook de 16 GB puede generar ilustraciones botanicas o de estilo acuarela a 512x768 en unos 149 s, suficiente para iterar bocetos sin salir del portatil.
+- Prototipado de conceptos en estudio pequeno: con la ruta de 8 pasos y CFG 1.0 se obtienen variantes rapidas de una idea antes de encargar el render final a un modelo mayor en la nube.
+- Generacion de carteles y rotulos: el modelo compone texto legible dentro de la imagen, util para mockups de carteles, portadas o materiales promocionales con tipografia integrada.
+- Localizacion de creatividades para mercados en, zh y fr: el soporte multilingue permite generar la misma escena con prompts en los tres idiomas sin cambiar de modelo.
+- Integracion en DiffusionBear: al seleccionar Kromoss 5B en la GUI se descargan solo ~3,8 GiB incrementales si ya se tiene el text encoder, VAE y tokenizer de MOSS-Image, lo que simplifica el flujo en produccion interna.
+- Experimentacion e investigacion en Apple Silicon: sirve para medir el coste real de cuantizar un DiT de 5B a 4 bits y comparar calidad frente al BF16 oficial con la misma semilla y prompt.
+- Generacion por lotes en segundo plano: con 354 s por imagen a 1024x1024 en 8 pasos, es viable dejar colas nocturnas en un M1 de 16 GB para producir un lote pequeno de assets.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (FID, CLIP score, MMLU u otros) en la informacion disponible. El unico dato de rendimiento medido es el siguiente:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta tiempos de inferencia medidos en un MacBook Pro M1 de 16 GB:
 
-| Metrica | Valor |
-|---|---|
-| Hardware | MacBook Pro M1, 16 GB memoria unificada |
-| Resolucion | 512 x 768 |
-| Pasos | 8 (LoRA DMD2, scale 1.0) |
-| CFG | 1.0 |
-| Seed | 1003 |
-| Tiempo de generacion | 148,65 s |
-| Tiempo de carga del modelo | 4,76 s |
-| Ejecucion | MLX puro por etapas (`te -> dit -> vae`) |
+| Configuracion | Resolucion | Pasos | CFG | Tiempo total | Carga del modelo |
+|---|---|---|---|---|---|
+| MLX Q4-G64 + LoRA DMD2 | 1024x1024 | 8 | 1.0 | 353,90 s | 6,08 s |
+| MLX Q4-G64 sin LoRA | 1024x1024 | 50 | 3.0 | 4125,85 s | 6,92 s |
+| MLX Q4-G64 + LoRA DMD2 | 512x768 | 8 | 1.0 | 148,65 s | 4,76 s |
 
 ## Requisitos de hardware
 
-- Memoria unificada: el pack del modelo ocupa unos 4,02 GiB; sumado al text encoder Qwen 3.5 Q8 (~10,0 GB) el total ronda los 14 GB, por lo que encaja en Macs de 16 GB con ejecucion por etapas.
-- GPU recomendadas: Apple Silicon (serie M1 y posteriores). El ejemplo verificado usa un M1 de 16 GB. No se documenta soporte para GPU NVIDIA ni CUDA.
-- Cabe en GPU de consumo: si, en Macs con memoria unificada de 16 GB o superior. No aplica a GPUs discretas por el formato MLX.
-- Opciones de despliegue: DiffusionBear (GUI para macOS) como via nativa; inferencia MLX standalone descargando con `hf download` los repositorios `Ouinche/kromoss-mlx-q4` y `Ouinche/moss-image-qwen3.5-te-mlx-q8g64`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a difusion MLX en este formato).
-- Latencia y throughput: 148,65 s por imagen a 512x768 en 8 pasos sobre M1 de 16 GB; no se proporcionan datos para otros chips (M2, M3, M4) ni para el modo de 50 pasos.
+- Memoria unificada: disenado para Macs con 16 GB; el paquete ocupa ~4,02 GiB y el text encoder Q8 hermano ~10 GB, por lo que conviene tener ambos en disco y cargarlos por etapas.
+- GPU: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra). No hay soporte CUDA en este repositorio.
+- Cabe en GPU de consumo Apple: si, el objetivo declarado es un M1 de 16 GB. En GPUs NVIDIA no aplica el formato MLX.
+- Despliegue: libreria MLX y la aplicacion DiffusionBear (macOS). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no estan orientados a este formato.
+- Latencia: ~354 s por imagen a 1024x1024 en 8 pasos y ~149 s a 512x768 en 8 pasos en un M1 de 16 GB; la ruta de 50 pasos supera los 68 minutos por imagen.
+- Throughput: no disponible mas alla de los tiempos por imagen citados.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la informacion proporcionada para establecer una comparativa cuantitativa fiable. Como referencias cualitativas del mismo ecosistema:
+| Modelo | Parametros | Formato | Contexto / resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kromoss 5B MLX Q4-G64 (este) | 5B | safetensors MLX 4-bit | 512x768 y 1024x1024 | Apache-2.0 | Hugging Face, DiffusionBear |
+| lodestones/Kromoss (BF16) | 5B | safetensors BF16 | 512x768 y 1024x1024 | Apache-2.0 | Hugging Face |
+| OpenMOSS-Team/MOSS-Image-SFT | no disponible | safetensors | no disponible | Apache-2.0 | Hugging Face |
 
-| Modelo | Parametros | Contexto/Resolucion | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Kromoss MLX Q4 (este) | 5B (DiT) | resolucion no fijada, ejemplo 512x768 | Apache 2.0 | Hugging Face, MLX, macOS |
-| lodestones/Kromoss (BF16) | 5B (DiT) | no disponible | Apache 2.0 | Hugging Face |
-| OpenMOSS-Team/MOSS-Image-SFT | no disponible | no disponible | Apache 2.0 | Hugging Face |
-
-No disponible para comparar con alternativas como FLUX.1, SDXL u otros modelos de difusion, al no incluirse sus datos en la informacion de referencia.
+No se dispone de datos de benchmarks que permitan comparar calidad objetiva entre estas variantes; la unica comparacion documentada es visual (imagenes de referencia del gato con cartel) y de tiempos.
 
 ## Limitaciones y advertencias
 
-- Rendimiento lento en hardware modesto: casi 2,5 minutos por imagen a 512x768 en un M1 de 16 GB; no apto para generacion interactiva de alta frecuencia en ese equipo.
-- Dependencia de un text encoder externo de ~10 GB: sin el repositorio hermano `Ouinche/moss-image-qwen3.5-te-mlx-q8g64` el modelo no funciona; el consumo total de memoria y disco es muy superior al del pack de 4 GiB.
-- Solo Apple Silicon: el formato MLX no es portable a CUDA ni a CPU generica sin conversion.
-- Cobertura linguistica limitada a en, zh y fr; el rendimiento en otros idiomas no esta documentado.
-- Riesgo de alucinacion visual y de texto mal renderizado: la generacion de tipografia dentro de la imagen puede producir errores, y no se documentan evaluaciones de fidelidad al prompt.
-- Sesgos no evaluados: la model card no incluye analisis de sesgos demograficos, estilisticos ni de contenido; se desconoce la composicion del dataset de entrenamiento.
-- Cuantizacion de 4 bits: puede degradar el detalle fino frente al modelo BF16 original; no se publican comparativas de calidad Q4 frente a BF16.
-- Uso comercial permitido por Apache 2.0, pero requiere mantener los avisos de atribucion de `NOTICE` y las licencias de los componentes upstream (Kromoss, MOSS-Image, Qwen 3.5).
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y validacion comunitaria muy limitados.
+- La cuantizacion a 4 bits puede degradar el detalle fino frente al BF16 oficial; la model card solo ofrece comparacion visual, no metricas.
+- Los tiempos de generacion son muy altos para uso interactivo: 354 s por imagen a 1024x1024 en el modo rapido y mas de una hora en el modo de 50 pasos.
+- La misma semilla no produce la misma imagen que en torch, porque MLX y torch generan ruido latente distinto; la reproducibilidad entre implementaciones no esta garantizada.
+- Solo funciona en Apple Silicon con MLX; no es portable a CUDA ni a otros runtimes sin conversion.
+- Idiomas limitados a en, zh y fr; el rendimiento en castellano no esta documentado.
+- Riesgo de alucinacion visual y de texto mal formado en rotulos, comun en modelos de difusion; no se aportan evaluaciones cuantitativas.
+- Sesgos del dataset de entrenamiento del modelo upstream no documentados en esta ficha.
+- Licencia Apache-2.0 permite uso comercial, pero se deben mantener los avisos de atribucion a lodestones/Kromoss, OpenMOSS, Alibaba Cloud (tokenizer Qwen 3.5) y Ouinche/DiffusionBear recogidos en el fichero NOTICE.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; no hay validacion comunitaria amplia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Ouinche/kromoss-mlx-q4
-- Text encoder compartido: https://huggingface.co/Ouinche/moss-image-qwen3.5-te-mlx-q8g64
-- Modelo base Kromoss: https://huggingface.co/lodestones/Kromoss
-- Modelo base MOSS-Image-SFT: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
+- Hugging Face del modelo: https://huggingface.co/Ouinche/kromoss-mlx-q4
+- Modelo base: https://huggingface.co/lodestones/Kromoss
+- Modelo upstream de arquitectura: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
+- Text encoder hermano: https://huggingface.co/Ouinche/moss-image-qwen3.5-te-mlx-q8g64
 - Tokenizer Qwen 3.5: https://huggingface.co/Qwen/Qwen3.5-9B
-- DiffusionBear GitHub: https://github.com/OuincheWinch/DiffusionBear
-- DiffusionBear website: https://www.diffusionbear.com
+- Repositorio DiffusionBear: https://github.com/OuincheWinch/DiffusionBear
+- Sitio web: https://www.diffusionbear.com
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

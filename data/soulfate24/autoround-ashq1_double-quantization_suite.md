@@ -2,93 +2,96 @@
 
 ## Resumen
 
-La suite **AutoRound + ASHQ1 Double-Quantization** no es un modelo de lenguaje en sí, sino un conjunto de herramientas y scripts de cuantización diseñado para generar ficheros GGUF de alta fidelidad a partir de modelos base en formato safetensors. Desarrollada por el usuario Soulfate24, combina dos fases complementarias: primero aplica AutoRound (algoritmo de cuantización de Intel basado en descenso de gradiente de signo) para reorganizar los pesos con compensación hessiana, y después utiliza un motor propio llamado ASHQ1 que asigna dinámicamente niveles de precisión por capa según una matriz de importancia (imatrix) calculada sobre corpus de calibración multi-fuente.
+AutoRound-ASHQ1_Double-Quantization_Suite es un conjunto de artefactos GGUF publicados por el usuario Soulfate24 bajo el paraguas de la herramienta Paretrix (v3.3.1), una suite empirica de cuantizacion activation-aware para modelos GGUF orientada a llama.cpp. El modelo base declarado es `wepiqx/ASHQ1`, del que se derivan las distintas escalas de cuantizacion planificadas mediante un enfoque de Pareto y mochila exacta (knapsack) sobre mediciones de divergencia KL frente a los logits en BF16. No se trata de un modelo entrenado desde cero, sino de una familia de pesos cuantizados con metodologia propia.
 
-El resultado es un pipeline que produce cinco niveles estandarizados de compresión (Nano, Mini, Compact, Quality y Fidelity) con ratios de tamaño que van desde el 21 % hasta el 48 % del modelo original en BF16. La suite soporta arquitecturas densas, MoE, modelos recurrentes e híbridos (GDN, Mamba, RWKV, Qwen3.5) y torres multimodales, así como cabezas de predicción multi-token (MTP). Su relevancia actual radica en ofrecer un flujo automatizado y reproducible para obtener GGUF de muy baja precisión con pérdida mínima, pensado para despliegue en entornos con restricciones de memoria.
+La propuesta tecnica central es que, en lugar de aplicar una familia de bits uniforme a toda la red, Paretrix mide la respuesta de cada clase de tensores a cada movimiento de cuantizacion (que clases son caras de recortar, cuales son casi gratis y cuales compensan una inversion de bits) y reparte el presupuesto donde las mediciones muestran mayor retorno. Cada escala de la escalera Mod-3 aterriza en un multiplo del 3 por ciento del peso BF16 original, con nombres del tipo `model-Paretrix-<Tier>-<XX>pc.gguf` y una tolerancia de ±1,5 puntos porcentuales.
 
-El repositorio de Hugging Face no incluye pesos de ningún modelo concreto, solo los scripts y la documentación del pipeline. No se han publicado métricas de rendimiento ni resultados de benchmarks en la información disponible.
+La relevancia actual del repositorio es metodologica: documenta un pipeline reproducible de planificacion, duelos contra campeones previos y compilacion de priors entre modelos de la misma familia. No obstante, la informacion disponible no incluye detalles sobre el modelo base `wepiqx/ASHQ1` (parametros, contexto, datos de entrenamiento), y el repositorio registra 0 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (suite de cuantizacion, no modelo base) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | IQ2_XXS, IQ3_XS, IQ4_XS, Q5_K_M, Q6_K, Q8_0, F32 (segun tier) |
-| Idiomas soportados | No disponibles |
+| Arquitectura | no disponible (depende del modelo base `wepiqx/ASHQ1`; el pipeline soporta arquitecturas tipo qwen35 GDN y dense SWA segun la model card) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (los duelos de evaluacion se realizan a ctx 4096×8) |
+| Tipos de cuantizacion | Q8_0, Q6_K-imx, IQ4_XS-imx, Q4_K-pure como bases; escaleras Paretrix en 48%, 42%, 36%, 33%, 30%, 27%, 24% y 21% del peso BF16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Scripts Python, genera GGUF |
+| Formato de pesos | GGUF (destinado a llama.cpp; build 12420 referenciado) |
 
 ## Arquitectura y entrenamiento
 
-La suite no entrena un modelo, sino que define un proceso de cuantización en dos fases. La fase 1 utiliza **AutoRound W4A16**, un algoritmo de Intel que reordena los pesos mediante redondeo iterativo guiado por la estimación de la matriz hessiana, logrando alta precisión a 2-4 bits. El resultado se convierte a un contenedor GGUF en BF16, preservando la "lineage" de la optimización en metadatos laterales.
+El repositorio no contiene un modelo entrenado, sino pesos cuantizados. El modelo base es `wepiqx/ASHQ1`, del que no se proporcionan datos de arquitectura, numero de parametros ni composicion del dataset de entrenamiento en la informacion disponible. El pipeline Paretrix parte de cuatro bases de cuantizacion (Q8_0, Q6_K-imx, IQ4_XS-imx y Q4_K-pure) y, para cada clase de tensores, la mueve de forma aislada a cada tipo disponible midiendo la divergencia KL frente a los logits BF16 de referencia. Con esas celdas de sensibilidad, una mochila exacta planifica cada escala y un duelo a regimen de veredicto (ctx 4096×8) decide si el plan sustituye al campeon de la escala.
 
-La fase 2 emplea el **motor ASHQ1**, que analiza las activaciones de cada capa usando matrices de importancia multi-fuente (corpus agéntico, de frontera, lógico y de diversidad). Con esa información asigna dinámicamente niveles de precisión por tensor (desde IQ2_XXS hasta Q8_0 y F32), aplicando un algoritmo de mochila codiciosa para cumplir presupuestos de bytes estrictos. Para modelos recurrentes e híbridos garantiza la retención de estados de memoria en Q8_0, y para torres multimodales preserva embeddings espaciales y vectores de normalización en F32/F16. También extrae y codifica cabezas MTP en alta precisión para decodificación especulativa.
-
-Los scripts incluidos automatizan todo el flujo: conversión de safetensors, creación de datasets de calibración, ejecución de llama-imatrix con autotuning de GPU, fusión de módulos (base, mmproj, MTP) y generación de todos los tiers.
+La innovacion destacable es el sistema de transferencia de conocimiento entre modelos: las celdas se almacenan en unidades de la sensibilidad del modelo (σ = KLD de IQ4_XS-imx menos KLD de Q8_0), de modo que checkpoints de distintos tamanos y fidelidades comparten escala. Se definen tres niveles superpuestos: cache del modelo (`model-paretrix.json`), linea de familia (`arch-paretrix/<arch>-paretrix.json`) y prior universal (`arch-paretrix/generic-paretrix.json`). Segun la model card, las celdas FFN de familias distintas (NeoHorse con qwen35 GDN y Spark con dense SWA) coinciden en un 10-20% mientras que la atencion difiere entre 3 y 5 veces, lo que sugiere que los precios FFN transfieren entre familias y la atencion permanece como ley de familia. Tambien se menciona soporte para modulos de decodificacion especulativa (draft), vision, audio y decision models.
 
 ## Capacidades
 
-- Cuantización híbrida por capas con asignación dinámica de precisión basada en importancia de activaciones.
-- Soporte para arquitecturas densas, MoE, recurrentes (Mamba, RWKV, GDN) e híbridas (Qwen3.5).
-- Manejo de torres multimodales (CLIP, vision encoders) con cuantización selectiva de bloques profundos.
-- Extracción y codificación de cabezas de predicción multi-token (MTP / NextN) para decodificación especulativa.
-- Generación de ficheros GGUF compatibles con llama.cpp y ecosistema asociado (llama-server, Ollama, etc.).
-- Cinco niveles estandarizados de compresión con presupuestos de bytes definidos (Nano 21 %, Mini 27 %, Compact 30 %, Quality 39 %, Fidelity 48 %).
-- Recomendaciones automáticas de tier según el tamaño del modelo (≥9B, ~4B, ~3B, ≤1B).
-- Detección de pesos atados (tied weights) y estabilización de rutas de tokens en modelos MoE.
+- Generacion de texto en formato GGUF compatible con llama.cpp, heredando las capacidades del modelo base `wepiqx/ASHQ1`.
+- Cuantizacion con preservacion de fidelidad medible: escalas desde 48% (archivo de alta fidelidad, KLD 0,0025 en la referencia OvisOCR3 0,8B) hasta 21% (KLD 0,2947 en la misma referencia).
+- Planificacion especifica por clase de tensores, con ajuste local de un paso arriba y abajo por clase tras el duelo contra el campeon.
+- Soporte declarado en los tags para modulos de decodificacion especulativa (draft), vision, audio y decision models, aunque no se detalla que artefactos concretos los implementan en este repositorio.
+- Evaluacion de modelos de decision mediante dos niveles de estrellas: dos estrellas conserva las respuestas del BF16 y una estrella conserva su calidad.
+- Transferencia de conocimiento entre checkpoints de la misma familia mediante priors en unidades σ.
+- No se documentan capacidades de tool calling, agentes, multilingueismo ni modo de razonamiento en la informacion disponible.
 
 ## Casos de uso
 
-- **Despliegue de LLMs en hardware de borde**: el tier Nano (21 % del tamaño BF16) permite ejecutar modelos de 7B-13B en GPUs de consumo o incluso en CPU con llama.cpp, manteniendo las capas críticas en Q6_K.
-- **Servicio de alta concurrencia con presupuesto de VRAM ajustado**: el tier Mini (27 %) ofrece un equilibrio entre huella de memoria y throughput, adecuado para servir múltiples instancias en una sola GPU.
-- **Prototipado rápido de modelos cuantizados**: los scripts automatizados permiten pasar de safetensors a GGUF en pocos pasos, facilitando pruebas de calidad antes de elegir el tier definitivo.
-- **Integración en pipelines de CI/CD para evaluación de modelos**: al generar varios tiers de forma reproducible, se puede comparar la degradación de calidad entre niveles y decidir el punto óptimo de compresión.
-- **Adaptación de modelos multimodales a entornos con memoria limitada**: el script ASHQ1-mmproj.py cuantiza el proyector de visión preservando embeddings espaciales, habilitando VLM en GPUs de 8 GB.
-- **Investigación en cuantización de baja precisión**: la suite proporciona una base para experimentar con asignación de precisión por capa y matrices de importancia, útil para estudios académicos o comparativas de métodos.
+- Despliegue en llama.cpp con presupuesto de VRAM ajustado: seleccionar la escala Mini (30%) o Nano (27%) para modelos de 9B o mas en GPUs de 8 GB, segun la guia de la model card.
+- Archivo de alta fidelidad: usar la escala Fidelity (48%) planificada desde Q8_0 cuando se requiere maxima proximidad a los logits BF16, con KLD de referencia 0,0025 en el modelo de prueba.
+- Servicio de produccion general: la escala Quality (36%) esta pensada como nivel de produccion general, con KLD de referencia 0,0139.
+- Codigo y matematicas: la escala Precision (42%) se orienta a codigo, matematicas y razonamiento de alta entropia, con KLD de referencia 0,0047.
+- Despliegue en el borde: las escalas Pico (24%) y Femto (21%) cubren presupuestos de borde, con KLD de referencia 0,1702 y 0,2947 respectivamente.
+- Evaluacion de metodologias de cuantizacion: el repositorio sirve como caso de estudio reproducible del pipeline Paretrix (`python Paretrix.py ladder ./MyModel`), util para investigadores que quieran replicar la planificacion Pareto + knapsack sobre sus propios checkpoints.
+- Reutilizacion de priors en finetunes: copiar el cache `model-paretrix.json` de este modelo como prior para un finetune del mismo `model_type`, remedindo solo las celdas sobre las que se apoyan los planes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de perplejidad, exactitud en tareas de razonamiento ni comparativas con otros métodos de cuantización. Tampoco se ofrecen datos de latencia o throughput de inferencia para los tiers generados.
+La model card incluye mediciones de KLD para la escalera de referencia sobre OvisOCR3 (0,8B), no sobre el modelo base de este repositorio. Se reproducen a continuacion como datos de la metodologia:
+
+| Escala | Ratio | KLD (OvisOCR3 0,8B) |
+|---|---:|---:|
+| Fidelity | 48% | 0,0025 |
+| Precision | 42% | 0,0047 |
+| Quality | 36% | 0,0139 |
+| Compact | 33% | 0,0292 |
+| Mini | 30% | 0,0527 |
+| Nano | 27% | 0,0824 |
+| Pico | 24% | 0,1702 |
+| Femto | 21% | 0,2947 |
+
+Los umbrales de recomendacion por tamano de modelo son: 16B o mas con KLD inferior a 0,10 y objetivo top-p del 87%; de 8B a menos de 16B con KLD inferior a 0,08 y 88,5%; de 4B a menos de 8B con KLD inferior a 0,06 y 90%; de 2B a menos de 4B con KLD inferior a 0,04 y 91,5%; y por debajo de 2B con KLD inferior a 0,02 y 93%. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) para este repositorio en la informacion disponible.
 
 ## Requisitos de hardware
 
-- La suite requiere una GPU NVIDIA con CUDA para ejecutar AutoRound y la generación de imatrix (los scripts usan PyTorch y auto-round).
-- No se especifica VRAM mínima para los scripts de cuantización; dependerá del tamaño del modelo base (los modelos de 7B suelen necesitar 16-24 GB para el proceso de calibración).
-- Para inferencia de los GGUF generados, se recomienda llama.cpp o llama-server; la VRAM necesaria depende del tier y del tamaño del modelo (por ejemplo, un 7B en tier Nano puede caber en 4-6 GB, mientras que en Quality requerirá 8-10 GB).
-- Opciones de despliegue: llama.cpp, Ollama, llama-server, y cualquier runtime compatible con GGUF.
-- No se proporcionan cifras de latencia o throughput.
+- VRAM estimada: no disponible de forma directa, ya que depende del tamano del modelo base `wepiqx/ASHQ1`, que no se especifica. Como referencia, la model card indica que la escala Mini (30%) esta pensada para modelos de 9B o mas en 8 GB de VRAM.
+- GPU recomendadas: no disponibles para este repositorio concreto. El pipeline se evalua con llama.cpp build 12420.
+- Cabe en GPU de consumo: la propia metodologia contempla despliegue en 8 GB de VRAM en la escala Mini para modelos de 9B o mas; para el resto de escalas depende del tamano del modelo base.
+- Opciones de despliegue: llama.cpp (motor principal), con pesos en formato GGUF. La model card referencia `gguf-py` como herramienta auxiliar. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se trata de un modelo comparable a otros LLMs, sino de una herramienta de cuantización. Como alternativa a otras técnicas de cuantización de baja precisión:
-
-| Aspecto | AutoRound + ASHQ1 (esta suite) | GPTQ | AWQ |
-|---|---|---|---|
-| Enfoque | Híbrido por capas con imatrix | Cuantización global por capas | Activación-aware por canales |
-| Precisión mínima | 2 bits (IQ2_XXS) | 2-4 bits | 4 bits |
-| Soporte GGUF | Sí (genera GGUF) | Vía conversión externa | Vía conversión externa |
-| Requiere calibración | Sí (imatrix multi-fuente) | Sí (dataset de calibración) | Sí (dataset de calibración) |
-| Automatización | Pipeline completo con scripts | Herramientas separadas | Herramientas separadas |
-| Licencia | Apache 2.0 | MIT (GPTQ-for-LLaMa) | MIT |
-
-La suite destaca por su automatización y por el enfoque de asignación dinámica de precisión, pero carece de benchmarks publicados que la validen frente a GPTQ o AWQ en términos de pérdida de calidad.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria con parametros, contexto y rendimiento verificables. La unica referencia cuantitativa es la comparacion interna de la model card entre familias de arquitectura (qwen35 GDN y dense SWA) en unidades σ, que no constituye una comparativa de modelos publicos.
 
 ## Limitaciones y advertencias
 
-- No se han publicado resultados de evaluación independiente; la eficacia de los tiers no está verificada más allá de las afirmaciones de la model card.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica una adopción nula y posible falta de pruebas en entornos reales.
-- La suite depende de herramientas externas (auto-round, llama.cpp, imatrix) y puede requerir ajustes manuales para modelos no contemplados en los scripts.
-- No se especifican los idiomas soportados ni las capacidades lingüísticas de los modelos resultantes, ya que dependen del modelo base que se cuantice.
-- La licencia Apache 2.0 permite uso comercial, pero los modelos cuantizados heredan la licencia del modelo original, que debe verificarse por separado.
-- La cuantización a niveles extremos (Nano, Mini) puede degradar significativamente la calidad en tareas de razonamiento complejo, especialmente en modelos pequeños.
-- No hay garantía de soporte o mantenimiento del autor; el proyecto parece ser un trabajo individual sin comunidad.
+- El repositorio registra 0 descargas y 5 likes, lo que sugiere una validacion externa practicamente nula.
+- No se dispone de informacion sobre el modelo base `wepiqx/ASHQ1`: parametros, contexto, datos de entrenamiento e idiomas son desconocidos, lo que impide evaluar sus sesgos y su calidad intrinseca.
+- Las mediciones de KLD publicadas corresponden a OvisOCR3 (0,8B), no al modelo de este repositorio, por lo que no garantizan el comportamiento de estas escalas en `ASHQ1`.
+- La recomendacion de escala depende de umbrales de KLD y objetivos top-p definidos por el autor; no hay validacion independiente de esos criterios.
+- Los tags declaran soporte para vision, audio, decision models y decodificacion especulativa, pero no se detalla que artefactos concretos los implementan; conviene verificar la presencia real de dichos modulos antes de usarlos en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero al derivar de un modelo base cuya licencia y procedencia no se documentan en la informacion disponible, debe verificarse la licencia de `wepiqx/ASHQ1` antes de redistribuir.
+- Riesgo de alucinacion y sesgos: no evaluables con la informacion disponible; dependen enteramente del modelo base.
+- La metodologia asume que las celdas de sensibilidad transferibles entre familias son validas en un rango del 10-20% para FFN; desviaciones mayores en arquitecturas no medidas pueden degradar la planificacion.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/Soulfate24/AutoRound-ASHQ1_Double-Quantization_Suite
-- GitHub de AutoRound (Intel): https://github.com/intel/auto-round
-- Documentación de cuantización de vLLM: https://docs.vllm.ai/en/latest/features/quantization/
-- Página de modelos de Soulfate24: https://huggingface.co/Soulfate24/models
+- Repositorio en Hugging Face: https://huggingface.co/Soulfate24/AutoRound-ASHQ1_Double-Quantization_Suite
+- Modelo base: https://huggingface.co/wepiqx/ASHQ1
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Paper referenciado (arxiv:2604.18556): https://arxiv.org/abs/2604.18556
+- Paper referenciado (arxiv:2605.00649): https://arxiv.org/abs/2605.00649
+- Paper referenciado (arxiv:2503.01840): https://arxiv.org/abs/2503.01840

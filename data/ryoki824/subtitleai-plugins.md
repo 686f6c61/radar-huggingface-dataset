@@ -2,83 +2,83 @@
 
 ## Resumen
 
-`Ryoki824/subtitleai-plugins` no es un modelo de inteligencia artificial, sino un repositorio alojado en Hugging Face que el autor utiliza como canal de distribución de plugins para la aplicación de escritorio SubtitleAi Station. El repositorio contiene paquetes de plugins, documentación de desarrollo, plantillas de ejemplo y un índice `plugins.json` que la propia aplicación lee de forma fija para localizar e instalar las extensiones oficiales. No incluye pesos, tokenizador, configuración de arquitectura ni código de inferencia.
+`Ryoki824/subtitleai-plugins` no es un modelo de lenguaje, sino un repositorio de distribución de plugins para la aplicación SubtitleAi Station. El repositorio lo publica el usuario Ryoki824 y contiene paquetes de extensión (archivos ZIP), documentación para desarrolladores de plugins, plantillas de ejemplo y un índice `plugins.json` que la aplicación lee de forma fija desde la raíz. No incluye pesos de red neuronal ni tarjeta de modelo en el sentido habitual; la model card es en realidad un README de repositorio con avisos legales y una guía de estructura de directorios.
 
-El repositorio se creó el 8 de noviembre de 2026 y se actualizó el mismo día; su tamaño declarado es de 0,0 GB y acumula cero descargas y un único "like". No declara pipeline, licencia ni idiomas soportados en los metadatos de Hugging Face, y la model card está redactada íntegramente en chino. La información disponible no permite caracterizar ninguna capacidad de generación, razonamiento o procesamiento de lenguaje.
+El contenido está en chino y describe el canal oficial de publicación de plugins: el directorio `packages/` aloja los paquetes oficiales, `docs/` contiene la guía de desarrollo, `examples/` incluye una plantilla de plugin de ejemplo y `plugins.json` actúa como índice. El repositorio ocupa 0,6 GB y está etiquetado con `onnx`, lo que sugiere que algunos plugins podrían empaquetar modelos ONNX, aunque la información disponible no detalla qué modelos ni con qué propósito.
 
-Dado que no existe un modelo subyacente descrito, esta ficha documenta el repositorio como artefacto de distribución de software y marca de forma explícita todos los campos técnicos que no están disponibles. Cualquier evaluación de rendimiento, arquitectura o requisitos de hardware carece de sentido con la información proporcionada.
+La relevancia es limitada para el público habitual de fichas de modelos: no hay arquitectura, parámetros, contexto ni benchmarks que evaluar. Se trata de un artefacto de distribución de software, no de un modelo entrenado, por lo que esta ficha documenta sus especificaciones como repositorio y advierte de que las métricas típicas de un LLM no aplican.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA; es un repositorio de plugins) |
+| Arquitectura | no disponible (repositorio de plugins, no modelo de red neuronal) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la documentacion del repositorio esta en chino) |
+| Idiomas soportados | no disponible (documentación en chino) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene paquetes `.zip` de plugins, `plugins.json` y documentacion en Markdown) |
+| Formato de pesos | no disponible (paquetes ZIP de plugins; etiqueta `onnx` en el repo) |
 
 ## Arquitectura y entrenamiento
 
-No aplica. El repositorio no contiene un modelo entrenado ni describe proceso de entrenamiento alguno. Su estructura interna, segun la model card, se organiza en cuatro componentes: `packages/` con los paquetes oficiales de plugins (único origen desde el que la aplicación descarga actualizaciones), `docs/` con una guía de desarrollo de plugins, `examples/` con una plantilla `Example Plugin-1.0.0.zip` para que los desarrolladores arranquen sus propios plugins, y `plugins.json` en la raíz, que actúa como índice oficial leído de forma fija por el software.
+No aplica: el repositorio no contiene un modelo entrenado ni información sobre datos de entrenamiento, tokenización o proceso de ajuste (RLHF/DPO). La estructura descrita en la model card es la de un repositorio de distribución con cuatro componentes: `packages/` para paquetes oficiales de plugin, `docs/` con la guía de desarrollo, `examples/` con una plantilla `Example Plugin-1.0.0.zip` y `plugins.json` como índice que la aplicación lee desde la raíz. La etiqueta `onnx` indica que al menos parte del contenido podría estar en formato ONNX, pero no se especifica qué modelos, arquitecturas ni tamaños contienen los plugins.
 
-La model card define además un mecanismo de confianza basado en la categoría mostrada en el gestor de plugins de la aplicación: solo los plugins marcados como "oficial" u "oficial integrado" se consideran publicados por el autor, mientras que los marcados como "importación local" se tratan como no oficiales. Se menciona la existencia de verificación por firma oficial, de modo que las copias o imitaciones que no superen esa validación se clasifican como plugins de origen desconocido.
+La model card incluye un aviso legal que distingue entre plugins oficiales (marcados como «官方» o «官方内置» en el gestor de plugins) y plugins de origen desconocido (marcados como «本地导入»), y exime al autor y a la aplicación de responsabilidad sobre plugins de terceros. No hay información técnica sobre innovaciones de inferencia, decodificación o entrenamiento.
 
 ## Capacidades
 
-- Distribución de plugins oficiales para la aplicación SubtitleAi Station mediante el directorio `packages/`.
-- Publicación de un índice legible por la aplicación (`plugins.json`) para el descubrimiento y la actualización de extensiones.
-- Suministro de documentación para desarrolladores de plugins (`docs/插件开发指南.md`).
-- Suministro de una plantilla de plugin de ejemplo (`Example Plugin-1.0.0.zip`) como punto de partida.
-- Aislamiento de fallos por plugin a cargo de la propia aplicación, no del repositorio.
-- No se declara ninguna capacidad de generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling ni agentes.
+- No es un modelo generativo: no produce texto, código, matemáticas ni visión.
+- Distribución de plugins: actúa como canal oficial de publicación de extensiones para SubtitleAi Station.
+- Índice de plugins: `plugins.json` permite a la aplicación descubrir y actualizar plugins.
+- Plantilla de desarrollo: `examples/Example Plugin-1.0.0.zip` sirve como punto de partida para nuevos plugins.
+- Documentación: `docs/插件开发指南.md` describe cómo desarrollar plugins.
+- Aislamiento de fallos: según la model card, la aplicación aísla el fallo de un plugin individual.
+- Tool calling, agentes, multilingüismo y modo thinking: no disponibles.
 
 ## Casos de uso
 
-- Publicación de actualizaciones de plugins oficiales: la aplicación lee `plugins.json` y descarga los paquetes desde `packages/`, de modo que el repositorio actúa como canal único de distribución y evita la dispersión de versiones.
-- Desarrollo de nuevos plugins por terceros: un desarrollador copia `Example Plugin-1.0.0.zip`, sigue la guía de `docs/` y publica su extensión fuera de este repositorio, ya que la model card reserva este canal a los plugins oficiales.
-- Verificación de procedencia en el gestor de plugins: el usuario comprueba si un plugin aparece como "oficial" u "oficial integrado" frente a "importación local" para decidir si confía en él.
-- Auditoría de integridad mediante firma: los plugins que no superan la validación de firma oficial se tratan como origen desconocido y pueden descartarse antes de la instalación.
-- Distribución controlada en entornos corporativos: una organización puede replicar la estructura (`packages/`, `plugins.json`, `docs/`) para mantener un canal interno de extensiones con el mismo formato que la aplicación espera.
-- Formación de desarrolladores: la guía y la plantilla permiten explicar el ciclo de vida de un plugin (empaquetado, indexado, carga y aislamiento de fallos) sin necesidad de acceder al código de la aplicación.
+- Desarrollo de extensiones para SubtitleAi Station: un desarrollador copia la plantilla de `examples/` y sigue la guía de `docs/` para crear un plugin que añada funciones de subtitulado.
+- Publicación de plugins oficiales: el mantenedor sube los paquetes a `packages/` y actualiza `plugins.json` para que la aplicación los descargue.
+- Actualización controlada de extensiones: la aplicación lee `plugins.json` desde la raíz y descarga solo desde `packages/`, lo que permite un canal de actualización único y verificable.
+- Auditoría de procedencia: el aviso legal permite a los usuarios distinguir plugins oficiales de plugins de origen desconocido antes de instalarlos.
+- Integración de modelos ONNX en subtitulado: si los plugins empaquetan modelos ONNX (por la etiqueta del repo), podrían ejecutar tareas de procesamiento de audio o texto dentro de la aplicación; el contenido concreto no está documentado.
+- Formación de desarrolladores: la guía y la plantilla permiten a terceros aprender el formato de plugin y el ciclo de carga de la aplicación.
+- No es adecuado para generación de texto, razonamiento, código ni ninguna tarea de LLM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Al no tratarse de un modelo de lenguaje, no existen métricas de MMLU, HumanEval, GSM8K ni equivalentes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el repositorio no contiene pesos ni ejecuta inferencia.
-- GPU recomendadas: no aplica.
-- Compatibilidad con GPU de consumo: no aplica.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplica; el consumo del contenido corresponde a la aplicación de escritorio SubtitleAi Station, que descarga los paquetes desde `packages/`.
-- Latencia y throughput: no disponibles; dependen exclusivamente del código de cada plugin y del aislamiento que aplique la aplicación anfitriona.
+- VRAM estimada: no aplica para el repositorio en sí; depende de los modelos ONNX que contengan los plugins, no documentados.
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la aplicación SubtitleAi Station carga los plugins; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio ocupa aproximadamente 0,6 GB.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo de contenido | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|---|
-| `Ryoki824/subtitleai-plugins` | Repositorio de plugins (paquetes `.zip`, indice `plugins.json`, docs) | no disponible | no disponible | no disponible | 0 descargas, 1 like |
-| `Ryoki824/subtitleai-payload` | Repositorio del mismo autor, sin model card publica | no disponible | no disponible | no disponible | 0 likes |
-
-No se han identificado en la informacion disponible otros repositorios comparables de la misma categoria (canales de distribucion de plugins para una aplicacion de escritorio).
+No disponible. No se conocen repositorios comparables de plugins para SubtitleAi Station en la información proporcionada, y la comparación con modelos de lenguaje no sería pertinente.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, no razona, no procesa lenguaje y no puede evaluarse con MMLU, HumanEval, GSM8K ni métricas equivalentes.
-- Ausencia total de metadatos: sin licencia declarada, sin idiomas, sin pipeline y sin etiquetas de tarea, lo que impide determinar condiciones de uso comercial o de redistribución.
-- La model card advierte de que los plugins obtenidos fuera de este repositorio son de origen desconocido y no han sido auditados, probados ni respaldados por el autor.
-- El software anfitrión no revisa, prueba ni garantiza el código ni el comportamiento de los plugins; los fallos derivados de un plugin se atribuyen a su autor, no a la aplicación.
-- La carga de un plugin por parte de la aplicación no constituye aprobación ni garantía alguna sobre su seguridad o estabilidad.
-- Los plugins falsificados que no superen la verificación de firma oficial se consideran de origen desconocido y quedan sujetos a las mismas advertencias.
-- El usuario asume íntegramente las consecuencias de instalar plugins de origen desconocido, incluida la pérdida de datos, anomalías del sistema y disputas de propiedad intelectual.
-- La documentación está únicamente en chino, lo que limita su accesibilidad para desarrolladores hispanohablantes.
-- El repositorio tiene un tamaño declarado de 0,0 GB y cero descargas, por lo que no hay evidencia pública de uso ni de mantenimiento continuado.
+- No es un modelo de IA: no debe evaluarse como LLM ni usarse para generación de texto, razonamiento o código.
+- Licencia no disponible: no se puede confirmar si el uso comercial de los plugins está permitido; hay que contactar con el autor.
+- Idioma: la documentación y los avisos están en chino, lo que limita su uso a lectores de ese idioma.
+- Procedencia: la model card advierte de que los plugins de origen desconocido no están auditados, probados ni respaldados por el autor ni por la aplicación.
+- Riesgo de seguridad: instalar plugins de fuentes no oficiales puede provocar pérdida de datos o anomalías del sistema, según el propio aviso legal.
+- Sin garantías: la aplicación no revisa, prueba ni garantiza el código ni el comportamiento de los plugins.
+- Contenido no verificado: se desconoce qué modelos ONNX incluyen los paquetes, su tamaño, su licencia y su origen.
+- Fecha de creación futura: el repositorio figura creado el 2026-11-08, dato que conviene verificar en la página de Hugging Face.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Ryoki824/subtitleai-plugins
-- Repositorio relacionado del mismo autor: https://huggingface.co/Ryoki824/subtitleai-payload
+- Guía de desarrollo de plugins (referenciada en la model card): `docs/插件开发指南.md` dentro del repositorio
+- Plantilla de ejemplo (referenciada): `examples/Example Plugin-1.0.0.zip` dentro del repositorio
+- Índice de plugins (referenciado): `plugins.json` en la raíz del repositorio
+- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información proporcionada.

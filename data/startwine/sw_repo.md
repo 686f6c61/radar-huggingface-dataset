@@ -2,90 +2,86 @@
 
 ## Resumen
 
-El repositorio `StartWine/sw_repo` no es un modelo de inteligencia artificial, sino una colección de builds y fuentes de software de compatibilidad para ejecutar aplicaciones y juegos de Windows en Linux. Publicado por el usuario StartWine en Hugging Face, el repositorio agrega enlaces a proyectos como Wine-Builds, Proton-GE, Proton, RunImage, VKD3D-Proton, DXVK, Wine-NVML y controladores gráficos NVIDIA. Con un tamaño de 151 GB, su propósito es servir como punto de descarga centralizado para estas herramientas, muy utilizadas en entornos Linux para ejecutar software de Windows mediante capas de traducción y contenedores.
+StartWine/sw_repo no es un modelo de inteligencia artificial, sino un repositorio de artefactos binarios para el proyecto StartWine, una herramienta orientada a la ejecucion de aplicaciones y juegos de Windows sobre GNU/Linux mediante capas de compatibilidad. El repositorio agrupa compilaciones de Wine, Proton-GE, Proton de Etaash-mathamsetty, vkd3d-proton, DXVK, wine-nvml y runimage, junto con controladores de NVIDIA, todo ello empaquetado bajo licencia GPL-3.0.
 
-Aunque está alojado en una plataforma orientada a modelos de IA, su contenido es puramente software de sistema. No posee arquitectura neuronal, parámetros entrenables, ni capacidades de generación de texto, código o razonamiento. Su relevancia radica en el ecosistema de gaming y productividad en Linux, donde Wine y Proton son piezas fundamentales. La licencia GPL-3.0 permite su uso, modificación y redistribución bajo los términos de dicha licencia.
+El contenido tiene un caracter puramente de distribucion: sirve como fuente de binarios precompilados que StartWine descarga o referencia para configurar entornos de ejecucion compatibles con DirectX, Vulkan y el stack grafico de NVIDIA. No contiene pesos de red neuronal, tokenizador, configuracion de transformers ni ningun otro artefacto asociado a modelos de lenguaje o vision.
+
+Por tanto, esta ficha documenta el repositorio con el mismo rigor que cualquier otro, pero debe quedar claro desde el principio que no procede evaluar capacidades de generacion de texto, razonamiento, codigo ni ninguna otra funcion propia de un modelo de IA. Los campos tecnicos habituales se marcan como "no disponible" o "no aplicable" cuando corresponde.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplicable (no es un modelo de IA) |
-| Parametros totales | No aplicable |
-| Parametros activos | No aplicable |
-| Longitud de contexto | No aplicable |
-| Tipos de cuantizacion | No aplicable |
-| Idiomas soportados | No aplicable (software de sistema, no procesa lenguaje) |
+| Arquitectura | no aplicable (repositorio de binarios Wine/Proton/DXVK) |
+| Parametros totales | no aplicable |
+| Parametros activos | no aplicable |
+| Longitud de contexto | no aplicable |
+| Tipos de cuantizacion | no aplicable |
+| Idiomas soportados | no disponible |
 | Licencia | GPL-3.0 |
-| Formato de pesos | No aplicable (contiene binarios, scripts y fuentes de Wine/Proton) |
+| Formato de pesos | no aplicable (binarios ELF, archivos de configuracion y paquetes de Wine/Proton) |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de red neuronal ni proceso de entrenamiento. El repositorio recopila versiones compiladas de Wine (implementación de la API de Windows para sistemas POSIX), Proton (fork de Wine con parches para juegos, mantenido por GloriousEggroll y otros), DXVK (traducción de Direct3D 9/10/11 a Vulkan), VKD3D-Proton (traducción de Direct3D 12 a Vulkan) y utilidades auxiliares como RunImage (formato de imagen ejecutable para aplicaciones portables) y Wine-NVML (integración con NVIDIA Management Library). Estas herramientas se actualizan periódicamente y se empaquetan para su descarga directa.
+No existe arquitectura de red neuronal ni proceso de entrenamiento. El repositorio contiene artefactos de software: compilaciones de Wine (implementacion de la API Win32 para POSIX), Proton-GE (fork de Proton mantenido por GloriousEggroll con parches de compatibilidad para juegos), Proton de Etaash-mathamsetty, vkd3d-proton (traduccion de Direct3D 12 a Vulkan), DXVK (traduccion de Direct3D 9/10/11 a Vulkan), wine-nvml (integracion de NVML en Wine) y runimage (entorno de ejecucion portable basado en contenedores). Tambien incluye binarios del controlador de NVIDIA para Linux x86_64.
 
-El repositorio no contiene datos de entrenamiento, pesos ni configuraciones de modelos. Su estructura es la de un almacén de artefactos binarios y enlaces a fuentes externas, organizado por etiquetas de versiones de cada proyecto.
+La "innovacion tecnica" en este contexto es la curacion y empaquetado de estas piezas para que StartWine pueda ofrecer una experiencia de ejecucion de software Windows en Linux con soporte actualizado de graficos y compatibilidad. No hay dataset, tokens de entrenamiento, RLHF ni DPO.
 
 ## Capacidades
 
-- Ejecución de aplicaciones y juegos de Windows en Linux mediante la capa de compatibilidad Wine.
-- Soporte de Direct3D 9/10/11 y 12 a través de DXVK y VKD3D-Proton, traduciendo las llamadas a Vulkan.
-- Integración con Steam Play (Proton) para lanzar títulos de Steam en Linux.
-- Ejecución de ejecutables de Windows en arquitecturas x86_64 y, en algunos casos, ARM64 mediante RunImage.
-- Soporte de controladores NVIDIA a través de Wine-NVML para optimizar el rendimiento en GPUs NVIDIA.
-- Empaquetado de entornos portables con RunImage, permitiendo ejecutar aplicaciones sin instalación previa.
+- No es un modelo de IA: no genera texto, no razona, no escribe codigo ni resuelve problemas matematicos.
+- Proporciona binarios de capas de compatibilidad para ejecutar aplicaciones Windows en Linux.
+- Incluye traduccion de Direct3D 9, 10, 11 y 12 a Vulkan mediante DXVK y vkd3d-proton.
+- Integra compilaciones de Wine y Proton con parches de compatibilidad para juegos.
+- Incluye wine-nvml para exponer metricas y funciones de NVIDIA dentro del entorno Wine.
+- Ofrece runimage como entorno de ejecucion portable.
+- No soporta tool calling, agentes ni razonamiento multi-paso, por no ser un modelo.
+- Capacidades multilingues: no aplicable.
 
 ## Casos de uso
 
-- Gaming en Linux: los usuarios pueden instalar Proton-GE o Proton estándar para jugar títulos de Windows en Steam, con mejoras de rendimiento y compatibilidad gracias a DXVK y VKD3D-Proton.
-- Ejecución de software de productividad: aplicaciones de Windows como suites ofimáticas o herramientas de diseño pueden ejecutarse en Linux mediante Wine, evitando máquinas virtuales.
-- Desarrollo y pruebas multiplataforma: desarrolladores pueden probar sus aplicaciones de Windows en entornos Linux sin necesidad de un sistema dual-boot.
-- Portabilidad de aplicaciones: con RunImage, se pueden crear ejecutables autocontenidos que incluyen Wine y las dependencias necesarias, facilitando la distribución de software en distintas distribuciones Linux.
-- Optimización de rendimiento en GPUs NVIDIA: Wine-NVML permite monitorizar y ajustar el uso de la GPU en juegos y aplicaciones, mejorando la experiencia en hardware NVIDIA.
-- Integración en pipelines de CI/CD: equipos que compilan software para Windows pueden usar Wine en servidores Linux para ejecutar pruebas unitarias o de integración de binarios Windows.
+- Ejecucion de juegos de Windows en Linux: el repositorio suministra las versiones de Proton-GE y DXVK necesarias para lanzar juegos DirectX 9-12 sobre Vulkan en distribuciones Linux.
+- Pruebas de compatibilidad de aplicaciones Windows: un desarrollador puede desplegar distintas compilaciones de Wine y Proton desde el repositorio para validar el comportamiento de su software en entornos Linux.
+- Integracion en StartWine: el gestor descarga o referencia estos binarios para configurar prefijos Wine y entornos de ejecucion de forma automatica.
+- Depuracion grafica con vkd3d-proton: util para diagnosticar problemas de renderizado en juegos Direct3D 12 traduciendo las llamadas a Vulkan.
+- Monitorizacion de GPU en Wine: wine-nvml permite que herramientas dentro del prefijo Wine consulten estado y metricas de la GPU NVIDIA.
+- Distribucion reproducible de entornos: runimage facilita empaquetar y ejecutar el stack en contenedores o entornos aislados.
+- Actualizacion de controladores NVIDIA en Linux: el repositorio incluye binarios del driver para x86_64, utiles en despliegues controlados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al no ser un modelo de IA, no existen métricas como MMLU, HumanEval o GSM8K. El rendimiento de Wine/Proton se mide en términos de compatibilidad (porcentaje de juegos ejecutables) y FPS, datos que no se incluyen en este repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. Al no tratarse de un modelo de IA, no procede aplicar metricas como MMLU, HumanEval o GSM8K. El rendimiento relevante seria el de los juegos y aplicaciones ejecutados sobre estas capas, que depende del hardware, la version de Wine/Proton y los controladores, y no se documenta en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- Los requisitos dependen de la aplicación o juego que se ejecute, no del repositorio en sí.
-- Para juegos modernos, se recomienda una GPU con soporte Vulkan (AMD, NVIDIA o Intel) y al menos 8 GB de RAM.
-- El almacenamiento necesario para descargar el repositorio completo es de 151 GB, aunque los usuarios pueden seleccionar builds individuales.
-- No se requiere hardware especial para ejecutar Wine; cualquier CPU x86_64 con Linux es suficiente para aplicaciones básicas.
-- Para juegos exigentes, se recomienda una GPU dedicada con al menos 4 GB de VRAM y controladores actualizados.
-- El despliegue se realiza mediante descarga directa de los binarios y su integración en Steam (para Proton) o mediante scripts de instalación de Wine.
+- VRAM estimada para inferencia: no aplicable (no es un modelo de IA).
+- GPU recomendadas: cualquier GPU compatible con Vulkan para DXVK y vkd3d-proton; se incluyen binarios del controlador NVIDIA para Linux x86_64.
+- Cabe en GPU consumer: si, en la medida en que el software ejecutado lo permita; no hay requisitos derivados del repositorio en si.
+- Opciones de despliegue: instalacion manual de los binarios, integracion con StartWine, uso de runimage para entornos portables.
+- Latencia y throughput: no disponibles; dependen del juego o aplicacion y del hardware.
 
 ## Comparativa con modelos similares
 
-No aplicable, ya que no es un modelo de IA. Como repositorio de software de compatibilidad, se puede comparar con alternativas como:
-
-| Repositorio | Contenido | Licencia | Mantenimiento |
-|---|---|---|---|
-| StartWine/sw_repo | Builds de Wine, Proton, DXVK, VKD3D-Proton, RunImage | GPL-3.0 | Activo (última actualización 2026-08-22) |
-| Lutris | Gestor de juegos con instaladores automáticos de Wine/Proton | GPL-3.0 | Activo |
-| PlayOnLinux | Frontend para Wine con scripts de instalación | GPL-3.0 | Menos activo |
-| ProtonGE (GloriousEggroll) | Builds personalizados de Proton | GPL-3.0 | Activo |
+No procede comparar con modelos de IA. Como referencia de repositorios de naturaleza similar, podrian citarse los propios repositorios upstream de Wine-Builds, proton-ge-custom, vkd3d-proton y DXVK, de los que este repositorio deriva. No se dispone de datos comparativos cuantitativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: cualquier expectativa de capacidades de generación de texto, razonamiento o código es incorrecta.
-- La compatibilidad de Wine/Proton no es universal: algunas aplicaciones y juegos pueden fallar o mostrar errores gráficos.
-- El repositorio contiene binarios de terceros (NVIDIA, DXVK, etc.) que pueden tener sus propias licencias y restricciones de redistribución.
-- El tamaño del repositorio (151 GB) puede suponer un problema de ancho de banda y almacenamiento para usuarios con conexiones limitadas.
-- Las versiones de Wine y Proton se actualizan con frecuencia; los builds antiguos pueden quedar obsoletos y no recibir parches de seguridad.
-- El uso de Wine para ejecutar software de Windows puede violar los términos de servicio de algunos programas, especialmente aquellos con protección DRM.
-- No se proporciona soporte técnico oficial desde el repositorio; los usuarios deben acudir a los proyectos originales (WineHQ, Proton GitHub, etc.).
+- No es un modelo de IA: no debe evaluarse ni desplegarse como tal.
+- El tamano del repositorio (165,7 GB) implica un coste de almacenamiento y ancho de banda considerable.
+- La licencia GPL-3.0 impone obligaciones de copyleft si se redistribuye o modifica el software; conviene revisar la compatibilidad con el uso comercial previsto.
+- Los binarios incluidos pueden quedar desactualizados respecto a los upstream; la fecha de actualizacion del repositorio es 2026-12-10, pero no se garantiza paridad con las ultimas versiones.
+- La inclusion de controladores NVIDIA esta sujeta a las licencias propias de NVIDIA, que pueden no ser compatibles con la GPL-3.0 del repositorio.
+- No se documentan idiomas ni soporte multilingue porque no aplica.
+- No hay garantias de soporte, mantenimiento ni calidad de los binarios empaquetados.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/StartWine/sw_repo
-- Perfil del autor: https://huggingface.co/StartWine/models
 - Wine-Builds (Kron4ek): https://github.com/Kron4ek/Wine-Builds/tags
-- Proton-GE (GloriousEggroll): https://github.com/GloriousEggroll/proton-ge-custom/tags
-- Proton (Etaash-mathamsetty): https://github.com/Etaash-mathamsetty/Proton/tags
-- RunImage (VHSgunzo): https://github.com/VHSgunzo/runimage
-- VKD3D-Proton: https://github.com/HansKristian-Work/vkd3d-proton/tags
-- DXVK: https://github.com/doitsujin/dxvk/tags
-- Wine-NVML: https://github.com/Saancreed/wine-nvml/tags
-- Controladores NVIDIA: https://download.nvidia.com/XFree86/Linux-x86_64
+- proton-ge-custom (GloriousEggroll): https://github.com/GloriousEggroll/proton-ge-custom/tags
+- Proton de Etaash-mathamsetty: https://github.com/Etaash-mathamsetty/Proton/tags
+- runimage (VHSgunzo): https://github.com/VHSgunzo/runimage
+- vkd3d-proton (HansKristian-Work): https://github.com/HansKristian-Work/vkd3d-proton/tags
+- DXVK (doitsujin): https://github.com/doitsujin/dxvk/tags
+- wine-nvml (Saancreed): https://github.com/Saancreed/wine-nvml/tags
+- Controladores NVIDIA para Linux x86_64: https://download.nvidia.com/XFree86/Linux-x86_64

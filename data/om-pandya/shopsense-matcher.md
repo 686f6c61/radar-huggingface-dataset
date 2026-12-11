@@ -2,79 +2,85 @@
 
 ## Resumen
 
-`Om-Pandya/shopsense-matcher` es un repositorio alojado en Hugging Face bajo la autoría del usuario Om-Pandya. Por el nombre del identificador, el modelo parece orientado a tareas de *matching* (emparejamiento) en un contexto de comercio electrónico ("shopsense"), probablemente para relacionar productos, consultas o entidades dentro de un catálogo de tienda. Sin embargo, en la información disponible no se especifica qué arquitectura emplea, cuántos parámetros tiene ni qué tipo de tarea resuelve exactamente.
+ShopSense matcher es un cross-encoder de clasificacion de texto desarrollado por Om-Pandya que evalua si dos titulos de producto se refieren al mismo articulo. Se construye mediante fine-tuning del modelo `cross-encoder/ms-marco-MiniLM-L6-v2` y se distribuye exportado a ONNX junto con su tokenizer, lo que facilita su integracion en pipelines de inferencia ligeros sin dependencia de frameworks de deep learning pesados.
 
-La ficha pública del repositorio es extremadamente escasa: no declara pipeline, licencia ni idiomas soportados, y no incluye descripción técnica, tarjeta de modelo detallada ni datos de entrenamiento. El repositorio acumula 0 descargas y 1 like, lo que sugiere que se trata de un proyecto reciente, experimental o de carácter personal, sin adopción comunitaria significativa en el momento de la consulta.
+El modelo aborda el problema de entity matching en catalogos de comercio electronico, un caso clasico de resolucion de entidades donde los titulos de producto presentan variaciones de formato, abreviaturas y ruido. La model card declara explicitamente un estado de "research use": no alcanza el objetivo de precision de 0.95 o superior ni supera el baseline de fuzzy matching en F1, y en el umbral decidido (0.9646) solo recupera entre el 2 y el 14 por ciento de las coincidencias reales. Por ello, el proyecto ShopSense mantiene fuzzy matching como metodo por defecto.
 
-Por tanto, esta ficha se limita a documentar los metadatos verificables y a señalar explícitamente qué información falta. Cualquier evaluación rigurosa del modelo requeriría consultar los archivos del repositorio (pesos, configuración, tokenizador) y la documentación del autor, que no están disponibles en la información proporcionada.
+Con aproximadamente 0.1 GB de repositorio y basado en MiniLM-L6 (un transformer encoder de 6 capas), el modelo es muy ligero y apto para despliegue en CPU. Su relevancia actual es limitada por su bajo recall, pero resulta un ejemplo util de fine-tuning de cross-encoders para entity matching y de exportacion ONNX para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Cross-encoder basado en transformer encoder (MiniLM-L6) |
+| Parametros totales | no disponible (base MiniLM-L6, aproximadamente 22,7 M) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible |
+| Tipos de cuantizacion | no disponible (exportado a ONNX) |
+| Idiomas soportados | ingles |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (`model.onnx`) con tokenizer |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo (transformer, MoE, SSM, híbrida u otra), ni sobre el número de parámetros, la composición del dataset de entrenamiento, el volumen de tokens utilizados o si se aplicaron técnicas de alineación como RLHF o DPO. El repositorio no incluye una tarjeta de modelo con estos detalles en la información consultada.
+El modelo es un cross-encoder: recibe un par de textos (dos titulos de producto) y produce una puntuacion de similitud o clasificacion. Parte de `cross-encoder/ms-marco-MiniLM-L6-v2`, un transformer encoder de 6 capas y dimension oculta 384, originalmente entrenado para ranking de pasajes. El fine-tuning adapta ese espacio de representacion a la tarea de entity matching de productos, y el resultado se exporta a ONNX para inferencia optimizada.
 
-Tampoco consta ninguna innovación técnica destacable (decodificación especulativa, atención lineal, destilación, etc.). El nombre sugiere una función de *matcher* o emparejador, lo que podría implicar un modelo de representaciones (bi-encoder o cross-encoder) orientado a similitud semántica, pero se trata de una inferencia a partir del identificador y no de un dato confirmado.
+Los datos de entrenamiento combinan los benchmarks de resolucion de entidades de la Universidad de Leipzig Abt-Buy y Amazon-Google (licencia CC BY 4.0) con pares de titulos de producto etiquetados manualmente por el equipo. WDC Products se reserva exclusivamente para evaluacion. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO, por lo que esos datos no estan disponibles.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- Por el identificador del repositorio, es plausible que el modelo esté orientado a tareas de emparejamiento o similitud en el dominio del comercio electrónico, pero esto no está confirmado.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Clasificacion de pares de titulos de producto: determina si dos cadenas describen el mismo articulo mediante una puntuacion de similitud.
+- Entity matching y deduplicacion: util para consolidar registros duplicados en catalogos.
+- Inferencia en CPU: el formato ONNX y el tamano reducido del modelo permiten ejecucion sin GPU.
+- Idioma: unicamente ingles, segun la model card.
+- No soporta tool calling ni function calling.
+- No dispone de modo de razonamiento multi-paso ni capacidades de agente.
+- No ofrece vision, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Búsqueda de productos en catálogos de comercio electrónico: si el modelo implementa un *matcher* semántico, podría usarse para relacionar consultas de usuarios con fichas de producto; sin embargo, no hay confirmación técnica de esta función.
-- Deduplicación de listados de productos: un modelo de emparejamiento podría identificar entradas duplicadas o casi duplicadas en un catálogo de tienda; requiere validación con los pesos reales.
-- Recomendación por similitud de artículos: posible aplicación si el modelo genera embeddings comparables; no verificado.
-- Normalización de entidades de producto: alineación de nombres y atributos entre proveedores; hipotético.
-- Evaluación de relevancia en motores de búsqueda internos: uso como componente de *ranking* o filtrado; no confirmado.
-- Prototipado e investigación: dado su carácter experimental y la ausencia de documentación, su uso realista se limita a la exploración por parte de quien conozca el proyecto.
-
-Advertencia: todos estos casos son hipótesis derivadas del nombre del repositorio, no de documentación técnica verificada.
+- Deduplicacion de catalogos: comparar pares de titulos de producto para detectar duplicados antes de publicar un catalogo, usando el modelo como filtro de alta precision en el umbral 0.9646.
+- Enriquecimiento de fichas de producto: emparejar titulos de proveedores con entradas existentes en la base de datos interna, aceptando solo las coincidencias de alta confianza y delegando el resto a fuzzy matching.
+- Normalizacion de feeds de terceros: procesar listados de marketplaces y alinear variantes de nombre del mismo producto entre fuentes.
+- Auditoria de calidad de datos: identificar pares sospechosos de ser el mismo articulo para revision manual, aprovechando la alta precision del umbral configurado.
+- Preprocesamiento en pipelines ONNX: integrar el modelo en servicios ligeros de clasificacion sin GPU, dado su formato de exportacion y tamano reducido.
+- Investigacion en entity matching: servir como baseline reproducible de cross-encoder fine-tuneado sobre Abt-Buy y Amazon-Google para experimentos academicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que el modelo no alcanza su objetivo de precision de 0.95 o superior ni supera el baseline de fuzzy matching en F1, y que en el umbral 0.9646 recupera entre el 2 y el 14 por ciento de las coincidencias. Los resultados completos se remiten a la tarjeta 1 de `ml/MODELS.md` en el repositorio de ShopSense (IT314 Group 13), no incluido en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamaño del modelo, que no consta).
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 para un modelo de aproximadamente 22,7 M de parametros; en la practica cabe en CPU.
+- GPU recomendadas: no requiere GPU; cualquier GPU consumer (GTX 1650 o superior) puede ejecutarlo, aunque no aporta ventaja significativa frente a CPU para este tamano.
+- Cabe en cualquier GPU consumer y en la mayoria de entornos CPU sin aceleracion.
+- Opciones de despliegue: ONNX Runtime (formato nativo del modelo), integracion en servicios Python con `onnxruntime` y el tokenizer incluido. No se documentan despliegues con vLLM, TGI o llama.cpp, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables porque se desconoce la categoría, el tamaño y la tarea exacta del modelo.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ShopSense matcher | aprox. 22,7 M | no disponible | Entity matching de productos | Apache-2.0 | Hugging Face, ONNX |
+| cross-encoder/ms-marco-MiniLM-L6-v2 | aprox. 22,7 M | 512 tokens (tipico en MiniLM) | Ranking de pasajes | Apache-2.0 | Hugging Face |
+| all-MiniLM-L6-v2 | aprox. 22,7 M | 256 tokens (tipico) | Embeddings de frases | Apache-2.0 | Hugging Face |
+
+La comparativa con alternativas especificas de entity matching de productos no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no hay tarjeta de modelo, configuración ni descripción de uso.
-- Licencia no declarada: no es posible determinar si se permite el uso comercial; se debe contactar con el autor antes de cualquier despliegue en producción.
-- Idiomas no especificados: se desconoce si soporta castellano u otros idiomas.
-- Sin datos de benchmarks ni evaluación: no hay evidencia de calidad o robustez.
-- Riesgo de sesgos y alucinación: no evaluable sin información sobre datos de entrenamiento.
-- Adopción nula (0 descargas, 1 like): no hay comunidad que haya validado el modelo.
-- Repositorio creado y actualizado en la misma fecha (2026-11-11): posible publicación incompleta o en fase inicial.
-- No apto para producción sin una auditoría previa de los archivos del repositorio y de la licencia.
+- Estado de investigacion: no cumple el objetivo de precision de 0.95 ni supera el baseline de fuzzy matching en F1; el proyecto original usa fuzzy matching por defecto.
+- Recall muy bajo en el umbral decidido (0.9646): solo recupera entre el 2 y el 14 por ciento de las coincidencias reales.
+- Idioma limitado al ingles; no se documenta soporte multilingue.
+- Entrenado con datos de benchmarks academicos y etiquetado manual del equipo, lo que puede no generalizar a catalogos reales de otros dominios.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si de falsos positivos y falsos negativos en la clasificacion.
+- Licencia Apache-2.0 permite uso comercial, pero el estado de investigacion y el bajo recall desaconsejan su uso en produccion sin validacion adicional.
+- No se documentan sesgos especificos ni limitaciones de contexto; el modelo base MiniLM suele limitarse a 512 tokens.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Om-Pandya/shopsense-matcher
-- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios o demos) en la información disponible.
+- Modelo base: https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2
+- Benchmarks de resolucion de entidades de la Universidad de Leipzig (Abt-Buy, Amazon-Google, WDC Products): no disponible en la informacion proporcionada
+- Repositorio ShopSense (IT314 Group 13), referencia a `ml/MODELS.md`: no disponible en la informacion proporcionada

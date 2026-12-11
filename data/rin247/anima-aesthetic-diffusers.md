@@ -2,56 +2,50 @@
 
 ## Resumen
 
-Anima-Aesthetic-Diffusers es un paquete de pesos cuantizados del modelo de difusion texto-a-imagen Anima-1.0-Aesthetic-Diffusers, publicado por el usuario Rin247 bajo el marco de trabajo que denomina MECHA Forge. El modelo base es un text-to-image de 2.000 millones de parametros orientado a la generacion de ilustracion y anime, construido sobre una arquitectura derivada de Cosmos y afinado especificamente para mejorar la consistencia entre generaciones y la calidad del estilo artistico por defecto.
+Anima-Aesthetic-Diffusers es un paquete de pesos cuantizados del modelo de difusion texto-a-imagen circlestone-labs/Anima, concretamente de la variante Anima 1.0 Aesthetic con pesos v1.1. Lo publica el usuario Rin247 bajo la etiqueta MECHA Forge, un proceso de empaquetado y optimizacion que agrupa en un mismo repositorio los tres componentes necesarios para la inferencia: el denoiser, el text encoder y el VAE. El modelo base es un text-to-image de 2B parametros orientado a anime e ilustracion, construido sobre la arquitectura Cosmos y afinado para ofrecer un estilo artistico por defecto de mayor calidad y mas consistente.
 
-La relevancia de este repositorio no reside en el modelo en si, sino en el empaquetado: agrupa en un unico artefacto de diffusers los tres componentes necesarios para la inferencia (denoiser, text encoder y VAE) en cuatro formatos de cuantizacion distintos (FP4, FP8, INT4 e INT8). Esto simplifica el despliegue, ya que elimina la necesidad de descargar y emparejar manualmente los componentes por separado, y reduce el peso en disco y el consumo de VRAM en comparacion con los pesos en precision completa.
+La relevancia de este repositorio no reside en el modelo en si, sino en el formato de entrega: ofrece cuatro variantes de cuantizacion (FP4, FP8, INT4 e INT8) con pesos en safetensors y compatibles con la libreria diffusers, lo que reduce los requisitos de memoria frente a los pesos originales en precision completa. El text encoder es Qwen3-0.6B y el VAE es el de Qwen-Image, dos componentes ligeros que facilitan el despliegue en hardware de consumo.
 
-El text encoder es Qwen3-0.6B y el VAE es el de Qwen-Image. El repositorio ocupa 10 GB y no dispone de descargas ni valoraciones en el momento de la consulta. La licencia no esta declarada en la model card, lo que constituye una limitacion importante para cualquier uso en produccion.
+El repositorio ocupa 15,8 GB e incluye unicamente pesos cuantizados de tipo weight-only, sin datos de rendimiento publicados ni informacion sobre licencia o idiomas soportados. Es, por tanto, un artefacto de distribucion para experimentacion practica con generacion de imagenes anime, no un modelo acompanado de documentacion tecnica exhaustiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion texto-a-imagen basado en Cosmos (denoiser + text encoder + VAE) |
+| Arquitectura | Modelo de difusion texto-a-imagen basado en Cosmos (denoiser) con text encoder Qwen3-0.6B y VAE de Qwen-Image |
 | Parametros totales | 2B (denoiser, segun la model card del modelo base) |
-| Parametros activos | No aplica (no es MoE) |
+| Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | FP4, FP8, INT4, INT8 (weight-only) |
-| Idiomas soportados | No disponible |
+| Idiomas soportados | No disponible (los prompts de ejemplo estan en ingles) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors, empaquetado para diffusers (AnimaTextToImagePipeline) |
-| Text encoder | Qwen3-0.6B |
-| VAE | Qwen-Image VAE |
-| Resolucion recomendada | 512-1536 pixeles totales |
-| Pasos recomendados | 30-50 |
-| CFG / guidance scale | 4-5 |
-| Tamano del repositorio | 10 GB |
+| Formato de pesos | safetensors (libreria diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el paradigma de difusion latent text-to-image. El denoiser, de 2.000 millones de parametros y arquitectura derivada de Cosmos, opera sobre las representaciones latentes producidas por el VAE de Qwen-Image, mientras que las condiciones textuales se codifican con Qwen3-0.6B. El modelo base Anima-1.0-Aesthetic fue afinado a partir de una version previa para mejorar la consistencia y fijar un estilo artistico por defecto de mayor calidad, orientado a anime e ilustracion.
+El modelo base Anima 1.0 Aesthetic emplea una arquitectura de difusion basada en Cosmos para la generacion de imagenes, con un denoiser de 2B parametros. El pipeline se completa con un text encoder Qwen3-0.6B, que convierte el prompt en embeddings de condicionamiento, y con el VAE de Qwen-Image, que codifica y decodifica entre el espacio latente y pixeles. Esta combinacion de componentes de distintos origenes es habitual en los pipelines de difusion modernos y permite reutilizar codificadores y decodificadores ya entrenados.
 
-Este repositorio concreto no aporta entrenamiento adicional: es un reempaquetado con cuantizacion weight-only de los pesos del modelo base. La cuantizacion se aplica de forma independiente a cada componente, con el VAE compartido entre formatos (FP4 reutiliza el archivo FP8 e INT4 reutiliza el INT8). No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
+El modelo fue afinado para mejorar la consistencia y fijar un estilo artistico por defecto de mayor calidad, orientado a anime e ilustracion. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion aplicada en este repositorio es weight-only, es decir, solo se reducen los pesos y no las activaciones, y el VAE se comparte entre formatos: la variante FP4 reutiliza el fichero FP8 y la INT4 reutiliza el INT8.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen orientada a anime, ilustracion y escenas de estilo artistico.
-- Estilo por defecto de alta calidad estetica, con etiquetas de calidad opcionales en el prompt positivo.
-- Generacion de escenas variadas: retratos candidos, fotografia de moda de estilo editorial y paisajes.
-- Soporte de resoluciones entre 512 y 1536 pixeles totales.
-- Cuatro niveles de cuantizacion para adaptar el consumo de VRAM y el peso en disco.
-- Empaquetado unico con denoiser, text encoder y VAE, listo para el pipeline de diffusers.
-- No se documentan capacidades de tool calling, agentes, vision de entrada, audio ni modo de razonamiento.
+- Generacion de imagenes texto-a-imagen con estilos de anime, ilustracion, fotografia editorial y paisajes.
+- Soporte de prompts con etiquetas de calidad (por ejemplo, masterpiece, best quality) y control mediante prompt negativo.
+- Ajuste de la generacion mediante escala de guia (CFG) y numero de pasos de muestreo.
+- Resoluciones de trabajo entre 512 y 1536 pixeles en total.
+- Cuatro niveles de cuantizacion para adaptar el consumo de memoria al hardware disponible.
+- Empaquetado de denoiser, text encoder y VAE en un unico repositorio para simplificar el despliegue con diffusers.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, vision de entrada ni audio.
 
 ## Casos de uso
 
-- Generacion de ilustraciones para publicaciones y blogs: el modelo produce imagenes de estilo anime e ilustracion con un estilo por defecto consistente, adecuado para cabeceras y contenido editorial sin ajuste fino adicional.
-- Prototipado rapido de conceptos visuales: con 30-50 pasos y CFG de 4-5, permite iterar sobre variaciones de una idea en pocos segundos por imagen en GPU de gama alta.
-- Creacion de arte para juegos indie y proyectos de animacion: el sesgo hacia anime e ilustracion encaja con la direccion artistica habitual de estos proyectos.
-- Despliegue en hardware de consumo: las variantes INT4 y FP4 reducen el peso y la VRAM lo suficiente para ejecutar el modelo en GPU consumer, algo inviable con pesos en precision completa.
-- Generacion de imagenes de escenarios y paisajes: los prompts de tipo scenery con resoluciones de hasta 1536 pixeles permiten obtener fondos y matte paintings de calidad.
-- Maquetacion de estilo editorial: los prompts de fotografia de moda con iluminacion de estudio y tipografia permiten generar bocetos de portada para revistas o campanas.
-- Experimentacion con cuantizacion en pipelines de difusion: el repositorio sirve como banco de pruebas para comparar FP4, FP8, INT4 e INT8 sobre el mismo modelo base.
+- Generacion de ilustraciones anime para proyectos personales: el modelo esta afinado especificamente para este estilo, por lo que produce resultados consistentes con prompts relativamente cortos y admite etiquetas de calidad opcionales.
+- Creacion de arte conceptual para videojuegos o narrativa visual: la ventana de resolucion de hasta 1536 pixeles permite generar bocetos de personajes y escenarios con detalle suficiente para iterar sobre ellos.
+- Prototipado rapido de portadas y material editorial: los prompts de ejemplo de estilo revista demuestran su uso para composiciones con iluminacion de estudio y tipografia, utiles en maquetas de publicaciones.
+- Experimentacion e investigacion en cuantizacion: al ofrecer FP4, FP8, INT4 e INT8 del mismo modelo, permite comparar la degradacion de calidad frente al ahorro de memoria en un entorno controlado.
+- Despliegue en hardware de consumo: las variantes INT4 y FP4 reducen el peso del denoiser y del text encoder, lo que facilita ejecutar el pipeline en GPU con VRAM limitada mediante diffusers.
+- Generacion de fondos y escenarios para contenido digital: la capacidad de producir paisajes con composicion amplia (por ejemplo, cordilleras al amanecer) encaja en la creacion de assets para presentaciones, webs o videos.
+- Fines educativos: sirve para estudiar el funcionamiento de un pipeline de difusion completo con componentes separados (denoiser, text encoder y VAE) y distintas precisiones numericas.
 
 ## Benchmarks y rendimiento
 
@@ -59,33 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. Como referencia orientativa, un denoiser de 2B parametros en FP16 ocupa unos 4 GB, en FP8/INT8 unos 2 GB y en FP4/INT4 en torno a 1 GB; a ello hay que sumar el text encoder Qwen3-0.6B y el VAE.
-- GPU recomendadas: no especificadas por el autor. Por tamano, el modelo es apto para GPU consumer de gama media-alta en cuantizaciones bajas y para GPU de datacenter (A100, H100) en cualquier cuantizacion.
-- Cabe en GPU consumer: previsiblemente si en las variantes INT4 y FP4; no confirmado por el autor.
-- Opciones de despliegue: diffusers (pipeline AnimaTextToImagePipeline). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion de este tipo.
+- VRAM estimada: no disponible de forma oficial. Como referencia orientativa, un denoiser de 2B parametros en FP16 requiere aproximadamente 4 GB solo para los pesos, a los que se suman el text encoder Qwen3-0.6B y el VAE; las variantes INT4 y FP4 reducen sustancialmente esta cifra, mientras que FP8 e INT8 ocupan un punto intermedio.
+- GPU recomendadas: no especificadas por el autor. Por tamano, el modelo es candidato a GPUs de consumo con suficiente VRAM para el pipeline completo, aunque no se confirma compatibilidad con modelos concretos.
+- Cabe en GPU de consumo: probable en las variantes mas agresivas (INT4 y FP4), pero no confirmado por el autor.
+- Opciones de despliegue: libreria diffusers, indicada explicitamente en el repositorio y en las etiquetas del modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Anima-Aesthetic-Diffusers (este repo) | 2B (denoiser) | 512-1536 px | No disponible | Hugging Face, diffusers |
-| Anima-1.0-Aesthetic-Diffusers (base) | 2B (denoiser) | 512-1536 px | No disponible | Hugging Face, diffusers |
-| Alternativas de difusion texto-a-imagen de proposito general | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Anima-Aesthetic-Diffusers (este) | 2B (denoiser) | No disponible | FP4, FP8, INT4, INT8 | No disponible | Hugging Face, diffusers |
+| circlestone-labs/Anima (base) | 2B (denoiser) | No disponible | Pesos originales | No disponible | Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la informacion proporcionada que permitan una comparacion cuantitativa fiable.
+No se dispone de informacion suficiente para establecer una comparativa con otros modelos de la misma categoria mas alla del modelo base del que deriva este repositorio.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada: no se puede confirmar si el uso comercial esta permitido. Verificar antes de cualquier despliegue en produccion.
-- No se especifican los idiomas soportados por el text encoder en el contexto de este pipeline; el comportamiento multilingue no esta documentado.
-- Riesgo de alucinacion visual y de artefactos propios de los modelos de difusion, especialmente en cuantizaciones agresivas (FP4, INT4), donde puede degradarse la fidelidad respecto a FP8.
-- El modelo esta especializado en anime e ilustracion; su rendimiento en fotorrealismo generico no esta documentado.
-- Las etiquetas de calidad son opcionales, pero se desaconseja el uso de etiquetas `score_*` en el prompt positivo y negativo.
-- El repositorio no tiene descargas ni valoraciones, por lo que no hay evidencia de la comunidad sobre su estabilidad o calidad real.
-- El VAE se comparte entre formatos, lo que implica que la calidad del decodificado final depende del archivo FP8 o INT8 reutilizado.
+- La licencia no esta indicada, por lo que no se puede confirmar si se permite el uso comercial; es imprescindible verificar la licencia del modelo base circlestone-labs/Anima antes de cualquier despliegue en produccion.
+- No se documentan los idiomas soportados; los prompts de ejemplo estan en ingles y no hay evidencia de buen rendimiento en castellano.
+- La cuantizacion weight-only puede introducir perdida de calidad frente a los pesos originales, especialmente en las variantes INT4 y FP4; no se han publicado evaluaciones que cuantifiquen esta degradacion.
+- El modelo esta especializado en anime e ilustracion, por lo que su rendimiento en otros dominios visuales (fotografia realista, diagramas tecnicos, texto dentro de la imagen) no esta garantizado.
+- Riesgo de sesgos y de contenido no deseado inherente a los modelos de generacion de imagenes entrenados con datos no documentados; no se detalla la composicion del dataset ni los filtros aplicados.
+- El repositorio tiene cero descargas y cero likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
+- No se ofrecen benchmarks, latencias ni requisitos de hardware oficiales, lo que dificulta planificar un despliegue en produccion.
+- La fecha de creacion indicada (2026) resulta anomala y conviene tratarla con cautela.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Rin247/Anima-Aesthetic-Diffusers
-- Modelo base: https://huggingface.co/CalamitousFelicitousness/Anima-1.0-Aesthetic-Diffusers
+- Modelo base: https://huggingface.co/circlestone-labs/Anima

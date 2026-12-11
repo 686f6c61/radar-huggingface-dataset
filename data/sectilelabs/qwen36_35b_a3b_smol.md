@@ -2,99 +2,87 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B es la primera entrega de pesos abiertos de la generacion Qwen 3.6 de Alibaba, publicada el 15 de abril de 2026. Se trata de un modelo de mezcla de expertos (MoE) disperso con 35.000 millones de parametros totales y solo 3.000 millones activos por token, lo que reduce drasticamente el coste de inferencia frente a un modelo denso de tamano equivalente. Incorpora entrada de texto e imagen y una ventana de contexto nativa de 262.144 tokens.
+Qwen3.6-35B-A3B GInfer SMOL 2-bit mix es un paquete de inferencia cuantizado del modelo Qwen/Qwen3.6-35B-A3B, desarrollado por Sectile Labs. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 35 mil millones de parametros totales y 3 mil millones de parametros activos por token, según la nomenclatura A3B. Esta distribucion concreta convierte los pesos BF16 oficiales a un formato propietario de 2 bits mixto, empaquetado en un unico fichero de 14,4 GB para el motor de inferencia GInfer.
 
-La ficha que nos ocupa, sin embargo, no es el modelo original: es un paquete de cuantizacion publicado por SectileLabs para el motor de inferencia GInfer. Concretamente, una mezcla de 2 bits (SMOL 2-bit mix) que comprime los pesos hasta 14,4 GB en un unico fichero `.ginfer`. El paquete esta pensado para equipos sin GPU NVIDIA, ya que GInfer lo ejecuta sobre el procesador.
+La relevancia de este paquete es que permite ejecutar un modelo MoE de 35B en CPU, sin tarjeta grafica NVIDIA, gracias a una cuantizacion agresiva que reduce el peso del modelo de forma sustancial. El formato SMOL 2-bit mix combina matrices de 2 bits calibradas con AutoRound, matrices de 4 bits y matrices de 8 bits en funcion del tipo de tensor, lo que busca preservar la calidad del modelo base con un coste de memoria muy reducido.
 
-Su relevancia es doble: por un lado demuestra que un MoE de 35B con capacidades agenticas de primer nivel (73,4 en SWE-bench Verified, 51,5 en Terminal-Bench 2.0 segun las fuentes disponibles) puede comprimirse hasta 14,4 GB; por otro, evidencia el coste de los formatos propietarios: el paquete solo funciona en GInfer y GChat, no es safetensors ni GGUF y ningun otro runtime puede cargarlo.
+Es importante senalar que este repositorio no contiene pesos en safetensors ni GGUF: es un paquete exclusivo para GInfer y GChat, y otros runtimes no pueden cargarlo. Ademas, aunque el paquete incluye los pesos de la torre de vision del modelo base, GInfer todavia no ejecuta vision sobre este modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) dispersa, transformer multimodal (texto e imagen); detalles de capas y atencion no disponibles |
-| Parametros totales | 35.000 millones (modelo base Qwen3.6-35B-A3B) |
-| Parametros activos | 3.000 millones por token |
-| Longitud de contexto | 262.144 tokens (contexto nativo del modelo base) |
-| Tipos de cuantizacion | SMOL 2-bit mix: matrices gate y up de expertos enrutados en 2 bits (calibradas con AutoRound); matrices down de expertos enrutados en 4 bits, salvo capas 0, 4 y 6 en 2 bits; resto de matrices en enteros de 8 bits por grupos |
-| Idiomas soportados | No disponibles en la informacion proporcionada |
-| Licencia | Apache 2.0 (heredada del modelo base Qwen/Qwen3.6-35B-A3B) |
-| Formato de pesos | `.ginfer` (un unico fichero de 14.446.362.368 bytes, tensor-parallel size 1); no es safetensors ni GGUF |
+| Arquitectura | Mezcla de expertos (MoE) transformer, segun el modelo base Qwen3.6-35B-A3B |
+| Parametros totales | 35 mil millones (modelo base) |
+| Parametros activos | 3 mil millones (modelo base, nomenclatura A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | SMOL 2-bit mix: matrices gate y up de expertos enrutados en 2 bits (calibradas con AutoRound); matrices down de expertos enrutados en 4 bits, excepto capas 0, 4 y 6 en 2 bits; resto de matrices en enteros de 8 bits con agrupacion (groupwise) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.ginfer` (paquete de un solo fichero para el motor GInfer; no es safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos dispersa: 35.000 millones de parametros almacenados de los que solo 3.000 millones se activan por token, lo que situa el coste computacional por token en el orden de un modelo denso de 3B. Incluye una torre de vision (el paquete `.ginfer` conserva sus pesos, aunque GInfer todavia no ejecuta vision sobre este modelo) y soporta modos de razonamiento ("thinking") y no-razonamiento. Los datos concretos de entrenamiento (numero de tokens, composicion del corpus, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada.
+El modelo base Qwen3.6-35B-A3B es una arquitectura de mezcla de expertos con 35 mil millones de parametros totales y 3 mil millones activos por token. No se dispone de informacion detallada en la documentacion proporcionada sobre el numero de tokens de entrenamiento, la composicion del dataset ni las fases de alineacion (RLHF/DPO) del modelo base.
 
-La innovacion de esta ficha es la cuantizacion, no el entrenamiento. Sectile Labs aplico su propia implementacion del metodo AutoRound para calibrar las matrices gate y up de los expertos enrutados, usando una mezcla de texto web general, libros y codigo fuente; el resto de pesos se convirtieron con redondeo al vecino mas cercano (round-to-nearest). El resultado es una mezcla heterogenea de precisiones (2, 4 y 8 bits) que comprime el modelo hasta 14,4 GB. No se emplearon pesos cuantizados de terceros: la conversion parte de los pesos BF16 oficiales de la revision `995ad96eacd98c81ed38be0c5b274b04031597b0`.
+La innovacion tecnica de este paquete reside en la cuantizacion. Sectile Labs convirtio los pesos BF16 oficiales de la revision `995ad96eacd98c81ed38be0c5b274b04031597b0` a un esquema SMOL 2-bit mix: las matrices gate y up de los expertos enrutados se cuantizaron a 2 bits mediante una implementacion propia del metodo AutoRound, calibrada sobre una mezcla de texto web general, libros y codigo fuente. Las matrices down de los expertos enrutados se mantienen en 4 bits, salvo en las capas 0, 4 y 6, que bajan a 2 bits. El resto de matrices (atencion, embeddings, etc.) se cuantizan a enteros de 8 bits con agrupacion. No se emplearon pesos cuantizados de terceros. El resultado se empaqueto en un fichero `.ginfer` de 14.446.362.368 bytes con SHA-256 `a7af668a8b8f63f37a0951efd944f38777fb30992c65b09abd9da321557be8a9`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con modos "thinking" y no-thinking segun el modelo base.
-- Codigo y flujos agenticos de linea de comandos: las fuentes citan 73,4 en SWE-bench Verified y 51,5 en Terminal-Bench 2.0 para el modelo sin cuantizar.
-- Entrada multimodal de texto e imagen en el modelo base; en este paquete los pesos de vision estan presentes pero GInfer no los ejecuta todavia, por lo que la capacidad visual no esta operativa.
-- Contexto largo de hasta 262.144 tokens, adecuado para repositorios completos o conversaciones multi-turno extensas.
-- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible para el modelo base, aunque el perfil agentico que reportan las fuentes lo hace probable; tratar como no verificado.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Ejecucion en CPU mediante GInfer y GChat, sin necesidad de GPU NVIDIA.
+- Generacion de texto y razonamiento: hereda las capacidades del modelo base Qwen3.6-35B-A3B, aunque la cuantizacion a 2 bits en parte de las matrices puede degradar la calidad respecto al BF16 original.
+- Codigo y matematicas: el modelo base esta orientado a tareas de codigo y razonamiento; la calibracion de AutoRound incluyo codigo fuente, lo que busca preservar el rendimiento en ese dominio.
+- Ejecucion en CPU: el paquete esta disenado para equipos sin GPU NVIDIA; GInfer lo ejecuta sobre el procesador.
+- Vision: el paquete incluye los pesos de la torre de vision del modelo base, pero GInfer no ejecuta vision sobre este modelo todavia.
+- Tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Desarrollo asistido en estaciones sin GPU: un programador puede ejecutar el paquete en un portatil o servidor solo-CPU mediante GInfer, manteniendo un asistente de codigo con 262K de contexto sin depender de servicios en la nube.
-- Revision de repositorios completos: la ventana de 262.144 tokens permite cargar arboles de codigo extensos y hacer preguntas transversales sobre arquitectura, dependencias o deuda tecnica en local.
-- Automatizacion de tareas de terminal: dado el rendimiento reportado en Terminal-Bench 2.0, encaja en flujos de agente que ejecutan comandos, interpretan salidas y corrigen errores de forma iterativa sobre entornos aislados.
-- Despliegue en entornos con requisitos de soberania del dato: al ejecutarse en CPU y en local, el modelo evita enviar codigo propietario a APIs externas, lo que facilita el cumplimiento en sectores regulados.
-- Prototipado y evaluacion de bajo coste: con 14,4 GB en disco y sin GPU, sirve para validar pipelines agenticos o de generacion de codigo antes de comprometer infraestructura mayor.
-- Procesamiento por lotes de documentacion tecnica: generacion de resumenes, extraccion de datos y reescritura de textos largos en servidores sin acelerador, donde el throughput no es critico.
-- Educacion y experimentacion: permite estudiar el comportamiento de un MoE de 35B en hardware de consumo o laboratorio sin presupuesto para GPUs de datacenter.
+- Despliegue en estaciones de trabajo sin GPU: equipos con CPU y suficiente RAM pueden ejecutar un MoE de 35B mediante GInfer, algo inviable con los pesos BF16 originales en la mayoria de configuraciones consumer.
+- Prototipado y evaluacion de modelos grandes en local: permite probar el comportamiento de Qwen3.6-35B-A3B en un portatil o servidor sin tarjeta grafica antes de invertir en hardware de inferencia.
+- Procesamiento por lotes en servidores CPU: para tareas de generacion de texto no interactivas donde el throughput no es critico y se prefiere evitar el coste de GPU.
+- Entornos con restricciones de hardware: despliegues en los que no se dispone de NVIDIA o donde el aprovisionamiento de GPU no esta permitido por politica.
+- Integracion con GChat: el paquete es compatible con GChat, la aplicacion construida sobre GInfer, lo que facilita montar una interfaz de chat local sobre CPU.
+- Experimentacion con cuantizacion extrema: util como referencia para estudiar el impacto de un esquema 2-bit mixto en la calidad de un MoE de 35B frente al modelo original.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden al modelo base sin cuantizar, no al paquete de 2 bits. No se han publicado mediciones del paquete `.ginfer` en la informacion proporcionada.
-
-| Benchmark | Qwen3.6-35B-A3B (base) |
-|---|---|
-| SWE-bench Verified | 73,4 |
-| Terminal-Bench 2.0 | 51,5 |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de calidad tras la cuantizacion en la informacion disponible. Tampoco se dispone de cifras de throughput (tokens/s) para este paquete en CPU.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el paquete esta disenado para ejecutarse en el procesador, no en GPU.
-- RAM: no especificada por el autor; como referencia, el fichero ocupa 14,4 GB, por lo que se necesita al menos esa cantidad de memoria disponible mas el margen del runtime. Cifra exacta no disponible.
-- GPU recomendadas: ninguna; GInfer ejecuta este paquete en CPU. No se documenta soporte de aceleracion GPU para este formato.
-- GPU de consumo: irrelevante para este paquete concreto; el modelo base en otras cuantizaciones si se ha ejecutado en RTX 3090, RTX 4090, RTX 5070 Ti, dual RTX 5060 Ti y Apple M3 Ultra, segun las fuentes, pero esos datos no aplican al fichero `.ginfer`.
-- Opciones de despliegue: exclusivamente GInfer y GChat. No es compatible con vLLM, llama.cpp, Ollama, TGI ni transformers, al no ser safetensors ni GGUF.
-- Latencia y throughput: no disponibles. Al ejecutarse en CPU, se espera un rendimiento muy inferior al de una GPU, pero no hay cifras publicadas.
+- VRAM: no aplica; el paquete esta disenado para ejecutarse en CPU. El fichero ocupa 14,4 GB, por lo que se necesita RAM suficiente para cargarlo, ademas de memoria de trabajo para el estado de inferencia (no cuantificada en la informacion disponible).
+- GPU recomendadas: ninguna; el paquete esta pensado para equipos sin tarjeta grafica NVIDIA.
+- Compatibilidad con GPU consumer: no aplica, ya que el motor GInfer ejecuta el modelo en el procesador.
+- Opciones de despliegue: exclusivamente GInfer y GChat. No es compatible con vLLM, llama.cpp, Ollama ni TGI, porque el formato `.ginfer` no es safetensors ni GGUF.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Ejecucion en CPU |
 |---|---|---|---|---|---|
-| SectileLabs/qwen36_35b_a3b_smol (esta ficha) | 35B totales / 3B activos | 262.144 | `.ginfer` (solo GInfer/GChat) | Apache 2.0 | Cuantizacion 2-bit mix en CPU, 14,4 GB |
-| Qwen/Qwen3.6-35B-A3B (base) | 35B totales / 3B activos | 262.144 | Safetensors BF16 | Apache 2.0 | Referencia de calidad; requiere hardware mucho mayor |
-| Qwen3.6-35B-A3B-FP8 | 35B totales / 3B activos | 262.144 | FP8 | Apache 2.0 | Cuantizacion oficial de Qwen, calidad casi identica a BF16, pensada para GPU |
+| SectileLabs/qwen36_35b_a3b_smol | 35B totales / 3B activos | no disponible | `.ginfer` (2-bit mix) | Apache 2.0 | Si, via GInfer |
+| Qwen/Qwen3.6-35B-A3B (BF16) | 35B totales / 3B activos | no disponible | safetensors | Apache 2.0 | Posible pero con requisitos de RAM muy superiores |
+| Otros paquetes cuantizados de Qwen3.6-35B-A3B | 35B totales / 3B activos | no disponible | GGUF, etc. | Apache 2.0 | Depende del runtime (llama.cpp, etc.) |
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del runtime: el fichero solo carga en GInfer y GChat. No hay soporte en vLLM, llama.cpp, Ollama, TGI ni transformers, lo que impide migrar el modelo a otra infraestructura sin reconvertirlo.
-- Vision no operativa: los pesos de la torre de vision estan incluidos pero GInfer no los ejecuta todavia, asi que la capacidad multimodal del modelo base no esta disponible en este paquete.
-- Degradacion por cuantizacion: no hay evaluaciones publicadas del impacto de la mezcla de 2, 4 y 8 bits sobre SWE-bench, Terminal-Bench u otras tareas; los 73,4 y 51,5 citados corresponden al modelo sin cuantizar y no deben asumirse para este fichero.
-- Idiomas no declarados: la model card no especifica la cobertura linguistica del paquete ni del modelo base en la informacion disponible.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no hay evaluaciones especificas de fidelidad para esta cuantizacion.
-- Sesgos: no documentados por el autor en la informacion proporcionada; el corpus de calibracion (texto web, libros y codigo) puede introducir sesgos propios de esas fuentes.
-- Rendimiento en CPU: sin cifras de latencia ni throughput, el uso en produccion con cargas interactivas requiere una evaluacion previa propia.
-- Licencia: Apache 2.0 permite uso comercial, pero GInfer no modifica la licencia upstream; conviene revisar el fichero `LICENSE` incluido para los terminos exactos.
-- Madurez: cero descargas y cero "likes" en el momento de la consulta, publicacion el 2026-10-26; sin comunidad que valide el paquete.
+- Formato propietario: el paquete solo funciona con GInfer y GChat; no se puede cargar en safetensors, GGUF, vLLM, llama.cpp, Ollama ni TGI.
+- Cuantizacion agresiva: las matrices gate y up de los expertos enrutados estan en 2 bits, y las capas 0, 4 y 6 tienen las matrices down tambien en 2 bits, lo que puede degradar la calidad respecto al BF16 original. No se han publicado evaluaciones que cuantifiquen esa perdida.
+- Vision no operativa: aunque los pesos de la torre de vision estan incluidos, GInfer no ejecuta vision sobre este modelo todavia.
+- Sin datos de benchmarks: no hay resultados publicados que permitan comparar la calidad con el modelo base ni con otras cuantizaciones.
+- Idiomas no documentados: la model card no especifica los idiomas soportados.
+- Sesgos y alucinacion: no hay informacion especifica en la documentacion proporcionada; se heredan los riesgos del modelo base, no evaluados en esta cuantizacion.
+- Licencia: Apache 2.0, que permite uso comercial, pero la licencia del paquete no modifica la del modelo base; conviene revisar el fichero `LICENSE` incluido.
+- Repositorio sin descargas ni likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/SectileLabs/qwen36_35b_a3b_smol
+- Repositorio Hugging Face: https://huggingface.co/SectileLabs/qwen36_35b_a3b_smol
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Articulo sobre el modelo y su coste agentico: https://codex.danielvaughan.com/2026/04/16/qwen36-35b-a3b-local-agentic-coding-breakthrough/
-- Guia completa del modelo base: https://www.aimadetools.com/blog/qwen-3-6-35b-a3b-complete-guide/
-- Guia de despliegue local (VRAM, velocidad, configuracion): https://insiderllm.com/guides/best-way-run-qwen-3-6-35b-moe-locally/
-- Analisis de capacidades de codigo: https://www.labellerr.com/blog/qwen3-6-35b-a3b-open-source-ai-model/
-- Cuantizacion FP8 oficial en Modal: https://modal.com/library/qwen/qwen3-6-35b-a3b-fp8
+- Revision del modelo base: `995ad96eacd98c81ed38be0c5b274b04031597b0`
+- Paper de AutoRound: no disponible en la informacion proporcionada
+- Documentacion de GInfer: no disponible en la informacion proporcionada

@@ -85,6 +85,49 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "LibreMemo V2 Gate 6 Unseen Shootout",
+      "metric": "Gate 6a Zero-Op Discipline",
+      "value": 87.5
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "LibreMemo V2 Gate 6 Unseen Shootout",
+      "metric": "Gate 6b Tool Calls",
+      "value": 65.62
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "LibreMemo V2 Gate 6 Unseen Shootout",
+      "metric": "Gate 6c Reasoning Effort",
+      "value": 100
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "LibreMemo V2 Gate 6 Unseen Shootout",
+      "metric": "Gate 6d 28-Lang Titles",
+      "value": 97.96
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "LibreMemo V2 Gate 6 Unseen Shootout",
+      "metric": "Gate 6e Long Prompt Q4",
+      "value": 69.05
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "LibreMemo V2 Gate 6 Unseen Shootout",
+      "metric": "Gate 6f Multilingual Non-EN",
+      "value": 84.52
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "LibreMemo V2 Gate 6 Unseen Shootout",
+      "metric": "Gate 6m Short-Input Titles",
+      "value": 100
+    }
+  ],
   "sources": []
 }

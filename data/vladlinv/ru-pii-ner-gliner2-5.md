@@ -2,76 +2,66 @@
 
 ## Resumen
 
-El modelo `vladlinv/ru-pii-ner-gliner2.5` es un extractor de entidades nombradas (NER) especializado en la detección de datos personales (PII) en documentos en ruso. Lo desarrolla el usuario vladlinv y se publica bajo licencia Apache 2.0. Es un ajuste fino completo del modelo base `fastino/gliner2.5-multi-v1`, que pertenece a la familia GLiNER2.5, una arquitectura de extracción de entidades guiada por etiquetas que predice directamente los límites de las entidades en lugar de clasificar todos los fragmentos posibles del texto.
+ru-pii-ner-gliner2.5 es un modelo de reconocimiento de entidades nombradas (NER) especializado en la detección de datos personales (PII) en documentos en ruso. Lo desarrolla el usuario de Hugging Face vladlinv y se distribuye también bajo la organización metrika-labs. Se trata de un ajuste fino completo del modelo base fastino/gliner2.5-multi-v1, un extractor de arquitectura GLiNER2.5 orientado a token-classification, con 287.355.159 parámetros y licencia Apache 2.0.
 
-El modelo resuelve un problema concreto y con implicaciones legales: la anonimización y el cumplimiento de la Ley Federal rusa 152-ФЗ sobre datos personales. A diferencia de los NER genéricos, que se limitan a nombres, direcciones, fechas, teléfonos y correos, este modelo anota identificadores que permiten vincular a una persona con un documento: datos de pasaporte y documentos migratorios, SNILS, INN y otros números estatales, datos bancarios, números médicos, judiciales, notariales, de personal y académicos, datos sobre propiedades y vehículos, números de billetes y pedidos, cuentas, pases y códigos internos de sistemas.
+El problema que resuelve es concreto: la mayor parte de los datos personales que aparecen en documentos reales no son nombres o teléfonos evidentes, sino identificadores (pasaporte, SNILS, INN, datos bancarios, números médicos, judiciales, notariales, laborales, académicos, de propiedad, de transporte, de billetes o pedidos, cuentas, pases, códigos internos). El modelo está entrenado para localizarlos por contexto, no por expresiones regulares, y para distinguir datos de una persona de datos de una organización. La delimitación de fronteras sigue el espíritu de la ley rusa 152-FZ sobre datos personales.
 
-Con 287.355.159 parámetros y una ventana de 4096 tokens por pasada, el modelo procesa la mayoría de documentos completos sin necesidad de segmentarlos. Su relevancia actual radica en que aborda la parte de los datos personales que en documentos reales suele ser la más abundante y la más difícil de cubrir con expresiones regulares, y lo hace con un F1 global de 86,18% sobre un conjunto de validación de 405 documentos y 4.134 entidades.
+Es relevante ahora porque permite anonimizar y clasificar documentación en ruso en pipelines de cumplimiento normativo con un único modelo de 287 M de parámetros que procesa hasta 4096 tokens por pasada y acepta etiquetas definidas en tiempo de inferencia, sin reentrenamiento.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | GLiNER2.5 (extractor de entidades guiado por etiquetas, basado en transformer) |
-| Parámetros totales | 287.355.159 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | GLiNER2.5 (extractor de entidades basado en transformer, predicción directa de spans y emparejamiento con etiquetas) |
+| Parametros totales | 287.355.159 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 4096 tokens por pasada |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | ruso (ru); el dataset de entrenamiento incluye ~6% de ejemplos en inglés, bielorruso, uzbeko, kazajo, kirguís, tayiko, armenio, georgiano y azerbaiyano |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ruso (ru); el dataset de entrenamiento incluye ~6 % de ejemplos en inglés, bielorruso, uzbeko, kazajo, kirguís, tayiko, armenio, georgiano y azerí |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Librería | gliner2 |
-| Pipeline | token-classification |
-| Modelo base | fastino/gliner2.5-multi-v1 |
-| Tamaño del repositorio | 1.2 GB |
-| Descargas | 1221 |
-| Likes | 5 |
+| Formato de pesos | safetensors (tamaño del repositorio: 1,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino completo de `fastino/gliner2.5-multi-v1`, un extractor GLiNER2.5. La innovación central de esta arquitectura es que no enumera todos los fragmentos candidatos del texto, sino que predice directamente dónde empieza y dónde termina una entidad y, después, asocia el fragmento encontrado con cada etiqueta. En la práctica, esto implica que la longitud de la entidad no está limitada: direcciones largas, datos bancarios e identificadores compuestos no se truncan, y la velocidad no se degrada en documentos extensos. Además, la lista de etiquetas no está fijada en los pesos, sino que se proporciona en la entrada junto con el texto, de modo que se pueden renombrar o añadir nuevos tipos sin reentrenar, ya que el modelo los busca por el significado del nombre.
+El modelo es un ajuste fino completo de fastino/gliner2.5-multi-v1. GLiNER2.5 no recorre todas las posibles ventanas de texto: predice directamente dónde empieza y termina una entidad y después empareja el fragmento encontrado con cada etiqueta. Esto implica que la longitud de la entidad no está limitada artificialmente (direcciones largas, datos bancarios y identificadores compuestos no se truncan) y que el coste no se degrada en documentos extensos. En una sola pasada acepta hasta 4096 tokens, de modo que la mayoría de documentos se procesan enteros sin fragmentación.
 
-El dataset de ajuste contiene 4097 ejemplos generados de forma íntegra en varias fases: definición jurídica de la composición de los datos personales y de las reglas de anotación, generación y aumento de documentos, y revisión manual posterior de una parte de los ejemplos. Los documentos cubren documentación personal, laboral e interna de organizaciones, materiales corporativos y administrativos, documentos jurídicos y normativos, documentación contractual, comercial, financiera, contable y bancaria, documentos estatales y registrales, materiales médicos, sociales y educativos, documentación técnica y de producción, documentos sobre propiedades y vehículos, correspondencia empresarial y de usuarios, registros, directorios, formularios y tablas. Se incluyen variantes con OCR deficiente, HTML, Markdown y otros formatos. La anotación es contextual, con límites basados en la 152-ФЗ y en la práctica jurisprudencial rusa, y es conservadora: cuando no está claro a quién pertenece un dato, se considera dato personal, pero se respeta el significado jurídico y se dejan intactos los datos de organizaciones y los valores de referencia no vinculados a una persona. En el conjunto de entrenamiento, la clase PII concentra 22.466 entidades en 3103 ejemplos, seguida de PERSON con 7790 entidades en 2629 ejemplos, DATE con 4514 en 1481, LOCATION con 1918 en 763, PHONE con 1548 en 889 y EMAIL con 1004 en 600. No se documenta en la información disponible el uso de RLHF o DPO.
+El conjunto de etiquetas no está fijado en los pesos: se pasa como entrada junto con el texto, de manera que puede renombrarse o ampliarse sin reentrenar. El entrenamiento se realizó sobre un dataset de 4097 ejemplos completamente generado en varias fases: definición jurídica del alcance de los datos personales y reglas de anotación, generación y aumento de documentos, y revisión manual de parte de los ejemplos. Los datos cubren documentos personales, documentación laboral e interna de organizaciones, materiales corporativos y administrativos, documentos legales y normativos, contratación, documentación comercial, financiera, contable y bancaria, documentos estatales y registrales, materiales médicos, sociales y educativos, documentación técnica y de producción, documentos de propiedad y transporte, correspondencia profesional y de usuarios, registros, directorios, formularios y tablas, además de variantes con OCR deficiente, HTML y Markdown. La anotación es conservadora: ante la duda de a quién pertenece un dato, se marca como dato personal, pero se respeta la distinción entre datos de personas y datos de organizaciones o valores de referencia.
 
 ## Capacidades
 
-- Extracción de entidades nombradas de datos personales en ruso con etiquetas definidas en tiempo de inferencia.
-- Detección de las clases PERSON, LOCATION, DATE, PHONE, EMAIL y la clase genérica PII.
-- Anotación de identificadores contextuales no expresables mediante expresiones regulares: pasaporte, documentos migratorios, SNILS, INN, números bancarios, médicos, judiciales, notariales, de personal, académicos, de propiedades, vehículos, billetes, pedidos, cuentas y pases.
-- Distinción entre datos de una persona y datos de una organización.
-- Predicción directa de límites de entidad sin restricción de longitud del fragmento.
+- Detección de entidades de tipo PERSON, LOCATION, DATE, PHONE y EMAIL en textos en ruso.
+- Detección de una clase genérica PII que agrupa identificadores contextuales: pasaporte y documentos migratorios, SNILS, INN y otros números estatales, datos bancarios, números médicos, judiciales, notariales, laborales y académicos, datos de propiedad y transporte, números de billetes y pedidos, cuentas, pases y códigos internos de sistemas.
+- Delimitación precisa de fronteras de entidad (start/end) mediante `include_spans=True`.
+- Etiquetas definidas en tiempo de inferencia: se pueden renombrar o añadir tipos nuevos sin reentrenar, aunque el rendimiento declarado solo está garantizado para las etiquetas documentadas.
+- Robustez ante texto con OCR deficiente y ante formatos HTML y Markdown.
 - Procesamiento de documentos completos de hasta 4096 tokens en una sola pasada.
-- Etiquetas personalizables sin reentrenamiento, aunque la calidad declarada solo está garantizada para las etiquetas de la model card.
-- Salida con spans (posiciones de inicio y fin) mediante `include_spans=True`.
-- Soporte de umbral de confianza configurable para ajustar el equilibrio entre precisión y exhaustividad.
-- No se documenta soporte de tool calling, agentes, visión, audio ni modo de razonamiento en la información disponible.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Anonimización previa a la publicación de documentos: el modelo se aplica sobre contratos, expedientes o correspondencia antes de compartirlos con terceros o subirlos a repositorios, y sustituye las entidades detectadas por marcadores. Es adecuado porque cubre identificadores que las expresiones regulares no capturan y porque procesa documentos completos de hasta 4096 tokens sin segmentar.
-- Cumplimiento de la 152-ФЗ en pipelines documentales: integrado como paso de etiquetado en un sistema de gestión documental, permite localizar datos personales en lotes de documentos jurídicos, contables y de recursos humanos y generar informes de exposición.
-- Redacción de datos en atención al cliente: sobre transcripciones y correos de usuarios en ruso, el modelo detecta nombres, teléfonos, correos e identificadores antes de almacenar o analizar las conversaciones, reduciendo el riesgo en los registros.
-- Preparación de datasets para entrenamiento: al etiquetar corpus rusos con las seis clases y la clase PII, se pueden filtrar o enmascarar datos personales antes de usar los textos en el entrenamiento de otros modelos.
-- Auditoría de documentación de recursos humanos: los expedientes de personal contienen SNILS, INN, datos de pasaporte y números de cuenta; el modelo los localiza para revisar qué información sensible circula y dónde.
-- Procesamiento de documentación médica y social: permite identificar datos de pacientes y beneficiarios en informes y formularios, con la ventaja de que la anotación sigue criterios jurídicos conservadores.
-- Extracción estructurada para integración con sistemas internos: mediante la salida con spans, los identificadores detectados se pueden mapear a campos de una base de datos o a un formulario, usando las etiquetas renombradas según el esquema propio.
-- Documentos con OCR deficiente o formatos mixtos: el entrenamiento incluye variantes de OCR deficiente, HTML y Markdown, lo que lo hace utilizable sobre texto extraído de digitalizaciones.
+- Anonimización previa a entrenamiento de modelos: el modelo marca y permite enmascarar nombres, teléfonos, correos e identificadores en corpus rusos antes de usarlos para ajuste fino, reduciendo el riesgo de memorización de datos personales.
+- Cumplimiento de la 152-FZ en flujos documentales: clasificación automática de expedientes (contratos, expedientes laborales, historiales médicos) para localizar campos sujetos a protección y generar registros de tratamiento.
+- Redacción de documentos legales y judiciales: detección de identificadores de partes, números de expediente y datos notariales en resoluciones y escritos antes de su publicación o cesión a terceros.
+- Procesamiento de documentación de recursos humanos: extracción de datos de candidatos y empleados (pasaporte, SNILS, INN, teléfono, correo) en currículos y expedientes para su carga en sistemas de gestión con control de acceso.
+- Depuración de logs y correspondencia: filtrado de PII en correos electrónicos y registros de aplicaciones en ruso antes de enviarlos a sistemas de observabilidad o de soporte externo.
+- Digitalización de archivos con OCR deficiente: el modelo está entrenado con variantes de OCR de baja calidad, por lo que puede aplicarse directamente sobre la salida de motores OCR en procesos de escaneo masivo.
+- Enmascaramiento en atención al cliente: anonimización de transcripciones y tickets en ruso antes de almacenarlos o analizarlos con modelos de lenguaje de terceros.
 
 ## Benchmarks y rendimiento
 
-Conjunto de validación: 405 documentos, 4134 entidades. Métricas estrictas: un span solo cuenta si coincide exactamente con los límites de la referencia. Coverage es una métrica más laxa: proporción de entidades de referencia cubiertas por completo por predicciones de la misma clase.
+Evaluación sobre una muestra de validación de 405 documentos y 4134 entidades, con métricas estrictas (el span solo cuenta si coincide exactamente con la referencia). Coverage es una métrica más laxa: proporción de entidades de referencia completamente cubiertas por predicciones de la misma clase.
 
 | Clase | Entidades | Precision | Recall | F1 | Coverage |
 |---|---:|---:|---:|---:|---:|
-| PERSON | 789 | 93,28% | 91,51% | 92,39% | 92,52% |
-| LOCATION | 249 | 88,94% | 74,30% | 80,96% | 78,31% |
-| DATE | 562 | 89,64% | 75,44% | 81,93% | 78,11% |
-| PHONE | 136 | 95,04% | 84,56% | 89,49% | 86,03% |
-| EMAIL | 62 | 100,00% | 87,10% | 93,10% | 87,10% |
-| PII | 2336 | 89,91% | 80,86% | 85,15% | 83,05% |
-| **Global** | **4134** | **90,83%** | **81,98%** | **86,18%** | **84,06%** |
+| PERSON | 789 | 93,28 % | 91,51 % | 92,39 % | 92,52 % |
+| LOCATION | 249 | 88,94 % | 74,30 % | 80,96 % | 78,31 % |
+| DATE | 562 | 89,64 % | 75,44 % | 81,93 % | 78,11 % |
+| PHONE | 136 | 95,04 % | 84,56 % | 89,49 % | 86,03 % |
+| EMAIL | 62 | 100,00 % | 87,10 % | 93,10 % | 87,10 % |
+| PII | 2336 | 89,91 % | 80,86 % | 85,15 % | 83,05 % |
+| **Total** | 4134 | 90,83 % | 81,98 % | 86,18 % | 84,06 % |
 
-Dependencia del umbral, con valor por defecto 0,5:
+Sensibilidad al umbral de decisión (por defecto 0,5):
 
 | Umbral | Precision | Recall | F1 | TP | FP | FN |
 |---:|---:|---:|---:|---:|---:|---:|
@@ -83,42 +73,42 @@ Dependencia del umbral, con valor por defecto 0,5:
 | 0,90 | 0,929 | 0,795 | 0,857 | 3286 | 252 | 848 |
 | 0,99 | 0,947 | 0,707 | 0,809 | 2922 | 164 | 1212 |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
+No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Con 287 millones de parámetros en safetensors, los pesos ocupan aproximadamente 1,15 GB en precisión nativa; en fp16 serían unos 0,57 GB y en cuantizaciones de 8 o 4 bits, aún menos, aunque el modelo no documenta tipos de cuantización.
-- GPU recomendadas: no disponible. Por tamaño, el modelo es apto para GPU de consumo, pero no se especifican modelos concretos (A100, H100, RTX 4090, etc.) en la documentación.
-- Cabe en GPU de consumo: muy probablemente sí, dado el reducido número de parámetros, aunque no se detalla en la información disponible.
-- Opciones de despliegue: la vía documentada es la librería `gliner2` con `AutoExtractor.from_pretrained(...)` y `model.to("cuda")`. No se documenta soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles. La model card solo indica que la velocidad no se degrada en documentos extensos gracias a la predicción directa de límites, sin cifras concretas.
+- VRAM estimada para inferencia: con 287 M de parámetros en fp16 el peso ocupa aproximadamente 0,57 GB; en fp32, unos 1,15 GB. El repositorio ocupa 1,2 GB, coherente con pesos en fp32 o fp16 más metadatos del extractor.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM libre es suficiente; una RTX 4090, A100 o H100 ofrece margen amplio para procesar lotes de documentos de hasta 4096 tokens.
+- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más (GTX 1650, RTX 3050, RTX 4060, RTX 4090). También es viable en CPU para volúmenes moderados.
+- Opciones de despliegue: la librería oficial es `gliner2` (`AutoExtractor.from_pretrained`), con soporte de `.to("cuda")`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada. El diseño de predicción directa de spans, sin recorrer todas las ventanas posibles, reduce el coste en documentos largos en comparación con esquemas de clasificación por fragmentos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| vladlinv/ru-pii-ner-gliner2.5 | 287.355.159 | 4096 tokens | ruso (con ~6% multilingüe en entrenamiento) | Apache 2.0 | Hugging Face |
-| metrika-labs/ru-pii-ner-gliner2.5 | no disponible | no disponible | ruso | no disponible | Hugging Face |
-| fastino/gliner2.5-multi-v1 (base) | no disponible | no disponible | multilingüe | no disponible | Hugging Face |
+| vladlinv/ru-pii-ner-gliner2.5 | 287 M | 4096 tokens | Ruso (con ~6 % multilingüe en entrenamiento) | Apache 2.0 | Etiquetas definidas en inferencia; F1 total 86,18 % en su validación |
+| metrika-labs/ru-pii-ner-gliner2.5 | no disponible | no disponible | Ruso | no disponible | Variante del mismo autor/organización citada en la model card; no se detallan diferencias |
+| fastino/gliner2.5-multi-v1 | no disponible | no disponible | Multilingüe | no disponible | Modelo base sin ajuste específico de PII en ruso |
 
-La model card menciona `metrika-labs/ru-pii-ner-gliner2.5` como otro modelo de reconocimiento de tipos y límites de datos personales basado en GLiNER2.5, pero no se proporcionan sus especificaciones ni métricas. El modelo base `fastino/gliner2.5-multi-v1` es multilingüe y de propósito general para extracción de entidades. No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La calidad declarada solo está garantizada para las etiquetas de la model card (`ru_pii_person`, `ru_pii_location`, `ru_pii_date`, `ru_pii_phone`, `ru_pii_email`, `ru_pii`); con etiquetas arbitrarias el rendimiento no está garantizado.
-- El modelo está orientado al ruso; el ~6% de ejemplos en otras lenguas del dataset no implica un rendimiento multilingüe validado.
-- El recall global es del 81,98% con el umbral por defecto, y las clases LOCATION y DATE tienen el recall más bajo (74,30% y 75,44%), por lo que pueden quedar datos personales sin detectar.
-- El dataset es completamente generado y solo una parte fue revisada manualmente, lo que puede introducir un sesgo hacia los patrones de generación y no cubrir toda la variabilidad de documentos reales.
-- La anotación es conservadora por diseño: cuando no está claro a quién pertenece un dato, se marca como dato personal, lo que puede producir falsos positivos en documentos con datos de organizaciones o valores de referencia.
-- Riesgo de alucinación: no se documenta explícitamente, pero como todo modelo de extracción puede producir spans incorrectos o asignar etiquetas a fragmentos que no corresponden.
-- No se documentan sesgos conocidos más allá del criterio de anotación descrito.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base `fastino/gliner2.5-multi-v1`.
-- En producción conviene ajustar el umbral según el coste relativo de falsos positivos y falsos negativos; la tabla de umbrales muestra que por debajo de 0,5 el recall mejora poco y la precisión cae, y por encima de 0,9 el recall se degrada notablemente.
-- No se documentan requisitos de hardware, latencia ni soporte de frameworks de despliegue, lo que dificulta planificar una puesta en producción a escala.
+- El rendimiento declarado (F1 total 86,18 %) corresponde únicamente a las etiquetas documentadas; con etiquetas arbitrarias definidas por el usuario no hay garantía de calidad.
+- Recall moderado en LOCATION (74,30 %) y DATE (75,44 %): pueden perderse ubicaciones y fechas, lo que es crítico en flujos de anonimización donde un falso negativo implica una fuga de datos.
+- El umbral por defecto de 0,5 prioriza precisión (0,908) sobre recall (0,820); para anonimización conviene bajarlo, asumiendo más falsos positivos.
+- El dataset es completamente generado (4097 ejemplos), con solo una parte revisada manualmente; puede no representar la distribución real de documentos en producción.
+- El modelo está orientado al ruso; el ~6 % de ejemplos en otras lenguas no constituye una garantía de calidad multilingüe.
+- Riesgo de alucinación de spans: como cualquier extractor, puede marcar fragmentos que no son datos personales o delimitar mal entidades compuestas.
+- Posibles sesgos derivados de la definición jurídica rusa de dato personal (152-FZ), que puede no coincidir con el RGPD u otras normativas; la distinción entre datos de persona y de organización sigue ese criterio.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base fastino/gliner2.5-multi-v1, cuya licencia no se detalla en la información disponible.
+- No se documentan cuantizaciones oficiales ni soporte en runtimes de inferencia distintos de `gliner2`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vladlinv/ru-pii-ner-gliner2.5
-- Modelo relacionado: https://huggingface.co/metrika-labs/ru-pii-ner-gliner2.5
+- Variante de metrika-labs: https://huggingface.co/metrika-labs/ru-pii-ner-gliner2.5
 - Modelo base: https://huggingface.co/fastino/gliner2.5-multi-v1
-- Documentación de GLiNER2: https://github.com/fastino-ai/GLiNER2
+- Repositorio del proyecto ru-pii (banner y recursos): https://github.com/metrika-labs/ru-pii
+- Librería de inferencia: `pip install gliner2` (no se proporciona URL del repositorio en la información disponible)

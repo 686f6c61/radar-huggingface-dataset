@@ -1,104 +1,101 @@
 # Renesas/YOLOv5-S-ONNX
 
 ## Resumen
+YOLOv5-S-ONNX es una exportación a formato ONNX del detector de objetos YOLOv5 en su variante Small, publicada por Renesas para su despliegue sobre la plataforma R-Car X5H con acelerador NPU NPX6. No se trata de un modelo entrenado desde cero por Renesas, sino de una conversión del checkpoint YOLOv5-S de Ultralytics (receta OpenMMLab `yolov5_s_v61_syncbn_fast_8xb16_300e_coco`, entrenado sobre COCO) orientada a la cadena de herramientas MWMX del fabricante.
 
-YOLOv5-S-ONNX es una exportación a formato ONNX del detector de objetos YOLOv5 en su variante "small", publicada por Renesas Electronics y orientada a ejecutarse sobre la NPU NPX6 del sistema en chip R-Car X5H. No se trata de un modelo nuevo entrenado desde cero: parte del checkpoint Ultralytics/YOLOv5 y de la receta de entrenamiento de OpenMMLab, y el valor que aporta Renesas es la optimización y el empaquetado para su cadena de herramientas propietaria de inferencia.
+El interés del repositorio es fundamentalmente de despliegue: el artefacto distribuido es un ONNX en FP32 que la toolchain MWMX convierte automáticamente a INT8 en tiempo de compilación, sin necesidad de un paso de cuantización separado. Renesas publica latencias medidas sobre silicio real (hardware-in-the-loop) tanto con su runtime MWMX como con ONNX Runtime más el Execution Provider de Renesas, lo que lo convierte en una referencia útil para quien integre detección de objetos en sistemas embebidos automotrices.
 
-El modelo resuelve detección de objetos genérica sobre las 80 clases de COCO, con 7,2 millones de parámetros, y su principal atractivo es la integración con el runtime MWMX: el artefacto se distribuye en FP32 y es la propia toolchain de Renesas la que lo convierte automáticamente a INT8 en tiempo de compilación, sin necesidad de un paso de cuantización separado por parte del usuario.
-
-Es relevante ahora porque ejemplifica el patrón de publicación de modelos optimizados para hardware embebido automovilístico y de borde, donde el interés no está en el entrenamiento sino en la latencia medible sobre silicio real. Renesas reporta latencias de 12,98 ms con un núcleo y 6,25 ms con doce núcleos a 850 MHz, datos obtenidos en su pipeline de CI con hardware en el bucle.
+Con 7,2 millones de parámetros y salida multi-escala estándar de YOLOv5, el modelo está pensado para inferencia de baja latencia en el borde, no para servidores. La información disponible sobre resolución de entrada, preprocesado y postprocesado está marcada como pendiente (TBD) en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv5 (CNN one-stage, deteccion anclada multi-escala), con SyncBN y receta de entrenamiento "fast" |
+| Arquitectura | YOLOv5 (variante Small), CNN de detección de una etapa, SyncBN, receta de entrenamiento "fast" |
 | Parametros totales | 7,2 M |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision; no procesa secuencias de texto) |
-| Tipos de cuantizacion | FP32 en el artefacto publicado; INT8 mediante auto-cast de la toolchain MWMX en tiempo de compilacion |
-| Idiomas soportados | no disponible (no aplica a deteccion de objetos) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | FP32 en el ONNX distribuido; INT8 en ejecución mediante auto-cast de la toolchain MWMX |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`fp32/yolov5s.onnx`) |
+| Formato de pesos | ONNX (`fp32/yolov5s.onnx`); no se distribuye fichero INT8 separado |
 
 ## Arquitectura y entrenamiento
+YOLOv5-S es un detector de objetos de una etapa basado en una red convolucional con tres cabezas de detección multi-escala (una por cada stride de salida). El checkpoint de origen corresponde a la configuración OpenMMLab `yolov5_s_v61_syncbn_fast_8xb16_300e_coco`, que emplea SyncBN y la receta de entrenamiento "fast" durante 300 épocas sobre COCO. Renesas no aporta detalles adicionales sobre el dataset ni sobre el proceso de entrenamiento; el conjunto de datos se infiere del nombre del checkpoint.
 
-La red sigue el diseno estandar de YOLOv5-S: un backbone convolucional tipo CSPDarknet, un cuello de agregacion de caracteristicas multi-escala y una cabeza de deteccion anclada que produce tres tensores de salida, uno por cada escala o stride. El checkpoint de origen corresponde a la configuracion de OpenMMLab `yolov5_s_v61_syncbn_fast_8xb16_300e_coco`, lo que indica entrenamiento sobre COCO con normalizacion por lotes sincronizada (SyncBN) y el regimen de entrenamiento acelerado de 300 epocas. No se documenta en la informacion disponible si hubo fases adicionales de ajuste fino, RLHF o DPO, algo por otra parte inusual en un detector puramente supervisado.
-
-La innovacion relevante no esta en la arquitectura, sino en el flujo de despliegue. El modelo se publica exclusivamente en FP32 ONNX y es el toolchain MWMX de Renesas el que realiza la conversion a INT8 en el momento de la compilacion para la NPU NPX6-48K del R-Car X5H. Esto elimina la necesidad de que el desarrollador gestione un proceso de cuantizacion post-entrenamiento y fija el binario resultante al hardware objetivo. La resolucion de entrada no esta especificada en la model card (figura como TBD), aunque la forma esperada del tensor es `(N, 3, H, W)` en RGB.
+La innovación relevante no está en el entrenamiento sino en el pipeline de despliegue: el ONNX en FP32 se compila con la toolchain MWMX, que inserta nodos de cuantización/descuantización y realiza el auto-cast a INT8 para ejecutar en la NPU NPX6-48K del R-Car X5H. En el caso de ONNX Runtime con el Renesas EP, el grafo se particiona entre NPU y CPU: de 241 nodos totales, 202 (83,8 %) se ejecutan en NPU y 39 (16,2 %) caen en CPU, de los cuales 7 llevan nodos Q/DQ insertados. La card indica que 3 nodos se despachan a CPU por compilación/latencia y 12 por mejor precisión.
 
 ## Capacidades
-
-- Deteccion de objetos en imagenes: predice cajas delimitadoras y clases sobre las 80 categorias de COCO.
-- Deteccion multi-escala: tres tensores de salida que cubren objetos de distinto tamano mediante decodificacion de anclas.
-- Inferencia sobre NPU embebida: ejecucion en la NPX6-48K del R-Car X5H a traves del runtime MWMX.
-- Escalado por nucleos: el mismo modelo aprovecha 1 o 12 nucleos de la NPU para reducir la latencia.
-- No soporta tool calling, function calling ni agentes: es un modelo de vision puro.
-- No dispone de modo "thinking", vision-lenguaje, audio ni generacion de texto.
-- Capacidades multilingues: no aplica.
+- Detección de objetos en imágenes RGB con salida de cajas delimitadoras y clases COCO.
+- Tres tensores de salida multi-escala que requieren decodificación de anchor boxes y supresión de no máximos (NMS) como postprocesado.
+- Ejecución en NPU NPX6 mediante el runtime MWMX o mediante ONNX Runtime con el Renesas Execution Provider.
+- Fallback a CPU para los nodos no soportados por la NPU en la ruta de ONNX Runtime.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No dispone de modo thinking, visión generativa, audio ni otras capacidades multimodales más allá de la detección visual.
 
 ## Casos de uso
-
-- Deteccion de peatones y vehiculos en sistemas de asistencia a la conduccion: el modelo cabe en la NPU del R-Car X5H y ofrece 6,25 ms por inferencia a 12 nucleos, lo que permite operar a frecuencias de cuadro propias de un sistema ADAS embarcado.
-- Vigilancia perimetral en camaras de borde: al ejecutarse sobre hardware Renesas de bajo consumo, permite deteccion local sin enviar video a la nube, reduciendo ancho de banda y preservando privacidad.
-- Inspeccion visual en linea de fabricacion: con 7,2 M de parametros y latencia de milisegundos, es viable montarlo en una linea de produccion para detectar defectos o piezas mal colocadas en tiempo real.
-- Robotica movil y logistica: la deteccion de clases COCO (personas, cajas, sillas, vehiculos) sirve para navegacion reactiva y evitacion de obstaculos en robots de almacen.
-- Analitica de aforo y conteo en comercio: el modelo se integra en el pipeline de una camara IP con SoC R-Car para contar personas y estimar ocupacion sin infraestructura de servidor.
-- Prototipado rapido con ONNX: el artefacto FP32 puede cargarse en ONNX Runtime sobre CPU o GPU de desarrollo para validar la logica de preprocesado, decodificacion de anclas y NMS antes de desplegar en la NPU.
-- Investigacion en cuantizacion y despliegue en borde: sirve como referencia para comparar comportamiento FP32 frente a INT8 auto-convertido en un acelerador real.
+- Detección de peatones y vehículos en sistemas de asistencia a la conducción: el modelo cabe en la NPU del R-Car X5H y ofrece latencias de 6,25 ms con 12 núcleos, adecuadas para procesar flujos de cámara en tiempo real dentro de la ECU.
+- Inspección visual en líneas de fabricación: con 7,2 M de parámetros y ejecución INT8 en un SoC embebido, se puede integrar en cámaras industriales para detectar defectos o piezas fuera de posición sin depender de un servidor.
+- Vigilancia perimetral en dispositivos de borde: la ventana de latencia baja (12,98 ms en un solo núcleo) permite analizar vídeo localmente y enviar solo eventos, reduciendo ancho de banda.
+- Robótica móvil y logística interna: detección de obstáculos y palés sobre hardware de bajo consumo, aprovechando el particionado NPU/CPU de ONNX Runtime para integrarse en stacks existentes.
+- Prototipado rápido sobre R-Car X5H: al distribuirse como ONNX FP32 estándar, se puede validar el modelo en PC con ONNX Runtime antes de compilar para la NPU, acortando el ciclo de desarrollo.
+- Detección genérica de las 80 clases COCO como componente base en pipelines de analítica de vídeo, con la ventaja de una licencia Apache 2.0 sin restricciones de uso comercial.
+- Benchmarking de la toolchain MWMX: sirve como carga de referencia para medir el rendimiento de la NPX6 y comparar configuraciones de 1 y 12 núcleos.
 
 ## Benchmarks y rendimiento
+Datos publicados en la model card, medidos sobre R-Car X5H con batch size 1 y precisión INT8 (auto-cast). La resolución de entrada figura como TBD.
 
-La model card no publica metricas de precision (mAP u otras); la seccion de accuracy figura como TBD. Solo se proporcionan latencias medidas sobre silicio real con el runtime MWMX, batch 1 y la NPU NPX6 a 850 MHz. La resolucion de entrada usada en la medicion tambien aparece como TBD.
-
-| Runtime | Precision | Dispositivo | Latencia (ms) | Tipo |
+| Runtime | Precision | Configuracion | Latencia (ms) | Throughput (fps) |
 |---|---|---|---|---|
-| MWMX Runtime | INT8 (auto) | X5H, 1 NPU, 1 nucleo, 850 MHz | 12,984324 | Medida |
-| MWMX Runtime | INT8 (auto) | X5H, 1 NPU, 12 nucleos, 850 MHz | 6,250094 | Medida |
+| MWMX Runtime | INT8 (auto) | X5H, 1 NPU, 1 nucleo, 850 MHz | 12,984 | no disponible |
+| MWMX Runtime | INT8 (auto) | X5H, 1 NPU, 12 nucleos, 850 MHz | 6,250 | no disponible |
+| ONNX Runtime + Renesas EP | INT8 (auto) | X5H, 1 NPU, 1 nucleo | 43,067 | 23,2 |
+| ONNX Runtime + Renesas EP | INT8 (auto) | X5H, 1 NPU, 12 nucleos | 31,657 | 31,6 |
 
-No se han publicado resultados de benchmarks de precision (COCO mAP) en la informacion disponible.
+En la ruta de ONNX Runtime, el tiempo de inferencia puro en NPU es de 25,689 ms (1 núcleo) y 12,363 ms (12 núcleos), con un 59,6 % y un 39,0 % del tiempo total atribuido a la NPU respectivamente; el resto corresponde a CPU y sobrecarga. El paquete portable con solo NPU reporta 20,9285 ms (1 núcleo) y 4,06557 ms (12 núcleos).
+
+| Runtime / precision | Resultado |
+|---|---|
+| CPU EP, FP32 de referencia | mAP 0,375 |
+| Renesas EP + CPU EP, INT8, v2.1.0 | mAP 0,369 |
+
+No se han publicado resultados de benchmarks en la informacion disponible para comparaciones con otros modelos.
 
 ## Requisitos de hardware
-
-- Ejecucion objetivo: Renesas R-Car X5H con NPU NPX6-48K, a traves del runtime MWMX. No es un modelo pensado para GPU de escritorio.
-- Huella de memoria del artefacto: en FP32 el checkpoint de 7,2 M de parametros ocupa aproximadamente 29 MB; tras el auto-cast a INT8, alrededor de 7 MB.
-- VRAM estimada: no disponible, porque el despliegue previsto no usa VRAM de GPU sino memoria del SoC y de la NPU.
-- GPU recomendadas: no aplica para el flujo oficial. Para pruebas fuera del hardware objetivo, cualquier GPU con soporte de ONNX Runtime (por ejemplo, una RTX 3060 o superior) es mas que suficiente dado el tamano del modelo.
-- Compatibilidad con GPU de consumo: el modelo ONNX FP32 cabe sin problema en cualquier GPU de consumo, pero esa no es la via de despliegue soportada por Renesas.
-- Opciones de despliegue: runtime MWMX sobre R-Car X5H (oficial); ONNX Runtime sobre CPU o GPU para validacion y desarrollo.
-- Latencia: 12,984324 ms con 1 nucleo y 6,250094 ms con 12 nucleos a 850 MHz, medido con hardware en el bucle.
-- Throughput: no disponible de forma explicita; a partir de las latencias se deduce un maximo teorico de aproximadamente 77 y 160 inferencias por segundo para 1 y 12 nucleos respectivamente, sin solapamiento.
-- Prerrequisitos: placa R-Car X5H con NPU NPX6, runtime MWMX y la CLI de Hugging Face para descargar el artefacto.
+- VRAM estimada: no aplica en el destino previsto; el modelo se ejecuta en la NPU del SoC R-Car X5H. Para pruebas en GPU, un modelo de 7,2 M de parámetros en FP32 ocupa del orden de 29 MB de pesos, por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas para validación en escritorio: cualquier GPU con soporte de ONNX Runtime; no se especifican modelos concretos en la información disponible.
+- Hardware objetivo: placa Renesas R-Car X5H con NPU NPX6-48K.
+- Cabe en GPU consumer: sí, para pruebas del ONNX en FP32; la ejecución optimizada requiere la NPU.
+- Opciones de despliegue: runtime MWMX nativo de Renesas y ONNX Runtime con el Renesas Execution Provider v2.1.0 (MWMX 2.2 ENG4). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: ver tabla de benchmarks; la card advierte que con 12 núcleos la latencia no siempre baja respecto a 1 núcleo porque los modelos pequeños están dominados por la sobrecarga del lado CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Renesas/YOLOv5-S-ONNX | 7,2 M | no aplica | no disponible (TBD) | Apache 2.0 | ONNX FP32, optimizado para X5H |
-| Renesas/YOLOv5-M-ONNX | no disponible | no aplica | no disponible | no disponible | Publicado por Renesas, misma familia |
-| Renesas/YOLOv5-L-ONNX | no disponible | no aplica | no disponible | no disponible | Publicado por Renesas, misma familia |
-| Ultralytics/YOLOv5 | no disponible (modelo base) | no aplica | no disponible en esta informacion | no disponible | Pesos PyTorch originales |
+| Renesas YOLOv5-S-ONNX | 7,2 M | resolución TBD | mAP 0,369 INT8 (ORT); 6,25 ms en 12 núcleos (MWMX) | Apache 2.0 | Hugging Face, orientado a R-Car X5H |
+| Renesas YOLOv5-M-ONNX | no disponible | no disponible | no disponible | Apache 2.0 (presumible) | Hugging Face, mismo autor |
+| Renesas YOLOv5-L-ONNX | no disponible | no disponible | no disponible | Apache 2.0 (presumible) | Hugging Face, mismo autor |
+| Ultralytics YOLOv5 (upstream) | 7,2 M (variante S) | resolución configurable | no disponible en esta ficha | no disponible en esta ficha | Hugging Face, Ultralytics |
 
-La comparacion cuantitativa no es posible con los datos disponibles: Renesas no publica parametros ni metricas de las variantes M y L en la informacion proporcionada, y el repositorio base tampoco aporta cifras en este contexto. La diferencia funcional entre las tres variantes de Renesas es el compromiso entre tamano de red y latencia, siendo la S la mas ligera.
+La model card remite a las variantes M y L publicadas por el mismo autor, pero no incluye sus especificaciones ni métricas. No se dispone de datos de benchmarks de modelos de terceros para una comparación cuantitativa.
 
 ## Limitaciones y advertencias
-
-- No hay metricas de precision publicadas: no se puede afirmar nada sobre mAP ni sobre la perdida de exactitud introducida por el auto-cast a INT8.
-- La resolucion de entrada, el preprocesado y el formato exacto del tensor de entrada figuran como TBD; habra que determinarlos empiricamente antes de integrar el modelo.
-- El posprocesado no viene incluido: la salida requiere decodificacion de anclas en las tres escalas, filtrado por umbral de confianza y supresion de no maximos (NMS).
-- Dependencia de hardware propietario: el flujo oficial exige una placa R-Car X5H, la NPU NPX6 y el runtime MWMX, lo que limita la portabilidad.
-- Sesgos: al entrenarse sobre COCO, hereda los sesgos de representacion y la distribucion de clases de ese dataset, orientado a escenas cotidianas y no a dominios especializados.
-- Riesgo de falsos positivos y negativos en clases poco frecuentes o en condiciones de iluminacion adversas, comportamiento tipico de los detectores one-stage ligeros.
-- Idiomas y texto: el modelo no procesa lenguaje natural, por lo que no aplica ninguna consideracion multilingue.
-- Licencia Apache 2.0 para el artefacto publicado, pero conviene verificar las condiciones de los pesos de Ultralytics empleados como base antes de un uso comercial, ya que la model card no detalla la cadena de licencias completa.
-- Estado del repositorio: sin descargas ni "me gusta" en el momento de la consulta y un tamano declarado de 0,0 GB, senal de que puede tratarse de una publicacion inicial con documentacion incompleta.
+- La resolución de entrada, el formato del tensor, el rango de píxeles y el preprocesado figuran como TBD en la model card, lo que impide reproducir la inferencia sin consultar la toolchain de Renesas.
+- Las salidas requieren decodificación de anchor boxes y NMS; el repositorio no incluye código de postprocesado.
+- La precisión del modelo en este repositorio no se ha medido ni publicado de forma independiente; el mAP 0,369 corresponde a la ruta ONNX Runtime con INT8 y puede variar con la compilación MWMX.
+- El modelo está entrenado sobre COCO y hereda sus sesgos de clase y de representación; el rendimiento en dominios alejados de COCO (industria, imágenes térmicas, etc.) puede degradarse.
+- Riesgo de falsos negativos y positivos inherente a los detectores de una etapa con umbral de confianza ajustable; requiere calibración por caso de uso.
+- El destino previsto es hardware Renesas R-Car X5H con NPU NPX6; el rendimiento en otras plataformas no está caracterizado.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del checkpoint de origen de Ultralytics/OpenMMLab, que pueden diferir.
+- No es un modelo de lenguaje: no admite prompts, tool calling ni razonamiento; cualquier expectativa en ese sentido es inaplicable.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria de su funcionamiento.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Renesas/YOLOv5-S-ONNX
-- Variante M en Hugging Face: https://huggingface.co/Renesas/YOLOv5-M-ONNX
-- Variante L en Hugging Face: https://huggingface.co/Renesas/YOLOv5-L-ONNX
 - Modelo base: https://huggingface.co/Ultralytics/YOLOv5
-- Configuracion de entrenamiento de OpenMMLab: https://github.com/open-mmlab/mmyolo/blob/main/configs/yolov5/metafile.yml
-- Renesas Electronics (sitio corporativo): https://www.renesas.com/
+- Configuración OpenMMLab de referencia: https://github.com/open-mmlab/mmyolo/blob/main/configs/yolov5/metafile.yml
+- Renesas (sitio corporativo): https://www.renesas.com/en
+- Renesas, productos: https://www.renesas.com/en/products
+- Renesas, sobre la compañía: https://www.renesas.com/en/about
 - Renesas Electronics en Wikipedia: https://en.wikipedia.org/wiki/Renesas_Electronics

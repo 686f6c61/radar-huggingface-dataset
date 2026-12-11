@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "zimmerro/ProtoQPM",
+  "slug": "zimmerro-protoqpm",
+  "author": "zimmerro",
+  "url": "https://huggingface.co/zimmerro/ProtoQPM",
+  "created_at": "2026-12-11T13:05:05.000Z",
+  "updated_at": "2026-12-11T13:05:18.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "interpretability",
+    "explainable-ai",
+    "prototypes",
+    "dinov2",
+    "fine-grained-classification",
+    "image-classification",
+    "base_model:facebook/dinov2-with-registers-base",
+    "base_model:finetune:facebook/dinov2-with-registers-base",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 544660952,
+  "storage_human": "545 MB",
+  "context_length": null,
+  "base_model": "facebook/dinov2-with-registers-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "CUB-200-2011",
+      "metric": "Top-1 accuracy, 200 prototypes, mean over 5 seeds",
+      "value": 89.1
+    },
+    {
+      "task": null,
+      "dataset": "Stanford Cars",
+      "metric": "Top-1 accuracy, 200 prototypes, mean over 5 seeds",
+      "value": 91.1
+    },
+    {
+      "task": null,
+      "dataset": "Stanford Dogs",
+      "metric": "Top-1 accuracy, 200 prototypes, mean over 5 seeds",
+      "value": 86.9
+    },
+    {
+      "task": null,
+      "dataset": "FGVC-Aircraft",
+      "metric": "Top-1 accuracy, 200 prototypes, mean over 5 seeds",
+      "value": 81.5
+    },
+    {
+      "task": null,
+      "dataset": "ImageNet-1k",
+      "metric": "Top-1 accuracy, 200 prototypes, mean over 3 seeds",
+      "value": 81.5
+    }
+  ],
+  "sources": []
+}

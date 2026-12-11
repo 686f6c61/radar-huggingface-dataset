@@ -2,87 +2,90 @@
 
 ## Resumen
 
-qwen3-1.5b-pmtp es un adaptador sobre el modelo base Qwen/Qwen3-1.5B-Instruct publicado por Polydim-Einsof (Ariel García Traba) dentro de la iniciativa de investigación POLYDIM-EINSOF. Se presenta como un "student starter" ultraligero orientado a razonamiento en CPU, con un consumo declarado de 512 MB de RAM. El modelo se distribuye en formato safetensors y está etiquetado con los términos `polydim`, `pmtp` y `stiefel-manifold`, que apuntan a una técnica propietaria de adaptación sobre subespacios principales.
+qwen3-1.5b-pmtp es un artefacto publicado por el usuario Polydim-Einsof sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. A pesar del nombre, el repositorio no contiene un modelo afinado al uso ni un adaptador PEFT convencional: la model card lo describe explicitamente como un "Continuous Stiefel Procrustes Projector" no cargable con PEFT (`peft_loadable: false`), compuesto por matrices de proyeccion isometrica (`pmtp_projection` y `stiefel_matrix`) orientadas a un supuesto protocolo de transferencia de memoria compartida denominado PMTP (Phantom Memory Transfer Protocol).
 
-La propuesta técnica se articula en torno a una variedad de Stiefel denotada como St(2048, 1024) sobre la esfera S^(1023), con un "Stiefel defect" declarado de 6.67e-09 medido en FP64 con aritmética de Neumaier. El autor menciona además una base de datos PostgreSQL 16 (`polydim_vec_db`) con 1.740 teoremas formalizados y una capa de ejecución sobre instrucciones AVX2 con un protocolo denominado PmtpShmBus y Zero-Worm SLAB_ID. No se especifican ni el número de parámetros del adaptador ni el volumen de datos de entrenamiento.
+El modelo base subyacente es Qwen2.5-1.5B-Instruct, un transformer denso de 1.500 millones de parametros desarrollado por Alibaba Qwen, con una ventana de contexto nativa de 32.768 tokens y licencia Apache 2.0. Es relevante precisar que las capacidades reales de generacion de texto provienen de ese modelo base, no de las matrices de proyeccion incluidas en este repositorio.
 
-El repositorio tiene un tamaño declarado de 0.0 GB, cero descargas y cero likes en el momento de la consulta, y la model card no incluye resultados de benchmarks, composición del dataset ni detalles sobre el proceso de alineamiento. La relevancia práctica es limitada por ahora: se trata de una publicación de investigación incipiente cuya reproducibilidad y rendimiento no están documentados públicamente.
+El repositorio tiene un tamano de 0,1 GB, cero descargas y cero likes en el momento de la consulta, y su licencia figura como "other". La terminologia empleada en la model card (telepatia de cero tokens, "nodos de computo soberanos", invariantes de variedad de Stiefel con tolerancia 1e-15) no viene acompanada de paper, evaluacion ni resultados reproducibles, por lo que debe tratarse con cautela.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador sobre transformer (base Qwen3-1.5B-Instruct); manifold St(2048, 1024) sobre S^(1023) |
-| Parámetros totales | no disponible (base: 1.5B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other (model card indica Qwen Community License Agreement) |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer denso decoder-only (modelo base Qwen2.5-1.5B-Instruct); el repositorio anade matrices de proyeccion Stiefel no-PEFT |
+| Parametros totales | 1.500 millones (modelo base); el repositorio solo incluye matrices de proyeccion, no los pesos completos |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (heredada del modelo base Qwen2.5-1.5B-Instruct) |
+| Tipos de cuantizacion | no disponible en el repositorio; el modelo base admite cuantizaciones habituales (GGUF, AWQ, GPTQ) por su cuenta |
+| Idiomas soportados | no disponible en el repositorio; el modelo base Qwen2.5 cubre principalmente ingles y chino, con soporte parcial de otras lenguas |
+| Licencia | other (la del modelo base Qwen2.5-1.5B-Instruct es Apache 2.0) |
+| Formato de pesos | safetensors (matrices `pmtp_projection` y `stiefel_matrix`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen/Qwen3-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parámetros. El componente diferencial es un adaptador PMTP (Polydim Manifold Transport Projection, según las siglas empleadas en los tags) que opera sobre un subespacio principal de la variedad de Stiefel St(2048, 1024) embebida en S^(1023). El autor reporta un defecto de ortogonalidad ("Stiefel defect") de 6.67e-09 calculado en FP64 con suma compensada de Neumaier, lo que sugiere que el adaptador preserva la estructura ortogonal de las matrices de proyección con alta precisión numérica.
+El repositorio no documenta ningun proceso de entrenamiento. Lo que contiene son matrices de proyeccion de alta dimension construidas, segun la model card, mediante "retraccion polar de orden 4" sobre la variedad de Stiefel, con la restriccion de isometria ||W^T W - I_k||_F <= 1e-15. Se trata, por tanto, de un artefacto geometrico y no de un checkpoint afinado: no hay datos sobre tokens de entrenamiento, composicion del dataset ni fases de RLHF o DPO.
 
-La capa de ejecución se describe como dependiente de instrucciones AVX2, un bus de memoria compartida propietario (PmtpShmBus) y un protocolo de gestión de memoria denominado Zero-Worm SLAB_ID. Se menciona asimismo una base de datos PostgreSQL 16 con 1.740 teoremas formalizados que respaldarían el diseño. No se documentan el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o destilación. Tampoco se detalla el método de fusión entre el adaptador y los pesos del modelo base.
+El modelo base Qwen2.5-1.5B-Instruct es un transformer decoder-only denso con atencion por grupos (GQA), RoPE y capas SwiGLU, entrenado por Alibaba Qwen sobre un corpus multilingue de varios billones de tokens y posteriormente alineado mediante instruccion y preferencias. La model card del repositorio menciona ademas un paquete Python integrado llamado `qlora_2027_core/` y un "bus de telepatia" sobre memoria compartida en el puerto ALADIN:9999, sin especificar implementacion, dependencias ni protocolo reproducible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados del modelo base Qwen3-1.5B-Instruct.
-- Soporte de modo "thinking" (razonamiento extendido) presumiblemente heredado de la familia Qwen3, aunque no se confirma explícitamente en la model card.
-- Capacidad multilingüe del modelo base, sin que el autor detalle idiomas concretos para el adaptador.
-- Tool calling y function calling: no documentado para el adaptador; el modelo base Qwen3 lo soporta.
-- Ejecución en CPU con un consumo declarado de 512 MB de RAM.
-- Aceleración mediante instrucciones AVX2.
-- No se declaran capacidades de visión, audio ni multimodalidad.
+- Generacion de texto conversacional y seguimiento de instrucciones, heredados del modelo base Qwen2.5-1.5B-Instruct.
+- Razonamiento basico y respuesta a preguntas en ingles y chino principalmente.
+- Generacion de codigo sencillo y resolucion de problemas matematicos de complejidad baja, limitada por el tamano de 1.5B.
+- Soporte de tool calling y function calling segun las capacidades declaradas del modelo base Qwen2.5-Instruct.
+- Capacidad de mantener conversaciones multi-turno dentro de la ventana de 32.768 tokens del modelo base.
+- El repositorio en si no anade capacidades de vision, audio ni modo de razonamiento extendido; cualquier funcionalidad de ese tipo no esta disponible.
+- La supuesta capacidad de "telepatia de cero tokens" mediante PMTP no esta documentada con evaluaciones ni codigo verificable.
 
 ## Casos de uso
 
-- Despliegue en entornos sin GPU: el modelo está diseñado para ejecutarse en CPU con 512 MB de RAM, lo que permite integrarlo en dispositivos de borde, contenedores ligeros o máquinas virtuales de bajo coste donde no hay acelerador disponible.
-- Prototipado de razonamiento ultraligero: útil para experimentar con técnicas de adaptación sobre subespacios (Stiefel manifold) en flujos de investigación académica, comparando el comportamiento frente al modelo base sin adaptar.
-- Sustituto de bajo consumo en pipelines de clasificación o extracción: para tareas de procesamiento de texto por lotes donde el throughput importa más que la calidad punta y el presupuesto de memoria es restrictivo.
-- Evaluación de la técnica PMTP: investigadores interesados en métodos de proyección ortogonal pueden usar el repositorio como referencia reproducible (sujeto a la disponibilidad efectiva de los pesos, dado el tamaño declarado de 0.0 GB).
-- Asistente local en estaciones de trabajo sin GPU dedicada: con AVX2 y 512 MB de RAM, puede servir como base para asistentes de texto en entornos de escritorio.
-- Docencia y divulgación: ejemplo práctico de adaptación sobre modelos Qwen3 para explicar conceptos de geometría diferencial aplicada (variedades de Stiefel, subespacios principales) en cursos de machine learning.
+- Prototipado de asistentes conversacionales ligeros: usando el modelo base Qwen2.5-1.5B-Instruct se puede desplegar un chatbot de bajo coste en una sola GPU consumer, adecuado para demos y entornos de desarrollo.
+- Clasificacion y extraccion de informacion en textos largos: la ventana de 32.768 tokens permite procesar documentos completos y extraer entidades o resumenes estructurados.
+- Generacion de codigo en herramientas internas: el modelo base admite instrucciones de programacion y puede integrarse en editores o scripts de automatizacion para tareas repetitivas.
+- Evaluacion de tecnicas de alineacion de representaciones: el repositorio puede servir como material de estudio para investigadores interesados en proyecciones sobre la variedad de Stiefel, siempre que se valide de forma independiente la implementacion.
+- Fine-tuning posterior con QLoRA: al partir del modelo base, es posible aplicar adaptadores LoRA o QLoRA convencionales para dominios especificos con recursos limitados.
+- Filtrado y moderacion de contenido en pipelines: el modelo puede emplearse para clasificar o reescribir textos en un flujo por lotes con throughput alto gracias a su tamano reducido.
+- Experimentacion docente: util para explicar conceptos de geometria diferencial aplicada a espacios latentes, con la advertencia de que las afirmaciones de la model card no estan contrastadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, ni comparaciones con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para el adaptador en CPU; el autor declara 512 MB de RAM para inferencia.
-- GPU recomendadas: no documentadas. El modelo base Qwen3-1.5B-Instruct puede ejecutarse en GPU consumer, pero el adaptador PMTP se describe específicamente para CPU con AVX2.
-- Cabe en GPU consumer: el modelo base sí; el adaptador está orientado a CPU.
-- Opciones de despliegue: el autor menciona el tag de Ollama `qwen3:1.5b` para el modelo base, pero no se especifica un mecanismo de carga del adaptador PMTP en Ollama, vLLM, llama.cpp o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia del modelo base en fp16: aproximadamente 3 GB de pesos mas cache KV; en la practica, unos 4-6 GB para contextos moderados.
+- En cuantizacion de 8 bits: alrededor de 2 GB de pesos; en 4 bits: alrededor de 1 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 o superiores; tambien A10G, L4, A100 y H100 para despliegues en servidor.
+- Cabe en practicamente cualquier GPU consumer con 6 GB o mas de VRAM, e incluso en CPU con llama.cpp a velocidades reducidas.
+- Opciones de despliegue del modelo base: vLLM, TGI, llama.cpp, Ollama, Transformers con bitsandbytes.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el repositorio no incluye mediciones.
+- Las matrices de proyeccion del repositorio son de 0,1 GB y no requieren GPU para cargarse, pero su utilidad practica no esta documentada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| qwen3-1.5b-pmtp | 1.5B (base) + adaptador | no disponible | other (Qwen Community License) | Hugging Face (repo vacío, 0 descargas) |
-| Qwen/Qwen3-1.5B-Instruct | 1.5B | no disponible en la información | Qwen Community License | Hugging Face, ampliamente adoptado |
-| Llama 3.2 1B Instruct | 1.2B | 128K | Llama 3.2 Community License | Hugging Face, Ollama, vLLM |
-| Gemma 2 2B Instruct | 2.6B | 8K | Gemma Terms of Use | Hugging Face, Ollama |
+| qwen3-1.5b-pmtp (base Qwen2.5-1.5B-Instruct) | 1.5B | 32.768 | other | Hugging Face, 0 descargas |
+| Qwen2.5-1.5B-Instruct | 1.5B | 32.768 | Apache 2.0 | Hugging Face, ampliamente usado |
+| Llama 3.2 1B Instruct | 1.2B | 128.000 | Llama 3.2 Community License | Hugging Face, muy extendido |
+| Gemma 2 2B Instruct | 2.6B | 8.192 | Gemma Terms of Use | Hugging Face, ampliamente usado |
 
-La comparación directa con alternativas de la misma categoría (modelos de 1-3B para CPU/edge) es desfavorable en términos de evidencia: el adaptador PMTP no publica benchmarks, no tiene descargas y su repositorio figura con 0.0 GB, mientras que los modelos base y competidores cuentan con documentación extensa y métricas públicas.
+No se dispone de datos de rendimiento comparativo para qwen3-1.5b-pmtp, por lo que la comparativa se limita a parametros, contexto, licencia y disponibilidad. En igualdad de condiciones, el modelo base original Qwen2.5-1.5B-Instruct ofrece la misma arquitectura con una licencia Apache 2.0 mas clara y un ecosistema de herramientas y cuantizaciones ya establecido.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia pública de que el adaptador mejore al modelo base en ninguna tarea.
-- Repositorio con tamaño declarado de 0.0 GB y cero descargas: los pesos pueden no estar efectivamente disponibles o el repositorio puede estar incompleto.
-- Dependencia de instrucciones AVX2 y de componentes propietarios (PmtpShmBus, Zero-Worm SLAB_ID) cuya implementación no se publica en la model card, lo que compromete la reproducibilidad.
-- Licencia ambigua: la etiqueta de Hugging Face indica "other" mientras la model card menciona la Qwen Community License Agreement; es necesario verificar los términos aplicables antes de cualquier uso comercial.
-- Idiomas no especificados: no se confirma qué lenguas cubre el adaptador ni si el ajuste degrada el multilingüismo del modelo base.
-- Sesgos y alucinaciones: no documentados para el adaptador; se heredan los del modelo base Qwen3-1.5B-Instruct, que no se detallan en la información disponible.
-- Contexto no documentado: se desconoce si el adaptador preserva la ventana de contexto nativa del modelo base.
-- Fecha de creación futura (2026-11-10) en los metadatos: posible inconsistencia que conviene verificar antes de confiar en el artefacto.
-- Sin soporte documentado para tool calling, agentes o multi-step reasoning específico del adaptador.
+- El repositorio no contiene un modelo completo ni un adaptador PEFT cargable; la model card indica explicitamente `peft_loadable: false`, por lo que no puede usarse directamente con `PeftModel.from_pretrained`.
+- Las afirmaciones sobre "telepatia de cero tokens", "memoria fantasma" y "nodos de computo soberanos" carecen de paper, evaluacion o codigo reproducible; deben considerarse no verificadas.
+- La licencia figura como "other" sin texto adicional, lo que impide determinar condiciones de uso comercial; para produccion conviene usar el modelo base Qwen2.5-1.5B-Instruct con su licencia Apache 2.0.
+- El modelo base Qwen2.5-1.5B-Instruct, por su tamano, presenta riesgo de alucinacion en tareas de conocimiento factual y razonamiento complejo, y su rendimiento en idiomas distintos del ingles y el chino es limitado.
+- No hay informacion sobre sesgos del modelo base ni sobre evaluaciones de seguridad en este repositorio.
+- El nombre del repositorio sugiere "qwen3", pero el modelo base declarado es Qwen2.5, lo que puede inducir a confusion.
+- El paquete `qlora_2027_core/` incluido no esta documentado; ejecutar codigo de un repositorio sin auditoria en entornos de produccion conlleva riesgos de seguridad.
+- El repositorio tiene cero descargas y cero likes, sin validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Polydim-Einsof/qwen3-1.5b-pmtp
-- DOI del autor: https://doi.org/10.5281/zenodo.24013070
-- Modelo base: https://huggingface.co/Qwen/Qwen3-1.5B-Instruct
+- Repositorio en Hugging Face: https://huggingface.co/Polydim-Einsof/qwen3-1.5b-pmtp
+- Modelo base Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Repositorio oficial de Qwen2.5 en GitHub: https://github.com/QwenLM/Qwen2.5
+- Documentacion de PEFT (referencia sobre adaptadores no cargables): https://huggingface.co/docs/peft

@@ -2,94 +2,98 @@
 
 ## Resumen
 
-Vitrine-sing es un modelo de separacion de fuentes de audio especializado en extraer la pista de voz (vocals) a partir de una mezcla musical. Se trata de un "mirror" del modelo Darkkos/spoti-sing, publicado para que la aplicacion Vitrine's Sing pueda descargarlo. Los archivos y el NOTICE se mantienen sin cambios respecto al original. Internamente es un Mel-Band RoFormer con el checkpoint vocal de KimberleyJensen, cuyo nucleo espectral se ha exportado a Core ML para su ejecucion en el iPhone.
+Vitrine Sing es un conjunto de tres modelos de separación de fuentes de audio orientados a la extracción de la pista vocal, empaquetados en formato Core ML para su ejecución local en iPhone. El repositorio, publicado por el usuario My-Name-Is-Jeff, es un espejo del modelo original Darkkos/spoti-sing, mantenido para que la aplicación Vitrine pueda descargarlo. El objetivo es permitir karaoke en tiempo real sobre canciones en reproducción, atenuando la voz sin que el audio abandone el dispositivo.
 
-El modelo no es un modelo de lenguaje: procesa espectrogramas de audio. Recibe un tensor float32 llamado `spectrum` de forma `[1, 2050, 201, 2]` y devuelve un `vocals_spectrum` de la misma forma, realizando la aplicacion anfitriona las operaciones STFT alrededor del modelo. Trabaja en ventanas de dos segundos y el resultado es un `.mlmodelc` compilado que se ejecuta en el dispositivo, sin que ningun audio salga del telefono.
+La pieza central es una exportación de Mel-Band RoFormer con el checkpoint vocal de KimberleyJensen, junto a una variante optimizada para el Neural Engine (ANE) y un modelo ligero basado en Mini-BS-RoFormer-18M de HiDolen para iPhones más antiguos. Los modelos no reciben audio directamente: operan sobre un espectro STFT de forma `[1, 2050, 201, 2]` y devuelven el espectro vocal de la misma forma, dejando el cálculo de la STFT a la aplicación anfitriona.
 
-Su relevancia radica en que permite bajar el volumen de la voz de una cancion mientras suena, en tiempo real y de forma privada, sobre hardware Apple. La licencia es MIT, heredada de los componentes originales, y la publicacion declara compatibilidad con iOS 18 (Core ML specification 9).
+El interés de esta ficha es doble: documenta una conversión Core ML (coremltools 9) con cuantización paletizada a 6 bits y fp16 que mantiene una calidad de 14,58 dB SDR, y sirve como referencia de despliegue de separación de fuentes en hardware móvil con latencias de 226-359 ms por ventana de 1,5 s en un iPhone 15 Pro.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mel-Band RoFormer (transformer con procesamiento en bandas espectrales) |
-| Parametros totales | no disponible (archivo de pesos `weight.bin` de 488.986.336 bytes) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica en el sentido de texto; procesa ventanas de audio de 2 segundos |
-| Tipos de cuantizacion | no disponible (tensor de entrada declarado en float32) |
-| Idiomas soportados | no disponible (procesa audio, no texto) |
+| Arquitectura | Mel-Band RoFormer (modelo principal y ANE); BS-RoFormer (modelo ligero) |
+| Parametros totales | No disponible para el modelo principal; 17,9 M para el modelo ligero |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventana de 2 s por inferencia (forma de entrada `[1, 2050, 201, 2]`) |
+| Tipos de cuantizacion | fp16 (ANE y ligero); pesos paletizados a 6 bits agrupados por 16 canales (ANE); float32 de referencia (modelo principal) |
+| Idiomas soportados | No aplica (modelo de audio, independiente del idioma) |
 | Licencia | MIT |
-| Formato de pesos | Core ML compilado (`.mlmodelc`; incluye `weights/weight.bin`, `model.mil`, `metadata.json`, `coremldata.bin`) |
+| Formato de pesos | `.mlmodelc` compilado para Core ML (weight.bin, model.mil, metadata.json, coremldata.bin) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura base es Mel-Band RoFormer, una variante de transformer para separacion de fuentes basada en el enfoque band-split de BS-RoFormer (implementacion de lucidrains, con codigo de entrenamiento de ZFTurbo). Mel-Band RoFormer fue propuesto por Ju-Chiang Wang, Wei-Tsung Lu y Minz Won. El checkpoint vocal concreto procede de KimberleyJensen. No se detalla en la informacion disponible el numero de tokens o la composicion exacta del dataset de entrenamiento, ni si hubo fases de RLHF o DPO (no aplicables en este dominio).
+El modelo principal es Mel-Band RoFormer, una arquitectura transformer con atención rotatoria aplicada sobre bandas mel, en la variante entrenada para separación vocal por KimberleyJensen. La conversión a Core ML conserva únicamente el núcleo espectral: la aplicación calcula la STFT (2048 puntos, ventana Hann, hop 441) y el modelo estima la máscara vocal sobre el espectro. El checkpoint original está bajo licencia MIT y fue convertido con coremltools 9 siguiendo el trabajo de john-rocky/coreai-model-zoo.
 
-La innovacion tecnica del artefacto publicado no esta en el entrenamiento, sino en la exportacion: el nucleo espectral del modelo se ha convertido a Core ML con ventanas de dos segundos. El STFT se realiza fuera del modelo, en la app, de modo que la red opera directamente sobre el espectrograma. Los archivos se distribuyen como `.mlmodelc` compilado, y la aplicacion verifica tamano y SHA-256 de cada archivo antes de conservarlo. El modelo declara iOS 18 y el conjunto de operaciones `ios18` en `model.mil`.
+La variante ANE reescribe el grafo para ejecutarse íntegramente en el Neural Engine: tensores en layout `(B, C, 1, S)`, convoluciones 1×1 para las capas lineales, embedding rotatorio plegado en las proyecciones, atención dividida por cabeza y todas las operaciones en fp16. Para evitar desbordamiento en fp16, cada RMSNorm divide la fila por su propio máximo antes de normalizar (operación invariante a escala). Los pesos se paletizan a 6 bits con grupos de 16 canales. El modelo ligero es el stem vocal de Mini-BS-RoFormer-18M (BS-RoFormer, 17,9 M de parámetros, entrenado sobre MUSDB18-HQ), del que solo se conserva el estimador de máscara vocal. No se documentan detalles sobre el número de tokens de entrenamiento ni sobre fases de RLHF o DPO, ya que se trata de un modelo de audio y no de lenguaje.
 
 ## Capacidades
 
-- Separacion de fuentes de audio orientada a la extraccion de la pista vocal a partir de una mezcla musical.
-- Procesamiento de espectrogramas de entrada con forma `[1, 2050, 201, 2]` y salida de forma identica (`vocals_spectrum`).
-- Ejecucion en ventanas de dos segundos, lo que permite procesar audio de forma segmentada.
-- Inferencia en el dispositivo (on-device) sobre iPhone mediante Core ML.
-- Reduccion del volumen de la voz durante la reproduccion de una cancion, habilitando funciones tipo karaoke.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues de texto: no es un modelo de lenguaje.
-- No se declaran capacidades de vision, audio generativo ni modo de "pensamiento".
+- Separación de fuente vocal sobre espectrogramas STFT de canciones (extracción de la pista de voz).
+- Funcionamiento completamente local en el dispositivo: ningún audio sale del iPhone.
+- Tres variantes con el mismo contrato de entrada/salida (`spectrum` → `vocals_spectrum`), lo que permite intercambiarlas según el hardware.
+- Ejecución en Neural Engine (variante ANE), liberando GPU y reduciendo el consumo térmico.
+- Ejecución en CPU y GPU (modelo principal) para dispositivos sin Neural Engine.
+- Modo ligero para iPhones antiguos con menor huella de memoria (unos 0,3 GB).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo de procesamiento de audio especializado.
 
 ## Casos de uso
 
-- Aplicaciones de karaoke en el iPhone: el modelo reduce o elimina la voz de la cancion mientras suena, de modo que el usuario puede cantar sobre la instrumental. La ventana de 2 segundos y la ejecucion on-device permiten una experiencia fluida sin conexion.
-- Herramientas de practica musical para cantantes: permite escuchar la mezcla con la voz atenuada para ensayar afinacion y ritmo, manteniendo el resto de instrumentos intactos.
-- Edicion de audio en movil: separar la pista vocal como paso previo a un remix o a un mashup, procesando por segmentos de dos segundos dentro de un editor en el dispositivo.
-- Procesamiento con privacidad reforzada: al no salir el audio del telefono, es adecuado para material musical no publicado o para usuarios que no quieren subir pistas a servicios en la nube.
-- Integracion en reproductores de musica de terceros: la app descarga el `.mlmodelc`, verifica su hash y lo ejecuta localmente para ofrecer control de la pista vocal como funcion adicional.
-- Investigacion y prototipado de separacion de fuentes en Apple Silicon: sirve como referencia de como exportar un Mel-Band RoFormer a Core ML y ejecutarlo en el Neural Engine.
-- Demostraciones tecnicas de conversion de modelos de audio a Core ML: ejemplo practico del pipeline del repositorio coreai-model-zoo aplicado a un checkpoint vocal.
+- Karaoke en tiempo real en iPhone: la aplicación reproduce la canción y pasa ventanas de 2 s al separador para atenuar la voz mientras suena, con latencias de 226-359 ms por ventana de 1,5 s en la variante ANE de un iPhone 15 Pro.
+- Aplicaciones de práctica vocal: el usuario puede cantar sobre la base instrumental generada al vuelo, sin subir la canción a ningún servidor, lo que preserva la privacidad y evita costes de infraestructura.
+- Remezcla y edición móvil: extracción de la pista vocal para crear versiones instrumentales o a capela directamente en el teléfono, útil en apps de edición de audio.
+- DJing y mashups en directo: atenuación o aislamiento de la voz sobre la marcha en un dispositivo móvil, con la variante ANE manteniendo el teléfono frío durante sesiones largas.
+- Accesibilidad auditiva: reducción del componente vocal para resaltar la instrumentación en contextos donde la voz enmascara otras señales de interés.
+- Procesamiento por lotes en el dispositivo: separación de una biblioteca musical local sin conexión, usando el modelo ligero en dispositivos antiguos y el principal en los modernos.
+- Integración en pipelines de investigación de separación de fuentes: servir como referencia de exportación Core ML de Mel-Band RoFormer para experimentos de despliegue en hardware Apple.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Modelo principal (GPU) | Modelo ANE | Modelo ligero |
+|---|---|---|---|
+| SDR frente a voces reales (4 extractos MUSDB18) | 14,61 dB | 14,58 dB | No disponible (calidad inferior, según el autor) |
+| SDR frente a la salida del modelo principal | — | 34 dB | — |
+| Latencia por ventana (iPhone 15 Pro) | 800-960 ms (GPU) | 226-359 ms por 1,5 s de canción | ~500 ms (CPU) / 240-280 ms (ANE) en una exportación previa |
+| Tiempo de primera carga | No disponible | ~30 s (compilación); <0,5 s en cargas posteriores | No disponible |
+| Memoria | No disponible | No disponible | ~0,3 GB |
+| Coincidencia numérica con el checkpoint publicado | — | — | 135 dB en float32; 53 dB en fp16 sobre CPU |
 
 ## Requisitos de hardware
 
-- Orientado a ejecucion en iPhone con iOS 18 (Core ML specification 9, op set `ios18`).
-- Espacio en disco necesario: aproximadamente 0,5 GB por el repositorio; el archivo de pesos `weight.bin` ocupa 488.986.336 bytes.
-- Memoria en tiempo de ejecucion: no disponible de forma exacta; el tensor de entrada y salida `[1, 2050, 201, 2]` en float32 ronda los 3,3 MB por tensor, mas el peso del modelo.
-- GPU de escritorio (A100, H100, RTX 4090) y despliegue con vLLM, llama.cpp, Ollama o TGI: no aplicables ni soportados, ya que es un modelo de audio exportado exclusivamente a Core ML.
-- Opciones de despliegue: Core ML en dispositivos Apple; el `.mlmodelc` compilado se integra en la app anfitriona (Vitrine's Sing).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Plataforma: iOS 18 o superior (Core ML specification 9, op set `ios18`).
+- Dispositivo recomendado: iPhone con Neural Engine (iPhone 15 Pro medido) para la variante ANE.
+- VRAM/memoria: el modelo ligero ocupa unos 0,3 GB; el principal pesa 489 MB en disco y el ANE 209 MB, sin cifras de memoria en ejecución publicadas.
+- No cabe ni está pensado para GPU de escritorio: es un artefacto Core ML exclusivo de Apple.
+- Despliegue: aplicación iOS con Core ML; no hay soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Throughput: la variante ANE procesa 1,5 s de canción en 226-359 ms, aproximadamente 4-6 veces más rápido en tiempo real que el modelo principal en GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos numericos de rendimiento para comparar. Cualitativamente, las alternativas de la misma categoria son:
-
-| Modelo | Categoria | Licencia | Formato/despliegue | Datos comparativos |
-|---|---|---|---|---|
-| Vitrine-sing (este) | Separacion vocal | MIT | Core ML (`.mlmodelc`) | no disponible |
-| Mel-Band RoFormer (KimberleyJSN/melbandroformer) | Separacion vocal | MIT | Pesos de referencia (PyTorch) | no disponible |
-| BS-RoFormer (lucidrains) | Separacion de fuentes | no disponible | PyTorch | no disponible |
-| Demucs | Separacion de fuentes | no disponible | PyTorch | no disponible |
-
-No se han encontrado cifras de parametros, contexto ni rendimiento de estas alternativas en la informacion proporcionada, por lo que la comparacion cuantitativa queda como "no disponible".
+| Modelo | Arquitectura | Parametros | Contexto | SDR | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Vitrine Sing (principal) | Mel-Band RoFormer | No disponible | Ventana 2 s | 14,61 dB | MIT | Core ML, iOS 18 |
+| Vitrine Sing (ANE) | Mel-Band RoFormer | No disponible | Ventana 2 s | 14,58 dB | MIT | Core ML, iOS 18 |
+| Vitrine Sing (ligero) | BS-RoFormer | 17,9 M | Ventana 2 s | No disponible | MIT | Core ML, iOS 18 |
+| KimberleyJSN/melbandroformer | Mel-Band RoFormer | No disponible | No disponible | No disponible | MIT | PyTorch (Hugging Face) |
+| HiDolen/Mini-BS-RoFormer-18M | BS-RoFormer | 17,9 M | No disponible | No disponible | No disponible | PyTorch (Hugging Face) |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes. Cualquier expectativa en ese sentido es erronea.
-- El modelo opera sobre espectrogramas ya calculados; el STFT y su inversion los realiza la aplicacion, de modo que su uso fuera de ese entorno requiere reimplementar ese paso.
-- Esta atado al ecosistema Apple: el artefacto es un `.mlmodelc` con op set `ios18`, por lo que no se ejecuta directamente en otras plataformas sin reconversion.
-- Riesgo de artefactos de separacion: como cualquier separador de fuentes, puede dejar residuos de voz en la instrumental o restos de instrumentos en la pista vocal; no se documentan metricas (SDR, SIR) en la informacion disponible.
-- Sesgos y limitaciones de idioma: no disponible; al tratar audio, el comportamiento dependera del tipo de musica y mezcla sobre el que se entrene el checkpoint original.
-- Ventana fija de 2 segundos: puede afectar a la coherencia en pasajes largos o con cambios bruscos si no se gestiona bien el solape entre segmentos (no se documenta la estrategia de solape).
-- Licencia MIT: permite uso comercial, pero es responsabilidad del integrador respetar el NOTICE y las atribuciones de los componentes originales (Mel-Band RoFormer, checkpoint de KimberleyJensen, implementacion de lucidrains, codigo de ZFTurbo).
-- Modelo mirror: la publicacion solo mantiene los archivos originales; no se ofrecen garantias de soporte ni actualizaciones por parte del autor del mirror.
+- Solo separa la pista vocal; no extrae batería, bajo u otros stems.
+- El modelo ligero presenta menor calidad: según el autor, deja pasar más voz y la música puede quedar por debajo de ella.
+- La ventana de 2 s implica que la aplicación debe gestionar el solapamiento y la continuidad entre ventanas; no hay procesamiento de contexto largo.
+- El modelo ligero se alimenta con una STFT de hop 441, distinta del hop 512 con el que fue entrenado, lo que puede afectar a la calidad.
+- Dependencia estricta de iOS 18 y del Neural Engine para la variante rápida; en dispositivos sin ANE la latencia sube a 800-960 ms por ventana.
+- El repositorio es un espejo de Darkkos/spoti-sing; la autoría del checkpoint original es de KimberleyJensen y la del modelo ligero de HiDolen, con licencia MIT en ambos casos según lo indicado.
+- No se han publicado datos sobre sesgos, alucinación (no aplica a audio) ni comportamiento en idiomas, al ser un modelo de señal.
+- La primera carga de la variante ANE requiere unos 30 s de compilación, lo que conviene tener en cuenta en la experiencia de usuario inicial.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/My-Name-Is-Jeff/vitrine-sing
-- Modelo original (mirror de): https://huggingface.co/Darkkos/spoti-sing
-- Checkpoint base KimberleyJSN/melbandroformer: https://huggingface.co/KimberleyJSN/melbandroformer/tree/ac9b0614ab3cd7f77219e18ba494dfd93956c348
-- Conversion a Core ML (coreai-model-zoo): https://github.com/john-rocky/coreai-model-zoo/tree/5029e6df8100650fe175d3e276fffb0177754ca1/conversion/melband_roformer
-- Repositorio de exportacion: `harness/sing/export_coreml.py` en el repositorio spoti.pw (no se proporciona URL directa)
-
-Nota: los resultados de busqueda web disponibles no guardan relacion con el modelo (contenido sobre television, joyeria, correo y linguistica), por lo que no aportan enlaces relevantes.
+- Repositorio Hugging Face: https://huggingface.co/My-Name-Is-Jeff/vitrine-sing
+- Modelo original espejado: https://huggingface.co/Darkkos/spoti-sing
+- Checkpoint vocal de KimberleyJensen: https://huggingface.co/KimberleyJSN/melbandroformer/tree/ac9b0614ab3cd7f77219e18ba494dfd93956c348
+- Modelo ligero de HiDolen: https://huggingface.co/HiDolen/Mini-BS-RoFormer-18M/tree/d3ff400db0c72c236775ecc82e038f3117e52bf8
+- Conversión de referencia: https://github.com/john-rocky/coreai-model-zoo/tree/5029e6df8100650fe175d3e276fffb0177754ca1/conversion/melband_roformer
+- Repositorio de la aplicación Vitrine: https://github.com/My-Name-Is-Jeff/vitrine
+- Paper de referencia (arXiv:2309.02612): https://arxiv.org/abs/2309.02612

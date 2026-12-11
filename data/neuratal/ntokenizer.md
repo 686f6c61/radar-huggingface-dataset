@@ -2,103 +2,126 @@
 
 ## Resumen
 
-NTokenizer v0.3-polished es un tokenizador BPE (Byte Pair Encoding) de nivel de byte, desarrollado de forma independiente por Neuratal, un proyecto de investigación y software liderado por Rüzgar Erdem. No es un modelo de lenguaje: es una herramienta de tokenización pensada para pipelines de entrenamiento e inferencia de modelos de lenguaje, escrita desde cero en Rust con bindings a Python mediante ctypes. Su formato nativo es `.ntok` v3 (cabecera NTOK con CRC32 y payload).
+NTokenizer v0.3-polished es un tokenizador byte-level BPE multilingüe desarrollado de forma independiente por Neuratal (creador: Rüzgar Erdem). No es un modelo de lenguaje: es una pieza de infraestructura de tokenización implementada desde cero en Rust, con bindings a Python mediante ctypes, pensada para integrarse en pipelines de entrenamiento e inferencia de modelos de lenguaje. Su propuesta central es un vocabulario grande (262.144 entradas) y una tabla de merges determinista que busca reducir el número de tokens por byte de entrada frente a tokenizadores de referencia como o200k_base o cl100k_base.
 
-El tokenizador emplea un vocabulario de 262.144 entradas (256 tokens base de byte, 261.881 merges aprendidos y 7 tokens especiales: `<|bos|>`, `<|eos|>`, `<|pad|>`, `<|unk|>`, `<|system|>`, `<|user|>`, `<|assistant|>`). El diseño byte-level garantiza la recuperación exacta de cualquier secuencia de bytes, incluido UTF-8 inválido, de modo que `decode_bytes(encode_bytes(x)) == x` se cumple siempre. La normalización está desactivada por defecto (`Normalization::None`); NFC, NFD, NFKC y NFKD son opciones explícitas.
+El proyecto publica un benchmark propio de compresión (544 ficheros, 207,7 MB de bytes idénticos, sin normalización ni plantillas de chat) en el que NTokenizer alcanza 5,5542 tokens por byte (B/T), frente a 4,0751 de o200k_base, lo que equivale a un 26,63 % menos de tokens sobre el mismo corpus. El autor advierte explícitamente de que B/T mide eficiencia de compresión, no calidad del modelo de lenguaje, y de que no existe todavía una evaluación downstream con un modelo de 50M de parámetros.
 
-Su relevancia actual reside en la eficiencia de compresión: según el benchmark de desarrollo publicado por el autor, v0.3-polished reduce el número de tokens frente a o200k_base en un 26,63 % global, con mejoras del 35,0 % en turco, 33,8 % en árabe, 27,1 % en hindi, 12,4 % en español, 17,6 % en STEM, 10,2 % en programación y 6,9 % en inglés. No obstante, el propio autor advierte que la métrica B/T mide eficiencia de compresión, no calidad del modelo, y que no existe todavía una evaluación downstream con un modelo de lenguaje de 50M.
+La relevancia actual del proyecto es doble: por un lado, ofrece una alternativa de vocabulario amplio y multilingüe (incluyendo turco, árabe, hindi, español, CJK y código) con licencia CC BY-SA 4.0 para los pesos del tokenizador y MIT/Apache-2.0 para el código fuente; por otro, su ecosistema es todavía muy incipiente (0 descargas en Hugging Face, 2 likes), por lo que debe evaluarse como herramienta experimental y no como componente listo para producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Byte-level Byte Pair Encoding (BPE), tabla de merges determinista única |
-| Parametros totales | no disponible (no es un modelo de lenguaje; vocabulario de 262.144 entradas) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no disponible (no aplica a un tokenizador) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | multilingüe (árabe, turco, hindi, inglés, coreano, español, japonés, chino, entre otros) |
-| Licencia | CC BY-SA 4.0 |
-| Formato de pesos | `.ntok` v3 (cabecera NTOK + CRC32 + payload); no usa safetensors ni GGUF |
+| Arquitectura | Byte-level Byte Pair Encoding (BPE) con tabla de merges única y determinista; extensión MathSymbolAware en v0.3-polished |
+| Parámetros totales | no disponible (no es un modelo neuronal; no aplica) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el tokenizador no impone ventana; depende del modelo que lo use) |
+| Tipos de cuantización | no disponible (no aplica a un tokenizador) |
+| Idiomas soportados | multilingüe por diseño, con inclusión explícita de código y CJK; el benchmark reporta mejoras en turco, árabe, hindi, español, inglés, STEM y programación |
+| Licencia | CC BY-SA 4.0 para el modelo/tokenizador; código fuente MIT/Apache-2.0 |
+| Formato de pesos | formato nativo `.ntok` v3 (magic NTOK + CRC32 + payload); bindings Python vía ctypes |
+| Vocabulario | 262.144 (256 tokens base de byte + 261.881 merges aprendidos + 7 tokens especiales) |
+| Tokens especiales | `<|bos|>`, `<|eos|>`, `<|pad|>`, `<|unk|>`, `<|system|>`, `<|user|>`, `<|assistant|>` |
+| Implementación | Rust (encoder/decoder de referencia) con bindings Python |
+| Versión | v0.3-polished (release v0.3.0) |
+| Tamaño del repo | 0,0 GB (según Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-NTokenizer es un BPE de nivel de byte con una única tabla de merges determinista. El vocabulario se compone de 256 tokens base de byte más 261.881 merges aprendidos y 7 tokens especiales, hasta un total de 262.144 entradas. La implementación de referencia (encoder/decoder) está escrita en Rust, con bindings a Python vía ctypes. La receta de entrenamiento fue `--pretokenizer math --min-freq 2 --min-word-freq 2 --seed 42` con vocabulario de 256K.
+NTokenizer es un tokenizador byte-level BPE con una única tabla de merges determinista. Parte de 256 tokens base correspondientes a los bytes individuales, sobre los que aplica 261.881 merges aprendidos hasta alcanzar un vocabulario de 262.144 entradas, al que se añaden 7 tokens especiales de control de conversación (`<|bos|>`, `<|eos|>`, `<|pad|>`, `<|unk|>`, `<|system|>`, `<|user|>`, `<|assistant|>`). La implementación de referencia está escrita en Rust y se expone a Python mediante ctypes; el formato nativo es `.ntok` v3, con cabecera mágica NTOK, CRC32 de integridad y payload de la tabla.
 
-El corpus de entrenamiento tiene 1,96 GB y 10.555 ficheros, ensamblado exclusivamente a partir del árbol limpio auditado contra fugas de v0.2 (`data/v0.2/clean/train`). La composición por bytes es: árabe 15,0 %, turco 14,6 %, hindi 11,7 %, inglés 11,2 %, STEM 9,6 %, coreano 9,5 %, español 7,5 %, programación 7,2 %, japonés 6,9 %, chino 6,6 % y otros 0,2 %. Las fuentes incluyen proyectos Wikimedia (la mayor proporción, principalmente CC BY-SA/GFDL), arXiv con licencia CC BY 4.0 por artículo (solo 187 papers; el resto quedó en cuarentena en v0.2), Project Gutenberg (dominio público), enwikinews (CC BY, no ShareAlike), Tatoeba (CC BY 2.0 FR) y código con licencias permisivas (CPython PSF 2.0, TypeScript Apache-2.0, Go BSD-3, Rust MIT/Apache-2.0). El repositorio incluye `training_manifest.json`, que fingerprinta cada fichero de entrenamiento (ruta, bytes, sha256, fuente, licencia); no se distribuyen los corpus.
-
-La versión v0.3-polished (2026-11-15) corrige un bug de pérdida de datos Unicode: las marcas combinantes al inicio de cadena se descartaban en la familia de pre-tokenizadores de producción (MathSymbolAware) y en el pre-tokenizador de espacios iniciales; ahora se adjuntan correctamente y hacen round-trip byte-exacto. La corrección está cubierta por una suite de regresión (30 muestras adversariales × 12 modos de pre-tokenizador; ~40 muestras × 2 modos de producción; 136/136 tests de Rust en verde). Además, el rendimiento de codificación medido es ~1,6–1,7× el de la implementación pre-polish en la misma máquina (A/B intercalado; 8,9–9,0 → 14,5–15,9 MB/s en un hilo; 44,6–50,6 → 92,3–96,6 MB/s con 8 hilos; RSS pico de codificación 415 → 360 MB), mediciones de la máquina de pruebas del proyecto, no garantías universales.
+La innovación declarada en v0.3-polished es la extensión MathSymbolAware, orientada a mejorar la tokenización de expresiones matemáticas y símbolos STEM, junto con un vocabulario amplio que cubre de forma explícita código y CJK. No se detallan en la información disponible el corpus de entrenamiento del tokenizador (número de tokens, composición del dataset, proporción por idioma), ni si hubo fases de RLHF/DPO (no aplicables a un tokenizador), ni detalles sobre la construcción de la tabla de merges más allá de la mención a MathSymbolAware. Tampoco se especifican innovaciones como decodificación especulativa o atención lineal, que no corresponden a este tipo de componente.
 
 ## Capacidades
 
-- Codificación de texto a IDs de token (`encode`) y reconstrucción de texto o bytes crudos a partir de IDs (`decode`).
-- Round-trip byte-exacto garantizado para cualquier secuencia de bytes, incluido UTF-8 inválido: `decode_bytes(encode_bytes(x)) == x`.
-- Multilingüe con cobertura destacada en árabe, turco, hindi, inglés, coreano, español, japonés y chino, además de contenido STEM y código.
-- Pre-tokenizadores especializados, incluida la familia MathSymbolAware y el modo de espacios iniciales.
-- Normalización Unicode opcional y explícita (NFC, NFD, NFKC, NFKD); desactivada por defecto.
-- Tokens especiales de chat y control: `<|bos|>`, `<|eos|>`, `<|pad|>`, `<|unk|>`, `<|system|>`, `<|user|>`, `<|assistant|>`.
-- No soporta tool calling, agentes, visión, audio ni generación de texto: es exclusivamente un tokenizador.
+- Tokenización de texto multilingüe con vocabulario de 262.144 entradas y cobertura declarada de código y CJK.
+- Codificación y decodificación byte-level, lo que garantiza round-trip sobre cualquier secuencia de bytes UTF-8 sin pérdida por tokens desconocidos.
+- Extensión MathSymbolAware para símbolos matemáticos y contenido STEM.
+- Tokens especiales de rol de conversación (`<|system|>`, `<|user|>`, `<|assistant|>`) que facilitan la construcción de plantillas de chat.
+- Formato nativo `.ntok` v3 con verificación de integridad CRC32.
+- Bindings Python vía ctypes para integración en pipelines de entrenamiento e inferencia.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio: no es un modelo de lenguaje y no genera texto.
 
 ## Casos de uso
 
-- Entrenamiento de modelos de lenguaje multilingües: el tokenizador puede usarse como componente de tokenización en pipelines de preentrenamiento, con una compresión de tokens superior a o200k_base en 10 de las 11 categorías del benchmark del autor, lo que reduce el coste computacional por token procesado.
-- Inferencia en producción con modelos que requieran un vocabulario de 262.144 entradas: al ser determinista y byte-level, garantiza la reconstrucción exacta de la salida, lo que simplifica la validación de respuestas y evita pérdidas de información en la decodificación.
-- Procesamiento de corpus con mezcla de idiomas y scripts: su cobertura de árabe, turco, hindi, coreano, japonés y chino, junto con español e inglés, lo hace adecuado para pipelines que ingieren texto heterogéneo sin normalización previa.
-- Tokenización de código fuente en pipelines de CI/CD: el pre-tokenizador MathSymbolAware y la reducción del 10,2 % de tokens frente a o200k_base en la categoría de programación lo hacen útil para indexar o analizar repositorios con licencias permisivas.
-- Investigación en tokenización: la disponibilidad de `training_manifest.json`, la auditoría de fugas y la suite de regresión permiten reproducir y auditar el proceso de construcción del vocabulario.
-- Manejo de datos binarios o texto mal formado: al garantizar el round-trip byte-exacto incluso con UTF-8 inválido, puede emplearse en pipelines que procesan logs, datos scrapeados o contenido no normalizado sin riesgo de pérdida.
-- Integración en herramientas en Rust: al estar implementado en Rust con bindings a Python, puede embeberse en servicios de alto rendimiento con throughput medido de hasta 92,3–96,6 MB/s con 8 hilos en la máquina de pruebas del proyecto.
+- Entrenamiento de modelos de lenguaje desde cero: usar NTokenizer como tokenizador del corpus para reducir el número de tokens por documento (26,63 % menos que o200k_base en el benchmark del autor), lo que se traduce en secuencias más cortas y menor coste computacional por época.
+- Preprocesado de corpus multilingües: aplicar el tokenizador a datasets con mezcla de turco, árabe, hindi, español, inglés y CJK, donde el autor reporta reducciones de tokens del 35,0 %, 33,8 %, 27,1 %, 12,4 %, 6,9 % y cobertura CJK respectivamente frente a o200k_base.
+- Pipelines de código y STEM: emplear la extensión MathSymbolAware y la cobertura de programación (10,2 % menos tokens que o200k_base en la categoría Programming) para tokenizar repositorios y fórmulas en tareas de análisis estático o entrenamiento de modelos de código.
+- Investigación en tokenización: comparar el impacto del tamaño de vocabulario y de la tabla de merges sobre la compresión y, eventualmente, sobre el rendimiento downstream, usando el benchmark reproducible publicado por el autor.
+- Integración en herramientas de análisis de texto en Rust: aprovechar la implementación nativa para contar tokens, estimar costes de API o validar longitudes de prompt en servicios backend escritos en Rust.
+- Construcción de plantillas de chat: usar los tokens especiales de rol para serializar conversaciones multi-turno de forma consistente en experimentos de ajuste fino.
+- Evaluación comparativa de tokenizadores: replicar el benchmark de 544 ficheros y 207,7 MB para contrastar B/T frente a o200k_base, cl100k_base, Qwen2.5 o Llama-2 en un corpus propio.
 
 ## Benchmarks y rendimiento
 
-Benchmark de desarrollo/validación del autor (544 ficheros, 207.712.944 bytes, bytes crudos idénticos, sin normalización ni plantillas de chat). B/T = tokens por byte de entrada; mayor B/T indica mejor compresión. Conjunto de desarrollo, no un test ciego prístino.
+El autor publica un benchmark de compresión (B/T, tokens por byte de entrada; menor es mejor) sobre 544 ficheros y 207.712.944 bytes idénticos, sin normalización ni plantillas de chat. Es un conjunto de desarrollo/validación, no una evaluación ciega. La columna "reducción vs o200k" se toma tal cual del informe del autor.
 
 | Tokenizador | Vocabulario | Tokens | B/T global | B/T categoría igualada | Reducción vs o200k |
 |---|---:|---:|---:|---:|---:|
 | NTokenizer v0.1 | 262.144 | 65.573.261 | 3,1676 | 3,1203 | −28,65 % |
 | NTokenizer v0.2 | 262.144 | 42.140.674 | 4,9290 | 4,6855 | +17,32 % |
-| NTokenizer v0.3-original (histórico) | 262.144 | 37.397.108 | 5,5543 | 5,1057 | +26,63 % |
-| NTokenizer v0.3-polished (oficial) | 262.144 | 37.397.319 | 5,5542 | 5,1056 | +26,63 % |
+| NTokenizer v0.3-original | 262.144 | 37.397.108 | 5,5543 | 5,1057 | +26,63 % |
+| NTokenizer v0.3-polished | 262.144 | 37.397.319 | 5,5542 | 5,1056 | +26,63 % |
 | NTokenizer v0.4-fail (CJK8, archivado) | 262.144 | 37.418.652 | 5,5511 | 5,1031 | +26,59 % |
 | NTokenizer v0.4-fail (Han4, archivado) | 262.144 | 37.406.269 | 5,5529 | 5,1081 | +26,61 % |
-| o200k_base | 200.019 | 50.971.306 | 4,0751 | 4,0899 | 0,00 % |
-| Qwen2.5-7B-Instruct tokenizer | 151.665 | 62.266.982 | 3,3358 | 3,3236 | −22,16 % |
-| Gemini 3.8 Flash | n/a | no medido | — | — | — |
+| o200k_base (tiktoken) | 200.019 | 50.971.306 | 4,0751 | 4,0899 | 0,00 % |
+| Bloom-7b1 | 250.680 | 54.773.073 | 3,7922 | 4,1584 | +7,4 % |
+| Qwen2.5-7B-Instruct | 151.665 | 62.266.982 | 3,3358 | 3,3236 | −22,16 % |
+| cl100k_base (tiktoken) | 100.256 | 75.061.973 | 2,7672 | 2,8566 | −47,2 % |
+| Mistral-7B-Instruct-v0.2 | 32.000 | 87.276.011 | 2,3800 | 2,4943 | −71,3 % |
+| StableLM-base-alpha-3b | 50.277 | 83.207.383 | 2,4963 | 2,6430 | −63,2 % |
+| Llama-2-7b (mirror comunitario) | 32.000 | 91.853.794 | 2,2613 | 2,3985 | −80,2 % |
+| CodeLlama-7b | 32.016 | 91.853.791 | 2,2613 | 2,3985 | −80,2 % |
+| DeepSeek-LLM-7b-base | 100.015 | 93.334.847 | 2,2255 | 2,4470 | −83,1 % |
+| Falcon-7b | 65.024 | 103.640.810 | 2,0042 | 2,3126 | −103,3 % |
+| GPT-2 (r50k_base) | 50.256 | 105.229.579 | 1,9739 | 2,1406 | −106,4 % |
+| DeepSeek-Coder-6.7b-base | 32.022 | 116.855.033 | 1,7775 | 2,1074 | −129,3 % |
+| MosaicML MPT | no disponible | no medido (401/404 en el hub) | — | — | — |
+| Gemini 3.8 Flash | no disponible | no medido (sin credencial de API) | — | — | — |
 
-NTokenizer v0.3-polished gana 10 de 11 categorías frente a o200k_base y frente al tokenizador de Qwen2.5-7B-Instruct (en ambos casos pierde solo la categoría `other_languages`, de 0,16 MB). Reducciones frente a o200k_base: turco +35,0 %, árabe +33,8 %, hindi +27,1 %, español +12,4 %, STEM +17,6 %, programación +10,2 %, inglés +6,9 %. Gemini 3.8 Flash no se midió: no había credencial de API de Gemini disponible en el entorno y no se sustituyó por una estimación.
+Desglose por categoría reportado por el autor frente a o200k_base: turco +35,0 %, árabe +33,8 %, hindi +27,1 %, español +12,4 %, STEM +17,6 %, programación +10,2 %, inglés +6,9 % menos tokens. NTokenizer gana 10 de las 11 categorías frente a o200k_base y frente a Qwen2.5-7B-Instruct; pierde únicamente el bucket `other_languages` de 0,16 MB. El propio autor subraya que B/T mide compresión, no calidad de modelo, y que no existe evaluación downstream con un modelo de 50M.
 
 ## Requisitos de hardware
 
-- No aplica VRAM para inferencia de modelo: al ser un tokenizador, no requiere GPU para funcionar.
-- El encoder/decoder de referencia en Rust se ejecuta en CPU; el RSS pico de codificación medido es de 360 MB en la máquina de pruebas del proyecto.
-- Throughput medido en la máquina de pruebas del proyecto: 14,5–15,9 MB/s en un hilo y 92,3–96,6 MB/s con 8 hilos.
-- No se especifican GPU recomendadas ni latencias por token, ya que no es un modelo generativo.
-- Opciones de despliegue: biblioteca Rust con bindings a Python vía ctypes; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- No aplica VRAM de inferencia: NTokenizer no es un modelo neuronal, sino una tabla de merges de 262.144 entradas y código Rust. El coste en memoria es el de la tabla de merges y los buffers de trabajo, muy inferior al de un modelo de lenguaje.
+- GPU: no requiere GPU. La tokenización es una operación de CPU; puede ejecutarse en cualquier máquina capaz de correr Rust o Python con ctypes.
+- Cabe en cualquier equipo de consumo: portátil, Raspberry Pi o contenedor ligero, siempre que se compile la implementación de referencia.
+- Opciones de despliegue: uso directo de la librería Rust o de los bindings Python del repositorio de GitHub. No se documenta integración con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponibles. El autor no publica mediciones de velocidad de codificación/decodificación, solo de compresión (B/T).
 
 ## Comparativa con modelos similares
 
-| Tokenizador | Vocabulario | B/T global (benchmark del autor) | Licencia | Disponibilidad |
-|---|---:|---:|---|---|
-| NTokenizer v0.3-polished | 262.144 | 5,5542 | CC BY-SA 4.0 | Hugging Face y GitHub de Neuratal |
-| o200k_base | 200.019 | 4,0751 | no disponible en la información proporcionada | no disponible en la información proporcionada |
-| Qwen2.5-7B-Instruct tokenizer | 151.665 | 3,3358 | no disponible en la información proporcionada | no disponible en la información proporcionada |
-| Gemini 3.8 Flash | n/a | no medido | no disponible | no disponible |
+Comparación con tokenizadores de referencia de la misma categoría (no son modelos de lenguaje, sino componentes de tokenización). Los datos de propiedades provienen de las model cards públicas citadas por el autor; B/T es el medido en su benchmark.
+
+| Tokenizador | Algoritmo | Vocabulario | B/T medido | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| NTokenizer v0.3-polished | byte-level BPE + MathSymbolAware | 262.144 | 5,5542 | CC BY-SA 4.0 (modelo); MIT/Apache-2.0 (código) | Hugging Face + GitHub |
+| o200k_base (tiktoken) | byte-level BPE con regex | 200.019 | 4,0751 | MIT | tiktoken (OpenAI) |
+| cl100k_base (tiktoken) | byte-level BPE con regex | 100.256 | 2,7672 | MIT | tiktoken (OpenAI) |
+| Qwen2.5-7B-Instruct | byte-level BPE | 151.665 | 3,3358 | Apache-2.0 | Hugging Face |
+| Llama-2-7b | SentencePiece BPE con byte fallback | 32.000 | 2,2613 | Llama 2 Community License | Hugging Face |
+| Mistral-7B-Instruct-v0.2 | byte-level BPE con byte fallback | 32.000 | 2,3800 | Apache-2.0 | Hugging Face |
+| Bloom-7b1 | byte-level BPE (BBPE) | 250.680 | 3,7922 | BigScience Open RAIL-M-1.0 | Hugging Face |
+
+NTokenizer lidera la métrica de compresión del benchmark del autor, pero su adopción es prácticamente nula (0 descargas) y carece de evaluación downstream, mientras que o200k_base, cl100k_base y los tokenizadores de Qwen, Llama y Mistral están integrados en ecosistemas ampliamente probados.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes. Su uso previsto es exclusivamente la tokenización.
-- El benchmark publicado es un conjunto de desarrollo/validación del propio autor, no un test ciego prístino; los resultados deben interpretarse con cautela.
-- La métrica B/T mide eficiencia de compresión, no calidad del modelo. No existe evaluación downstream con un modelo de lenguaje de 50M, por lo que no puede leerse como prueba de superioridad en tareas finales.
-- El corpus de entrenamiento está compuesto mayoritariamente por fuentes Wikimedia con licencias CC BY-SA/GFDL; la licencia del tokenizador es CC BY-SA 4.0, lo que puede condicionar su uso comercial y obliga a compartir obras derivadas bajo la misma licencia.
-- La normalización está desactivada por defecto; activar NFC, NFD, NFKC o NFKD puede alterar los bytes por diseño y romper el round-trip byte-exacto.
-- Aunque v0.3-polished corrige el bug de pérdida de marcas combinantes al inicio de cadena, se trata de una corrección reciente (2026-11-15) con cobertura de regresión limitada a las muestras documentadas.
-- Las mediciones de throughput y memoria proceden de la máquina de pruebas del proyecto y no son garantías universales.
-- No hay dominios verificados de la organización publicados; el autor advierte que no se confíe en dominios de imitación no verificados.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0,0 GB, lo que sugiere una adopción todavía nula.
+- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes. Cualquier uso como modelo sería un error de categoría.
+- El benchmark de B/T es un conjunto de desarrollo/validación del propio autor, no una evaluación ciega e independiente; los resultados deben tratarse con cautela.
+- No existe evaluación downstream con un modelo de lenguaje entrenado sobre este tokenizador; el propio autor lo advierte y pide no interpretar B/T como prueba de superioridad.
+- Sesgos conocidos: no documentados en la información disponible. La composición del corpus de merges no se detalla, por lo que no puede auditarse la representación por idioma o dominio.
+- Riesgo de alucinación: no aplica directamente (no genera texto), pero un vocabulario grande puede incrementar el coste de la capa de embedding en los modelos que lo adopten y afectar a la eficiencia en vocabularies poco frecuentes.
+- Limitaciones de contexto o idioma: el tokenizador no impone ventana de contexto, pero la cobertura real por idioma no está cuantificada más allá del benchmark; el bucket `other_languages` es el único donde pierde frente a o200k_base.
+- Licencia CC BY-SA 4.0 para el modelo/tokenizador: impone compartir-igual, lo que puede condicionar el uso comercial y la distribución de derivados. El código fuente es MIT/Apache-2.0, pero la tabla de merges queda bajo CC BY-SA 4.0.
+- Proyecto muy incipiente: 0 descargas, 2 likes, repositorio de 0,0 GB, creado en noviembre de 2026 y con versiones archivadas marcadas como "fail" (v0.4-fail CJK8 y Han4), lo que sugiere inestabilidad en la línea de desarrollo.
+- Sin soporte documentado para vLLM, llama.cpp, Ollama o TGI; la integración requiere usar la librería Rust o los bindings Python del repositorio.
+- El autor declara que Neuratal es un proyecto independiente y no una empresa constituida, lo que afecta a garantías de soporte y mantenimiento a largo plazo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Neuratal/ntokenizer
 - Repositorio GitHub (Rust + bindings Python): https://github.com/Neuratal/neuratal-tokenizer
 - Release v0.3.0: https://github.com/Neuratal/neuratal-tokenizer/releases/tag/v0.3.0
-- Informe de comparativa pública: https://github.com/Neuratal/neuratal-tokenizer/blob/master/reports/public-benchmark/COMPARISON_REPORT.md
+- Informe de comparación pública: https://github.com/Neuratal/neuratal-tokenizer/blob/master/reports/public-benchmark/COMPARISON_REPORT.md
+- Sitio web de la organización: https://neuratal.com

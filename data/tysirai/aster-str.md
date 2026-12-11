@@ -2,11 +2,11 @@
 
 ## Resumen
 
-ASTER-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR), es decir, un sistema de vision por computador que transcribe el texto presente en imagenes naturales (letreros, senalizacion, productos, documentos fotografiados). Lo desarrolla el usuario tysirai y se distribuye bajo licencia MIT. A diferencia de los modelos de lenguaje generativos, su tarea es puramente image-to-text: recibe una imagen recortada de texto y devuelve la cadena de caracteres correspondiente.
+ASTER-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR), es decir, image-to-text especializado en transcribir palabras presentes en imagenes naturales. Lo desarrolla el usuario tysirai y se publica en Hugging Face bajo el identificador tysirai/ASTER-STR. Resuelve el problema de convertir recortes de texto en imagen (letreros, matricula, carteles, documentos fotografiados) en cadenas de texto, una tarea clasica de vision por computador con aplicaciones directas en digitalizacion y lectura automatizada.
 
-El modelo es muy compacto: 21.086.601 parametros totales y un repositorio de apenas 0,1 GB en formato safetensors. Esta escala lo situa en la categoria de modelos ligeros desplegables en CPU o GPU de consumo, pensados para integrarse en pipelines de OCR con requisitos de latencia bajos. Segun los metadatos, se entreno sobre los datasets sinteticos MJSynth y SynthText, un enfoque habitual en STR para reducir la dependencia de datos anotados reales.
+El modelo es de tamano muy reducido: 21.086.601 parametros totales segun los pesos en safetensors, con un repositorio de apenas 0,1 GB. Se distribuye con licencia MIT tanto para codigo como para pesos, lo que facilita su uso comercial. La model card lo etiqueta como "hosted" y con la tarea str/recognition, y declara entrenamiento sobre los datasets sinteticos MJSynth y SynthText, habituales en la literatura de STR.
 
-Su relevancia actual reside en que ofrece un punto de partida abierto (MIT) para tareas de lectura de texto en imagenes, con resultados declarados por el autor en los benchmarks clasicos de STR (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, SVHN, COCO-Text y TextZoom). No obstante, la model card no documenta arquitectura, contexto ni idiomas, por lo que varios apartados de esta ficha quedan como "no disponible".
+Su relevancia practica radica en que ofrece un reconocedor ligero y desplegable en hardware modesto, con resultados declarados por el autor en el banco de pruebas TysirAI STR board 2026.6 sobre conjuntos estandar de la literatura (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, entre otros). No es un modelo de lenguaje general ni un asistente conversacional: es un componente especializado de OCR de palabras.
 
 ## Especificaciones tecnicas
 
@@ -15,7 +15,7 @@ Su relevancia actual reside en que ofrece un punto de partida abierto (MIT) para
 | Arquitectura | no disponible (modelo de reconocimiento de texto en escena, image-to-text) |
 | Parametros totales | 21.086.601 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (no aplica; entrada de imagen, salida de cadena) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT (codigo y pesos); datos de entrenamiento: desconocido |
@@ -23,33 +23,32 @@ Su relevancia actual reside en que ofrece un punto de partida abierto (MIT) para
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo. Por el nombre (ASTER-STR) y la tarea declarada (str/recognition, image-to-text), se trata de un reconocedor de texto en escena, una familia de modelos que habitualmente combina un extractor de caracteristicas visuales con un decodificador de secuencias. No se especifica si usa un backbone convolucional, un transformer o un esquema hibrido, ni el tamano de las imagenes de entrada.
+La informacion disponible no detalla la arquitectura interna del modelo. Por la tarea declarada (str/recognition, image-to-text) y el tamano (unos 21 millones de parametros), se trata de una red especializada en reconocimiento de texto en escena, no de un transformer de lenguaje generativo. La model card no especifica si emplea un codificador convolucional con decodificador CTC, un enfoque de atencion secuencia a secuencia u otra variante.
 
-En cuanto a entrenamiento, los metadatos indican que se uso MJSynth y SynthText, dos datasets sinteticos generados por composicion de texto sobre fondos naturales, muy utilizados para preentrenar reconocedores STR. No se documenta el numero de tokens ni de imagenes, la composicion exacta del dataset, ni si hubo etapas de ajuste fino supervisado, RLHF o DPO (tecnicas propias de modelos generativos que no aplican directamente aqui). La licencia de los datos de entrenamiento figura como "unknown".
+En cuanto a datos, la model card declara entrenamiento sobre MJSynth y SynthText, dos conjuntos sinteticos ampliamente usados en STR para preentrenamiento. No se indica el numero de tokens ni de imagenes, la composicion exacta del dataset, ni si hubo etapas de ajuste fino supervisado, RLHF o DPO (no aplicables en esta tarea). Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Reconocimiento de texto en escena: transcribe el contenido textual de imagenes recortadas de palabras o lineas.
-- Tarea image-to-text: entrada de imagen, salida de cadena de caracteres.
-- Entrenado sobre datos sinteticos (MJSynth, SynthText), lo que favorece la generalizacion a tipografias y fondos variados.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles (no se declaran idiomas).
-- No se documentan capacidades especiales como vision general, audio o modo de razonamiento.
+- Reconocimiento de texto en escena: transcribe palabras contenidas en recortes de imagen a cadenas de texto.
+- Tarea image-to-text orientada a STR, no a descripcion general de imagenes.
+- Entrada de imagen y salida de texto; no soporta tool calling ni function calling.
+- No dispone de modo agente ni de razonamiento multi-paso.
+- Capacidades multilingues: no disponibles segun la informacion proporcionada.
+- No incluye modo de razonamiento (etiquetas think) ni capacidades de vision general, audio o video.
 
 ## Casos de uso
 
-- Digitalizacion de letreros y senalizacion: el modelo puede leer texto en fotografias de carteles o paneles y devolver la transcripcion, util para inventarios urbanos o accesibilidad.
-- Extraccion de texto en documentos escaneados: integrado en un pipeline OCR, procesa recortes de lineas para reconstruir el contenido de facturas o formularios.
-- Lectura de matriculas y etiquetas: con 21 M de parametros, cabe en dispositivos con recursos limitados para leer identificadores en imagenes.
-- Preprocesado en sistemas de vision para retail: reconocer nombres de producto o precios en estanterias fotografiadas.
-- Automatizacion de archivo fotografico: indexar imagenes por el texto que contienen (nombres de calles, comercios) para busqueda posterior.
-- Componente en pipelines de moderacion o analisis de imagenes: detectar y transcribir texto superpuesto en capturas o memes.
-- Prototipado rapido en investigacion: al ser MIT y ligero, sirve como baseline reproducible para experimentos de STR.
+- Digitalizacion de letreros y carteles: dado un recorte de un rotulo capturado con movil, el modelo devuelve la palabra transcrita, util para inventarios o catalogacion urbana.
+- Lectura de matriculas y placas: sobre recortes de imagen de vehiculos, permite extraer el texto de la placa en pipelines de acceso o logistica, con la cautela de que el rendimiento en dominios dificiles es limitado.
+- Preprocesado de OCR documental: como etapa de reconocimiento de palabras recortadas dentro de un pipeline mayor que detecta regiones de texto y luego las pasa a ASTER-STR para su transcripcion.
+- Extraccion de texto en capturas y fotos de documentos: transcripcion de recortes de tickets, etiquetas o formularios fotografiados en aplicaciones moviles.
+- Indexacion de imagenes: generar texto asociado a imagenes para busqueda o etiquetado automatico en bibliotecas fotograficas.
+- Prototipado e investigacion en STR: al ser un modelo pequeno con licencia MIT, sirve como linea base reproducible para comparar con otros reconocedores en el banco STR.
+- Despliegue en dispositivos con recursos limitados: su tamano (21 M de parametros, 0,1 GB) permite ejecucion en CPU o GPUs de gama baja para tareas de reconocimiento puntual.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados, `verified: false`), fuente: TysirAI str board 2026.3, run c64afcbf28a9c874.
+Resultados declarados por el autor en el TysirAI STR board 2026.6 (run c64afcbf28a9c874). No estan verificados de forma independiente.
 
 | Dataset | Word accuracy | 1 - NED |
 |---|---|---|
@@ -67,31 +66,43 @@ Resultados declarados por el autor (no verificados, `verified: false`), fuente: 
 | Union14M-L multi-oriented | 10,15 | 25,02 |
 | Union14M-L artistic | 25,67 | 64,92 |
 
-Los resultados son solidos en los benchmarks clasicos de palabras recortadas (IIIT5K, IC13, IC03) y caen notablemente en escenarios dificiles: texto curvo, multi-orientado y artistico de Union14M-L, y en SVHN (digitos en escenas naturales). Esto es coherente con un entrenamiento exclusivamente sintetico sobre palabras horizontales.
+Los resultados en conjuntos de palabras recortadas y relativamente limpias (IIIT5K, IC13, IC03) son altos, mientras que caen de forma marcada en escenarios dificiles: texto curvo, multi-orientado y artistico de Union14M-L, y en SVHN y COCO-Text-V2. No se dispone de comparaciones con otros modelos en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 dado el tamano del modelo (21 M de parametros, ~84 MB en fp32); en fp16 o int8 aun menos.
-- GPU recomendadas: cualquier GPU moderna sirve; no requiere A100 ni H100. Una RTX 4090 o incluso una GTX 1650 son mas que suficientes.
-- Cabe en GPU de consumo y probablemente en CPU para cargas moderadas.
-- Opciones de despliegue: al usar `library_name: tysirai` (libreria propia, no estandar), no se garantiza compatibilidad directa con vLLM, llama.cpp, Ollama o TGI; habria que consultar el codigo del autor.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: muy baja; con 21 M de parametros, el modelo ocupa del orden de decenas de MB en precision completa y menos aun cuantizado, aunque no se documentan cuantizaciones oficiales.
+- GPU recomendadas: cualquier GPU moderna es suficiente; no se requiere A100 ni H100. Una RTX 4090 o incluso GPUs de gama de entrada lo ejecutan sin problema.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer e incluso en CPU.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser un modelo de vision especializado, lo habitual seria servirlo con PyTorch o un servidor de inferencia propio. No disponible informacion oficial al respecto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de arquitectura ni de resultados comparables de otros modelos en la informacion proporcionada, por lo que la comparativa cuantitativa queda como "no disponible". Como referencia cualitativa, los reconocedores STR clasicos de la literatura (CRNN, ASTER original, PARSeq, ABINet) operan en rangos de parametros similares y se evaluan en los mismos benchmarks (IIIT5K, SVT, IC13, IC15), pero no se aportan sus cifras aqui para no inventar datos.
+No se dispone en la informacion proporcionada de datos de otros modelos comparables (parametros, contexto, rendimiento o licencia) para establecer una comparativa fiable. Se indica, por tanto, no disponible.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento exclusivamente sintetico (MJSynth, SynthText): el rendimiento cae drasticamente en texto curvo, multi-orientado y artistico, como muestran los resultados de Union14M-L.
-- Mal rendimiento en SVHN (54,03 de word accuracy), lo que sugiere dificultades con digitos en escenas naturales.
-- No se declaran idiomas soportados; probablemente limitado a caracteres latinos por los datasets de entrenamiento, pero no esta confirmado.
-- Riesgo de alucinacion de caracteres en imagenes de baja calidad o con oclusiones, comun en modelos STR.
-- Licencia MIT para codigo y pesos, pero licencia de los datos de entrenamiento desconocida, lo que puede afectar a un uso comercial estricto.
-- Resultados de benchmarks no verificados por terceros (`verified: false`).
-- La libreria de carga (`tysirai`) no es estandar, lo que puede complicar la integracion en stacks existentes.
+- Modelo especializado en reconocimiento de palabras en imagen; no es un modelo de lenguaje general ni un asistente.
+- Rendimiento bajo en texto curvo, multi-orientado y artistico (Union14M-L) y en escenas complejas (SVHN, COCO-Text-V2), segun los propios datos del autor.
+- Resultados de benchmarks declarados por el autor y no verificados de forma independiente.
+- Idiomas soportados no documentados; no se puede garantizar cobertura multilingue.
+- Datos de entrenamiento declarados como "unknown" en cuanto a licencia, lo que conviene revisar antes de un uso comercial estricto.
+- Riesgo de alucinacion o transcripcion erronea en imagenes de baja calidad, borrosas o con ruido.
+- Licencia MIT para codigo y pesos, favorable para uso comercial, pero sujeta a la incertidumbre sobre los datos de entrenamiento.
+- No se documentan sesgos conocidos ni limitaciones de contexto (no aplica contexto textual).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/ASTER-STR
-- Resultados del leaderboard: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.3
+- Resultados del banco de pruebas: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.6
+- Dataset IIIT5K-STR: https://huggingface.co/datasets/tysirai/IIIT5K-STR
+- Dataset SVT-STR: https://huggingface.co/datasets/tysirai/SVT-STR
+- Dataset IC03-STR: https://huggingface.co/datasets/tysirai/IC03-STR
+- Dataset IC13-STR: https://huggingface.co/datasets/tysirai/IC13-STR
+- Dataset IC15-STR: https://huggingface.co/datasets/tysirai/IC15-STR
+- Dataset SVTP-STR: https://huggingface.co/datasets/tysirai/SVTP-STR
+- Dataset CUTE80-STR: https://huggingface.co/datasets/tysirai/CUTE80-STR
+- Dataset SVHN-STR: https://huggingface.co/datasets/tysirai/SVHN-STR
+- Dataset COCO-Text-V2-STR: https://huggingface.co/datasets/tysirai/COCO-Text-V2-STR
+- Dataset TextZoom-STR: https://huggingface.co/datasets/tysirai/TextZoom-STR
+- Dataset Union14M-L-STR: https://huggingface.co/datasets/tysirai/Union14M-L-STR

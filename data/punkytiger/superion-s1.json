@@ -61,14 +61,14 @@
     {
       "task": "Typed decisions (noul / choice / score)",
       "dataset": "S1MB English v1 (137 benchmarks)",
-      "metric": "Task Average (#1 of 213, Nov 2026)",
+      "metric": "Task Average (#1 of 214, 12 Nov 2026)",
       "value": 75.06
     },
     {
       "task": "Typed decisions (noul / choice / score)",
       "dataset": "S1MB English v1 (137 benchmarks)",
-      "metric": "Borda (#1 of 213, Nov 2026)",
-      "value": 89.88
+      "metric": "Borda (#1 of 214, 12 Nov 2026)",
+      "value": 89.82
     }
   ],
   "sources": []

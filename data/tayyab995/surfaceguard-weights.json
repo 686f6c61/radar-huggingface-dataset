@@ -5,7 +5,7 @@
   "author": "tayyab995",
   "url": "https://huggingface.co/tayyab995/surfaceguard-weights",
   "created_at": "2026-12-10T17:30:08.000Z",
-  "updated_at": "2026-12-10T17:34:52.000Z",
+  "updated_at": "2026-12-10T17:56:33.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-segmentation",
@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "tayyab995/steelsight-weights",
+  "renamed_at": "2026-12-11T13:21:07.463Z",
   "benchmarks": [],
   "sources": []
 }

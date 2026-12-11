@@ -5,10 +5,10 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/Qwen2.5-VL-7B-STR",
   "created_at": "2026-12-04T06:39:46.000Z",
-  "updated_at": "2026-12-05T18:26:54.000Z",
+  "updated_at": "2026-12-10T18:08:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "image-to-text",
   "library": "tysirai",
   "languages": [],
   "tags": [
@@ -17,13 +17,14 @@
     "hosted",
     "str/recognition",
     "vlm",
+    "image-to-text",
     "arxiv:2502.13923",
     "license:apache-2.0",
     "model-index",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 74,
+  "downloads_30d": 85,
   "trending_score": 0,
   "parameters": 0,
   "parameters_human": null,
@@ -262,14 +263,14 @@
     {
       "task": null,
       "dataset": "str/benchmark@v1 average",
-      "metric": "Word accuracy, average",
-      "value": 77.26
+      "metric": "1 - NED, average",
+      "value": 88.46
     },
     {
       "task": null,
       "dataset": "str/benchmark@v1 average",
-      "metric": "1 - NED, average",
-      "value": 88.46
+      "metric": "Word accuracy, average",
+      "value": 77.26
     }
   ],
   "sources": []

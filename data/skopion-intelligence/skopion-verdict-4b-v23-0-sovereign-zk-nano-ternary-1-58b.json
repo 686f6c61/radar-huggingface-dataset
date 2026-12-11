@@ -71,19 +71,8 @@
       "task": "Strict-178 External Decision, ZK-PCVC & CBF Safety Benchmark Matrix (180 Suites / 53,340 evaluations)",
       "dataset": "SKOPION-Verdict-Bench-180Suites",
       "metric": "Empirical Wave-21..26 JSONL Suites Mean Accuracy (%)",
-      "value": 97
+      "value": 97.62
     }
   ],
-  "sources": [
-    {
-      "title": "SKOPION-Intelligence (SKOPION Intelligence) - Hugging Face",
-      "url": "https://huggingface.co/SKOPION-Intelligence",
-      "snippet": "SKOPION Intelligence develops SKOPION Verdict, a sovereign European family of deterministic decision, reward, and compliance judge models (4B, 9B, 27B, and System 1.5 Speculative Cascade Committee) engineered for:"
-    },
-    {
-      "title": "skopion-verdict-4b-v22.0-horizon-nano-ternary-1.58b",
-      "url": "https://huggingface.co/SKOPION-Intelligence/skopion-verdict-4b-v22.0-horizon-nano-ternary-1.58b",
-      "snippet": "Text Classification model. Download, explore files and run it on Hugging Face."
-    }
-  ]
+  "sources": []
 }

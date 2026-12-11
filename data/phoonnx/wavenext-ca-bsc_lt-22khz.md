@@ -2,90 +2,98 @@
 
 ## Resumen
 
-wavenext-ca-bsc_lt-22khz es un vocoder neuronal (sintetizador de forma de onda a partir de mel-espectrogramas) empaquetado en formato ONNX para la libreria phoonnx. No es un modelo de lenguaje ni un sistema TTS completo: es la etapa final de sintesis de un pipeline de texto a voz, la que convierte la representacion espectral intermedia en audio PCM a 22 kHz. El modelo original procede de BSC-LT (Barcelona Supercomputing Center - Language Technologies), publicado como BSC-LT/wavenext-mel, y este repositorio es un reempaquetado realizado por Phoonnx para su consumo directo desde su libreria.
+wavenext-ca-bsc_lt-22khz es un vocoder neuronal para sístesis de voz en catalán, empaquetado en formato ONNX por Phoonnx a partir del modelo original BSC-LT/wavenext-mel desarrollado por el Barcelona Supercomputing Center (BSC-LT). Su función es convertir espectrogramas mel en formas de onda de audio a 22 kHz, actuando como la etapa final de un pipeline de text-to-speech de dos etapas. No es un modelo de lenguaje ni un TTS completo: es el componente generador de audio que se sitúa después del modelo acústico.
 
-Su relevancia es practica: permite ejecutar sintesis de voz en catalan en entornos donde no se dispone de PyTorch, ya que el artefacto distribuido es ONNX. Se integra como dependencia automatica de las voces de phoonnx, de modo que el usuario final no necesita descargarlo ni invocarlo por separado. El ambito linguistico declarado es unicamente el catalan (`ca`), determinado por las voces que lo utilizan, no por el vocoder en si.
+El modelo se distribuye exclusivamente en formato ONNX dentro de la librería phoonnx, una biblioteca de TTS en Python y OVOS mantenida por TigreGotico. En la práctica, phoonnx descarga este vocoder automáticamente junto con las voces que lo utilizan, por lo que el usuario final no necesita invocarlo de forma explícita. Está asociado a la voz matcha-ca-multispeaker_acoustic-espeak y al paquete OpenVoiceOS/matxa-cat-multispeaker-wavenext-2stage.
 
-El repositorio es muy pequeno (0,1 GB) y no incluye datos de arquitectura interna, numero de parametros, corpus de entrenamiento ni resultados de evaluacion. Todo lo que se detalla a continuacion proviene de la model card y de los metadatos de Hugging Face; los campos no cubiertos se marcan como no disponibles.
+La relevancia de esta ficha es acotada: se trata de un artefacto de infraestructura para TTS en catalán, con licencia Apache 2.0 y un tamaño de repositorio de 0,1 GB. No hay métricas de rendimiento publicadas ni información sobre datos de entrenamiento en la model card, por lo que muchos campos de esta ficha se marcan como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vocoder neuronal (familia WaveNeXt, segun el nombre del modelo); detalles internos no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de sintesis, no de secuencia de texto) |
-| Tipos de cuantizacion | no disponible; el artefacto distribuido es ONNX |
-| Idiomas soportados | catalan (`ca`) |
+| Arquitectura | Vocoder neuronal (WaveNeXt), empaquetado ONNX |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (vocoder; procesa espectrogramas mel) |
+| Tipos de cuantización | no disponible (pesos ONNX; el repo no detalla variantes) |
+| Idiomas soportados | catalán (ca) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
-| Frecuencia de muestreo de salida | 22 kHz (segun el nombre del modelo) |
-| Entrada | mel-espectrogramas |
+| Frecuencia de muestreo de salida | 22 kHz |
+| Entrada | espectrograma mel |
 | Salida | forma de onda de audio |
-| Upstream | BSC-LT/wavenext-mel |
-| Libreria | phoonnx |
-| Tamano del repositorio | 0,1 GB |
+| Tamaño del repositorio | 0,1 GB |
+| Librería | phoonnx |
+| Pipeline | text-to-speech |
+| Modelo upstream | BSC-LT/wavenext-mel |
 
 ## Arquitectura y entrenamiento
 
-La model card clasifica el modelo dentro de la coleccion "Vocoders" y lo describe como un vocoder de BSC-LT derivado de BSC-LT/wavenext-mel. El nombre `wavenext` sugiere la familia WaveNeXt, pero la ficha no aporta ningun detalle sobre el numero de capas, canales, tipo de bloques (convolucionales, de upsampling o generativos) ni sobre el discriminador utilizado en el entrenamiento adversarial, en caso de haberlo.
+La arquitectura es un vocoder de la familia WaveNeXt, según declara el autor upstream BSC-LT en el modelo BSC-LT/wavenext-mel. El vocoder toma espectrogramas mel como entrada y genera audio a 22 kHz. El empaquetado de Phoonnx convierte el modelo a ONNX para su ejecución en la librería phoonnx, que lo integra en pipelines de TTS de dos etapas (modelo acústico seguido de vocoder).
 
-Tampoco se documentan el volumen de datos de entrenamiento, la composicion del corpus, el idioma o idiomas de los datos, ni si hubo etapas de ajuste fino. No hay informacion sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o destilacion. La unica transformacion documentada respecto al modelo original es el empaquetado a ONNX para su uso con phoonnx.
+No se dispone de información sobre el número de parámetros, el volumen de datos de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas más allá de la propia arquitectura WaveNeXt. Toda esta información debe considerarse no disponible en la documentación proporcionada.
 
 ## Capacidades
 
-- Conversion de mel-espectrogramas a forma de onda de audio a 22 kHz.
-- Integracion automatica en el pipeline de phoonnx: se descarga junto con las voces que lo requieren, sin paso de instalacion propio.
-- Uso conjunto con el modelo acustico `Phoonnx/matcha-ca-multispeaker_acoustic` (voz `OpenVoiceOS/matxa-cat-multispeaker-wavenext-2stage`).
-- Ejecucion sobre runtime ONNX, lo que permite inferencia fuera de PyTorch.
-- Soporte multilingue: no; el ambito declarado es exclusivamente catalan.
-- Tool calling, function calling, agentes, razonamiento multi-paso, vision, audio de entrada o modo thinking: no aplica, es un vocoder.
-- No realiza normalizacion de texto, fonemizacion ni sintesis acustica; esas tareas corresponden a scriptconv y al modelo acustico respectivamente.
+- Conversión de espectrogramas mel a formas de onda de audio a 22 kHz.
+- Integración automática en pipelines de TTS de phoonnx: se descarga junto con las voces compatibles sin paso adicional.
+- Soporte de voces multispeaker a través del modelo acústico asociado (matcha-ca-multispeaker_acoustic-espeak).
+- Ejecución en formato ONNX, lo que facilita el despliegue en entornos Python y OVOS.
+- Idioma: catalán, limitado a las voces que lo referencian.
+- No realiza generación de texto, razonamiento, código, matemáticas ni visión.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de modo thinking ni capacidades de audio de entrada (solo salida).
 
 ## Casos de uso
 
-- Sintesis de voz en catalan dentro de asistentes de voz: el vocoder cierra el pipeline de phoonnx generando el audio final a partir de los mel-espectrogramas producidos por el modelo acustico Matcha en catalan.
-- Despliegue en dispositivos sin PyTorch: al distribuirse como ONNX, puede ejecutarse con el runtime de ONNX en entornos embebidos o contenedores minimos donde instalar el stack completo de PyTorch no es viable.
-- Integracion en OpenVoiceOS: la voz `matxa-cat-multispeaker-wavenext-2stage` esta pensada para el ecosistema OVOS, por lo que este vocoder habilita la salida de audio de dicho asistente en catalan.
-- Generacion de audiolibros o contenido narrado en catalan: combinado con el modelo acustico multispeaker, permite producir locuciones con distintas voces sobre texto catalan.
-- Sistemas de anuncios y avisos automatizados en catalan: para aplicaciones de megafonia, transporte publico o atencion telefonica donde se requiere una voz sintetica en esa lengua.
-- Pruebas de regresion y evaluacion de pipelines TTS: al ser un componente ONNX aislado, facilita la sustitucion y comparacion de vocoders manteniendo fijo el resto del pipeline.
-- Investigacion en sintesis de voz de bajos recursos: sirve como referencia para comparar calidad de vocoders en catalan frente a alternativas, siempre que se disponga de las metricas subjetivas adecuadas.
+- Sístesis de voz en catalán para asistentes de voz: el vocoder convierte los espectrogramas generados por el modelo acústico Matcha en audio reproducible, permitiendo respuestas habladas en catalán en asistentes domésticos basados en OVOS.
+- Integración en OpenVoiceOS: al estar empaquetado para phoonnx y asociado al paquete OpenVoiceOS/matxa-cat-multispeaker-wavenext-2stage, se usa directamente en despliegues de OVOS que requieran TTS en catalán.
+- Lectura de contenido en catalán: conversión de texto a voz para aplicaciones de accesibilidad, como lectores de pantalla o narración de documentos, usando el pipeline de dos etapas con este vocoder como etapa final.
+- Generación de audio para audiolibros o pódcasts en catalán: el vocoder produce audio a 22 kHz adecuado para narración sintética, siempre que se combine con el modelo acústico correspondiente.
+- Prototipado de pipelines TTS: al ser un componente ONNX de 0,1 GB, permite probar la etapa de vocoder en pipelines de investigación sin depender de infraestructura pesada.
+- Desarrollo de voces multispeaker: junto con el modelo acústico multispeaker asociado, permite generar audio para distintas voces dentro de un mismo sistema TTS en catalán.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio completo ocupa 0,1 GB, pero no se especifica el consumo en ejecucion.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; al ser un modelo ONNX de 0,1 GB es plausible que quepa en GPU de consumo, pero no hay datos que lo verifiquen.
-- Opciones de despliegue: runtime ONNX a traves de phoonnx; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no aplicables a este vocoder).
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,1 GB, lo que sugiere un modelo ligero, pero no se detalla el consumo en ejecución.
+- GPU recomendadas: no disponible. Por el tamaño del artefacto, es probable que funcione en GPU de gama consumer, pero no hay datos que lo confirmen.
+- ¿Cabe en GPU consumer? No confirmado; el tamaño del repo (0,1 GB) es compatible con GPUs de gama baja, pero no se especifica.
+- Opciones de despliegue: phoonnx (Python y OVOS) mediante ONNX Runtime; no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a un vocoder.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros vocoders comparables ni datos de rendimiento que permitan establecer una comparacion cuantitativa.
+| Modelo | Tipo | Idioma | Formato | Licencia | Contexto | Rendimiento |
+|---|---|---|---|---|---|---|
+| wavenext-ca-bsc_lt-22khz | Vocoder WaveNeXt | ca | ONNX | Apache 2.0 | no aplica | no disponible |
+| BSC-LT/wavenext-mel (upstream) | Vocoder WaveNeXt | ca | no disponible | Apache 2.0 | no aplica | no disponible |
+| Otros vocoders de la colección Phoonnx | Vocoders varios | varios | ONNX | según modelo | no aplica | no disponible |
+
+No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ambito linguistico restringido al catalan; no se declara soporte para otras lenguas.
-- No es un modelo de texto a voz completo: requiere un modelo acustico previo y un fonemizador (scriptconv) para funcionar.
-- Ausencia total de datos de evaluacion: no hay metricas objetivas (MOS, MCD, PESQ) ni subjetivas publicadas en la informacion disponible.
-- No se documentan sesgos, pero al ser un vocoder entrenado con datos no especificados, la calidad y las caracteristicas de las voces pueden variar segun el hablante y el dominio.
-- Riesgo de artefactos acusticos inherente a los vocoders neuronales; no cuantificado por falta de datos.
-- Licencia Apache 2.0, que permite uso comercial y modificacion con atribucion; conviene conservar el aviso de licencia y la referencia al modelo upstream BSC-LT/wavenext-mel.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion ni de validacion por la comunidad.
-- La fecha de creacion indicada (2026-11-14) es posterior a la fecha habitual de publicacion de modelos; conviene verificar la integridad y procedencia del artefacto antes de desplegarlo.
+- Modelo limitado a la conversión de espectrogramas mel a audio; no genera texto ni realiza tareas de razonamiento.
+- Solo soporta catalán (ca) en las voces que lo utilizan; no es multilingüe.
+- No se documentan sesgos conocidos, pero al ser un vocoder entrenado con datos de habla catalana, puede heredar sesgos acústicos del corpus de entrenamiento.
+- Riesgo de alucinación no aplica en el sentido de generación de texto, pero pueden aparecer artefactos acústicos si la entrada mel es anómala.
+- Requiere el modelo acústico correspondiente (Matcha) para funcionar en un pipeline TTS completo; no es autónomo.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo upstream BSC-LT/wavenext-mel y de los datos de entrenamiento originales.
+- No hay información sobre latencia, throughput ni requisitos de hardware, lo que dificulta planificar despliegues en producción.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica poca validación por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/wavenext-ca-bsc_lt-22khz
-- Modelo upstream: https://huggingface.co/BSC-LT/wavenext-mel
-- Modelo acustico asociado: https://huggingface.co/Phoonnx/matcha-ca-multispeaker_acoustic
-- Voz en OpenVoiceOS: https://huggingface.co/OpenVoiceOS/matxa-cat-multispeaker-wavenext-2stage
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
-- scriptconv: https://github.com/TigreGotico/scriptconv
-- Coleccion de vocoders de Phoonnx: https://huggingface.co/collections/Phoonnx/vocoders-6af8eab202014765d7fce3c9
+- [Hugging Face: Phoonnx/wavenext-ca-bsc_lt-22khz](https://huggingface.co/Phoonnx/wavenext-ca-bsc_lt-22khz)
+- [Modelo upstream: BSC-LT/wavenext-mel](https://huggingface.co/BSC-LT/wavenext-mel)
+- [Colección de vocoders de Phoonnx](https://huggingface.co/collections/Phoonnx/vocoders-6af8eab202014765d7fce3c9)
+- [Voz asociada: Phoonnx/matcha-ca-multispeaker_acoustic-espeak](https://huggingface.co/Phoonnx/matcha-ca-multispeaker_acoustic-espeak)
+- [Paquete OpenVoiceOS: matxa-cat-multispeaker-wavenext-2stage](https://huggingface.co/OpenVoiceOS/matxa-cat-multispeaker-wavenext-2stage)
+- [Repositorio phoonnx](https://github.com/TigreGotico/phoonnx)
+- [Repositorio scriptconv](https://github.com/TigreGotico/scriptconv)

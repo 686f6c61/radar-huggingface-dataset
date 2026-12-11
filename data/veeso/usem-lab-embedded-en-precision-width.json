@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "veeso/usem-lab-embedded-en-precision-width",
+  "slug": "veeso-usem-lab-embedded-en-precision-width",
+  "author": "veeso",
+  "url": "https://huggingface.co/veeso/usem-lab-embedded-en-precision-width",
+  "created_at": "2026-12-11T13:47:39.000Z",
+  "updated_at": "2026-12-11T13:48:29.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "model2vec",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "model2vec",
+    "safetensors",
+    "static-embeddings",
+    "embedded",
+    "en",
+    "dataset:veeso/usem-lab-en-splits",
+    "base_model:veeso/usem-lab-potion-2m-embedded-en",
+    "base_model:finetune:veeso/usem-lab-potion-2m-embedded-en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 37694620,
+  "storage_human": "38 MB",
+  "context_length": null,
+  "base_model": "veeso/usem-lab-potion-2m-embedded-en",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Veeso AI | Turn Raw Content into Deliverable Designs",
+      "url": "https://veeso.ai/",
+      "snippet": "Turn copy into polished designs in one click. Veeso auto-layouts social posts, slides, and pages—fully editable, fast, and accurate. …Read more"
+    },
+    {
+      "title": "Projects · Veeso",
+      "url": "https://veeso.ai/workspace",
+      "snippet": "Keep every poster, deck, and campaign together. Iterate by chatting beside the board, fine-tune layers directly on canvas, and export …Read more"
+    },
+    {
+      "title": "Veeso AI - Content in. Design out. in minutes.",
+      "url": "https://waitlist.veeso.ai/",
+      "snippet": "What if design followed your content — not the other way around? Veeso.ai transforms content into polished, personalized visuals …Read more"
+    },
+    {
+      "title": "Welcome to Veeso | Veeso Learn",
+      "url": "https://veeso.ai/learn",
+      "snippet": "Learn what Veeso does, how it turns content into editable designs, and where to start."
+    },
+    {
+      "title": "Getting Started with Veeso AI | Tutorial & Guide",
+      "url": "https://veeso.ai/help/getting-started",
+      "snippet": "Unlike traditional design tools that require design skills, Veeso uses AI to automatically structure your content into visually appealing …Read more"
+    }
+  ]
+}

@@ -2,109 +2,109 @@
 
 ## Resumen
 
-Granite Docling V2 2B MLX Q5 es una cuantización comunitaria del modelo multimodal ibm-granite/granite-docling-v2-2b de IBM, publicada por el usuario strangelab. El modelo original es un sistema image-text-to-text especializado en parsing de documentos: convierte imágenes de páginas (PDF renderizado, capturas, escaneos) en Markdown estructurado, con especial énfasis en reconocimiento de tablas, fórmulas y estructura de layout. Esta versión concreta está empaquetada para MLX, el framework de Apple para ejecución en silicio de la serie M.
+Granite Docling V2 2B MLX Q5 es una cuantización de 5 bits (con embeddings de tokens atados en 6 bits) del modelo multimodal ibm-granite/granite-docling-v2-2b, publicada por el usuario strangelab para ejecución local en Apple Silicon mediante la librería MLX. El modelo original lo desarrolla IBM Research dentro del proyecto Docling, orientado a la conversión de documentos (PDF, imágenes de páginas, tablas) a Markdown estructurado y a la extracción fiable de tablas, con un pipeline image-text-to-text.
 
-La aportación de esta ficha no es un modelo nuevo, sino una recompresión: usa pesos de lenguaje en 5 bits y embeddings de tokens atados en 6 bits, mientras que los 463 tensores de visión en BF16 se mantienen idénticos byte a byte a la release MLX de 8 bits de IBM. El archivo principal de pesos ocupa 2,163 GB, un 22,2 % menos que el de IBM (2,779 GB) y un 7,8 % menos que la build pública de 6 bits. Con 2.201.851.376 parámetros, el objetivo es ejecutar parsing documental de calidad en un Mac sin GPU dedicada.
+La contribución de esta ficha no es un modelo nuevo sino una variante de pesos más compacta: el archivo principal de pesos ocupa 2,163 GB frente a los 2,779 GB de la versión MLX 8-bit de IBM (un 22,2% menos) y un 7,8% menos que el archivo MLX 6-bit público. Los 463 tensores de visión en BF16 se conservan idénticos byte a byte a los de la release 8-bit de IBM; solo se cuantiza la torre de lenguaje y los embeddings atados.
 
-Es relevante para desarrolladores que quieran integrar Docling con modelos VLM locales en Apple Silicon y para quienes prioricen el tamaño de descarga sobre la fidelidad absoluta en tablas muy densas. La licencia Apache 2.0 del checkpoint original se mantiene, lo que facilita uso comercial.
+Es relevante ahora porque permite ejecutar un parser de documentos de 2.200 millones de parámetros en portátiles Mac sin GPU dedicada, con una pérdida de fidelidad medida y acotada en tablas densas. La licencia Apache-2.0 del checkpoint original se mantiene.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal image-text-to-text (arquitectura del base ibm-granite/granite-docling-v2-2b; detalles internos no disponibles en la informacion proporcionada) |
-| Parametros totales | 2.201.851.376 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (torre de visión + torre de lenguaje) para image-text-to-text; arquitectura exacta del checkpoint base no detallada en la información disponible |
+| Parámetros totales | 2.201.851.376 |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos de lenguaje en 5 bits, embeddings de tokens atados en 6 bits, tensores de vision en BF16 (463 tensores identicos a la release MLX 8-bit de IBM) |
+| Tipos de cuantización | Pesos de lenguaje en 5 bits, embeddings de tokens atados en 6 bits, tensores de visión en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria mlx) |
-| Tamano del repo | 2,2 GB (archivo principal de pesos: 2,163 GB) |
-| Modelo base | ibm-granite/granite-docling-v2-2b (relacion: quantized) |
-| Libreria de inferencia | MLX (mlx-vlm 0.8.1) |
-| Pipeline | image-text-to-text |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (librería MLX) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna, el numero de tokens de entrenamiento ni la composicion del dataset del modelo base en la informacion proporcionada. La model card de esta cuantizacion remite explicitamente a la model card original de IBM para arquitectura y casos de uso soportados. Lo que si se documenta es el proceso de cuantizacion: conversion desde el checkpoint original Apache 2.0 de IBM usando MLX-VLM 0.8.1, con pesos de lenguaje a 5 bits, embeddings atados a 6 bits y vision preservada en BF16 sin alteracion.
+El checkpoint base es un modelo multimodal de IBM Granite adaptado a Docling, con pipeline image-text-to-text: recibe una imagen de página (o un PDF rasterizado por Docling) y emite Markdown con estructura de tablas, etiquetas doclang y reconocimiento de tablas. Esta variante Q5 no reentrena nada: parte del checkpoint Apache-2.0 de IBM (revisión 1a542535d21bf6cc423f9b0fa96e94641b65217a) y lo convierte con MLX-VLM 0.8.1.
 
-La innovacion tecnica destacable de este paquete es la preservacion exacta de los tensores de vision (identicos byte a byte a la release MLX de 8 bits de IBM) combinada con una reduccion agresiva de los pesos de lenguaje, lo que permite bajar el tamano de descarga manteniendo buena parte de la precision en reconocimiento de tablas. La model card menciona tambien la posibilidad de usar un drafter MTP (multi-token prediction) opcional en Docling; los experimentos de precision reportados se hicieron con MTP desactivado.
+La innovación técnica de esta publicación es la estrategia de cuantización selectiva: la torre de visión se mantiene en BF16 sin alteración (463 tensores idénticos byte a byte a la release 8-bit de IBM), mientras que la torre de lenguaje se reduce a 5 bits y los embeddings atados a 6 bits. El resultado es un archivo de pesos de 2,163 GB. El autor documenta que el pipeline funciona sin el drafter MTP opcional (mlx_mtp_drafter desactivado), y todas las mediciones de precisión se hicieron con MTP deshabilitado y Docling 2.156.0. No se dispone de información sobre el dataset de entrenamiento original, número de tokens ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Conversion de imagenes de documentos (PDF renderizado, escaneos, capturas) a Markdown estructurado.
-- Reconocimiento de tablas con preservacion de filas, columnas y posicion de celdas.
-- Parsing de estructura de layout: secciones, parrafos, listas y contenido tabular.
-- Procesamiento image-text-to-text conversacional segun el pipeline declarado.
-- Integracion con Docling mediante el preset `granite_docling_v2_2b` y el motor MLX.
-- Ejecucion local en Apple Silicon sin GPU dedicada.
-- Soporte de tool calling, agentes multi-paso, vision general, audio o modo thinking: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada (la model card no lista idiomas; los ejemplos de evaluacion incluyen tablas en frances de Insee, pero no se declara cobertura linguistica).
+- Conversión de PDF e imágenes de página a Markdown estructurado mediante el pipeline VLM de Docling.
+- Reconocimiento y reconstrucción de tablas, incluidas tablas anchas (hasta 39 columnas en las pruebas del autor).
+- Etiquetado doclang para estructura documental.
+- Extracción de valores numéricos preservando la puntuación decimal impresa.
+- Inferencia local en Apple Silicon a través de MLX y mlx-vlm.
+- Integración con Docling 2.156.0 mediante VlmConvertOptions y el preset granite_docling_v2_2b.
+- Soporte conversacional según los tags del repositorio (pipeline image-text-to-text, conversational).
+- No se documentan en la información disponible capacidades de tool calling, agentes, audio ni modo thinking.
 
 ## Casos de uso
 
-- Digitalizacion de tablas financieras y presupuestarias: el modelo convierte crops de PDF en Markdown con celdas posicionadas, adecuado para pipelines contables donde importa la posicion exacta del valor. La model card reporta 295/305 valores numericos recuperados en la celda correcta sobre tablas de Insee a 180 DPI.
-- Extraccion de tablas de articulos cientificos: con 562/605 aciertos en 15 tablas frescas de articulos, sirve para poblar bases de datos de resultados experimentales, aunque requiere verificacion en tablas de muchas columnas.
-- Procesamiento local de PDF en Mac para equipos de investigacion: al ejecutarse sobre MLX en Apple Silicon, permite parsing documental sin enviar documentos a la nube, util para material confidencial.
-- Integracion en Docling para conversion masiva: el snippet de la model card muestra como sustituir el repo por defecto en el preset de 2B, lo que facilita desplegar esta cuantizacion en flujos Docling existentes.
-- Extraccion de tablas de informes oficiales (por ejemplo, estadisticas publicas): los experimentos con tablas mensuales y anuales de Insee demuestran recuperacion de valores con puntuacion decimal impresa, util para replicar series estadisticas.
-- Prototipado rapido de pipelines RAG sobre documentos: la salida Markdown estructurada alimenta directamente indexadores y bases vectoriales, con un modelo de 2,2 GB que cabe en un portatil.
-- Validacion cruzada de extracciones: al comparar la salida de esta cuantizacion con la de IBM 8-bit se detectan discrepancias estructurales en tablas densas, lo que sirve como control de calidad en produccion.
+- Digitalización de tablas financieras en Mac: procesar informes mensuales o anuales (por ejemplo, tablas del INSEE) y obtener Markdown con los valores en su celda correcta; el autor midió 295 de 305 valores numéricos correctamente colocados en cuatro recortes a 180 DPI con cinco a siete columnas.
+- Extracción de tablas de artículos científicos: convertir tablas de publicaciones (panel PubTables-v2) a estructura Markdown para su revisión; útil cuando se prioriza un archivo pequeño sobre la fidelidad máxima en tablas muy anchas.
+- Pipeline de ingesta documental en portátiles de desarrollo: usar Docling con este repo como motor MLX para previsualizar conversiones de PDF antes de enviarlas a un servicio con más recursos.
+- Archivado y búsqueda de documentación interna: convertir manuales y horarios (como el PDF de ejemplo del autor) a Markdown para indexación posterior, aceptando posibles errores estructurales en tablas complejas.
+- Prototipado de RAG sobre documentos: generar Markdown limpio de PDFs en local para alimentar un índice vectorial sin enviar documentos a la nube.
+- Evaluación comparativa de cuantizaciones: servir como brazo Q5 en pruebas de fidelidad de tablas frente a las variantes 8-bit y 6-bit de IBM, con métricas de colocación de celdas ya publicadas por el autor.
+- Automatización de extracción de horarios y calendarios: el ejemplo del autor devuelve dos tablas de 9×5 a partir de una tabla fuente de 10 filas y cuatro columnas, lo que sirve para detectar y corregir errores estructurales sistemáticos en el pipeline.
 
 ## Benchmarks y rendimiento
 
-Los datos de la model card son medidas de precision de extraccion, no benchmarks estandar de LLM. Se comparan tres variantes (IBM MLX 8-bit, esta cuantizacion y una build publica MLX 6-bit), todas con Docling 2.156.0 y MTP desactivado. El criterio exige etiqueta de fila unica y misma posicion de celda para cada valor comprobado.
+Datos publicados por el autor (Docling 2.156.0, MTP desactivado). La métrica exige etiqueta de fila única y misma posición de celda para contar un valor como correcto.
 
-| Entrada | IBM MLX 8-bit | Esta cuantizacion (Q5) | MLX 6-bit publica |
+| Entrada | IBM MLX 8-bit | Este paquete Q5 | MLX 6-bit público |
 |---|---:|---:|---:|
 | Encuesta reportada | 113/114 | 113/114 | 113/114 |
-| 15 tablas frescas de articulos | 568/605 | 562/605 | 561/605 |
-| Cinco tablas anteriores de articulos | 224/333 | 209/333 | 207/333 |
-| Tablas Insee (4 crops, valores numericos) | 295/305 | 295/305 | no reportado |
+| 15 tablas de artículos nuevas | 568/605 | 562/605 | 561/605 |
+| Cinco tablas de artículos anteriores | 224/333 | 209/333 | 207/333 |
+| Tablas de precios de consumo INSEE (4 recortes) | 295/305 | 295/305 | no medido |
 
-Notas de la model card: en la encuesta, las dos tablas de cuerpo conservaron su anchura de 39 columnas; la build 6-bit publica anadio siete columnas a una tabla. Los 15 fallos adicionales en el panel anterior provinieron de una unica tabla de 37 columnas. En el ejemplo del PDF de horarios adjunto, tanto IBM MLX como este paquete devolvieron dos tablas de 9x5 cuando cada tabla fuente tenia 10 filas y cuatro columnas, cometiendo el mismo error estructural. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Métrica de tamaño | IBM MLX 8-bit | Este paquete Q5 |
+|---|---:|---:|
+| Archivo principal de pesos | 2,779 GB | 2,163 GB |
+| Reducción frente a IBM 8-bit | — | 22,2% |
+
+El autor señala que las 15 fallas adicionales del panel anterior provienen de una única tabla de 37 columnas, y que en la encuesta las dos tablas de cuerpo conservaron su anchura de 39 columnas mientras el build 6-bit público añadió siete columnas a una tabla. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/ memoria unificada: el archivo principal de pesos ocupa 2,163 GB; en la practica se necesita memoria unificada adicional para el contexto y las activaciones. No se especifica un minimo oficial en la informacion proporcionada.
-- Plataforma: Apple Silicon con MLX (libreria mlx y mlx-vlm 0.8.1). No se documenta soporte para CUDA en esta release.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica directamente a esta build MLX; para esas GPU habria que usar el checkpoint original de IBM en otro runtime.
-- Cabe en consumer GPU: el modelo esta pensado para Mac con memoria unificada; no se detalla que modelos concretos de Mac se han probado.
-- Opciones de despliegue: Docling 2.156.0 con motor MLX (MlxVlmEngineOptions) y mlx-vlm 0.8.1. No se mencionan vLLM, llama.cpp, Ollama ni TGI para esta build.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Inferencia en Apple Silicon mediante MLX; no se documenta soporte CUDA en esta variante.
+- Tamaño del repo: 2,2 GB; archivo principal de pesos: 2,163 GB, por lo que cabe en Mac con 8 GB de memoria unificada o más, aunque se recomienda 16 GB para margen del pipeline Docling.
+- Dependencias fijadas por el autor: Python 3.12, Docling 2.156.0 y mlx-vlm 0.8.1.
+- Despliegue mediante el pipeline VlmPipeline de Docling con MlxVlmEngineOptions; no se documentan opciones vLLM, llama.cpp, Ollama ni TGI para este formato MLX.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- El drafter MTP opcional debe desactivarse (mlx_mtp_drafter: False) según el ejemplo del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| strangelab/granite-docling-v2-2b-mlx-q5 (esta ficha) | 2.201.851.376 | no disponible | Parsing documental, MLX 5-bit | Apache 2.0 | Hugging Face, 2 descargas |
-| ibm-granite/granite-docling-v2-2b (MLX 8-bit de IBM) | mismo base | no disponible | Parsing documental, MLX 8-bit | Apache 2.0 | Hugging Face |
-| Build publica MLX 6-bit (referenciada en la model card, sin identificador) | mismo base | no disponible | Parsing documental, MLX 6-bit | no disponible | Hugging Face |
+| Modelo | Parámetros | Pesos | Licencia | Contexto | Notas |
+|---|---|---:|---|---|---|
+| strangelab/granite-docling-v2-2b-mlx-q5 | 2,20 B | 2,163 GB | Apache-2.0 | no disponible | Q5 lenguaje, embeddings 6-bit, visión BF16 |
+| IBM granite-docling-v2-2b MLX 8-bit | 2,20 B | 2,779 GB | Apache-2.0 | no disponible | Referencia de máxima fidelidad en las pruebas del autor |
+| MLX 6-bit público (no identificado) | 2,20 B | ~2,346 GB (estimado por el 7,8% citado) | no disponible | no disponible | Añadió siete columnas a una tabla de la encuesta |
 
-Frente a la release de IBM, esta cuantizacion reduce el archivo de pesos un 22,2 % (2,163 GB frente a 2,779 GB) a costa de una perdida modesta de precision en tablas densas (562/605 frente a 568/605 en tablas frescas; 209/333 frente a 224/333 en el panel anterior). Frente a la build 6-bit publica, es un 7,8 % mas pequena y obtiene una precision ligeramente superior en los paneles medidos (562 frente a 561 y 209 frente a 207). No se dispone de comparativas con otros modelos de parsing documental en la informacion proporcionada.
+No se dispone de comparación con otros parsers de documentos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Perdida de fidelidad en tablas densas: los 15 fallos adicionales del panel anterior se concentran en una tabla de 37 columnas; conviene verificar la posicion de celdas cuando los valores individuales importan.
-- Errores estructurales compartidos con IBM: en el PDF de horarios de ejemplo, ambas variantes devolvieron dos tablas de 9x5 en lugar de tablas de 10 filas y cuatro columnas, por lo que la cuantizacion no corrige fallos del modelo base.
-- No es un modelo de proposito general: esta especializado en parsing documental; no se documentan capacidades de codigo, matematicas, agentes o tool calling.
-- Idiomas soportados no declarados: aunque se evalua con tablas en frances, no hay lista oficial de idiomas; el uso en otros idiomas requiere validacion propia.
-- Longitud de contexto no disponible: no se puede garantizar el procesamiento de documentos muy extensos en una sola pasada.
-- Dependencia de versiones concretas: la model card fija Python 3.12, Docling 2.156.0 y mlx-vlm 0.8.1; otras versiones pueden alterar el comportamiento.
-- Solo MLX: no hay pesos GGUF ni soporte CUDA documentado en esta release, lo que limita el despliegue fuera de Apple Silicon.
-- Licencia Apache 2.0 heredada del checkpoint original: permite uso comercial, pero conviene revisar los terminos del modelo base de IBM y de Docling.
-- Riesgo de alucinacion en celdas: como todo VLM, puede generar valores plausibles en celdas ilegibles; la model card insiste en comprobar la colocacion contra la fuente.
-- Madurez baja: 2 descargas y 0 likes en el momento de la consulta; es una publicacion reciente y poco validada por la comunidad.
+- Pérdida de fidelidad medible: 562/605 frente a 568/605 en tablas nuevas y 209/333 frente a 224/333 en el panel anterior; el autor recomienda verificar la colocación de celdas en tablas densas donde cada valor importa.
+- Errores estructurales sistemáticos: en el PDF de ejemplo, tanto IBM MLX como este paquete devolvieron dos tablas de 9×5 para una fuente de 10 filas y cuatro columnas.
+- El build 6-bit público añadió columnas a una tabla de 39 columnas; no se garantiza que esta variante Q5 mantenga siempre la anchura original en tablas muy anchas.
+- Solo se documenta ejecución en Apple Silicon con MLX; no hay soporte declarado para CUDA, ROCm ni CPU genérica.
+- Idiomas soportados no disponibles; no se puede garantizar cobertura multilingüe más allá de lo observado en documentos en inglés y francés.
+- Riesgo de alucinación en valores numéricos y estructura de tablas no cuantificado más allá de las métricas de colocación de celdas.
+- Sesgos conocidos: no documentados en la información disponible.
+- Licencia Apache-2.0 permite uso comercial, pero se recomienda conservar los avisos de atribución del checkpoint original de IBM.
+- Repositorio con 56 descargas y 0 likes en el momento de la consulta; validación comunitaria escasa.
 
 ## Enlaces
 
-- Hugging Face (esta cuantizacion): https://huggingface.co/strangelab/granite-docling-v2-2b-mlx-q5
-- Modelo base en Hugging Face: https://huggingface.co/ibm-granite/granite-docling-v2-2b
-- Checkpoint original de IBM (revision citada): https://huggingface.co/ibm-granite/granite-docling-v2-2b/tree/1a542535d21bf6cc423f9b0fa96e94641b65217a
-- Informe de la encuesta (Docling issue 5705): https://github.com/docling-project/docling/issues/5705
-- Informe del PDF de horarios (Docling issue 3698): https://github.com/docling-project/docling/issues/3698
-- Dataset de tablas de articulos PubTables-v2: https://huggingface.co/datasets/kensho/PubTables-v2
-- Tablas mensuales de Insee: https://www.insee.fr/fr/statistiques/8726809
-- Tablas anuales de Insee: https://www.insee.fr/fr/statistiques/8726461
+- Modelo en Hugging Face: https://huggingface.co/strangelab/granite-docling-v2-2b-mlx-q5
+- Modelo base: https://huggingface.co/ibm-granite/granite-docling-v2-2b
+- Revisión del checkpoint base usada: https://huggingface.co/ibm-granite/granite-docling-v2-2b/tree/1a542535d21bf6cc423f9b0fa96e94641b65217a
 - PDF de ejemplo (ScheduleTable): https://github.com/user-attachments/files/29341447/ScheduleTable.pdf
+- Informe de la encuesta: https://github.com/docling-project/docling/issues/5705
+- Informe del horario: https://github.com/docling-project/docling/issues/3698
+- Dataset de tablas de artículos: https://huggingface.co/datasets/kensho/PubTables-v2
+- Tablas mensuales del INSEE: https://www.insee.fr/fr/statistiques/8726809
+- Tablas anuales del INSEE: https://www.insee.fr/fr/statistiques/8726461

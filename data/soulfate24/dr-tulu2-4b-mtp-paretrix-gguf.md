@@ -2,87 +2,110 @@
 
 ## Resumen
 
-DR-Tulu2-4B-MTP-Paretrix-GGUF es un repositorio de pesos cuantizados en formato GGUF derivado de un modelo base de aproximadamente 4.000 millones de parametros, aparentemente vinculado a la familia Tulu 2 (modelo afinado por instrucciones desarrollado por el Allen Institute for AI a partir de Llama 2). El sufijo "MTP" sugiere multi-token prediction y "Paretrix" no corresponde a ningun componente conocido del ecosistema open source estandar, por lo que probablemente sea una denominacion propia del autor del repositorio.
+DR-Tulu2-4B-MTP-Paretrix-GGUF es una coleccion de cuantizaciones GGUF del modelo allenai/DR-Tulu2-4B, un modelo de lenguaje de 4.205.751.296 parametros (aproximadamente 4,2 mil millones) desarrollado por el Allen Institute for AI (Ai2) y orientado a tareas de investigacion profunda (deep research), uso de herramientas de busqueda, razonamiento y comportamiento agentico. Esta publicacion concreta la mantiene el usuario Soulfate24 y no es un modelo nuevo, sino una redistribucion cuantizada del modelo base, con licencia Apache 2.0.
 
-El modelo lo publica el usuario Soulfate24 en Hugging Face bajo licencia Apache 2.0. El repositorio no incluye model card sustantiva: solo contiene el campo de licencia en el frontmatter YAML, sin descripcion de arquitectura, datos de entrenamiento, benchmarks ni instrucciones de uso. No se dispone de informacion sobre el pipeline, los idiomas soportados ni las variantes de cuantizacion incluidas.
+El aporte principal de esta ficha es la denominada Paretrix Quantization Suite, un metodo empirico de cuantizacion hibrida que planifica cada nivel de compresion (rung) moviendo clases de tensores individuales y midiendo el impacto contra los logits en BF16, en lugar de aplicar una unica familia de bitwidth a toda la red. El resultado son variantes con tamanos que van desde 4275 MiB (Q8_0) hasta 1794 MiB (Femto-21pc), con metricas de perplejidad, divergencia KL y RMS de probabilidad reportadas para cada una.
 
-La relevancia practica es limitada en el momento de redactar esta ficha: el repositorio registra cero descargas y cero likes, y no hay documentacion tecnica verificable. Cualquier evaluacion rigurosa requeriria inspeccionar directamente los ficheros GGUF publicados.
+El repositorio incluye ademas una version MTP (multi-token prediction) con decodificacion especulativa y un modulo draft lite de 32K tokens, pensado para acelerar la inferencia en llama.cpp. Es relevante para desarrolladores que quieran desplegar un agente de investigacion de 4B en hardware de consumo con un equilibrio controlado entre calidad y huella de memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere derivado de Tulu 2, probablemente transformer decoder-only) |
-| Parametros totales | aproximadamente 4.000 millones (inferido del nombre "4B") |
+| Arquitectura | Transformer (modelo base DR-Tulu2-4B; detalles internos no disponibles) |
+| Parametros totales | 4.205.751.296 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato GGUF; variantes concretas sin especificar) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Longitud de contexto | no disponible en la informacion proporcionada (la version MTP recomienda KV cache q5_1 para maximizar la ventana) |
+| Tipos de cuantizacion | GGUF: Q8_0, Fidelity-48pc, Precision-42pc, Q6_K-imx, Q5_K_M-imx, Quality-36pc, Compact-33pc, Mini-30pc, IQ4_XS-imx, Nano-27pc, IQ3_M-imx, Pico-24pc, Femto-21pc, mas draft BF16 y Balanced |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura interna, el proceso de entrenamiento, el volumen de tokens utilizados, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o similar. El nombre del repositorio incluye "Tulu2", lo que apunta a un linaje basado en Tulu 2 (afinado por instrucciones sobre Llama 2), y "MTP", que en la literatura reciente se asocia a multi-token prediction, una tecnica de entrenamiento que predice varios tokens futuros por paso para mejorar la eficiencia de muestra y la calidad de generacion. Sin embargo, no hay confirmacion en la model card de que se haya aplicado ninguna de estas tecnicas.
+El modelo base allenai/DR-Tulu2-4B es un transformer de aproximadamente 4,2 mil millones de parametros especializado en investigacion profunda, segun los tags del repositorio (deep-research, agent, search, tool-use, reasoning). Los datasets asociados en la model card son allenai/dr-tulu2-web, allenai/dr-tulu2-science y allenai/dr-tulu2-finance, lo que sugiere un entrenamiento orientado a dominios de busqueda web, ciencia y finanzas. No se dispone de informacion sobre numero de tokens de entrenamiento, composicion exacta del dataset ni uso de RLHF/DPO.
 
-El sufijo "Paretrix" no corresponde a ningun framework, tecnica o modelo conocido del ecosistema, por lo que no es posible determinar si hace referencia a una modificacion arquitectonica, un metodo de mezcla de pesos, un proceso de cuantizacion propio o simplemente una etiqueta del autor.
+La innovacion tecnica destacable de esta publicacion es el metodo Paretrix: alrededor de cuatro bases (Q8_0, Q6_K-imx, IQ4_XS-imx y Q4_K-pure), cada clase de tensor se desplaza de forma aislada a cada tipo de cuantizacion y se mide contra los logits en BF16; despues, un problema de mochila (knapsack) exacto planifica cada nivel y un duelo en el regimen de veredicto (contexto 4096, segun los badges) decide si el plan sustituye al campeon. Adicionalmente, la version MTP incorpora decodificacion especulativa con un modulo draft lite de 32K tokens (tabla d2t, PR #29143 de llama.cpp, build b13009+) que reduce las filas de la cabeza de vocabulario leidas en cada paso de draft de 248K a 32K.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- Por el linaje presumible (Tulu 2), cabria esperar generacion de texto y seguimiento de instrucciones, pero no esta confirmado.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de texto y razonamiento orientado a investigacion profunda.
+- Uso de herramientas de busqueda (search) y tool-use / function calling, segun los tags del repositorio.
+- Comportamiento agentico y razonamiento multi-paso.
+- Capacidades de vision declaradas en los tags (vision), aunque no se detalla su alcance.
+- Modo de razonamiento (reasoning) y etiquetas think segun los tags.
+- Decodificacion especulativa mediante MTP para acelerar la generacion.
+- Soporte de cuantizacion hibrida con niveles ajustables de fidelidad y tamano.
+- Idioma principal: ingles.
 
 ## Casos de uso
 
-- Evaluacion comparativa de cuantizaciones GGUF: el repositorio puede servir para probar el rendimiento de una variante cuantizada de un modelo de 4B en hardware consumer, aunque sin documentacion sobre el nivel de cuantizacion concreto.
-- Prototipado local offline: un GGUF de 4B puede ejecutarse en portatiles con GPU integrada o CPU mediante llama.cpp u Ollama, util para experimentar con generacion de texto sin conexion, siempre que se valide primero la calidad real del modelo.
-- Pruebas de integracion con runtimes de inferencia: sirve como caso de prueba para pipelines que cargan GGUF en llama.cpp, Ollama o LM Studio y verificar compatibilidad de metadatos.
-- Investigacion sobre linajes de modelos: util para quien estudie derivados de Tulu 2 y quiera inspeccionar los tensores y metadatos del GGUF.
-- Fine-tuning posterior sobre base cuantizada: no recomendable en GGUF; requeriria los pesos originales en safetensors, no disponibles en este repositorio.
-- Despliegue en produccion: no recomendable sin benchmarks, model card completa ni historial de uso; el repositorio no ofrece garantias de calidad.
+- Agente de investigacion web automatizada: el modelo puede encadenar busquedas, leer resultados y sintetizar respuestas multi-paso, apoyandose en su entrenamiento sobre dr-tulu2-web y en el soporte de tool calling para invocar APIs de busqueda.
+- Asistente de analisis cientifico: con datos de entrenamiento especificos de ciencia (dr-tulu2-science), puede resumir literatura, extraer hallazgos y responder preguntas tecnicas con trazabilidad de fuentes.
+- Analisis financiero asistido: el dataset dr-tulu2-finance sugiere utilidad para consultas sobre informes, comparativas de empresas o extraccion de metricas, integrado en un pipeline con herramientas de datos.
+- Despliegue en hardware de consumo: las variantes Nano-27pc (2251 MiB) o Pico-24pc (2024 MiB) permiten ejecutar un agente de 4B en GPUs de 8 GB como la RTX 4060, segun los datos de rendimiento reportados.
+- Servidor de inferencia de baja latencia: con la version MTP y el draft lite32K se alcanzan 126,5 t/s (x2,08 de speedup) en una RTX 4060 8 GB, adecuado para aplicaciones interactivas.
+- Prototipado de agentes en llama.cpp/Ollama: la disponibilidad de multiples niveles de cuantizacion permite ajustar el equilibrio calidad/memoria segun el entorno de desarrollo o produccion.
+- Evaluacion comparativa de tecnicas de cuantizacion: investigadores pueden usar las metricas PPL, KLD y RMS reportadas para estudiar el impacto de la cuantizacion hibrida frente a la uniforme.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card reporta metricas de calidad de cuantizacion (no benchmarks de tareas como MMLU o HumanEval). Se presenta la tabla tal cual:
+
+| Modelo | MiB | PPL | Delta PPL | KLD | RMS Delta p | top-p |
+|---|---:|---:|---:|---:|---:|---:|
+| Q8_0 (stock) | 4275 | 8,6499 | +0,0544 | 0,0030 | 1,56% | 98,5% |
+| Fidelity-48pc | 3838 | 8,6709 | +0,0755 | 0,0035 | 1,71% | 97,9% |
+| Precision-42pc | 3371 | 8,6292 | +0,0337 | 0,0057 | 2,35% | 97,5% |
+| Q6_K-imx (stock) | 3304 | 8,5905 | -0,0050 | 0,0065 | 2,37% | 97,3% |
+| Q5_K_M-imx (stock) | 2948 | 8,7110 | +0,1155 | 0,0124 | 3,08% | 95,9% |
+| Quality-36pc | 2940 | 8,6083 | +0,0129 | 0,0105 | 2,97% | 96,2% |
+| Compact-33pc | 2710 | 8,7221 | +0,1267 | 0,0159 | 3,30% | 94,9% |
+| Mini-30pc | 2482 | 8,7548 | +0,1593 | 0,0242 | 4,17% | 93,5% |
+| IQ4_XS-imx (stock) | 2435 | 8,8269 | +0,2315 | 0,0356 | 5,21% | 92,2% |
+| Nano-27pc | 2251 | 8,8218 | +0,2264 | 0,0363 | 5,16% | 91,7% |
+| IQ3_M-imx (stock) | 2095 | 9,1926 | +0,5971 | 0,1019 | 8,91% | 86,7% |
+| Pico-24pc | 2024 | 9,0038 | +0,4083 | 0,0697 | 7,18% | 88,5% |
+| Femto-21pc | 1794 | 9,3516 | +0,7562 | 0,1182 | 9,49% | 84,5% |
+
+Rendimiento de decodificacion especulativa reportado (RTX 4060 8 GB, contexto de 16000 tokens, n_max entre 2 y 5):
+
+| Objetivo | MTP | Modulo | n_max | KV q8_0 |
+|---|---|---|---:|---:|
+| DR-Tulu2-4B Quality-36pc | fused head (mtp/) | 90 MiB | 5 | 97,8 t/s (x1,61) |
+| DR-Tulu2-4B Quality-36pc | mtp-lite32K | 654 MiB | 5 | 126,5 t/s (x2,08) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: para un modelo de 4B en GGUF, orientativamente entre 2,5 y 3 GB en cuantizacion Q4, entre 4 y 5 GB en Q8 y alrededor de 8 GB en FP16. Son estimaciones genericas para 4B; no hay datos especificos del repositorio.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 para mayor throughput; A100 o H100 solo si se despliega en servidor con vLLM (que no soporta GGUF de forma nativa; requeriria conversion).
-- Cabe en GPU consumer: si, practicamente cualquier GPU con 6 GB o mas en cuantizaciones bajas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp. vLLM y TGI no cargan GGUF directamente.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: desde aproximadamente 1,8 GB (Femto-21pc, 1794 MiB) hasta aproximadamente 4,2 GB (Q8_0, 4275 MiB) solo para los pesos.
+- GPU recomendadas: RTX 4060 8 GB validada en la model card; para las variantes mayores, GPUs de 8-12 GB son suficientes; A100/H100 no son necesarias para este tamano.
+- Cabe en GPU de consumo: si, practicamente todas las variantes caben en GPUs de 8 GB; las mas pequenas (Pico-24pc, Femto-21pc) caben incluso en 4 GB.
+- Opciones de despliegue: llama.cpp (build b13009+ para el draft lite32K; build 13024 usado en las pruebas), llama-server con `--spec-type draft-mtp`; compatible con endpoints.
+- Latencia y throughput: 126,5 t/s con MTP lite32K en RTX 4060 8 GB (x2,08 sobre el modelo solo); 97,8 t/s con la cabeza MTP fusionada (x1,61). El draft lite ocupa unos 155 MiB de VRAM (su embedding de 497 MiB queda en memoria host).
+- Configuracion recomendada para MTP: KV cache q5_1 y draft cache q8_0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| DR-Tulu2-4B-MTP-Paretrix-GGUF | ~4B | no disponible | Apache 2.0 | GGUF | Hugging Face, 0 descargas |
-| Tulu 2 7B (Allen Institute for AI) | 7B | 4.096 tokens | Llama 2 (uso comercial con restricciones) | safetensors | Ampliamente disponible y documentado |
-| Llama 3.2 3B Instruct (Meta) | 3B | 128.000 tokens | Llama 3.2 Community License | safetensors, GGUF | Muy disponible, con benchmarks publicados |
-| Qwen2.5 3B Instruct (Alibaba) | 3B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Muy disponible, con benchmarks publicados |
-
-La comparativa es orientativa: no hay datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa real.
+No se dispone de datos comparativos con otros modelos en la informacion proporcionada. La model card solo compara las variantes de cuantizacion entre si y frente a las cuantizaciones estandar de llama.cpp (Q8_0, Q6_K-imx, Q5_K_M-imx, IQ4_XS-imx, IQ3_M-imx). No se han publicado comparaciones con modelos alternativos de 4B en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre entrenamiento, datos, sesgos ni evaluaciones.
-- Cero descargas y cero likes: sin validacion por parte de la comunidad.
-- El nombre del repositorio combina terminos no estandar ("Paretrix") que impiden verificar el origen real de los pesos.
-- Riesgo de alucinacion: inherente a modelos de este tamano y sin evaluacion publicada; no cuantificado.
-- Sesgos conocidos: no documentados; si deriva de Llama 2, heredaria los sesgos de ese corpus.
-- Idiomas: no confirmados; no asumir soporte multilingue.
-- Licencia Apache 2.0 declarada, pero si los pesos derivan de Llama 2 la licencia original impone restricciones adicionales que podrian entrar en conflicto; conviene verificar antes de uso comercial.
-- No apto para produccion sin auditoria previa: falta de benchmarks, de versionado y de soporte del autor.
+- Solo se declara soporte de ingles; el rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion inherente a modelos de 4B, especialmente en tareas de investigacion donde debe citar fuentes.
+- No se dispone de informacion sobre sesgos del modelo base.
+- La longitud de contexto no esta documentada en la informacion proporcionada; la version MTP solo indica que la configuracion de KV cache q5_1 maximiza la ventana.
+- El draft lite32K requiere llama.cpp b13009 o superior; builds anteriores rechazan su cabeza de 32K.
+- La version MTP no debe ejecutarse junto con un draft DFlash o DSpark al mismo tiempo.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base allenai/DR-Tulu2-4B.
+- Las metricas de calidad reportadas son de cuantizacion (PPL, KLD), no de tareas; no deben interpretarse como rendimiento en benchmarks.
+- El repositorio es una redistribucion de un tercero (Soulfate24), no una publicacion oficial de Ai2.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Soulfate24/DR-Tulu2-4B-MTP-Paretrix-GGUF
-- Tulu 2 (Allen Institute for AI, referencia del linaje presumible): https://huggingface.co/allenai/tulu-2-7b
-- Paper de Tulu 2: https://arxiv.org/abs/2311.10702
-- llama.cpp (runtime para GGUF): https://github.com/ggerganov/llama.cpp
-- Ollama: https://ollama.com
+- Modelo base: https://huggingface.co/allenai/DR-Tulu2-4B
+- Paretrix Quantization Suite: https://huggingface.co/Soulfate24/Paretrix_Quantization_Suite
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Dataset allenai/dr-tulu2-web: https://huggingface.co/datasets/allenai/dr-tulu2-web
+- Dataset allenai/dr-tulu2-science: https://huggingface.co/datasets/allenai/dr-tulu2-science
+- Dataset allenai/dr-tulu2-finance: https://huggingface.co/datasets/allenai/dr-tulu2-finance

@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Iraya-7b-instruct-ocr-V1-GGUF",
+  "slug": "mradermacher-iraya-7b-instruct-ocr-v1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Iraya-7b-instruct-ocr-V1-GGUF",
+  "created_at": "2025-03-23T06:32:17.000Z",
+  "updated_at": "2026-12-11T13:03:33.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:IrayaEnergies/Iraya-7b-instruct-ocr-V1",
+    "base_model:quantized:IrayaEnergies/Iraya-7b-instruct-ocr-V1",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 215,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 69499507840,
+  "storage_human": "69.5 GB",
+  "context_length": 32768,
+  "base_model": "IrayaEnergies/Iraya-7b-instruct-ocr-V1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -35,7 +35,7 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 134946326038,
+  "storage_bytes": 134903886058,
   "storage_human": "134.9 GB",
   "context_length": null,
   "base_model": "brandonmusic/GLM-5.3-Flash-TrellisMX-2.375bpw-QEC",

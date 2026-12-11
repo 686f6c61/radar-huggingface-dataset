@@ -2,90 +2,91 @@
 
 ## Resumen
 
-OrakulStorm/Zero-Disk-VRAM-Streaming-Engine es un repositorio experimental publicado en Hugging Face por el usuario OrakulStorm bajo el paraguas de "Orakul Studio". No es un modelo de IA en sentido estricto, sino una biblioteca de LoRAs, merges y checkpoints para generacion de imagenes (pipeline text-to-image) acompanada de una integracion en forma de nodo personalizado para ComfyUI. Su proposito declarado es permitir la carga de pesos directamente desde Hugging Face a RAM/VRAM durante la generacion, sin escribir nada en disco local.
+OrakulStorm/Zero-Disk-VRAM-Streaming-Engine no es un modelo de IA generativa en sentido estricto, sino un nodo personalizado para ComfyUI que implementa un motor de streaming de pesos desde Hugging Face directamente a RAM y VRAM, sin escribir nada en disco. Lo desarrolla OrakulStorm (Orakul Studio) como complemento para sus LoRAs experimentales de alto rango alojados en Civitai, que pueden pesar entre 20 y 40 GB cada uno. El nodo permite cargar estos pesos bajo demanda en una conexion de internet rapida, evitando ocupar terabytes de SSD.
 
-La propuesta tecnica se centra en el denominado "Zero-Disk": un nodo de ComfyUI llamado Viking HF LoRA (Zero-Disk) que descarga por HTTPS los pesos en el momento de ejecutar el prompt, los aplica al modelo y libera memoria del sistema. El autor afirma que el consumo de RAM y VRAM es identico al de una carga local y que no se generan ficheros temporales ni caches en disco.
+La version 1.1.0 elimina los IDs de repositorio hardcodeados y permite apuntar a cualquier repositorio de Hugging Face, lo que lo convierte en una herramienta generica de carga de LoRAs para Flux y otros modelos de difusion. El nodo ofrece cuatro slots independientes con sus propios factores de fuerza para modelo y CLIP, lo que permite mezclar LoRAs de personaje y de estilo en una misma generacion.
 
-El repositorio tiene un tamano de 78,6 GB y, en el momento de la consulta, registra 0 descargas y 0 likes. La model card esta redactada en ingles, ucraniano y ruso, sin documentacion tecnica sobre arquitectura, parametros, contexto ni datos de entrenamiento de las LoRAs o checkpoints incluidos. La licencia declarada es Apache 2.0.
+Su relevancia actual radica en que desacopla el almacenamiento local del uso de modelos grandes: el consumo de RAM y VRAM es identico al de una carga desde disco, pero sin escrituras en SSD/HDD. Esta pensado para usuarios de ComfyUI con conexiones rapidas y discos limitados, no para despliegues de inferencia de LLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene LoRAs y merges para modelos de difusion tipo Flux, sin especificar arquitectura base) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica a un pipeline text-to-image) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | No aplica (nodo/plugin para ComfyUI; carga pesos .safetensors de terceros, principalmente LoRAs de Flux) |
+| Parametros totales | No disponible (depende del modelo o LoRA cargado; los LoRAs del autor oscilan entre 20 y 40 GB en disco) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica |
+| Tipos de cuantizacion | No disponible (el nodo carga .safetensors tal cual; no realiza cuantizacion propia) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (segun los ejemplos de ruta de la model card: `loras/my_style/model.safetensors`) |
+| Formato de pesos | .safetensors (streaming desde Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-No se proporciona informacion sobre la arquitectura interna de los pesos alojados. Por las etiquetas del repositorio (`flux`, `lora`, `text-to-image`) y las referencias de la model card a "Flux 2", se deduce que las LoRAs estan pensadas para adaptadores sobre modelos de difusion de la familia Flux, pero no se detalla la arquitectura base, el rango de las LoRAs, las dimensiones de los tensores ni el esquema de entrenamiento.
+El componente es un nodo de ComfyUI escrito en Python, distribuido como `custom_nodes/VikingHF`. Su funcion es descargar por streaming los ficheros `.safetensors` referenciados en los campos `filename_N` desde el repositorio configurado en `repo_id_N`, cargarlos en RAM/VRAM y entregarlos al pipeline de difusion como si estuvieran en disco. La version 1.1.0 permite cambiar el `repo_id` de cada slot editando `__init__.py` (clase `VikingHFMultiLoraLoader`, bloque `INPUT_TYPES`), y admite repositorios privados mediante el campo `hf_token`.
 
-Tampoco se documentan los datos de entrenamiento: no hay numero de imagenes, composicion del dataset, resolucion, uso de RLHF/DPO ni proceso de curacion. El unico componente tecnicamente descrito es la infraestructura de streaming: un nodo de ComfyUI que descarga los pesos por HTTPS, los parchea sobre el modelo cargado y libera RAM. No se especifica el mecanismo exacto de streaming (por ejemplo, si usa carga por rangos HTTP, mmap remoto o descarga completa en memoria), ni se detalla el manejo de errores de red, reintentos o integridad de los ficheros.
+No hay entrenamiento ni datos de preentrenamiento asociados: el nodo no contiene pesos de modelo. La innovacion tecnica es el caracter "zero-disk" (sin escrituras locales, sin cache temporal) y el toggle `keep_in_ram`, que decide si el modelo permanece en memoria para generaciones posteriores o se libera tras cada uso. El nodo expone cuatro slots con `str_model` y `str_clip` independientes para combinar varias LoRAs en una generacion.
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image mediante LoRAs y merges aplicados sobre modelos base tipo Flux en ComfyUI.
-- Aplicacion de adaptadores de estilo, personaje y tematica, segun la clasificacion que hace el autor de las LoRAs incluidas.
-- Carga de pesos sin escritura en disco: el nodo Viking HF LoRA (Zero-Disk) transmite los ficheros por HTTPS y los aplica en memoria.
-- Integracion como nodo personalizado de ComfyUI con entradas `MODEL` y `CLIP`, compatible con el flujo habitual de un nodo Load LoRA.
-- Soporte declarado para modelos y LoRAs de cualquier tamano (50-100 GB o mas) siempre que el sistema pueda ejecutar el modelo base.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking, por no tratarse de un modelo de lenguaje.
+- Carga por streaming de ficheros `.safetensors` desde Hugging Face directamente a RAM/VRAM, sin escribir en disco.
+- Cuatro slots independientes de LoRA, cada uno con factor de fuerza para modelo y para CLIP.
+- Mezcla en una misma generacion de LoRAs de personaje, estilo u otros fines.
+- Toggle `keep_in_ram` para cache en RAM (generaciones casi instantaneas) o liberacion inmediata tras cada imagen.
+- Compatibilidad con cualquier repositorio de Hugging Face tras editar `repo_id_N` en el codigo.
+- Soporte de repositorios privados mediante token de Hugging Face.
+- Integracion nativa con ComfyUI y pipelines de Flux 2 (segun el autor).
+- No incluye capacidades de texto, razonamiento, codigo, vision ni tool calling: es infraestructura de carga para modelos de difusion.
 
 ## Casos de uso
 
-- Estaciones de trabajo con SSD lleno: un usuario que ya no puede almacenar mas checkpoints puede aplicar LoRAs de 50-100 GB en streaming sin liberar espacio en disco, siempre que su conexion sea rapida y estable.
-- Equipos con HDD como almacenamiento principal: al evitar la lectura desde disco, el nodo elimina el cuello de botella de un HDD lento en la carga de pesos, que suele dominar los tiempos de inicio en ComfyUI.
-- Pruebas rapidas de LoRAs de terceros: un disenador puede evaluar varias LoRAs alojadas en el repositorio sin descargarlas permanentemente, reduciendo el coste de almacenamiento de experimentos descartados.
-- Entornos con discos de vida util limitada: al no generar ciclos de escritura en SSD/HDD, el nodo reduce el desgaste en estaciones que aplican muchas LoRAs distintas a lo largo del tiempo.
-- Flujos de trabajo en maquinas virtuales o contenedores efimeros: al no persistir pesos en el sistema de ficheros local, el nodo encaja en instancias que se recrean con frecuencia y donde el almacenamiento es caro o volatil.
-- Uso educativo y de demostracion: permite mostrar la aplicacion de LoRAs en ComfyUI sin preparar previamente un directorio de modelos de decenas de gigabytes en el equipo del alumno o del ponente.
+- Prueba de LoRAs experimentales de gran tamano: un usuario con SSD limitado puede evaluar LoRAs de 20-40 GB sin liberar espacio, ya que el nodo las transmite a memoria y no deja rastro en disco.
+- Flujos de trabajo en equipos con HDD lento: al evitar la escritura y lectura desde disco, el cuello de botella pasa a ser la red, lo que acelera la iteracion en maquinas con almacenamiento tradicional.
+- Combinacion de estilos y personajes: los cuatro slots permiten cargar simultaneamente una LoRA de personaje y otra de estilo (por ejemplo, tatuajes) con fuerzas independientes en una sola generacion.
+- Entornos con espacio de disco critico: estaciones de trabajo con SSD casi lleno pueden seguir usando modelos grandes sin borrar datos, siempre que la conexion sea estable.
+- Prototipado rapido de LoRAs alojadas en la nube: investigadores que publican pesos en Hugging Face pueden probarlos directamente desde ComfyUI sin descarga manual.
+- Demostraciones y talleres: instructores pueden mostrar LoRAs pesadas en equipos de alumnos sin distribuir ficheros ni requerir almacenamiento local.
+- Automatizacion de pipelines de generacion de imagen donde el modelo se descarga, usa y libera en cada ejecucion (`keep_in_ram` desactivado) para minimizar el consumo de memoria en servidores compartidos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad de imagen (FID, CLIP score), tiempos de carga, throughput ni comparaciones cuantitativas con otras LoRAs o con la carga local.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor afirma que el consumo de RAM y VRAM es identico al de una carga desde disco y que el rendimiento depende exclusivamente del ancho de banda de la conexion, pero no aporta cifras de latencia ni de throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para las LoRAs concretas; el autor afirma que el consumo de VRAM es identico al de la carga local del mismo modelo base y adaptador.
-- RAM del sistema: no disponible; el autor indica que el consumo es identico al de la carga local, pero no da cifras.
-- GPU recomendadas: no disponible. La model card solo menciona que el sistema debe poder ejecutar "Flux 2" para poder usar el streaming.
-- Compatibilidad con GPU de consumo: no confirmada. Depende del modelo base Flux que se utilice, no del nodo de streaming en si.
-- Opciones de despliegue: ComfyUI con el nodo personalizado Viking HF LoRA (Zero-Disk), instalado manualmente en `ComfyUI/custom_nodes/ComfyUI-Viking-ZeroDisk/__init__.py`.
-- Latencia y throughput: no disponibles. El rendimiento dependera del ancho de banda y la estabilidad de la conexion HTTPS, factores que el autor no cuantifica.
-- Almacenamiento local: 0 bytes por diseno, segun el autor.
+- VRAM: identica a la necesaria para ejecutar el modelo subyacente (por ejemplo, Flux 2) desde disco; el nodo no anade consumo adicional segun el autor.
+- RAM: identica a la carga desde disco; con `keep_in_ram` activo el modelo permanece residente y ocupa memoria de forma sostenida.
+- GPU: no especificadas; dependen del modelo de difusion que se vaya a ejecutar (no hay lista de GPU recomendadas en la informacion disponible).
+- Cabe en GPU consumer: no disponible como dato propio del nodo; depende del modelo cargado.
+- Almacenamiento: 0 bytes en disco local por diseno; se requiere conexion a internet rapida y estable.
+- Despliegue: ComfyUI con el nodo `custom_nodes/VikingHF`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este componente).
+- Latencia y throughput: no disponibles; el autor indica que la velocidad depende de la conexion y que `keep_in_ram` en ON permite generaciones posteriores casi instantaneas.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Zero-Disk-VRAM-Streaming-Engine | Load LoRA estandar de ComfyUI | Descarga manual de LoRAs desde HF |
-|---|---|---|---|
-| Funcion | Streaming de pesos a RAM/VRAM sin disco | Carga de pesos desde disco local | Descarga y almacenamiento local |
-| Escritura en disco | 0 bytes (declarado) | No aplica (ya en disco) | Si, el tamano completo del fichero |
-| Dependencia de red | Alta (HTTPS estable y rapido) | Ninguna | Solo durante la descarga |
-| Licencia | Apache 2.0 | Segun ComfyUI | Segun cada LoRA |
-| Madurez | Experimental, 0 descargas, 0 likes | Estandar de facto | Estandar de facto |
-| Documentacion tecnica | Escasa (sin arquitectura ni benchmarks) | Amplia | Variable |
+| Herramienta | Funcion | Almacenamiento local | Licencia | Integracion |
+|---|---|---|---|---|
+| Zero-Disk VRAM Streaming Engine | Streaming de LoRAs/.safetensors a RAM/VRAM desde HF | 0 bytes | Apache 2.0 | Nodo ComfyUI |
+| Descarga manual + Load LoRA estandar de ComfyUI | Carga desde disco | Ocupa el tamano completo del fichero | Segun ComfyUI | Nativa en ComfyUI |
+| huggingface_hub (snapshot_download / hf_hub_download) | Descarga a cache local | Ocupa el tamano del fichero en cache | Apache 2.0 | Biblioteca Python |
 
-No se dispone de informacion sobre LoRAs comparables concretas ni sobre sus parametros, contexto o rendimiento, por lo que la comparativa se limita al modo de carga y a la infraestructura.
+No se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay arquitectura, parametros, rango de LoRA, dataset ni benchmarks, lo que impide evaluar la calidad de los pesos alojados.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- Dependencia critica de la red: el flujo de generacion falla o se degrada si la conexion HTTPS es lenta, inestable o esta bloqueada; el autor no describe reintentos ni verificacion de integridad.
-- Riesgo de supply chain: descargar pesos de un repositorio de un autor sin historial verificable y aplicarlos directamente en memoria introduce riesgo de contenido malicioso o corrupto; no se documenta firma ni hash de los ficheros.
-- Afirmaciones no verificadas: la promesa de "consumo de memoria 100% identico" y "0 bytes en disco" no viene acompanada de mediciones ni de codigo visible en la model card.
-- Ambiguedad sobre el contenido: el repositorio mezcla LoRAs, merges y checkpoints sin inventario detallado, rutas ni tamanos por fichero, lo que dificulta saber que se esta cargando.
-- Licencia Apache 2.0 declarada, pero sin aclarar la procedencia de los datos de entrenamiento de las LoRAs, lo que puede afectar a su uso comercial si los pesos derivan de material con restricciones.
-- Idiomas: la model card esta en ingles, ucraniano y ruso; no se documenta soporte multilingue en la generacion, que depende del modelo base.
-- Sin garantias de mantenimiento: fechas de creacion y actualizacion muy proximas entre si y sin historial de versiones.
+- Depende criticamente de una conexion a internet rapida y estable; conexiones lentas o inestables degradan la experiencia frente a la carga desde disco.
+- No es un modelo de IA: no genera texto, no razona ni procesa lenguaje; es un nodo de carga de pesos para difusion.
+- La configuracion por defecto apunta al repositorio del autor; usar otros repositorios requiere editar `__init__.py` manualmente.
+- La model card indica que el nodo esta "hardcoded" al repositorio del autor en la descripcion de uso, aunque la version 1.1.0 permite cambiarlo; conviene verificar la version instalada.
+- Repositorios privados requieren introducir el token en el campo `hf_token`; no se detallan medidas de seguridad adicionales para el token.
+- El repo pesa 158,4 GB en Hugging Face; aunque el nodo no escribe en disco, el streaming de ficheros de ese tamano exige ancho de banda considerable.
+- No hay informacion sobre sesgos, alucinacion ni limitaciones de idioma porque el componente no realiza inferencia linguistica.
+- Uso comercial permitido por la licencia Apache 2.0 del nodo, pero los pesos de terceros descargados pueden tener sus propias licencias que deben respetarse.
+- Cero descargas y cero likes en Hugging Face: proyecto muy reciente (creado en octubre de 2026) y sin validacion comunitaria publica.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/OrakulStorm/Zero-Disk-VRAM-Streaming-Engine
-- ComfyUI (framework de despliegue referenciado): https://github.com/comfyanonymous/ComfyUI
-- No se han encontrado en la informacion disponible papers, blogs, repositorios adicionales ni demos asociados al proyecto.
+- Hugging Face: https://huggingface.co/OrakulStorm/Zero-Disk-VRAM-Streaming-Engine
+- Perfil del autor en Hugging Face: https://huggingface.co/OrakulStorm
+- ComfyUI (repositorio del host del nodo): https://github.com/comfyanonymous/ComfyUI
+- Civitai (modelos del autor, mencionado en la model card): https://civitai.com

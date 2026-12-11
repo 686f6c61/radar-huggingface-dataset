@@ -2,107 +2,109 @@
 
 ## Resumen
 
-Seshat es un agente de mejora recursiva (RSI, Recursive Self-Improvement) para ingeniería de software, desarrollado por PCL-RSI-lab. No es un modelo base nuevo, sino un sistema agéntico que opera sobre un modelo subyacente (Kimi K3 en su configuración principal) y lo potencia mediante MetaEvo, una infraestructura de razonamiento autoevolutivo que convierte trayectorias de resolución exitosas en una base de meta-conocimiento reutilizable, la cual se reinyecta en el modelo en tiempo de inferencia.
+Seshat-agent es un agente de ingenieria de software basado en el paradigma de mejora recursiva de si mismo (RSI, por sus siglas en ingles recursive self-improvement), desarrollado por PCL-RSI-lab y publicado bajo licencia Apache 2.0. El repositorio no contiene un modelo de lenguaje entrenado desde cero, sino una configuracion de agente que se apoya en modelos base de terceros (Kimi K3 y GLM-5.3 en los experimentos reportados) y aplica un bucle de auto-evolucion denominado MetaEvo para mejorar la tasa de resolucion de tareas de reparacion de repositorios.
 
-El problema que aborda es la dependencia de prompts estáticos y flujos de trabajo fijos en agentes de código: en lugar de acumular habilidades externas, Seshat "internaliza experiencia", reflexionando sobre resultados de tareas, comprimiendo lo aprendido en primitivas de razonamiento compactas y reutilizándolas sobre problemas nuevos. El resultado más destacado es la evolución de un agente base Kimi K3 de un 57,7 % a un 94,94 % de tasa de resolución en SWE-Bench Pro (+37,24 puntos porcentuales), superando según sus autores a agentes frontera comparables.
+El resultado que justifica la publicacion es el salto de rendimiento reportado: sobre SWE-Bench Pro, el agente base Kimi K3 pasa de un 57,7 % a un 94,94 % de resolucion (694 de 731 instancias), y sobre DeepSWE-v1.1, un agente GLM-5.3 pasa del 59,3 % al 90,3 % (102 de 113). Son incrementos absolutos de 37,24 y 31,0 puntos porcentuales respectivamente, acompanados de conjuntos de datos de evidencia con parches y resultados por instancia.
 
-Es relevante ahora porque representa una línea de investigación emergente: agentes que mejoran con el uso sin reentrenamiento, mediante destilación de experiencia y enrutamiento de meta-conocimiento condicionado a la tarea. No hay datos públicos de arquitectura, tamaño de parámetros o longitud de contexto del modelo base en la información disponible, más allá de que se apoya en Kimi K3 y en DeepSeek V4-Pro para algunos benchmarks.
+La relevancia del proyecto reside en su propuesta metodologica: no se trata de un modelo mayor, sino de un procedimiento de evolucion que se transfiere entre modelos base y entre dominios (codigo, razonamiento, ciencia y emparejamiento de patentes). La model card anuncia ademas el lanzamiento de las variantes Seshat-agent-pro-v1 y Seshat-agent-mini-v1 para el 12 de octubre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Agente RSI sobre modelo base transformer (Kimi K3); infraestructura MetaEvo de inyección de meta-conocimiento por capas |
-| Parametros totales | no disponible (depende del modelo base: Kimi K3) |
+| Arquitectura | Agente sobre modelo base de terceros (Kimi K3, GLM-5.3); no se especifica la arquitectura interna del modelo base |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la del modelo base) |
-| Tipos de cuantizacion | no disponible (se menciona DeepSeek V4-Pro 4-Bit para CyberGym) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (se menciona DeepSeek V4-Pro 4-Bit en el contexto de CyberGym) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (compatible con transformers; el artefacto es un agente, no pesos independientes) |
+| Formato de pesos | no disponible (repositorio etiquetado con library_name: transformers; no se detalla el formato de los artefactos) |
 
 ## Arquitectura y entrenamiento
 
-Seshat no es un modelo entrenado de forma convencional, sino un sistema agéntico construido sobre MetaEvo. Esta infraestructura mantiene una base de meta-conocimiento: un conjunto de vectores extraídos y purificados de trayectorias de razonamiento exitosas. Cada unidad no es memoria de texto cruda, sino una primitiva de razonamiento compacta y reutilizable: descomposición de problemas, propagación de restricciones, razonamiento inverso o guiado por objetivos, eliminación de contradicciones, autoverificación, patrones de tool calling, transferencia por analogía estructural y conmutación adaptativa de estrategias.
+La informacion disponible no describe una arquitectura de red neuronal propia. Seshat se presenta como un agente que envuelve un modelo base (Kimi K3 o GLM-5.3 en los experimentos publicados) y aplica un proceso de evolucion recursiva denominado MetaEvo. El mecanismo consiste en rondas sucesivas de auto-mejora sobre el agente, de modo que la politica del agente se refina a partir de su propio desempeno en las tareas de evaluacion. La model card incluye una curva de evolucion que muestra la trayectoria desde la linea base zero-shot hasta el rendimiento final, con lineas de referencia de otros sistemas.
 
-En tiempo de inferencia, MetaEvo no vuelca toda la base en el prompt. El flujo es: recepción del problema, enrutamiento y composición de las unidades de meta-conocimiento más relevantes, construcción de un "camino cognitivo" estructurado, inyección de ese camino en la cadena de propagación del modelo (inyección de conocimiento capa a capa, layer-wise knowledge injection), supervisión por un meta-crítico que puede continuar, reenrutar o replanificar, y finalmente evolución: las trazas exitosas se depositan de nuevo en la base. Este bucle de mejora recursiva se ejecuta sin gradientes ni fine-tuning del modelo base; el aprendizaje es externalizado en la base de meta-conocimiento, que crece con el uso. No se ha publicado información sobre número de tokens, composición de dataset ni uso de RLHF/DPO.
+No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se detalla el algoritmo concreto de MetaEvo (busqueda, destilacion, memoria de experiencias o combinacion de varios). La evidencia empirica se limita a los resultados de evaluacion por instancia publicados en los dos conjuntos de datos de evidencia enlazados.
 
 ## Capacidades
 
-- Resolución de incidencias de software a nivel de repositorio (estilo SWE-Bench y SWE-Bench Pro), generando parches sobre código real.
-- Razonamiento lógico y estratégico (LogicBench, StrategyQA).
-- Generación y evaluación de código (HumanEval, LiveCodeBench).
-- Resolución de problemas científicos (ScienceQA, SciCode).
-- Ciberseguridad ofensiva/defensiva en entornos tipo CyberGym (evaluado sobre DeepSeek V4-Pro 4-Bit).
-- Emparejamiento y análisis de propiedad intelectual/patentes (PatentMatch).
-- Autoverificación y meta-crítica de pasos intermedios: puede reenrutar o replanificar durante la ejecución.
-- Tool calling como primitiva aprendida dentro del meta-conocimiento.
-- Transferencia de experiencia entre dominios (código, lógica, ciencia), gracias a la recombinación de primitivas de razonamiento.
-- Mejora continua: cada tarea resuelta alimenta la base de meta-conocimiento para futuras ejecuciones.
+- Reparacion de repositorios de software: resolucion de issues reales sobre bases de codigo, medida con SWE-Bench Pro y DeepSWE-v1.1.
+- Razonamiento de multiples pasos orientado a agentes: el paradigma RSI implica planificacion y refinamiento iterativo de la solucion.
+- Generacion y edicion de codigo, con resultados reportados en HumanEval (100,0) y LiveCodeBench (49,6).
+- Razonamiento logico y estrategico: StrategyQA (82,3) y LogicBench (86,4).
+- Razonamiento cientifico: ScienceQA (98,0) y SciCode (21,2).
+- Ciberseguridad: CyberGym (80,3) sobre DeepSeek V4-Pro 4-Bit.
+- Emparejamiento de patentes: PatentMatch (76,6).
+- Transferencia de mejoras entre modelos base distintos (Kimi K3 y GLM-5.3) y entre dominios.
+- Soporte de tool calling y function calling: no disponible de forma explicita en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Reparación automatizada de bugs en repositorios: dado un issue y el código fuente, el agente genera y valida parches; su rendimiento de 94,94 % en SWE-Bench Pro lo hace adecuado para pipelines de triaje y corrección automática de incidencias.
-- Integración en CI/CD: puede actuar como agente que analiza fallos de tests, localiza la regresión y propone un commit de corrección, aprovechando su autoverificación antes de proponer el parche.
-- Auditoría y explotación controlada de vulnerabilidades: su resultado de 80,3 en CyberGym lo orienta a laboratorios de seguridad que repliquen entornos de evaluación de exploits.
-- Investigación en agentes autoevolutivos: es directamente útil para estudiar bucles RSI, destilación de experiencia y transferencia de meta-conocimiento, al publicar evidencia de evaluación por instancia.
-- Asistencia en razonamiento científico y matemático: sus puntuaciones en SciCode y ScienceQA sugieren utilidad como asistente para reproducir experimentos y resolver problemas de ciencia computacional.
-- Análisis de patentes y propiedad intelectual: el rendimiento en PatentMatch permite usarlo en tareas de comparación de reivindicaciones y detección de solapamientos.
-- Prototipado de agentes con memoria de experiencia: equipos que quieran replicar el patrón "base de meta-conocimiento + enrutador + inyección por capas" pueden usar Seshat como implementación de referencia.
+- Reparacion automatizada de issues en repositorios de produccion: el agente recibe un issue y el arbol del repositorio, genera un parche y lo valida contra la suite de tests; los resultados reportados en SWE-Bench Pro (94,94 %) lo situan como candidato para triaje y resolucion de incidencias de baja y media complejidad con supervision humana.
+- Integracion en pipelines de CI/CD: dado su enfoque en parches verificables, puede ejecutarse como paso de correccion automatica tras fallos de test, con el parche propuesto sometido a revision antes de fusion.
+- Migracion y refactorizacion de codigo a gran escala: la capacidad de razonar sobre repositorios completos y de iterar sobre su propia solucion encaja con tareas de actualizacion de dependencias o cambios de API repetidos.
+- Investigacion en agentes auto-evolutivos: el repositorio y los conjuntos de evidencia permiten reproducir el bucle MetaEvo y estudiar la transferencia de mejoras entre modelos base.
+- Auditoria de seguridad de codigo: el resultado en CyberGym (80,3) sugiere utilidad en deteccion y explotacion controlada de vulnerabilidades dentro de programas de bug bounty o pruebas de penetracion autorizadas.
+- Analisis de literatura cientifica y tecnica: los resultados en ScienceQA y SciCode permiten su uso en asistentes de revision de experimentos y verificacion de calculos cientificos.
+- Busqueda y comparacion de patentes: PatentMatch (76,6) lo hace adecuado para tareas de emparejamiento entre reivindicaciones y documentos tecnicos en departamentos de propiedad intelectual.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por los autores (verificar de forma independiente antes de tomar decisiones):
+Resultados reportados en la model card:
 
-| Benchmark | Seshat | Baseline más fuerte listado | Diferencia |
-|---|---:|---:|---:|
-| SWE-Bench Pro | 95,1 (evidencia oficial: 94,94 %, 694/731) | Claude Opus 5.5 (89,9) | +5,2 |
-| CyberGym | 80,3 | Claude Mythos (83,1) / GPT-5.5 (81,8) | −2,8 / −1,5 |
-| HumanEval | 100,0 | Claude Sonnet 5 (98,8) | +1,2 |
-| StrategyQA | 82,3 | Hy3 (70,1) | +12,2 |
-| LogicBench | 86,4 | Gemma 3 27B (84,0) | +2,4 |
-| LiveCodeBench | 49,6 | Doubao Seed 2.0 (41,6) | +8,0 |
-| ScienceQA | 98,0 | Doubao Seed 2.0 (97,3) | +0,7 |
-| SciCode | 21,2 | Claude Sonnet 5 (18,8) | +2,4 |
-| PatentMatch | 76,6 | Qwen3.5 27B (74,1) | +2,5 |
+| Benchmark | Seshat | Base zero-shot | Mejor linea base comparada | Diferencia |
+|---|---:|---:|---:|---:|
+| SWE-Bench Pro | 95,1 (evidencia oficial 94,94 %, 694/731) | 57,7 (Kimi K3) | Claude Opus 5.5 (89,9) | +5,2 |
+| DeepSWE-v1.1 | 90,3 (102/113) | 59,3 (GLM-5.3, 67/113) | no disponible | +31,0 |
+| CyberGym | 80,3 | 41,2 (DeepSeek V4-Pro 4-Bit) | Claude Mythos (83,1) | -2,8 |
+| HumanEval | 100,0 | no disponible | Claude Sonnet 5 (98,8) | +1,2 |
+| StrategyQA | 82,3 | no disponible | Hy3 (70,1) | +12,2 |
+| LogicBench | 86,4 | no disponible | Gemma 3 27B (84,0) | +2,4 |
+| LiveCodeBench | 49,6 | no disponible | Doubao Seed 2.0 (41,6) | +8,0 |
+| ScienceQA | 98,0 | no disponible | Doubao Seed 2.0 (97,3) | +0,7 |
+| SciCode | 21,2 | no disponible | Claude Sonnet 5 (18,8) | +2,4 |
+| PatentMatch | 76,6 | no disponible | Qwen3.5 27B (74,1) | +2,5 |
 
-Evolución principal: Kimi K3 zero-shot 57,7 % → Seshat (Kimi K3 + MetaEvo) 94,94 % en SWE-Bench Pro.
+Nota: la model card declara el puesto numero 1 en HumanEval, StrategyQA, LogicBench, LiveCodeBench, ScienceQA, SciCode y PatentMatch dentro del conjunto de sistemas comparados. No se aportan detalles sobre el protocolo de evaluacion de estos benchmarks auxiliares ni sobre el numero de ejecuciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible explícitamente; viene determinada por el modelo base. Con Kimi K3 como base, se requieren despliegues multi-GPU de gama datacenter; para CyberGym se usó DeepSeek V4-Pro cuantizado a 4 bits, lo que sugiere que la cuantización agresiva es viable.
-- GPU recomendadas: no disponible; por el tamaño presumible de los modelos base (Kimi K3, DeepSeek V4-Pro), se asumen A100/H100 en configuración multi-GPU.
-- Consumer GPU: no viable para la configuración completa tal como está publicada; no hay evidencia de versiones reducidas.
-- Despliegue: librería transformers; compatible con Hugging Face Endpoints (endpoints_compatible). No se menciona soporte explícito de vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible. El bucle de enrutamiento de meta-conocimiento, inyección por capas y meta-crítica añade sobrecoste de inferencia frente al modelo base sin cuantificar.
+- VRAM estimada para inferencia: no disponible. Al depender de modelos base de terceros (Kimi K3, GLM-5.3), los requisitos vienen determinados por el modelo base elegido y su cuantizacion, no por el agente.
+- GPU recomendadas: no disponible para el agente; para los modelos base se desconoce el tamano, por lo que no puede estimarse.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el repositorio esta etiquetado como compatible con endpoints (endpoints_compatible) y con library_name transformers; no se detallan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. Cabe esperar una latencia superior a la de una inferencia simple, dado que el bucle de agente implica multiples pasos por tarea, pero no se aportan mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base/parámetros | SWE-Bench Pro | Licencia |
-|---|---|---|---:|---|
-| Seshat (MetaEvo) | Agente RSI | Kimi K3 | 94,94 % | Apache 2.0 |
-| Claude Opus 5.5 | Modelo comercial frontera | no disponible | 89,9 | Propietaria |
-| Kimi K3 (zero-shot) | Modelo base | no disponible | 57,7 | no disponible |
-| Claude Sonnet 5 | Modelo comercial | no disponible | no disponible (98,8 en HumanEval) | Propietaria |
+| Sistema | Tipo | Parametros | Contexto | SWE-Bench Pro | Licencia | Disponibilidad |
+|---|---|---|---:|---:|---|---|
+| Seshat-agent | Agente RSI sobre modelo base | no disponible | no disponible | 94,94 % (694/731) | Apache 2.0 | Hugging Face |
+| Claude Opus 5.5 | Modelo propietario | no disponible | no disponible | 89,9 | Propietaria | API |
+| Claude Mythos | Modelo propietario | no disponible | no disponible | no disponible (CyberGym 83,1) | Propietaria | API |
+| GPT-5.5 | Modelo propietario | no disponible | no disponible | no disponible (CyberGym 81,8) | Propietaria | API |
+| Kimi K3 (base) | Modelo base | no disponible | no disponible | 57,7 | no disponible | no disponible |
+| GLM-5.3 (base) | Modelo base | no disponible | no disponible | no disponible (DeepSWE 59,3) | no disponible | no disponible |
 
-La diferencia clave es que Seshat es un agente que hereda la licencia Apache 2.0 de su repositorio, pero su rendimiento depende del modelo base subyacente, cuyos términos de uso pueden aplicar por separado.
+La comparacion es incompleta porque la informacion proporcionada no incluye parametros, contexto ni condiciones de licencia de los sistemas de referencia. La ventaja declarada frente a Claude Opus 5.5 en SWE-Bench Pro es de 5,2 puntos, mientras que en CyberGym Seshat queda por detras de Claude Mythos y GPT-5.5.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks proceden de los propios autores y no hay, en la información disponible, verificación independiente de las cifras (especialmente el salto de 57,7 % a 94,94 %, que es extraordinario y merece escrutinio).
-- Los nombres de modelos comparados (Claude Opus 5.5, GPT-5.5, Kimi K3, DeepSeek V4-Pro) no pueden contrastarse con la información proporcionada; tratar las comparaciones con cautela.
-- No es un modelo independiente: requiere desplegar el modelo base (Kimi K3) más la infraestructura MetaEvo, lo que complica la reproducibilidad.
-- Riesgo de alucinación heredado del modelo base; el meta-crítico mitiga pero no elimina errores, y los parches generados deben revisarse antes de fusionarse.
-- Sesgos: no disponible; los sesgos serán los del modelo base y de las trayectorias de las que se destila el meta-conocimiento.
-- Idiomas soportados no documentados; asumir predominio del inglés en tareas de código.
-- Contexto, parámetros y requisitos de hardware no publicados, lo que dificulta la planificación de despliegue.
-- Aunque el repositorio es Apache 2.0, el uso del modelo base Kimi K3 está sujeto a su propia licencia, no incluida en la información disponible.
-- Repositorio con 0 descargas y 1 like en el momento de la ficha: adopción y madurez comunitarias muy limitadas.
-- El bucle RSI implica que el comportamiento del agente cambia con el uso (la base de meta-conocimiento crece), lo que puede dificultar la reproducibilidad exacta de resultados en producción.
+- Los resultados proceden de la propia model card y de conjuntos de evidencia publicados por el mismo laboratorio; no se ha identificado una evaluacion independiente.
+- El repositorio tiene 0 descargas y 21 likes en el momento de la consulta, lo que indica una adopcion practicamente nula y ausencia de validacion por parte de la comunidad.
+- El modelo se apoya en modelos base de terceros (Kimi K3, GLM-5.3) cuyas condiciones de licencia y disponibilidad no se detallan; el uso comercial del agente puede quedar condicionado por dichos modelos base.
+- No se especifican sesgos conocidos, composicion del dataset de entrenamiento ni evaluaciones de robustez o seguridad.
+- Riesgo de alucinacion inherente a los agentes de codigo: los parches generados deben validarse con tests y revision humana antes de aplicarse en produccion.
+- La curva de evolucion y las cifras de benchmarks auxiliares (HumanEval, StrategyQA, LogicBench, etc.) no van acompanadas de protocolo de evaluacion ni de numero de ejecuciones, por lo que su reproducibilidad es limitada.
+- Las variantes pro y mini estan anunciadas para el 12 de octubre de 2026; hasta esa fecha la informacion sobre la version estable es parcial.
+- No se declaran capacidades multilingues ni limites de contexto, lo que impide garantizar su comportamiento fuera del ingles tecnico.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/PCL-RSI-lab/Seshat-agent
-- Evidencia de evaluación (parches, logs por instancia, resultados agregados): https://huggingface.co/datasets/PCL-RSI-lab/SWE-Bench-Pro-Evaluation-Evidence
-- Paper: no disponible
-- Blog o repositorio de código independiente: no disponible
+- Organizacion: https://huggingface.co/PCL-RSI-lab
+- Evidencia de evaluacion SWE-Bench Pro: https://huggingface.co/datasets/PCL-RSI-lab/SWE-Bench-Pro-Evaluation-Evidence
+- Evidencia de evaluacion DeepSWE-v1.1: https://huggingface.co/datasets/PCL-RSI-lab/DeepSWE-v1.1-Evaluation-Evidence
+- Contacto: seshat.ai2026@gmail.com
